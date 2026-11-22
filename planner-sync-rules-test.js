@@ -593,11 +593,12 @@ vm.createContext(rtCtx);
   vm.runInContext(extractFn(plannerSrc, n), rtCtx);
 });
 rtCtx.CATEGORIES[1].drafts.push({ id: 'd1-c1783678521226', topic: '리얼무브먼트 날짜 테스트', topicLocked: true, createdAt: '2026-07-10T10:15:21.226Z', dateOverride: '2026-11-13', roadmapStepId: 's1' });
-rtCtx.CATEGORIES[5].drafts.push({ id: 'd5-c1794226751677', topic: '힘 적게 쓰는 패시브 스트레칭', topicLocked: true, createdAt: '2026-11-09T03:00:00.000Z', dateOverride: '2026-11-10', roadmapStepId: 's1' });
+rtCtx.CATEGORIES[5].drafts.push({ id: 'd5-c1794226751677', topic: '힘 적게 쓰는 패시브 스트레칭', topicLocked: true, createdAt: '2026-11-09T03:00:00.000Z', dateOverride: '2026-11-10', reviewStatus: 'reviewed', roadmapStepId: 's1' });
 rtCtx.CATEGORIES[7].drafts.push({ id: 'd7-c1794227530433', topic: '추워지면 왜 몸이 더 뻐근할까요?', createdAt: '2026-11-09T04:00:00.000Z', dateOverride: '2026-11-11', roadmapStepId: 's1' });
 var saved = JSON.parse(JSON.stringify(vm.runInContext('collectExtraDrafts()', rtCtx)));
 assert(saved[1][0].dateOverride === '2026-11-13' && saved[1][0].topicLocked === true, 'd1 saved row keeps dateOverride');
 assert(saved[5][0].dateOverride === '2026-11-10' && saved[5][0].topicLocked === true, 'saved row keeps dateOverride and topicLocked');
+assert(saved[5][0].reviewStatus === 'reviewed', 'saved row keeps reviewStatus');
 rtCtx.CATEGORIES.forEach(function(c){ c.drafts = []; });
 rtCtx.__saved = saved;
 vm.runInContext('mergeExtraDrafts(__saved)', rtCtx);
@@ -606,6 +607,7 @@ var back5 = rtCtx.CATEGORIES[5].drafts[0];
 var back7 = rtCtx.CATEGORIES[7].drafts[0];
 assert(back1 && back1.dateOverride === '2026-11-13', 'reload keeps 11/13 on d1 (got ' + (back1 && back1.dateOverride) + ')');
 assert(back5 && back5.dateOverride === '2026-11-10', 'reload keeps 11/10 on d5 (got ' + (back5 && back5.dateOverride) + ')');
+assert(back5 && back5.reviewStatus === 'reviewed', 'reload keeps reviewStatus on d5 (got ' + (back5 && back5.reviewStatus) + ')');
 assert(back5 && back5.topicLocked === true && back5.topic === '힘 적게 쓰는 패시브 스트레칭', 'reload keeps the locked card title');
 assert(back7 && back7.dateOverride === '2026-11-11', 'reload keeps 11/11 on d7');
 assert(back1 && R.plannerDraftListDate(back1).label === '11.13.', 'list date after reload is 11.13. on d1 (got ' + (back1 && R.plannerDraftListDate(back1).label) + ')');
@@ -622,6 +624,22 @@ assert((plannerSrc.match(/syncDraftTopicFromTitle_\([^)]*auto: true \}\)/g) || [
 assert(/previewOnly:\s*true/.test(plannerSrc) && /commitSheetTitleIfNeeded_/.test(plannerSrc), 'title edits stay preview until save');
 
 assert(R.plannerKeepDraftCardMeta({}, { dateOverride: null }).dateOverride === undefined, 'null dateOverride written by an old patch loads as no override');
+assert(R.plannerNormalizeReviewStatus('검토 완료') === 'reviewed', 'korean reviewed label normalizes');
+assert(R.plannerNormalizeReviewStatus('예약완료') === 'scheduled', 'korean scheduled label normalizes');
+assert(R.plannerNormalizeReviewStatus('nope') === '', 'unknown review status is dropped');
+assert(R.plannerPreferReviewStatus('reviewed', '') === 'reviewed', 'a saved review status beats an empty copy');
+assert(R.plannerPreferReviewStatus('scheduled', 'reviewed') === 'scheduled', 'scheduled beats reviewed');
+assert(R.plannerResolveReviewState({ drafted: true }) === 'review', 'a saved draft without the field is 검토');
+assert(R.plannerResolveReviewState({ scheduled: true }) === 'scheduled', 'an existing schedule without the field is 예약 완료');
+assert(R.plannerResolveReviewState({ published: true, reviewStatus: 'reviewed' }) === 'published', 'published takes precedence');
+assert(R.plannerResolveReviewState({ reviewStatus: 'reviewed', scheduled: true }) === 'reviewed', 'explicit 검토 완료 stays until the field becomes scheduled');
+assert(R.plannerResolveReviewState({ reviewStatus: 'scheduled' }) === 'scheduled', 'explicit 예약 완료');
+assert(R.plannerResolveReviewState({}) === '', 'an empty card has no review state');
+assert(R.plannerReviewStateLabel('reviewed') === '검토 완료', 'reviewed label');
+var keptStatus = R.plannerKeepDraftCardMeta({ id: 'd1-c1' }, { dateOverride: '2026-11-22', reviewStatus: '검토 완료' });
+assert(keptStatus.reviewStatus === 'reviewed' && keptStatus.dateOverride === '2026-11-22', 'reviewStatus survives the server row merge');
+assert(R.plannerKeepDraftCardMeta({ reviewStatus: 'reviewed' }, { dateOverride: '2026-11-22' }).reviewStatus === 'reviewed', 'a merge that omits reviewStatus does not wipe it');
+assert(R.plannerKeepDraftCardMeta({ reviewStatus: 'reviewed' }, { reviewStatus: 'nope' }).reviewStatus === undefined, 'a bad reviewStatus is dropped');
 // 새로고침 뒤 본문만 저장해도 draft 행 패치에 dateOverride 삭제가 실리지 않는다.
 var fsCtx = {};
 vm.createContext(fsCtx);
@@ -632,6 +650,12 @@ reloadedRow.value.activityAt = '2026-11-09T13:00:00.000Z';
 var draftPlan = fsCtx.F.planOutboxSend(serverDraftRow, reloadedRow, 'draft:d5-c1794226751677', null);
 var draftPaths = (draftPlan.fieldPatch && draftPlan.fieldPatch.paths) || [];
 assert(draftPaths.indexOf('value.dateOverride') < 0, 'body save after reload does not patch dateOverride away (paths ' + draftPaths.join(',') + ')');
+assert(draftPaths.indexOf('value.reviewStatus') < 0, 'body save after reload does not patch reviewStatus away (paths ' + draftPaths.join(',') + ')');
+var scheduledRow = JSON.parse(JSON.stringify(reloadedRow));
+scheduledRow.value.reviewStatus = 'scheduled';
+var statusPlan = fsCtx.F.planOutboxSend(serverDraftRow, scheduledRow, 'draft:d5-c1794226751677', null);
+var statusPaths = (statusPlan.fieldPatch && statusPlan.fieldPatch.paths) || [];
+assert(statusPaths.indexOf('value.reviewStatus') >= 0, 'changing reviewStatus is sent on the draft row (paths ' + statusPaths.join(',') + ')');
 
 if(failed){
   console.error(failed + ' assertion(s) failed');

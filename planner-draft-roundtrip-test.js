@@ -28,15 +28,15 @@ var cases = [
 ];
 var fail = 0;
 cases.forEach(function(c){
-  ctx.CATEGORIES[c.cat].drafts = [{ id: c.id, topic: '테스트', roadmapStepId: 's1', createdAt: new Date(parseInt(c.id.split('-c')[1], 10)).toISOString(), dateOverride: c.ymd, activityAt: new Date().toISOString() }];
+  ctx.CATEGORIES[c.cat].drafts = [{ id: c.id, topic: '테스트', roadmapStepId: 's1', createdAt: new Date(parseInt(c.id.split('-c')[1], 10)).toISOString(), dateOverride: c.ymd, reviewStatus: 'reviewed', activityAt: new Date().toISOString() }];
   var saved = JSON.parse(JSON.stringify(vm.runInContext('collectExtraDrafts()', ctx)));
   var savedRow = saved[c.cat][0];
   ctx.__in = saved;
   vm.runInContext('mergeExtraDrafts(__in)', ctx);
   var loaded = ctx.CATEGORIES[c.cat].drafts[0];
   var label = ctx.PlannerSyncRules.plannerDraftListDate(loaded).label;
-  var ok = loaded.dateOverride === c.ymd;
+  var ok = loaded.dateOverride === c.ymd && loaded.reviewStatus === 'reviewed' && savedRow.reviewStatus === 'reviewed';
   if(!ok) fail++;
-  console.log(c.id, '| 저장 행 dateOverride =', savedRow.dateOverride, '| 로드 후 =', loaded.dateOverride, '| 목록 날짜 =', label, ok ? 'OK' : 'FAIL');
+  console.log(c.id, '| 저장 행 dateOverride =', savedRow.dateOverride, '| reviewStatus =', savedRow.reviewStatus, '| 로드 후 =', loaded.dateOverride, loaded.reviewStatus, '| 목록 날짜 =', label, ok ? 'OK' : 'FAIL');
 });
 process.exit(fail ? 1 : 0);

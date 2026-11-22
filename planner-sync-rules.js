@@ -465,6 +465,49 @@ var PlannerSyncRules = (function(){
     return { label: label, edited: edited, ms: ms || 0 };
   }
 
+  // 카드 검토 상태. 저장 값은 review | reviewed | scheduled. 화면 문구는 검토 · 검토 완료 · 예약 완료.
+  function plannerNormalizeReviewStatus(value){
+    var s = String(value == null ? '' : value).trim();
+    if(!s) return '';
+    var map = {
+      review: 'review',
+      reviewed: 'reviewed',
+      scheduled: 'scheduled',
+      '검토': 'review',
+      '검토 완료': 'reviewed',
+      '검토완료': 'reviewed',
+      '예약 완료': 'scheduled',
+      '예약완료': 'scheduled'
+    };
+    return map[s] || '';
+  }
+  // 둘 중 더 진행된 상태를 남긴다. 한쪽에만 있으면 그 값을 지켜 새로고침 때 비지 않게 한다.
+  function plannerPreferReviewStatus(a, b){
+    var rank = { '': 0, review: 1, reviewed: 2, scheduled: 3 };
+    a = plannerNormalizeReviewStatus(a);
+    b = plannerNormalizeReviewStatus(b);
+    return (rank[a] || 0) >= (rank[b] || 0) ? a : b;
+  }
+  // published가 있으면 발행이 우선. 필드가 없으면 예약은 scheduled, 저장된 초안은 review.
+  // 필드가 reviewed면 예약이 있어도 검토 완료로 둔다. 예약 완료는 필드 scheduled일 때.
+  function plannerResolveReviewState(card){
+    card = card || {};
+    if(card.published) return 'published';
+    var field = plannerNormalizeReviewStatus(card.reviewStatus);
+    if(field === 'scheduled') return 'scheduled';
+    if(field === 'reviewed') return 'reviewed';
+    if(card.scheduled) return 'scheduled';
+    if(card.drafted || field === 'review') return 'review';
+    return '';
+  }
+  function plannerReviewStateLabel(state){
+    if(state === 'review') return '검토';
+    if(state === 'reviewed') return '검토 완료';
+    if(state === 'scheduled') return '예약 완료';
+    if(state === 'published') return '발행완료';
+    return '';
+  }
+
   // 서버·이 기기에서 받은 카드 행을 목록 카드에 옮길 때, 사용자가 카드 정보에서 정한 값을 빠뜨리지 않는다.
   function plannerKeepDraftCardMeta(target, incoming){
     if(!target || !incoming) return target;
@@ -472,6 +515,11 @@ var PlannerSyncRules = (function(){
     else delete target.dateOverride;
     if(incoming.topicLocked) target.topicLocked = true;
     else delete target.topicLocked;
+    if(Object.prototype.hasOwnProperty.call(incoming, 'reviewStatus')){
+      var status = plannerNormalizeReviewStatus(incoming.reviewStatus);
+      if(status) target.reviewStatus = status;
+      else delete target.reviewStatus;
+    }
     return target;
   }
 
@@ -1391,6 +1439,10 @@ var PlannerSyncRules = (function(){
     plannerMergePostEvents: plannerMergePostEvents,
     plannerNoteDraftActivity: plannerNoteDraftActivity,
     plannerKeepDraftCardMeta: plannerKeepDraftCardMeta,
+    plannerNormalizeReviewStatus: plannerNormalizeReviewStatus,
+    plannerPreferReviewStatus: plannerPreferReviewStatus,
+    plannerResolveReviewState: plannerResolveReviewState,
+    plannerReviewStateLabel: plannerReviewStateLabel,
     plannerAutoTitleMayRenameCard: plannerAutoTitleMayRenameCard,
     plannerDraftActivityDay: plannerDraftActivityDay,
     plannerAcceptedSentByKey: plannerAcceptedSentByKey,

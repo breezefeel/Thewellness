@@ -12666,21 +12666,31 @@ function mergeIncomingDraftEntity_(localEnt, serverVal){
     : (serverRow.topicLocked || localRow.topicLocked));
   var sameOv = nextOv === serverOv;
   var sameLock = !!serverRow.topicLocked === nextLocked;
+  var localStatus = (typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerNormalizeReviewStatus)
+    ? PlannerSyncRules.plannerNormalizeReviewStatus(localRow.reviewStatus) : '';
+  var serverStatus = (typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerNormalizeReviewStatus)
+    ? PlannerSyncRules.plannerNormalizeReviewStatus(serverRow.reviewStatus) : '';
+  var nextStatus = (typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerPreferReviewStatus)
+    ? PlannerSyncRules.plannerPreferReviewStatus(localStatus, serverStatus)
+    : (localStatus || serverStatus);
+  var sameStatus = nextStatus === serverStatus;
   if(activity === (serverRow.activityAt || '') && created === (serverRow.createdAt || '') &&
-     channels.length === serverChannels.length && sameOv && sameLock) return serverVal;
+     channels.length === serverChannels.length && sameOv && sameLock && sameStatus) return serverVal;
   var row = Object.assign({}, serverRow);
   if(activity) row.activityAt = activity;
   if(created) row.createdAt = created;
   if(channels.length) row.publishedChannels = channels;
-  // 카드 정보에서 정한 날짜·제목 고정이 서버 행에 없으면 이 기기 값을 지킨다(d1 등에서 11/13→11/11로 돌아가던 원인).
+  // 카드 정보에서 정한 날짜·제목 고정·검토 상태가 서버 행에 없으면 이 기기 값을 지킨다(d1 등에서 11/13→11/11로 돌아가던 원인).
   if(typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerKeepDraftCardMeta){
     PlannerSyncRules.plannerKeepDraftCardMeta(row, {
       dateOverride: nextOv || undefined,
-      topicLocked: nextLocked || undefined
+      topicLocked: nextLocked || undefined,
+      reviewStatus: nextStatus
     });
   } else {
     if(nextOv) row.dateOverride = nextOv; else delete row.dateOverride;
     if(nextLocked) row.topicLocked = true; else delete row.topicLocked;
+    if(nextStatus) row.reviewStatus = nextStatus; else delete row.reviewStatus;
   }
   if(!wrapped) return row;
   var copy = Object.assign({}, serverVal);
@@ -17658,11 +17668,14 @@ function setSyncEntity_(payload, key, wrapped){
 function normalizeDraftRowForSync_(draft){
   if(!draft || typeof draft !== 'object') return draft;
   var row = {};
-  ['id','topic','angle','series','step','pillar','rationale','writingBrief','roadmapStepId','reviewHold','programCatId',
+  ['id','topic','angle','series','step','pillar','rationale','writingBrief','roadmapStepId','reviewHold','reviewStatus','programCatId',
     'shareMonth','createdAt','dateOverride','topicLocked','sourceNote','collab','youtubeAnalysis','updatedAt','activityAt','publishedChannels','dailyShareKind',
     'dailyThought','dailyWho','dailyWhat','dailyBody','articleKind','previousRoadmapStepId',
     'previousSeries','miscLocked','importDrawerSettled','drawerUserPlaced','articleFlow','evidenceList','evidenceCandidates'].forEach(function(k){
     var v = draft[k];
+    if(k === 'reviewStatus' && typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerNormalizeReviewStatus){
+      v = PlannerSyncRules.plannerNormalizeReviewStatus(v);
+    }
     if(v == null || v === '') return;
     if(Array.isArray(v) && !v.length) return;
     row[k] = v;
@@ -24733,6 +24746,7 @@ function collectExtraDrafts(){
         activityAt: d.activityAt || '',
         publishedChannels: d.publishedChannels || [],
         sourceNote: d.sourceNote,
+        reviewStatus: d.reviewStatus,
         collab: d.collab,
         importDrawerSettled: d.importDrawerSettled,
         drawerUserPlaced: d.drawerUserPlaced,
@@ -24792,6 +24806,7 @@ function mergeExtraDrafts(byCat){
       } else {
         if(d.dateOverride) merged.dateOverride = d.dateOverride;
         if(d.topicLocked) merged.topicLocked = true;
+        if(d.reviewStatus) merged.reviewStatus = d.reviewStatus;
       }
       if(d.dailyShareKind) merged.dailyShareKind = d.dailyShareKind;
       if(d.dailyThought) merged.dailyThought = d.dailyThought;
@@ -30770,6 +30785,218 @@ window.onExternalReserveInput_ = function(channelKey, value){
 };
 window.getExternalReserveAt_ = getExternalReserveAt_;
 window.setExternalReserveAt_ = setExternalReserveAt_;
+function readStoredReviewStatus_(draft){
+  if(!draft || typeof PlannerSyncRules === 'undefined' || !PlannerSyncRules.plannerNormalizeReviewStatus) return '';
+  var fromDraft = PlannerSyncRules.plannerNormalizeReviewStatus(draft.reviewStatus);
+  var ov = state.draftBrandOverrides && state.draftBrandOverrides[draft.id];
+  var fromOv = PlannerSyncRules.plannerNormalizeReviewStatus(ov && ov.reviewStatus);
+  return PlannerSyncRules.plannerPreferReviewStatus(fromDraft, fromOv);
+}
+function draftHasSavedBody_(draft){
+  if(!draft || !draft.id || typeof getDraftContent_ !== 'function') return false;
+  var content = getDraftContent_(draft.id);
+  if(!content) return false;
+  if(typeof blogTextOfContent_ === 'function' && blogTextOfContent_(content)) return true;
+  var ig = content.insta;
+  if(ig && (String(ig.hook || '').trim() || String(ig.caption || '').trim() || (ig.hashtags && ig.hashtags.length))) return true;
+  var threads = content.threads;
+  if(threads && (String(threads.body || threads.text || '').trim() || String(threads.comment || '').trim())) return true;
+  var daily = content.thread;
+  if(daily && (String(daily.summary || '').trim() || String(daily.topicTitle || '').trim())) return true;
+  var co = content.community;
+  if(co && (String(co.title || '').trim() || String(co.problem || '').trim() || String(co.selfCare || '').trim())) return true;
+  var news = content.news;
+  if(news && typeof news === 'object'){
+    var hit = false;
+    ['naver', 'kakao', 'karrot'].forEach(function(k){
+      var item = news[k];
+      if(item && (String(item.title || '').trim() || String(item.body || '').trim())) hit = true;
+    });
+    if(hit) return true;
+  }
+  return false;
+}
+function draftSavedChannelKeys_(draft){
+  var keys = [];
+  var content = draft && typeof getDraftContent_ === 'function' ? getDraftContent_(draft.id) : null;
+  if(!content) return keys;
+  if(typeof blogTextOfContent_ === 'function' && blogTextOfContent_(content)) keys.push('blog');
+  var ig = content.insta;
+  if(ig && (String(ig.hook || '').trim() || String(ig.caption || '').trim() || (ig.hashtags && ig.hashtags.length))) keys.push('insta');
+  var threads = content.threads;
+  if(threads && (String(threads.body || threads.text || '').trim() || String(threads.comment || '').trim())) keys.push('threads');
+  var daily = content.thread;
+  if(daily && (String(daily.summary || '').trim() || String(daily.topicTitle || '').trim())) keys.push('thread');
+  var co = content.community;
+  if(co && (String(co.title || '').trim() || String(co.problem || '').trim() || String(co.selfCare || '').trim())) keys.push('community');
+  var news = content.news;
+  if(news && typeof news === 'object'){
+    ['naver', 'kakao', 'karrot'].forEach(function(k){
+      var item = news[k];
+      if(item && (String(item.title || '').trim() || String(item.body || '').trim())){
+        keys.push(k === 'naver' ? 'newsNaver' : (k === 'kakao' ? 'newsKakao' : 'newsKarrot'));
+      }
+    });
+  }
+  return keys;
+}
+function draftHasChannelSchedule_(draftId){
+  var pub = draftId && state.published && state.published[draftId];
+  var plan = pub && pub.channelPlan;
+  if(!plan) return false;
+  return Object.keys(plan).some(function(k){ return !!(plan[k] && plan[k].at); });
+}
+function resolveDraftReviewState_(draft){
+  if(!draft || typeof PlannerSyncRules === 'undefined' || !PlannerSyncRules.plannerResolveReviewState) return '';
+  var stored = readStoredReviewStatus_(draft);
+  return PlannerSyncRules.plannerResolveReviewState({
+    reviewStatus: stored,
+    published: typeof draftHasAnyPublish_ === 'function' ? draftHasAnyPublish_(draft.id) : false,
+    scheduled: draftHasChannelSchedule_(draft.id),
+    drafted: draftHasSavedBody_(draft) || !!stored
+  });
+}
+function reviewMarkMs_(draft, reviewState){
+  if(reviewState === 'scheduled'){
+    var pub = state.published && state.published[draft.id];
+    var plan = pub && pub.channelPlan;
+    var best = 0;
+    if(plan){
+      Object.keys(plan).forEach(function(k){
+        var ms = plan[k] && plan[k].at ? Date.parse(plan[k].at) : NaN;
+        if(!isNaN(ms) && (!best || ms < best)) best = ms;
+      });
+    }
+    if(best) return best;
+  }
+  if(typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerDraftListDate){
+    var info = PlannerSyncRules.plannerDraftListDate(draft);
+    return info && info.ms ? info.ms : 0;
+  }
+  return 0;
+}
+function opsReviewBadgeHTML_(stateName, count){
+  if(typeof PlannerSyncRules === 'undefined' || !PlannerSyncRules.plannerReviewStateLabel) return '';
+  var label = PlannerSyncRules.plannerReviewStateLabel(stateName);
+  if(!label) return '';
+  var text = label + (count > 1 ? (' ' + count) : '');
+  return '<span class="ops-review-badge is-' + stateName + '" data-review-status="' + stateName + '">' + escapeHtml(text) + '</span>';
+}
+/** 카드 필드 reviewStatus. reviewed=검토 완료, scheduled=예약 완료.
+ *  draft 행과 override에 같이 저장한다. 이 버튼을 눌렀을 때만 저장한다. */
+function setDraftReviewStatus_(draftId, status){
+  var draft = typeof findDraftByIdAnywhere_ === 'function' ? findDraftByIdAnywhere_(draftId) : null;
+  if(!draft){
+    if(typeof setAppToast === 'function') setAppToast('카드를 찾지 못했습니다.', { duration: 2500, variant: 'err' });
+    return;
+  }
+  var norm = (typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerNormalizeReviewStatus)
+    ? PlannerSyncRules.plannerNormalizeReviewStatus(status) : '';
+  if(norm !== 'reviewed' && norm !== 'scheduled'){
+    if(typeof setAppToast === 'function') setAppToast('상태를 바꾸지 못했습니다.', { duration: 2500, variant: 'err' });
+    return;
+  }
+  if(readStoredReviewStatus_(draft) !== norm){
+    draft.reviewStatus = norm;
+    try { stampDraftBrandOverride_(draftId, { reviewStatus: norm }); } catch(eOv){}
+    state._reviewLockSync = true;
+    try { saveFocusedDraftChange_(draftId); }
+    finally { state._reviewLockSync = false; }
+  }
+  try { paintSheetReviewBar_(); } catch(eBar){}
+  try { renderMain(); } catch(eRender){}
+  if(typeof setAppToast === 'function'){
+    setAppToast(norm === 'reviewed' ? '검토 완료로 표시했습니다.' : '예약 완료로 표시했습니다.', { duration: 2800, variant: 'ok' });
+  }
+}
+window.setDraftReviewStatus_ = setDraftReviewStatus_;
+function openOpsReviewCard_(draftId){
+  var draft = findDraftByIdAnywhere_(draftId);
+  if(!draft) return;
+  var catId = getCatIdFromDraftId_(draftId);
+  var channels = draftSavedChannelKeys_(draft);
+  var tab = channels[0] || (isThreadCategory(catId) ? 'thread' : (isHeiljagyaeCategory(catId) ? 'community' : 'blog'));
+  openDetail(draftId, catId, tab);
+}
+window.openOpsReviewCard_ = openOpsReviewCard_;
+function renderDraftReviewControlsHTML_(draft){
+  if(!draft) return '';
+  var stateName = '';
+  try { stateName = resolveDraftReviewState_(draft); } catch(eSt){ stateName = ''; }
+  if(stateName !== 'review' && stateName !== 'reviewed' && stateName !== 'scheduled') return '';
+  var label = PlannerSyncRules.plannerReviewStateLabel(stateName);
+  var action = '';
+  if(stateName === 'review'){
+    action = '<button type="button" class="card-review-act" data-review-action="mark-reviewed" data-draft-id="' + escapeHtml(draft.id) + '" onclick="event.stopPropagation();setDraftReviewStatus_(\'' + jsAttrString_(draft.id) + '\',\'reviewed\')" onkeydown="event.stopPropagation()">검토 완료</button>';
+  } else if(stateName === 'reviewed'){
+    action = '<button type="button" class="card-review-act" data-review-action="mark-scheduled" data-draft-id="' + escapeHtml(draft.id) + '" onclick="event.stopPropagation();setDraftReviewStatus_(\'' + jsAttrString_(draft.id) + '\',\'scheduled\')" onkeydown="event.stopPropagation()">예약 완료</button>';
+  }
+  return '<div class="card-review-row" data-review-status="' + stateName + '" data-draft-id="' + escapeHtml(draft.id) + '" onclick="event.stopPropagation()">' +
+    '<span class="ops-review-badge is-' + stateName + '">' + escapeHtml(label) + '</span>' +
+    action + '</div>';
+}
+function paintSheetReviewBar_(){
+  var bar = document.getElementById('sheet-review-bar');
+  if(!bar) return;
+  var draft = state.selectedId && typeof findDraftByIdAnywhere_ === 'function' ? findDraftByIdAnywhere_(state.selectedId) : null;
+  var overlay = document.getElementById('detail-overlay');
+  var open = !!(overlay && overlay.classList.contains('open'));
+  var stateName = draft && open ? resolveDraftReviewState_(draft) : '';
+  if(!draft || !open || (stateName !== 'review' && stateName !== 'reviewed' && stateName !== 'scheduled')){
+    bar.hidden = true;
+    bar.innerHTML = '';
+    bar.removeAttribute('data-review-status');
+    bar.removeAttribute('data-draft-id');
+    return;
+  }
+  var label = PlannerSyncRules.plannerReviewStateLabel(stateName);
+  var hint = stateName === 'review'
+    ? '확인이 필요한 글입니다. 확인하면 검토 완료로 바뀝니다.'
+    : (stateName === 'reviewed' ? '확인했습니다. 예약이 끝나면 예약 완료로 바꿉니다.' : '예약이 끝났습니다.');
+  var actions = '';
+  if(stateName === 'review'){
+    actions += '<button type="button" class="card-review-act" data-review-action="mark-reviewed" data-draft-id="' + escapeHtml(draft.id) + '" onclick="setDraftReviewStatus_(\'' + jsAttrString_(draft.id) + '\',\'reviewed\')">검토 완료</button>';
+  }
+  if(stateName === 'review' || stateName === 'reviewed'){
+    actions += '<button type="button" class="card-review-act" data-review-action="mark-scheduled" data-draft-id="' + escapeHtml(draft.id) + '" onclick="setDraftReviewStatus_(\'' + jsAttrString_(draft.id) + '\',\'scheduled\')">예약 완료</button>';
+  }
+  bar.hidden = false;
+  bar.setAttribute('data-review-status', stateName);
+  bar.setAttribute('data-draft-id', draft.id);
+  bar.innerHTML = '<span class="ops-review-badge is-' + stateName + '">' + escapeHtml(label) + '</span>' +
+    '<span class="sheet-review-hint">' + escapeHtml(hint) + '</span>' +
+    '<span class="sheet-review-actions">' + actions + '</span>';
+}
+window.paintSheetReviewBar_ = paintSheetReviewBar_;
+function renderOpsReviewQueueHTML_(days){
+  function rows(stateName, title, action, nextStatus, actionLabel, boxId){
+    var seen = {};
+    var items = [];
+    Object.keys(days || {}).sort().forEach(function(ymd){
+      (days[ymd] || []).forEach(function(it){
+        if(!it || it.kind !== 'review' || it.reviewState !== stateName || seen[it.draftId]) return;
+        seen[it.draftId] = true;
+        items.push({ ymd: ymd, draftId: it.draftId, topic: it.topic, channels: it.channels || [] });
+      });
+    });
+    if(!items.length) return '';
+    var lis = items.map(function(it){
+      var ch = (it.channels || []).map(getPublishChannelBadgeLabel_).filter(Boolean).join(' · ');
+      var parts = String(it.ymd || '').split('-');
+      var dateLabel = (parts.length === 3) ? (parseInt(parts[1], 10) + '/' + parseInt(parts[2], 10)) : it.ymd;
+      var summary = dateLabel + ' · ' + (it.topic || '제목 없는 글') + (ch ? (' · ' + ch) : '');
+      return '<li class="ops-review-queue-item" data-review-status="' + stateName + '" data-draft-id="' + escapeHtml(it.draftId) + '">' +
+        '<button type="button" class="ops-review-open" onclick="openOpsReviewCard_(\'' + jsAttrString_(it.draftId) + '\')">' + escapeHtml(summary) + '</button>' +
+        '<button type="button" class="ops-review-act" data-review-action="' + action + '" data-draft-id="' + escapeHtml(it.draftId) + '" onclick="setDraftReviewStatus_(\'' + jsAttrString_(it.draftId) + '\',\'' + nextStatus + '\')">' + actionLabel + '</button>' +
+      '</li>';
+    }).join('');
+    return '<div class="ops-review-queue" id="' + boxId + '">' +
+      '<div class="ops-review-queue-title">' + escapeHtml(title) + '</div>' +
+      '<ul class="ops-review-queue-list">' + lis + '</ul></div>';
+  }
+  return rows('review', '검토할 글', 'mark-reviewed', 'reviewed', '검토 완료', 'ops-review-queue') +
+    rows('reviewed', '검토 완료 · 예약 대기', 'mark-scheduled', 'scheduled', '예약 완료', 'ops-review-approved');
+}
 function collectOpsPlanByDay_(){
   var days = {};
   var start = new Date();
@@ -30803,6 +31030,29 @@ function collectOpsPlanByDay_(){
       }
     });
   });
+  CATEGORIES.forEach(function(cat){
+    if(!cat || !isBlogInstaCategory(cat.id)) return;
+    (cat.drafts || []).forEach(function(draft){
+      if(!draft || !draft.id) return;
+      if(state.deletedDraftIds && state.deletedDraftIds[draft.id]) return;
+      var reviewState = resolveDraftReviewState_(draft);
+      if(reviewState !== 'review' && reviewState !== 'reviewed' && reviewState !== 'scheduled') return;
+      var ms = reviewMarkMs_(draft, reviewState);
+      if(!ms) return;
+      var channels = draftSavedChannelKeys_(draft);
+      var topic = draft.topic || '제목 없는 글';
+      try { topic = stripClinicBlogTitlePrefix_(topic) || topic; } catch(eTopic){}
+      add(ms, {
+        draftId: draft.id,
+        catId: cat.id,
+        key: channels[0] || 'blog',
+        kind: 'review',
+        reviewState: reviewState,
+        topic: topic,
+        channels: channels
+      });
+    });
+  });
   return days;
 }
 function renderOpsPlanStripHTML_(){
@@ -30818,6 +31068,7 @@ function renderOpsPlanStripHTML_(){
     var items = days[ymd] || [];
     var seen = {};
     var dots = items.filter(function(it){
+      if(it.kind === 'review') return false;
       var mark = it.key + ':' + it.kind;
       if(seen[mark]) return false;
       seen[mark] = true;
@@ -30826,16 +31077,29 @@ function renderOpsPlanStripHTML_(){
       return '<i class="card-ch-dot ch-dot-' + it.key + (it.kind === 'plan' ? ' is-plan' : '') + '" title="' +
         escapeHtml(getPublishChannelBadgeLabel_(it.key) + (it.kind === 'plan' ? ' 예약' : ' 완료')) + '"></i>';
     }).join('');
-    chips += '<button type="button" class="ops-plan-day' + (ymd === today ? ' is-today' : '') + '" onclick="openOpsPlanDay_(\'' + ymd + '\')">' +
+    var reviewCounts = { review: 0, reviewed: 0, scheduled: 0 };
+    var seenReview = {};
+    items.forEach(function(it){
+      if(!it || it.kind !== 'review' || !Object.prototype.hasOwnProperty.call(reviewCounts, it.reviewState)) return;
+      if(seenReview[it.draftId]) return;
+      seenReview[it.draftId] = true;
+      reviewCounts[it.reviewState] += 1;
+    });
+    var badges = ['review', 'reviewed', 'scheduled'].map(function(name){
+      return reviewCounts[name] ? opsReviewBadgeHTML_(name, reviewCounts[name]) : '';
+    }).join('');
+    chips += '<button type="button" class="ops-plan-day' + (ymd === today ? ' is-today' : '') + (badges ? ' has-review' : '') + '" onclick="openOpsPlanDay_(\'' + ymd + '\')">' +
       '<span class="ops-plan-dow">' + dows[dt.getDay()] + '</span>' +
       '<span class="ops-plan-num">' + dt.getDate() + '</span>' +
-      '<span class="ops-plan-dots">' + dots + '</span></button>';
+      '<span class="ops-plan-dots">' + dots + '</span>' +
+      '<span class="ops-plan-badges">' + badges + '</span></button>';
   }
   return '<div id="ops-plan-strip" class="ops-plan-strip-wrap">' +
     '<div class="ops-plan-strip-head"><strong>올라갈 글 · 2주</strong>' +
       '<span class="ops-plan-legend"><i class="card-ch-dot ch-dot-blog"></i>블로그 <i class="card-ch-dot ch-dot-insta"></i>인스타 <i class="card-ch-dot ch-dot-threads"></i>쓰레드</span></div>' +
     '<div class="ops-plan-row">' + chips + '</div>' +
-    '<p class="ops-kw-chip-hint">색이 찬 점은 그 날 올린 글, 테두리만 있는 점은 예약입니다. 날짜를 누르면 그 글이 열립니다.</p></div>';
+    '<p class="ops-kw-chip-hint">색이 찬 점은 그 날 올린 글, 테두리만 있는 점은 예약입니다. 검토·검토 완료·예약 완료는 그 날 확인할 글입니다. 날짜를 누르면 그 글이 열립니다.</p>' +
+    renderOpsReviewQueueHTML_(days) + '</div>';
 }
 function paintOpsPlanStrip_(){
   var el = document.getElementById('ops-plan-strip');
@@ -30848,13 +31112,19 @@ window.paintOpsPlanStrip_ = paintOpsPlanStrip_;
 function openOpsPlanDay_(ymd){
   var items = collectOpsPlanByDay_()[ymd] || [];
   if(!items.length){
-    if(typeof setAppToast === 'function') setAppToast('이 날에는 완료되거나 예약된 글이 없어요.', { duration: 2500, variant: 'ok' });
+    if(typeof setAppToast === 'function') setAppToast('이 날에는 표시할 글이 없어요.', { duration: 2500, variant: 'ok' });
     return;
   }
   var byDraft = {};
   items.forEach(function(it){
-    if(!byDraft[it.draftId]) byDraft[it.draftId] = { draftId: it.draftId, catId: it.catId, topic: it.topic, keys: [] };
-    if(byDraft[it.draftId].keys.indexOf(it.key) < 0) byDraft[it.draftId].keys.push(it.key);
+    if(!byDraft[it.draftId]) byDraft[it.draftId] = { draftId: it.draftId, catId: it.catId, topic: it.topic, keys: [], reviewState: '' };
+    if(it.reviewState) byDraft[it.draftId].reviewState = it.reviewState;
+    if(it.kind !== 'review' && byDraft[it.draftId].keys.indexOf(it.key) < 0) byDraft[it.draftId].keys.push(it.key);
+    if(it.kind === 'review' && it.channels){
+      it.channels.forEach(function(key){
+        if(byDraft[it.draftId].keys.indexOf(key) < 0) byDraft[it.draftId].keys.push(key);
+      });
+    }
   });
   var list = Object.keys(byDraft).map(function(id){ return byDraft[id]; });
   function go(it){
@@ -30862,7 +31132,7 @@ function openOpsPlanDay_(ymd){
     var tab = 'blog';
     order.forEach(function(key){ if(it.keys.indexOf(key) >= 0 && tab === 'blog' && key !== 'blog') tab = key; });
     if(it.keys.indexOf('blog') >= 0) tab = 'blog';
-    else tab = it.keys[0];
+    else if(it.keys.length) tab = it.keys[0];
     openDetail(it.draftId, it.catId, tab);
   }
   if(list.length === 1){ go(list[0]); return; }
@@ -30870,18 +31140,36 @@ function openOpsPlanDay_(ymd){
   if(old) old.remove();
   var box = document.createElement('div');
   box.id = 'ops-plan-pick';
-  box.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;padding:16px';
-  box.innerHTML = '<div style="background:#fff;border-radius:14px;padding:16px;max-width:420px;width:100%;box-shadow:0 20px 50px rgba(0,0,0,.25)">' +
+  box.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,.45);display:flex;align-items:flex-end;justify-content:center;padding:16px';
+  box.innerHTML = '<div style="background:#fff;border-radius:14px;padding:16px;max-width:480px;width:100%;max-height:80vh;overflow:auto;box-shadow:0 20px 50px rgba(0,0,0,.25)">' +
     '<div style="font-weight:700;margin-bottom:8px">이 날의 글</div>' +
     list.map(function(it, i){
-      return '<button type="button" class="ops-kw-btn" data-i="' + i + '" style="display:block;width:100%;text-align:left;margin-top:8px">' +
-        escapeHtml(it.topic) + ' · ' + escapeHtml(it.keys.map(getPublishChannelBadgeLabel_).join(' · ')) + '</button>';
+      var status = it.reviewState && typeof PlannerSyncRules !== 'undefined' ? PlannerSyncRules.plannerReviewStateLabel(it.reviewState) : '';
+      var ch = it.keys.map(getPublishChannelBadgeLabel_).filter(Boolean).join(' · ');
+      var action = '';
+      if(it.reviewState === 'review'){
+        action = '<button type="button" class="ops-review-act" data-act="' + i + '" data-review-action="mark-reviewed" data-draft-id="' + escapeHtml(it.draftId) + '">검토 완료</button>';
+      } else if(it.reviewState === 'reviewed'){
+        action = '<button type="button" class="ops-review-act" data-act="' + i + '" data-review-action="mark-scheduled" data-draft-id="' + escapeHtml(it.draftId) + '">예약 완료</button>';
+      }
+      return '<div class="ops-plan-pick-row" data-review-status="' + escapeHtml(it.reviewState || '') + '" data-draft-id="' + escapeHtml(it.draftId) + '">' +
+        '<button type="button" class="ops-review-open" data-i="' + i + '">' +
+          escapeHtml(it.topic) + (ch ? (' · ' + ch) : '') + (status ? (' · ' + status) : '') + '</button>' +
+        action + '</div>';
     }).join('') +
     '<div style="text-align:right;margin-top:12px"><button type="button" class="ops-kw-btn" data-x>닫기</button></div></div>';
   document.body.appendChild(box);
   box.querySelector('[data-x]').onclick = function(){ box.remove(); };
   box.querySelectorAll('[data-i]').forEach(function(btn){
     btn.onclick = function(){ var it = list[Number(btn.getAttribute('data-i'))]; box.remove(); go(it); };
+  });
+  box.querySelectorAll('[data-act]').forEach(function(btn){
+    btn.onclick = function(){
+      var it = list[Number(btn.getAttribute('data-act'))];
+      var next = it.reviewState === 'review' ? 'reviewed' : 'scheduled';
+      box.remove();
+      setDraftReviewStatus_(it.draftId, next);
+    };
   });
 }
 window.openOpsPlanDay_ = openOpsPlanDay_;
@@ -31918,7 +32206,16 @@ function draftCardHTML(d, cat, isRec, draftIndex, compactInSeries, cardOpts) {
     var sidAttr = getDraftRoadmapStepId_(d, cat.id, draftIndex);
     if(sidAttr) stepIdAttr = ' data-step-id="' + escapeHtml(String(sidAttr)) + '"';
   } catch(eSid){}
-  return `<div class="draft-card topic-line plan-tier-topic${isPub?' published':''}${isPartialPub?' partial-published':''}${isRec?' recommended':''}" data-plan-tier="4" data-draft-id="${escapeHtml(d.id)}" data-cat-id="${cat.id}"${stepIdAttr} draggable="true" style="--cc:${color}" tabindex="0" role="button" aria-label="${escapeHtml(lineTitle)}" onclick="onTopicCardClick_(event,'${d.id}',${cat.id})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openDetail('${d.id}',${cat.id});}">
+  var reviewStateAttr = '';
+  var reviewControls = '';
+  try {
+    var reviewStateName = resolveDraftReviewState_(d);
+    if(reviewStateName === 'review' || reviewStateName === 'reviewed' || reviewStateName === 'scheduled'){
+      reviewStateAttr = ' data-review-status="' + reviewStateName + '"';
+    }
+    reviewControls = renderDraftReviewControlsHTML_(d);
+  } catch(eReview){}
+  return `<div class="draft-card topic-line plan-tier-topic${isPub?' published':''}${isPartialPub?' partial-published':''}${isRec?' recommended':''}" data-plan-tier="4" data-draft-id="${escapeHtml(d.id)}" data-cat-id="${cat.id}"${stepIdAttr}${reviewStateAttr} draggable="true" style="--cc:${color}" tabindex="0" role="button" aria-label="${escapeHtml(lineTitle)}" onclick="onTopicCardClick_(event,'${d.id}',${cat.id})" onkeydown="if((event.key==='Enter'||event.key===' ')&&event.target===this){event.preventDefault();openDetail('${d.id}',${cat.id});}">
     ${searchWhereHtml}
     <div class="topic-line-row">
       <span class="topic-drag-handle" title="끌어서 단계 이동" aria-hidden="true">⠿</span>
@@ -31927,6 +32224,7 @@ function draftCardHTML(d, cat, isRec, draftIndex, compactInSeries, cardOpts) {
       <div class="topic-line-meta">${badges}</div>
       <button type="button" class="topic-line-more" onclick="toggleTopicLineMore_(this,event)">자세히</button>
     </div>
+    ${reviewControls}
     ${draftCollabLineHTML_(d)}
     <div class="card-more-body" onclick="event.stopPropagation()">${moreBody}</div>
   </div>`;
@@ -35666,6 +35964,7 @@ function closeSheetUiOnly_(){
   }
   state.selectedId = null;
   state.selectedCatId = null;
+  try { paintSheetReviewBar_(); } catch(eReviewBar){}
   var closeGen = ++_detailCloseGen_;
   setTimeout(function(){
     if(closeGen !== _detailCloseGen_) return;
@@ -42125,6 +42424,7 @@ function openDetail(draftId, catId, tab, opts) {
   if(!opts.skipHash){
     setOpenDetailHash_(draftId, catId, state.activeTab);
   }
+  try { paintSheetReviewBar_(); } catch(eReviewBar){}
 }
 
 function buildDraftReferencePreviewHTML_(draft, opts){

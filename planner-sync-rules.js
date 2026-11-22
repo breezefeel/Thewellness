@@ -507,6 +507,12 @@ var PlannerSyncRules = (function(){
     if(state === 'published') return '발행완료';
     return '';
   }
+  // 검토 완료로 처음 바뀐 한 번만 발행 알림을 보낸다. 예약 완료·같은 상태 재클릭은 보내지 않는다.
+  function plannerReviewNotifyPlan(prevStatus, nextStatus){
+    var prev = plannerNormalizeReviewStatus(prevStatus);
+    var next = plannerNormalizeReviewStatus(nextStatus);
+    return { notify: next === 'reviewed' && prev !== 'reviewed' };
+  }
 
   // 서버·이 기기에서 받은 카드 행을 목록 카드에 옮길 때, 사용자가 카드 정보에서 정한 값을 빠뜨리지 않는다.
   function plannerKeepDraftCardMeta(target, incoming){
@@ -1443,6 +1449,7 @@ var PlannerSyncRules = (function(){
     plannerPreferReviewStatus: plannerPreferReviewStatus,
     plannerResolveReviewState: plannerResolveReviewState,
     plannerReviewStateLabel: plannerReviewStateLabel,
+    plannerReviewNotifyPlan: plannerReviewNotifyPlan,
     plannerAutoTitleMayRenameCard: plannerAutoTitleMayRenameCard,
     plannerDraftActivityDay: plannerDraftActivityDay,
     plannerAcceptedSentByKey: plannerAcceptedSentByKey,

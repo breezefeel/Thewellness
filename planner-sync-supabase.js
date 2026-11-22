@@ -529,6 +529,24 @@ var PlannerSyncSupabase = (function(){
     });
   }
 
+  function notifyReviewCompleted(body){
+    return sessionClient().then(function(client){
+      return client.functions.invoke('review-notify', { body: body || {} });
+    }).then(function(res){
+      if(res && res.error){
+        throw new Error('발행 알림 함수가 응답하지 않았습니다.');
+      }
+      var data = res && res.data;
+      if(typeof data === 'string'){
+        try { data = JSON.parse(data); } catch(eParse){ data = null; }
+      }
+      if(!data || data.ok === false){
+        throw new Error('발행 알림을 보내지 못했습니다.');
+      }
+      return data;
+    });
+  }
+
   function signIn(email, password){
     return getClient().then(function(client){
       return client.auth.signInWithPassword({ email: email, password: password }).then(function(res){
@@ -586,6 +604,8 @@ var PlannerSyncSupabase = (function(){
     handle: handle,
     abort: abortActive,
     signIn: signIn,
-    importRows: importRows
+    importRows: importRows,
+    // 웹훅 주소·비밀키는 이 파일에 없다. 로그인한 세션으로 review-notify 함수만 호출한다.
+    notifyReviewCompleted: notifyReviewCompleted
   };
 })();

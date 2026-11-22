@@ -30882,6 +30882,62 @@ function opsReviewBadgeHTML_(stateName, count){
   var text = label + (count > 1 ? (' ' + count) : '');
   return '<span class="ops-review-badge is-' + stateName + '" data-review-status="' + stateName + '">' + escapeHtml(text) + '</span>';
 }
+function reviewNotifyPayload_(draft){
+  var ymd = '';
+  var ov = String(draft && draft.dateOverride || '');
+  if(/^\d{4}-\d{2}-\d{2}$/.test(ov)) ymd = ov;
+  else if(typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerDraftListDate){
+    var info = PlannerSyncRules.plannerDraftListDate(draft || {});
+    if(info && info.ms){
+      var dt = new Date(info.ms);
+      var p = function(n){ return String(n).padStart(2, '0'); };
+      if(!isNaN(dt.getTime())) ymd = dt.getFullYear() + '-' + p(dt.getMonth() + 1) + '-' + p(dt.getDate());
+    }
+  }
+  var title = String(draft && draft.topic || '');
+  try { title = stripClinicBlogTitlePrefix_(title) || title; } catch(eTitle){}
+  return {
+    event: 'review_completed',
+    draftId: draft && draft.id,
+    title: title,
+    date: ymd,
+    channels: draftSavedChannelKeys_(draft),
+    at: new Date().toISOString()
+  };
+}
+function reviewSaveStillQueued_(draftId){
+  return (state.syncOutbox || []).some(function(op){
+    if(!op || op.deleted) return false;
+    var key = String(op.key || '');
+    return key === 'draft:' + draftId || key === 'override:' + draftId;
+  });
+}
+/** 서버가 검토 완료를 받은 뒤에만 알린다. 실패해도 카드 저장은 그대로 둔다. */
+function notifyReviewCompletedAfterSave_(draftId, payload){
+  if(!draftId || !payload) return;
+  if(!state._reviewNotifySent) state._reviewNotifySent = {};
+  if(state._reviewNotifySent[draftId]) return;
+  state._reviewNotifySent[draftId] = 'pending';
+  Promise.resolve().then(function(){
+    return plannerGasPushNow_();
+  }).then(function(push){
+    if(!push || push.ok === false || reviewSaveStillQueued_(draftId)){
+      throw new Error('not-saved');
+    }
+    if(typeof PlannerSyncSupabase === 'undefined' || !PlannerSyncSupabase.notifyReviewCompleted){
+      throw new Error('no-relay');
+    }
+    return PlannerSyncSupabase.notifyReviewCompleted(payload);
+  }).then(function(){
+    state._reviewNotifySent[draftId] = 'sent';
+  }).catch(function(err){
+    delete state._reviewNotifySent[draftId];
+    try { console.warn('[검토 알림]', err && err.message ? err.message : err); } catch(eLog){}
+    if(typeof setAppToast === 'function'){
+      setAppToast('검토 완료는 저장됐습니다. 발행 알림은 보내지 못했어요.', { duration: 4200, variant: 'err' });
+    }
+  });
+}
 /** 카드 필드 reviewStatus. reviewed=검토 완료, scheduled=예약 완료.
  *  draft 행과 override에 같이 저장한다. 이 버튼을 눌렀을 때만 저장한다. */
 function setDraftReviewStatus_(draftId, status){
@@ -30896,7 +30952,11 @@ function setDraftReviewStatus_(draftId, status){
     if(typeof setAppToast === 'function') setAppToast('상태를 바꾸지 못했습니다.', { duration: 2500, variant: 'err' });
     return;
   }
-  if(readStoredReviewStatus_(draft) !== norm){
+  var prev = readStoredReviewStatus_(draft);
+  var notifyPlan = (typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerReviewNotifyPlan)
+    ? PlannerSyncRules.plannerReviewNotifyPlan(prev, norm)
+    : { notify: false };
+  if(prev !== norm){
     draft.reviewStatus = norm;
     try { stampDraftBrandOverride_(draftId, { reviewStatus: norm }); } catch(eOv){}
     state._reviewLockSync = true;
@@ -30907,6 +30967,9 @@ function setDraftReviewStatus_(draftId, status){
   try { renderMain(); } catch(eRender){}
   if(typeof setAppToast === 'function'){
     setAppToast(norm === 'reviewed' ? '검토 완료로 표시했습니다.' : '예약 완료로 표시했습니다.', { duration: 2800, variant: 'ok' });
+  }
+  if(notifyPlan.notify){
+    try { notifyReviewCompletedAfterSave_(draftId, reviewNotifyPayload_(draft)); } catch(eNotify){}
   }
 }
 window.setDraftReviewStatus_ = setDraftReviewStatus_;

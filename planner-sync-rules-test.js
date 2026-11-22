@@ -636,6 +636,16 @@ assert(R.plannerResolveReviewState({ reviewStatus: 'reviewed', scheduled: true }
 assert(R.plannerResolveReviewState({ reviewStatus: 'scheduled' }) === 'scheduled', 'explicit 예약 완료');
 assert(R.plannerResolveReviewState({}) === '', 'an empty card has no review state');
 assert(R.plannerReviewStateLabel('reviewed') === '검토 완료', 'reviewed label');
+assert(R.plannerReviewNotifyPlan('', 'reviewed').notify === true, 'first transition to reviewed notifies');
+assert(R.plannerReviewNotifyPlan('review', '검토 완료').notify === true, 'korean reviewed label still notifies once');
+assert(R.plannerReviewNotifyPlan('reviewed', 'reviewed').notify === false, 'staying reviewed does not notify again');
+assert(R.plannerReviewNotifyPlan('reviewed', 'scheduled').notify === false, 'moving on to scheduled does not notify');
+assert(R.plannerReviewNotifyPlan('review', 'scheduled').notify === false, 'skipping straight to scheduled does not notify');
+assert(plannerSrc.indexOf('REVIEW_WEBHOOK_URL') < 0 && plannerSrc.indexOf('REVIEW_WEBHOOK_KEY') < 0, 'planner page does not contain the webhook secret');
+assert(plannerSrc.indexOf('notifyReviewCompletedAfterSave_') >= 0, 'reviewed transition asks the relay after save');
+var supaSrc = fs.readFileSync(path.join(__dirname, 'planner-sync-supabase.js'), 'utf8');
+assert(supaSrc.indexOf("functions.invoke('review-notify'") >= 0, 'relay is the review-notify function');
+assert(supaSrc.indexOf('REVIEW_WEBHOOK_URL') < 0 && supaSrc.indexOf('REVIEW_WEBHOOK_KEY') < 0, 'supabase client does not contain the webhook secret');
 var keptStatus = R.plannerKeepDraftCardMeta({ id: 'd1-c1' }, { dateOverride: '2026-11-22', reviewStatus: '검토 완료' });
 assert(keptStatus.reviewStatus === 'reviewed' && keptStatus.dateOverride === '2026-11-22', 'reviewStatus survives the server row merge');
 assert(R.plannerKeepDraftCardMeta({ reviewStatus: 'reviewed' }, { dateOverride: '2026-11-22' }).reviewStatus === 'reviewed', 'a merge that omits reviewStatus does not wipe it');

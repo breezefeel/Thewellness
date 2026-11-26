@@ -170,6 +170,20 @@ var PlannerDraftPolish = (function(){
       return !re.test(line);
     }).join('\n').replace(/\n{3,}/g, '\n\n').trim();
   }
+  /** 한 줄에 메모 문장과 고정 CTA가 같이 있으면, 고정 문장만 빼고 메모 문장은 남긴다. 빈 줄은 유지한다. */
+  function dropMatchingSentences(text, re){
+    var srcLines = String(text || '').replace(/\r\n/g, '\n').split('\n');
+    var out = [];
+    srcLines.forEach(function(line){
+      if(!String(line).trim() || !re.test(line)){ out.push(line); return; }
+      var parts = line.split(/(?<=[.。!?])\s+/).filter(function(part){
+        return part.trim() && !re.test(part);
+      });
+      var kept = parts.join(' ').trim();
+      if(kept) out.push(kept);
+    });
+    return out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  }
   function lineHasRedFlag(line){
     return /진료|적신호|병원에 가 보|병원 진료|병원부터|병원이 먼저/.test(String(line || ''));
   }
@@ -207,7 +221,7 @@ var PlannerDraftPolish = (function(){
     return String(text || '').replace(/https?:\/\/\S+/gi, '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
   }
   function stripCtaLines(text){
-    return dropLines(text, /온라인\s*문진|프로필\s*링크|DM으로 지금|톡톡으로 문의|채팅으로 문의|과정 신청은 글 끝|과정 신청으로 이어/);
+    return dropMatchingSentences(text, /온라인\s*문진|프로필\s*링크|DM으로 지금|톡톡으로 문의|채팅으로 문의|과정 신청은 글 끝|과정 신청으로 이어/);
   }
   function ensureOneLine(text, line){
     var t = stripCtaLines(text);
@@ -303,7 +317,7 @@ var PlannerDraftPolish = (function(){
     }
     var ctaLine = blogCtaLine(id);
     if(ctaLine && typeof blog.cta === 'string'){
-      blog.cta = dropLines(stripUrls(blog.cta), /네이버 예약|온라인\s*문진|프로필\s*링크/);
+      blog.cta = dropMatchingSentences(stripUrls(blog.cta), /네이버 예약|온라인\s*문진|프로필\s*링크/);
       blog.cta = ensureOneLine(blog.cta, ctaLine);
     }
     if(opts.forceTitle && opts.draftTopic) blog.title = fixBrandSpacing(String(opts.draftTopic).trim());

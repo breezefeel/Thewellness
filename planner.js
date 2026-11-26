@@ -13607,7 +13607,7 @@ function getContentRulesV2Text_(catId){
     '9. 덜어내기: 「현장에서 자주 봅니다」류 반복, 과정 홍보 문장 반복(본문 1회까지)을 쓰지 않습니다.',
     '10. 용어 통일: 한 글 안에서 같은 개념은 한 단어로 씁니다(기술/테크닉 혼용 금지 → 「테크닉」). 훅·쓰레드 본문은 상황(「스트레칭 시」)을 맨 앞에 둡니다.',
     '11. 인과 고리: 원인은 「강사의 긴장(상태)」, 전달 대상은 「회원에게/회원 근육」입니다. 「자극」「몸이」처럼 흐린 주어 대신 사람과 긴장을 밝힙니다.',
-    '12. 문장: 「~가 아닙니다」「~하면 안 됩니다」 대신, 할 수 있는 행동을 긍정문으로 씁니다.',
+    '12. 문장: 「~이 아닙니다」「~가 아닙니다」「~없습니다」「~하면 안 됩니다」로 대상을 정의하지 마세요. 그것이 무엇이고 누가 무엇을 하는지를 긍정문으로 씁니다. (예: Passive는 강사가 움직여 주는 단계입니다. 독자는 움직임을 지도하는 강사·트레이너입니다. 그 역할은 회원에게 순서를 안내하는 일입니다.)',
     '13. 글 흐름 단계(「~짚는다」「~정리한다」「~밝힌다」)는 작성 지시입니다. 본문 문장으로 출력하지 마세요.',
     '14. 표기: 본문에는 「리얼무브먼트」「리얼페이스」를 붙여 씁니다. 「메뉴얼」은 「매뉴얼」로 씁니다.',
     '15. 👉 를 쓰지 마세요. 이모지는 인스타 훅 끝 1개만 허용합니다.',
@@ -13944,7 +13944,7 @@ function applyVerifiedEvidenceReferences_(content, draft){
 function getExpertCourseTopicAudienceLine_(catId){
   if(catId === 3) return 'CMT 수강·복습 중인 도수·물리치료 동료에게 건네는 한 줄';
   if(catId === 4) return 'IFC 얼굴·구조 교육을 배우는 미용·도수·물리치료 동료에게 건네는 한 줄';
-  if(catId === 5) return 'Re:Al 움직임 과정을 쓰는 강사·트레이너·움직임 지도자(직군 제한 없음)에게 건네는 한 줄';
+  if(catId === 5) return 'Re:Al 움직임 과정을 쓰는 강사·트레이너·움직임 지도자에게 건네는 한 줄';
   return 'PT·트레이너 동료에게 건네는 한 줄';
 }
 /** 초안·주제 생성 등에 쓰는 탭별 독자 한 줄 (cat.audience보다 구체적) */
@@ -13952,7 +13952,7 @@ function getProgramAudienceLine_(catId){
   var id = parseInt(catId, 10);
   if(id === 3) return 'CMT 임상 도수치료 과정 수강·복습 중인 물리치료사·도수 치료사 (평가·촉진 중심)';
   if(id === 4) return 'IFC 얼굴·구조 교육 수강·복습 중인 얼굴·구조 교육 전문가 (미용·도수·물리치료)';
-  if(id === 5) return 'Re:Al 움직임 과정 — 강사·트레이너·물리치료사 등 움직임 지도자 (직군 제한 없음 · 강사/회원 호칭)';
+  if(id === 5) return 'Re:Al 움직임 과정 — 강사·트레이너·물리치료사 등 움직임을 지도하는 사람 (강사/회원 호칭)';
   if(id === 0) return '통증·구조 치료에 관심 있는 일반인';
   if(id === 1) return '일상 움직임·자세·기능재활에 관심 있는 일반인';
   if(id === 2) return '얼굴·비대칭 관리에 관심 있는 일반인 (20~40대)';
@@ -14754,8 +14754,8 @@ const BLOG_UNIVERSAL_QUALITY_RULE = `[블로그 공통 완성도 — 주제와 �
 - 비유는 가장 이해를 돕는 **한 번만** 사용하고, 메커니즘을 직접 말하는 문장을 우선하세요. 이후에는 구체적인 장면·관찰·근거로 설명하세요.
 - 입력에 장소·대상·질문·현장 장면이 있으면 구체적으로 활용하되, 없는 사실·반응·성과를 만들지 마세요. **실제 관찰·숫자·손 느낌 1개**가 없으면 분위기 문장으로 채우지 마세요.
 - 정보형 글은 **독자 장면 → (필요 시) 오해 1개 → 구체 도움 → 짧은 원리 → 다음 행동**으로 전개하세요. 모든 템플릿 칸을 억지로 채우지 마세요.
-- 강의·연수·행사 후기라면 **왜 이 자리가 필요했는지 → 현장 장면 → 핵심 내용 2~3개 → 실제 질문·반응 → 역할의 경계 → 달라진 관점 → 자연스러운 문의**로 전개하세요.
-- 진단·교정·치료 주체와 관찰·교육·운동 안내자의 역할을 분명히 구분하세요.
+- 강의·연수·행사 후기라면 **왜 이 자리가 필요했는지 → 현장 장면 → 핵심 내용 2~3개 → 실제 질문·반응 → 참여자가 맡은 일 → 달라진 관점 → 자연스러운 문의**로 전개하세요.
+- 글을 쓰는 사람은 관찰하고 순서를 안내하는 사람입니다. 진단·교정·치료를 수행하는 장면으로 쓰지 마세요.
 - CTA는 본문의 결론과 직접 연결하고, 갑작스러운 홍보·상담 압박·상투적인 감사 인사를 피하세요.
 - 복사 과정의 "접기/펴기", 빈 제목, 중복 구분선 같은 편집 흔적을 본문에 넣지 마세요.
 - 번호 목록을 쓰면 **1번 제목 다음에 바로 내용**이 오게 하고, 개요만 두고 2번부터 본문을 시작하지 마세요.`;
@@ -15911,7 +15911,7 @@ const VOICE_AND_PRINCIPLES = `${VOICE_CORE_MARKER}
 지점: 지점 줄은 그대로 「약수역 3분 · 작전역 2분 · 1:1 예약제」. 리얼페이스는 「작전역 2분 · 1:1 예약제」만. 쉼표 문장으로 풀어 쓰지 않는다.
 적신호: 블로그에만 「이럴 땐 병원에 가 보세요」. 「진료」는 쓰지 않는다. 인스타·쓰레드·릴스·소식에는 넣지 않는다.
 안전: 일반인 셀프 케어의 인스타·소식은 「하다가 불편하면 바로 멈추세요」, 쓰레드는 「멈춰」. 전문가·교육 글에는 넣지 않는다.
-문장: 「~가 아닙니다」「~하면 안 됩니다」 대신 긍정문. 「대부분」 금지. 본문은 리얼무브먼트·리얼페이스(띄어쓰기 없음). 매뉴얼. 👉 금지. 세션은 침대. 흐름 지시(짚는다·정리한다)는 본문에 쓰지 않는다.
+문장: 「~이 아닙니다」「~가 아닙니다」「~없습니다」「~하면 안 됩니다」로 대상을 정의하지 않는다. 그것이 무엇이고 누가 무엇을 하는지를 긍정문으로 쓴다. 「대부분」 금지. 본문은 리얼무브먼트·리얼페이스(띄어쓰기 없음). 매뉴얼. 👉 금지. 세션은 침대. 흐름 지시(짚는다·정리한다)는 본문에 쓰지 않는다.
 예외: 일상 공유와 힐자계는 홍보가 아니다. 예약·문진·센터 이름을 넣지 않는다.`;
 const BLOG_CONTENT_VOICE_RULE = VOICE_AND_PRINCIPLES;
 function promptHasVoiceCore_(text){
@@ -15951,7 +15951,7 @@ const PLAIN_DRAFT_SENTENCE_RULE = `${PLAIN_DRAFT_SENTENCE_MARKER}
 - 금지: 목적어가 안 열리는 말("주변이 남아 있어요"), 끝나지 않은 인용("'이렇게 하는 게 아니라'"), 제작 과정("자막 그대로입니다", "영상을 꺼냈어요", "멈춤을 짚으려고").
 - 같은 부위를 다른 이름으로 바꾸지 마세요. 출처가 EOP면 흉추·경추로 옮기지 마세요.
 - 문장 모양의 기준(소재가 다르면 이 모양만 따르고, 예시에 있는 EOP·돌출·촉진을 다른 주제에 넣지 마세요. 채널 호칭이 강사·회원이면 '치료사' 대신 그 호칭을 쓰세요):
-  "돌출부를 컨택했다고 촉진이 끝난 게 아닙니다. 많은 치료사가 EOP 돌출 부분에서 멈춥니다. 하지만 돌출부 위·아래·왼쪽·오른쪽과 모양, 그리고 이어지는 방향까지 읽어야 제대로 된 촉진법입니다. 한 부분 터치하고 끝나면 얻어야 할 정보를 충분히 얻기 힘듭니다."
+  "돌출부를 컨택한 뒤에도 촉진은 이어집니다. 돌출부 위·아래·왼쪽·오른쪽과 모양, 그리고 이어지는 방향까지 읽으면 제대로 된 촉진이 됩니다. 그 방향까지 보아야 필요한 정보가 모입니다."
 - 제목은 ①이 한 줄에 보이게. hook은 ①②. outline은 ③을 한 줄에 하나씩, 각 줄은 완전한 문장. draft·본문은 ④와 이유. 같은 문장을 칸마다 반복하지 마세요.
 - 쓰레드 본문 훅만 짧게 둬도 됩니다. 블로그·인스타·쓰레드 댓글은 이 규칙을 따릅니다.`;
 
@@ -16046,7 +16046,7 @@ function buildExpertCourseBlogPrompt_(opts){
     '- 글의 중심은 **원리 설명**(왜 이렇게 하는지)이며, 영상·사진에서 본 시연을 복기하는 톤\n\n' +
     '[글 흐름 — 입력에 맞는 유형 하나를 선택]\n' +
     '- **테크닉·시연형**: 흔한 자세·실수·질문으로 공감(hook) → 손 위치·동작·주의사항 2~3개(outline) → 왜 그런지·메커니즘·현장 적용(draft)\n' +
-    '- **강의·연수 후기형**: 교육이 필요했던 이유와 현장 장면(hook) → 다룬 관찰·학습 포인트 2~3개(outline) → 실제 질문·역할의 경계·달라진 관점(draft)\n' +
+    '- **강의·연수 후기형**: 교육이 필요했던 이유와 현장 장면(hook) → 다룬 관찰·학습 포인트 2~3개(outline) → 실제 질문·참여자가 맡은 일·달라진 관점(draft)\n' +
     '- 두 유형을 섞어 나열하지 말고, 입력의 중심에 더 가까운 하나를 선택하세요.\n\n' +
     '[형식 — JSON 필드]\n' +
     '- 존댓말. **, ---, > 금지. 문단 사이 빈 줄.\n' +
@@ -16098,10 +16098,10 @@ const DEFAULT_IFC_EXPERT_BLOG_PROMPT = buildExpertCourseBlogPrompt_({
 });
 const DEFAULT_REAL_MOVEMENT_EXPERT_BLOG_PROMPT = buildExpertCourseBlogPrompt_({
   audienceIntro: '**Re:Al 움직임 과정**을 배우거나 현장에 적용하는 **강사·트레이너·물리치료사·움직임 지도자**를 독자로 하는',
-  roleReaders: '자격·직군 제한 없이 움직임·패시브·PAR를 지도하는 현장 사람(강사·회원 지도 맥락)',
+  roleReaders: '움직임을 지도하는 강사·트레이너·물리치료사·필라테스 실무자(강사와 회원 호칭)',
   programBlock: '[Re:Al 독자·호칭·영상 톤]\n' +
-    '- **대상 제한 없음**: Re:Al·리얼 움직임은 의료인 전용이 아님. 「물리치료사만」「치료사끼리」처럼 좁히지 말 것. 강사·트레이너·PT·필라테스·에스테 등 **움직임 지도하는 누구나**를 포함.\n' +
-    '- **호칭**: 기본은 **강사 / 회원**. 「치료사 / 클라이언트」를 기본 호칭으로 쓰지 말 것(CMT 도수 채널이 아님). 입력에 치료사·클라이언트가 있어도 강사·회원으로 바꿔 쓰기.\n' +
+    '- 독자: 움직임을 지도하는 강사·트레이너·물리치료사·필라테스·에스테틱 실무자 모두.\n' +
+    '- 호칭: 강사와 회원. 입력에 치료사·클라이언트가 있으면 강사·회원으로 바꿉니다.\n' +
     '- **시청 유도**: 「영상 보세요」「댓글 남겨주세요」 금지. 손·무릎·테이블·체중 이동 등 **장면을 구체적으로** 써서 자연스럽게 영상이 떠오르게.\n' +
     '- hook 예: 「회원 다리를 팔·허리 힘으로 버티는 자세, 많이 보셨죠?」처럼 **공감 질문**으로 시작.\n' +
     '- 기능재활·PAR·Position·progression은 **참고·영상에서 다룬 내용** 안에서만. 없는 평가·처방·다른 부위로 확장 금지.\n' +
@@ -16117,8 +16117,8 @@ const DEFAULT_IFC_EXPERT_INSTA_PROMPT = buildExpertCourseInstaPrompt_({
   programBlock: '[IFC] 얼굴·경축·구조 관점. 이번 강의·영상의 테크닉·평가 포인트만. 표면 미용·도수/카이로 주인공 부각 금지.'
 });
 const DEFAULT_REAL_MOVEMENT_EXPERT_INSTA_PROMPT = buildExpertCourseInstaPrompt_({
-  roleReaders: 'Re:Al 움직임을 지도하는 강사·트레이너·움직임 지도자(직군 제한 없음)',
-  programBlock: '[Re:Al] 강사/회원 호칭. 직군 좁히지 말 것. 직접 「영상 보세요」 금지·장면으로 말하기. 이번 영상 테크닉만. 도수·카이로 주인공 부각 금지.'
+  roleReaders: 'Re:Al 움직임을 지도하는 강사·트레이너·움직임 지도자',
+  programBlock: '[Re:Al] 강사와 회원 호칭. 독자는 움직임을 지도하는 사람 모두. 직접 「영상 보세요」 대신 장면으로 말하기. 이번 영상 테크닉만. 도수·카이로 주인공 부각 금지.'
 });
 const DEFAULT_CMT_EXPERT_THREADS_PROMPT = buildExpertCourseThreadsPrompt_({
   roleReaders: 'CMT 수강·복습 중인 도수·물리치료 동료',
@@ -16129,8 +16129,8 @@ const DEFAULT_IFC_EXPERT_THREADS_PROMPT = buildExpertCourseThreadsPrompt_({
   programBlock: '[IFC] 경축·턱관절·구조 연결 관점. 미용 마사지 톤 금지. before/after 과장 금지.'
 });
 const DEFAULT_REAL_MOVEMENT_EXPERT_THREADS_PROMPT = buildExpertCourseThreadsPrompt_({
-  roleReaders: 'Re:Al 움직임을 지도하는 강사·트레이너·움직임 지도자(직군 제한 없음)',
-  programBlock: '[Re:Al] 강사/회원 호칭. 직군 좁히지 말 것. 기능재활·PAR·Position은 참고 범위 안만.'
+  roleReaders: 'Re:Al 움직임을 지도하는 강사·트레이너·움직임 지도자',
+  programBlock: '[Re:Al] 강사와 회원 호칭. 독자는 움직임을 지도하는 사람 모두. 기능재활·PAR·Position은 참고 범위 안만.'
 });
 
 const CHANNEL_INSTA_FEWSHOT = `[인스타 본보기 — 존댓말. 모양만 따르고 주제의 사실만 바꾼다. 불릿 사이에 빈 줄. 닫는 블록 사이에도 빈 줄]
@@ -32449,7 +32449,7 @@ var ARTICLE_KIND_CATALOG_ = {
     kwHint: '언제·어디서·무엇을 다뤘는지, 기억에 남은 질문·장면을 적어 주세요.',
     stepHint: '① 필요성 ② 현장 ③ 관점',
     minSteps: 3, maxSteps: 3,
-    flowGuide: '각 제안은 **다녀온 교육·모임 후기**용입니다.\nsteps는 반드시 3단계:\n  ① 왜 이 자리가 필요했는지  ② 현장 장면·실제 질문  ③ 달라진 관점·역할의 경계\n시연 테크닉 나열로 바꾸지 마세요. 입력에 없는 참석 반응·성과 금지.',
+    flowGuide: '각 제안은 **다녀온 교육·모임 후기**용입니다.\nsteps는 반드시 3단계:\n  ① 왜 이 자리가 필요했는지  ② 현장 장면·실제 질문  ③ 달라진 관점·참여자가 맡은 일\n시연 테크닉 나열로 바꾸지 마세요. 입력에 없는 참석 반응·성과 금지.',
     topicGuide: '다녀온 교육·연구모임 **후기** 주제 1개.\n- topic: 현장의 핵심이 드러나는 한 줄\n- angle: 필요성 + 현장 장면 + 관점 변화',
     genRule: '이 글은 **다녀온 뒤의 후기**입니다. 내일 예고·모집으로 쓰지 마세요. 입력에 있는 현장만.'
   },
@@ -32856,10 +32856,12 @@ function loadContentGuide_(){
   return CONTENT_GUIDE_PROMISE_;
 }
 function withContentGuide_(prompt){
+  var split = extractCardNotePriority_(String(prompt || ''));
   var guide = String(CONTENT_GUIDE_TEXT_ || '').trim();
-  var body = String(prompt || '');
-  if(!guide || body.indexOf('[콘텐츠 기준]') === 0) return body;
-  return '[콘텐츠 기준 — 콘텐츠_기준.md]\n' + guide + '\n\n---\n\n' + body;
+  var body = split.rest;
+  var head = split.note ? (split.note + '\n\n') : '';
+  if(!guide || body.indexOf('[콘텐츠 기준]') === 0) return head + body;
+  return head + '[콘텐츠 기준 — 콘텐츠_기준.md]\n' + guide + '\n\n---\n\n' + body;
 }
 
 async function callClaudePlanner_(prompt, options){
@@ -32970,6 +32972,52 @@ function getDraftReferenceText_(draft){
   return parts.join('\n\n');
 }
 
+/** 카드 메모(sourceNote). 재생성 프롬프트의 최우선 지시. 빈 메모면 빈 문자열. */
+function buildCardNotePriorityBlock_(draft){
+  if(!draft) return '';
+  var note = String(draft.sourceNote || '').trim();
+  if(!note) return '';
+  if(note.length > 6000) note = note.slice(0, 6000);
+  return [
+    '[카드 메모 — 최우선 지시]',
+    '이 지시가 채널 지침, 기존 초안, 고정 예시보다 우선합니다.',
+    '메모의 방향에 맞춰 해당 글을 처음부터 다시 쓰세요. 기존 초안이나 블로그·인스타 문장 끝에 몇 줄만 덧붙이지 마세요.',
+    '적용 범위: 블로그 본문(문제 제기·셀프 케어·원리), 블로그 마무리(cta), 인스타 캡션, 쓰레드 본글, 쓰레드 댓글. 이 칸들은 예외 없이 같은 방향입니다.',
+    '채널 형식은 유지합니다. 끝 행동 한 줄(예약·과정 신청·DM)과 지점 줄·해시태그 개수는 그대로 두고, 그 앞의 주장·예시·마무리는 메모를 중심으로 씁니다.',
+    '메모에 없는 사실·숫자·일화·회원은 만들지 마세요.',
+    '대상을 부정문으로 정의하지 마세요. 「~이 아닙니다」「~가 아닙니다」「~없습니다」「~하면 안 됩니다」 대신, 그것이 무엇이고 누가 무엇을 하는지를 긍정문으로 쓰세요.',
+    '',
+    '메모:',
+    note,
+    '[[/카드메모]]'
+  ].join('\n');
+}
+function applyCardNotePriority_(prompt, draft){
+  var block = buildCardNotePriorityBlock_(draft);
+  if(!block) return String(prompt || '');
+  return block + '\n\n' + String(prompt || '');
+}
+function cardNoteRewriteReminder_(draft, channel){
+  if(!buildCardNotePriorityBlock_(draft)) return '';
+  if(channel === 'insta') return '\n\n다시 확인: 카드 메모가 최우선입니다. 캡션은 기존 글 끝에 덧붙인 문장이 아니라, 메모 방향으로 처음부터 다시 쓴 글입니다. 끝 행동·지점 줄 형식은 유지합니다.';
+  if(channel === 'threads') return '\n\n다시 확인: 카드 메모가 최우선입니다. 본글과 댓글 4개를 메모 방향으로 처음부터 다시 씁니다. 예전 댓글을 유지하거나 본글 끝에만 덧붙이지 마세요.';
+  if(channel === 'blog') return '\n\n다시 확인: 카드 메모가 최우선입니다. 블로그 본문과 마무리(cta)를 메모 방향으로 처음부터 다시 씁니다. cta는 메모 방향의 문장 다음에, 마지막 한 줄만 채널의 끝 행동입니다.';
+  if(channel === 'news') return '\n\n다시 확인: 카드 메모가 최우선입니다. 소식 본문과 CTA를 메모 방향으로 처음부터 다시 씁니다. CTA 마지막 한 줄만 채널의 끝 행동입니다.';
+  return '';
+}
+function extractCardNotePriority_(body){
+  var src = String(body || '');
+  var startMark = '[카드 메모 — 최우선 지시]';
+  var endMark = '[[/카드메모]]';
+  var start = src.indexOf(startMark);
+  if(start < 0) return { note: '', rest: src };
+  var end = src.indexOf(endMark, start);
+  if(end < 0) return { note: '', rest: src };
+  var note = src.slice(start, end + endMark.length).trim();
+  var rest = (src.slice(0, start) + '\n' + src.slice(end + endMark.length)).replace(/^\n+/, '').replace(/\n{3,}/g, '\n\n').trim();
+  return { note: note, rest: rest };
+}
+
 function buildTopicGenFidelityBlock_(keywords, sourceNote, isDaily, isThought){
   var kw = String(keywords || '').trim();
   var hasNote = !!(sourceNote && String(sourceNote).trim());
@@ -33067,6 +33115,9 @@ function appendDraftReferenceToPrompt_(prompt, draft, catId){
       '**제목·후킹·목차·본문이 입력에서 크게 벗어나지 않게** 작성하세요. 입력에 없는 질환·부위·케이스·주장·소재를 새로 붙이지 말고, 표현만 읽기 쉽게 다듬으며 카테고리·PSP 흐름에 맞게 풀어쓰세요.';
   } else {
     tail = '\n위 내용의 테크닉·개념·시연 장면을 topic·본문에 반영하세요. 입력·메모와 무관한 새 소재로 확장하지 마세요.';
+  }
+  if(buildCardNotePriorityBlock_(draft)){
+    tail += '\n카드 메모는 맨 앞 [카드 메모 — 최우선 지시]가 우선입니다. 블로그 본문·마무리(cta)를 그 방향으로 처음부터 다시 쓰고, 기존 문장 뒤에 덧붙이지 마세요.';
   }
   return prompt + '\n\n[작성자 참고 — ' + via + ']\n' + ref + tail;
 }
@@ -43224,7 +43275,9 @@ function enqueueInstaFromBlog_(draftId, catId, topic, blog, opts){
 
   (async function(){
     try {
-      var insta = await generateInstaFromBlog_(catId, blogSnapshot, topic);
+      var noteDraft = typeof findDraftByIdAnywhere_ === 'function' ? findDraftByIdAnywhere_(draftId) : null;
+      var noteSnap = { sourceNote: noteDraft && noteDraft.sourceNote ? String(noteDraft.sourceNote) : '' };
+      var insta = await generateInstaFromBlog_(catId, blogSnapshot, topic, noteSnap);
       var content = getDraftContent_(draftId);
       if(content){
         content.insta = insta;
@@ -43517,11 +43570,14 @@ function tryNotifyThreadsReady_(topic, draftId, catId, ok, errMsg){
     n.onclick = function(){ n.close(); onClick(); };
   } catch(e){}
 }
-async function generateThreadsFromInsta_(catId, insta, topic){
+async function generateThreadsFromInsta_(catId, insta, topic, draft){
   var threadsGuide = getCatPromptForGeneration_(catId, 'threads') || DEFAULT_THREADS_SNS_PROMPT;
   var baseInfo = getBasePrompt();
+  var hasCardNote = !!buildCardNotePriorityBlock_(draft);
   var expertScope = isExpertCourseCategory(catId)
-    ? '\n- 전문가 과정: 인스타 캡션 범위 **밖** 내용 추가 금지. 본문 훅·댓글 해설 모두 인스타 근거 안에서.\n'
+    ? (hasCardNote
+      ? '\n- 전문가 과정: 사실·숫자·일화는 인스타와 카드 메모 안에만. 방향은 카드 메모가 우선입니다. 본글과 댓글을 그 방향으로 처음부터 다시 쓰세요.\n'
+      : '\n- 전문가 과정: 인스타 캡션 범위 **밖** 내용 추가 금지. 본문 훅·댓글 해설 모두 인스타 근거 안에서.\n')
     : '';
   var generalHint = isGeneralAudienceCategory(catId)
     ? '\n- 일반인 글: 반말. 본문은 한 줄만, 자가 점검 질문으로 끝. 댓글은 정확히 4개(빈 줄로 구분), 하나에 1~2문장. 마지막은 행동. 적신호·병원·시간 약속 댓글 없음.\n'
@@ -43531,9 +43587,13 @@ async function generateThreadsFromInsta_(catId, insta, topic){
     '주제: "' + (topic || '') + '"\n\n' +
     '[쓰레드 작성 지침]\n' + threadsGuide + expertScope + generalHint + '\n' +
     getContentRulesV2Text_(catId) + '\n' + getSnsV2SpecificRules_(catId, 'threads') + '\n\n' +
-    '아래는 **확정·수정된 인스타 최종본**입니다. 인스타 문장을 그대로 옮기지 말고, **본문(훅)+댓글(해설)** 2단으로 **새로** 작성하세요.\n\n' +
+    '아래는 **확정·수정된 인스타 최종본**입니다. 인스타 문장을 그대로 옮기지 말고, **본문(훅)+댓글(해설)** 2단으로 **새로** 작성하세요.\n' +
+    (hasCardNote ? '카드 메모가 있으면 인스타 문장을 유지한 채 뒤에 덧붙이지 말고, 본글과 댓글 4개를 메모 방향으로 처음부터 다시 쓰세요.\n' : '') +
+    '\n' +
     'JSON만:\n{"threads":{"body":"한 줄만. 상황을 맨 앞에. 일반인 글은 자가 점검 질문으로 끝","comment":"댓글1\\n\\n댓글2\\n\\n댓글3\\n\\n댓글4(정확히 4개, 각 1~2문장). 적신호·슬로건·CTA 없음. 빈 줄로만 구분"}}\n\n' +
-    '[인스타 최종본]\n' + buildInstaSourceText_(insta);
+    '[인스타 최종본]\n' + buildInstaSourceText_(insta) +
+    cardNoteRewriteReminder_(draft, 'threads');
+  prompt = applyCardNotePriority_(prompt, draft);
 
   var text = await callClaudePlanner_(prompt, { maxTokens: 2800, timeoutMs: THREADS_BG_TIMEOUT_MS });
   var parsed = parsePlannerAiJsonObject_(text);
@@ -43578,7 +43638,9 @@ function enqueueThreadsFromInsta_(draftId, catId, topic, insta, opts){
 
   (async function(){
     try {
-      var threads = await generateThreadsFromInsta_(catId, instaSnapshot, topic);
+      var noteDraftTh = typeof findDraftByIdAnywhere_ === 'function' ? findDraftByIdAnywhere_(draftId) : null;
+      var noteSnapTh = { sourceNote: noteDraftTh && noteDraftTh.sourceNote ? String(noteDraftTh.sourceNote) : '' };
+      var threads = await generateThreadsFromInsta_(catId, instaSnapshot, topic, noteSnapTh);
       var content = getDraftContent_(draftId);
       if(content){
         content.threads = threads;
@@ -44288,10 +44350,20 @@ window.regenSheetField_ = async function(key, btn){
     : meta.arrayLines
       ? 'JSON만 출력하세요: {"value": ["줄1", "줄2", ...]}'
       : 'JSON만 출력하세요: {"value": "다시 쓴 내용"}';
-  var rewriteHint = (meta.block === 'threads' && meta.__field === 'comment')
-    ? '위 **수정된 본문**의 물음·반전에 맞춰 「댓글」만 다시 써 주세요. 본문에 없는 새 주제로 바꾸지 말고, 해설·근거·과정·철학을 본문과 자연스럽게 이어 주세요. 다른 부분은 절대 출력하지 마세요.'
-    : '위 참고 내용·주제·글 작성 핵심과 자연스럽게 이어지도록 「' + meta.label + '」만 다시 써 주세요. 사용자가 이미 적어 둔 방향·정보·표현은 최대한 살려 다듬는 방향으로 개선하세요. 다른 부분은 절대 출력하지 마세요.';
-  var prompt = [
+  var cardNoteBlock = draft ? buildCardNotePriorityBlock_(draft) : '';
+  var rewriteHint;
+  if(cardNoteBlock){
+    rewriteHint = '「' + meta.label + '」만 카드 메모 방향에 맞춰 처음부터 다시 쓰세요. 이전 초안 끝에 덧붙이지 마세요. 다른 부분은 출력하지 마세요.';
+    if(meta.block === 'threads' && meta.__field === 'comment') rewriteHint += ' 댓글 4개 모두 메모 방향으로 새로 씁니다. 예전 댓글을 유지하지 마세요.';
+    if(meta.block === 'blog' && meta.__field === 'cta') rewriteHint += ' 마무리의 앞 문장은 메모 방향이고, 마지막 한 줄만 채널의 끝 행동입니다.';
+    if(meta.block === 'insta' && (meta.__field === 'caption' || meta.__field === 'hook')) rewriteHint += ' 기존 캡션 뒤에 몇 줄만 붙이지 말고 전체를 다시 쓰세요.';
+    if(meta.block === 'threads' && meta.__field === 'body') rewriteHint += ' 본글 전체를 메모 방향으로 다시 쓰세요.';
+  } else if(meta.block === 'threads' && meta.__field === 'comment'){
+    rewriteHint = '위 **수정된 본문**의 물음·반전에 맞춰 「댓글」만 다시 써 주세요. 본문에 없는 새 주제로 바꾸지 말고, 해설·근거·과정·철학을 본문과 자연스럽게 이어 주세요. 다른 부분은 절대 출력하지 마세요.';
+  } else {
+    rewriteHint = '위 참고 내용·주제·글 작성 핵심과 자연스럽게 이어지도록 「' + meta.label + '」만 다시 써 주세요. 사용자가 이미 적어 둔 방향·정보·표현은 최대한 살려 다듬는 방향으로 개선하세요. 다른 부분은 절대 출력하지 마세요.';
+  }
+  var prompt = applyCardNotePriority_([
     brand, '',
     draft ? '주제: ' + draft.topic : '',
     brief, '',
@@ -44301,13 +44373,13 @@ window.regenSheetField_ = async function(key, btn){
     '[다시 쓸 부분: 「' + meta.label + '」]',
     '작성 지침: ' + fieldInstrForCat_(meta, catId),
     getContentRulesV2Text_(catId),
-    '사용자가 방금 수정한 현재 「' + meta.label + '」 내용:',
+    cardNoteBlock ? '[이전 초안 — 이어 붙이지 말 것. 사실 확인만]' : ('사용자가 방금 수정한 현재 「' + meta.label + '」 내용:'),
     (currentValue || '(비어 있음)'), '',
     rewriteHint,
     draft ? buildSelectedFlowLockBlock_(draft) : '',
     draft ? buildVideoSceneNotWatchCtaBlock_(draft) : '',
     outputGuide
-  ].filter(function(l){ return l != null; }).join('\n');
+  ].filter(function(l){ return l != null; }).join('\n'), draft);
 
     var text = await callClaudePlanner_(prompt, { maxTokens: 1800 });
     var obj;
@@ -46015,11 +46087,14 @@ function getSnsV2SpecificRules_(catId, channel){
   }
   return lines.join('\n');
 }
-async function generateInstaFromBlog_(catId, blog, topic){
+async function generateInstaFromBlog_(catId, blog, topic, draft){
   var instaGuide = getCatPromptForGeneration_(catId, 'insta');
   var baseInfo = getBasePrompt();
+  var hasCardNote = !!buildCardNotePriorityBlock_(draft);
   var expertScope = isExpertCourseCategory(catId)
-    ? '\n- 전문가 과정: 블로그에 없는 내용을 **새로 추가하지 말고**, 블로그·참고·영상·사진 범위 안에서만 압축하세요. **원리 설명** 한 줄이 드러나게.\n'
+    ? (hasCardNote
+      ? '\n- 전문가 과정: 사실·숫자·일화는 블로그와 카드 메모 안에만. 방향은 카드 메모가 우선입니다. 캡션은 그 방향으로 처음부터 다시 씁니다.\n'
+      : '\n- 전문가 과정: 블로그에 없는 내용을 **새로 추가하지 말고**, 블로그·참고·영상·사진 범위 안에서만 압축하세요. **원리 설명** 한 줄이 드러나게.\n')
     : '';
   var generalHint = isGeneralAudienceCategory(catId)
     ? '\n- 일반인 글: 캡션은 [인스타 형식]. 불릿은 동작+이유. 닫는 블록은 빈 줄. 방향 추측·없는 약속·적신호 문장 없음.\n'
@@ -46035,7 +46110,9 @@ async function generateInstaFromBlog_(catId, blog, topic){
     '인스타 게시 계정: @' + igUser + '\n' +
     (collabMention ? '연결 계정 ' + collabMention + ' 은 시스템이 캡션 끝에 넣습니다. hook·caption에 넣지 마세요.\n\n' : '\n') +
     '[인스타 작성 지침]\n' + instaGuide + '\n\n' +
-    '아래는 **확정·수정된 블로그 글**입니다. 블로그 전체를 옮기지 말고, **현장 리포트** 톤의 짧은 인스타 한 포스트로 만드세요.\n' + expertScope + generalHint + expertHint + '\n' +
+    '아래는 **확정·수정된 블로그 글**입니다. 블로그 전체를 옮기지 말고, **현장 리포트** 톤의 짧은 인스타 한 포스트로 만드세요.\n' +
+    (hasCardNote ? '카드 메모가 있으면 블로그 문장 뒤에 몇 줄만 붙이지 말고, 캡션 전체를 메모 방향으로 처음부터 다시 쓰세요.\n' : '') +
+    expertScope + generalHint + expertHint + '\n' +
     '요구사항:\n' +
     (isGeneralAudienceCategory(catId)
       ? '- hook: 블로그 주제·본문에서 만든 한 줄 (25자 내외). 고정 틀을 반복하지 마세요. 회원·세션 일화 금지\n' +
@@ -46058,7 +46135,9 @@ async function generateInstaFromBlog_(catId, blog, topic){
       : '- hashtags: **정확히 9개** (JSON에는 # 없이, 화면에서 #이 붙습니다). 브랜드 → 주제 → 대상·분야 → 원리 → 과정 순. 지역 태그는 넣지 않습니다\n- postTime: 추천 게시 시각 1개(KST, 예: 평일 19:30)\n\n') +
     getContentRulesV2Text_(catId) + '\n' + getSnsV2SpecificRules_(catId, 'insta') + '\n\n' +
     'JSON만:\n{"insta":{"hook":"...","caption":"...","carousel":[],"hashtags":["t1","t2"],"postTime":"..."}}\n\n' +
-    '[블로그 원문]\n' + buildBlogSourceText_(blog, catId);
+    '[블로그 원문]\n' + buildBlogSourceText_(blog, catId) +
+    cardNoteRewriteReminder_(draft, 'insta');
+  prompt = applyCardNotePriority_(prompt, draft);
 
   var text = await callClaudePlanner_(prompt, { maxTokens: 2200, timeoutMs: INSTA_BG_TIMEOUT_MS });
   var parsed = parsePlannerAiJsonObject_(text);
@@ -48328,6 +48407,8 @@ if(draftRefImages.length){
 prompt = appendDraftVoiceLocks_(prompt, draft);
 
 prompt += '\n\n[출력 형식 — 필수]\n응답 전체는 JSON 객체 하나만. 서문·설명·「네」「알겠습니다」금지. 첫 문자 { 마지막 문자 }.';
+if(!isDailyShareCategory(catId) && !isHeiljagyaeCategory(catId)) prompt += cardNoteRewriteReminder_(draft, 'blog');
+prompt = applyCardNotePriority_(prompt, draft);
 
 const content = await callClaudePlannerForDraftJson_(prompt, {
   maxTokens: isThreadCategory(catId) ? 3200 : (isHeiljagyaeCategory(catId) ? 4096 : 4800),
@@ -48500,6 +48581,7 @@ window.genContent = async function(ev){
       '}',
       '세 채널 모두 채우세요. URL은 넣지 마세요.'
     ].filter(function(l){ return l != null && l !== ''; }).join('\n');
+    promptN = applyCardNotePriority_(promptN + cardNoteRewriteReminder_(draftN, 'news'), draftN);
     if(clickBtn) startButtonCountdown_(clickBtn, { estimateSec: 45, busyLabel: '소식 생성 중', idleText: clickBtn.textContent });
     try {
       var textN = await callClaudePlanner_(promptN, { maxTokens: 3200 });

@@ -41,6 +41,10 @@ assert(blog.selfCare.indexOf(P.RED_FLAG) >= 0 && blog.selfCare.indexOf('진료')
 assert(blog.problem.indexOf('도수치료에서는') < 0 && blog.problem.indexOf('치료 방향') < 0, '도수 clinic phrases are removed');
 assert(blog.explanation.indexOf('짚는다') < 0, 'flow directive is not body text');
 assert(blog.cta.indexOf('온라인 문진') < 0 && blog.cta.indexOf('약수점') >= 0, '도수 blog CTA is the evaluation booking');
+
+var noted = { cta: '대기 신청을 중심으로 과정을 안내합니다. 네이버 예약에서 시간을 잡으세요.', problem: '장면', selfCare: '동작', explanation: '이유' };
+P.polishContent({ blog: noted }, { catId: 1 });
+assert(noted.cta.indexOf('대기 신청') >= 0 && noted.cta.indexOf('약수점') >= 0, 'note sentence stays in blog CTA and the booking line is kept');
 assert(blog.hashtags.indexOf('도수치료') < 0 && blog.hashtags.indexOf('자세교정') < 0, 'banned tags drop');
 assert(blog.hashtags.indexOf('국제얼굴교정학회') >= 0, 'course name may keep 교정');
 

@@ -106,6 +106,65 @@ var PlannerSyncRules = (function(){
       key.indexOf('deleted:') === 0;
   }
 
+  // 서버 deleted: 행. 행 자체가 deleted 이면 삭제 기록이 철회된 것(복원)이라 넣지 않는다.
+  function plannerServerDeletedIdMap(rows){
+    var map = {};
+    (rows || []).forEach(function(row){
+      if(!row || row.deleted) return;
+      var key = String(row.key || '');
+      if(key.indexOf('deleted:') !== 0) return;
+      var id = key.slice('deleted:'.length);
+      if(!id) return;
+      var stamp = row.value;
+      if(stamp && typeof stamp === 'object') stamp = stamp.value || stamp.deletedAt || stamp.updated_at || '';
+      if(stamp == null || stamp === '') stamp = row.updated_at || true;
+      map[id] = stamp;
+    });
+    return map;
+  }
+
+  // 본문만 있고 카드 행이 없을 때 화면 카드를 다시 만들지 판단한다.
+  // 서버 삭제 기록이 있으면 로컬 목록(상한으로 잘린 목록 포함)보다 우선한다.
+  // 카드 행이 다시 있거나 사용자가 복원한 id 는 explicitRestore / restoredIds 로 통과한다.
+  function plannerMayRebuildOrphanCard(spec){
+    spec = spec || {};
+    var id = String(spec.id || '');
+    if(!id) return false;
+    if(spec.explicitRestore) return true;
+    var restored = spec.restoredIds || null;
+    if(restored && Object.prototype.hasOwnProperty.call(restored, id) && restored[id]) return true;
+    var server = spec.serverDeletedIds || null;
+    if(server && Object.prototype.hasOwnProperty.call(server, id) && server[id]) return false;
+    var local = spec.localDeletedIds || null;
+    if(local && Object.prototype.hasOwnProperty.call(local, id) && local[id]) return false;
+    return true;
+  }
+
+  // 한도 복구 때 삭제 목록을 자를 때, 서버가 알고 있는 삭제는 상한 밖이어도 남긴다.
+  function plannerCapDeletedIds(deletedIds, keepIds, cap){
+    deletedIds = deletedIds && typeof deletedIds === 'object' ? deletedIds : {};
+    keepIds = keepIds && typeof keepIds === 'object' ? keepIds : {};
+    var limit = parseInt(cap, 10);
+    if(!limit || limit < 1) limit = 8000;
+    var keys = Object.keys(deletedIds);
+    var copy = {};
+    if(keys.length <= limit){
+      keys.forEach(function(id){ copy[id] = deletedIds[id]; });
+      return copy;
+    }
+    Object.keys(keepIds).forEach(function(id){
+      if(Object.prototype.hasOwnProperty.call(deletedIds, id)) copy[id] = deletedIds[id];
+    });
+    var rest = keys.filter(function(id){ return !Object.prototype.hasOwnProperty.call(copy, id); });
+    rest.sort(function(a, b){
+      return String(deletedIds[b] || '').localeCompare(String(deletedIds[a] || ''));
+    });
+    var room = limit - Object.keys(copy).length;
+    if(room < 0) room = 0;
+    rest.slice(0, room).forEach(function(id){ copy[id] = deletedIds[id]; });
+    return copy;
+  }
+
   function plannerSelectSyncBatch(ops, opts){
     opts = opts || {};
     var maxItems = opts.maxItems || 12;
@@ -1425,6 +1484,9 @@ var PlannerSyncRules = (function(){
     plannerRecordSyncJournal: plannerRecordSyncJournal,
     plannerApplySyncJournal: plannerApplySyncJournal,
     plannerIsProtectedDelete: plannerIsProtectedDelete,
+    plannerServerDeletedIdMap: plannerServerDeletedIdMap,
+    plannerMayRebuildOrphanCard: plannerMayRebuildOrphanCard,
+    plannerCapDeletedIds: plannerCapDeletedIds,
     plannerSelectSyncBatch: plannerSelectSyncBatch,
     plannerIncrementalCursor: plannerIncrementalCursor,
     plannerKeysetAdvance: plannerKeysetAdvance,

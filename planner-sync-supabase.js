@@ -133,6 +133,7 @@ var PlannerSyncSupabase = (function(){
     var incrementalRows = [];
     var freezeCursor = false;
     var page = 200;
+    var deletionDrops = 0;
     function next(){
       var cursor = since;
       function step(){
@@ -285,6 +286,12 @@ var PlannerSyncSupabase = (function(){
       if(replay && applied && applied.appliedGeneration === 2){
         try { localStorage.setItem(FULL_KEY, FULL_GEN); } catch(eMark){}
       }
+      if(deletionDrops && !(applied && applied.changed)){
+        try {
+          if(typeof renderTabs === 'function') renderTabs();
+          if(typeof renderMain === 'function') renderMain();
+        } catch(eDropRender){}
+      }
       return {
         result: 'success',
         supabaseApplied: true,
@@ -315,12 +322,20 @@ var PlannerSyncSupabase = (function(){
           seen[row.key] = true;
           rows.push(row);
         });
+        if(typeof noteServerDeletionIndex_ === 'function'){
+          try { deletionDrops = noteServerDeletionIndex_(rows, rows) || 0; } catch(eDel){ deletionDrops = 0; }
+        }
         return finishPull(rows);
       });
     }
     return next().then(function(){
-      return loadDraftIndex();
-    }).then(function(index){
+      return Promise.all([loadDraftIndex(), loadPrefixIndex('deleted:')]);
+    }).then(function(pair){
+      var index = pair[0] || [];
+      var deletedRows = pair[1] || [];
+      if(typeof noteServerDeletionIndex_ === 'function'){
+        try { deletionDrops = noteServerDeletionIndex_(deletedRows, index) || 0; } catch(eDel){ deletionDrops = 0; }
+      }
       var have = {};
       rows.forEach(function(row){ if(row && row.key) have[row.key] = true; });
       var need = [];

@@ -589,6 +589,7 @@ var rtCtx = {
 };
 for(var ci = 0; ci < 8; ci++) rtCtx.CATEGORIES.push({ drafts: [] });
 vm.createContext(rtCtx);
+vm.runInContext('function draftBlockedByDeletion_(id){ var deleted = state.deletedDraftIds || {}; if(state.serverRestoredDraftIds && state.serverRestoredDraftIds[id]) return false; if(state.serverDeletedDraftIds && state.serverDeletedDraftIds[id]) return true; return !!deleted[id]; }', rtCtx);
 ['isUserAddedDraftId_', 'userAddedDraftTimestamp_', 'normalizeDraftRowForSync_', 'collectExtraDrafts', 'mergeExtraDrafts'].forEach(function(n){
   vm.runInContext(extractFn(plannerSrc, n), rtCtx);
 });
@@ -666,6 +667,45 @@ scheduledRow.value.reviewStatus = 'scheduled';
 var statusPlan = fsCtx.F.planOutboxSend(serverDraftRow, scheduledRow, 'draft:d5-c1794226751677', null);
 var statusPaths = (statusPlan.fieldPatch && statusPlan.fieldPatch.paths) || [];
 assert(statusPaths.indexOf('value.reviewStatus') >= 0, 'changing reviewStatus is sent on the draft row (paths ' + statusPaths.join(',') + ')');
+
+var serverDeleted = {
+  'd1-c1779249870612': '2026-06-19T23:03:46.701Z',
+  'd0-c1779374089796': '2026-10-06T07:25:36.874Z',
+  'd0-c1779839972520': '2026-10-09T00:33:37.830Z',
+  'd1-c1784202777750': '2026-08-13T10:49:54.234Z'
+};
+var cappedLocal = {};
+assert(R.plannerMayRebuildOrphanCard({ id: 'd1-c1779249870612', serverDeletedIds: serverDeleted, localDeletedIds: cappedLocal }) === false, 'a server deletion blocks rebuild after the local list drops it');
+assert(R.plannerMayRebuildOrphanCard({ id: 'd0-c1779374089796', serverDeletedIds: serverDeleted, localDeletedIds: cappedLocal }) === false, '10/06 deletion stays hidden');
+assert(R.plannerMayRebuildOrphanCard({ id: 'd0-c1779839972520', serverDeletedIds: serverDeleted, localDeletedIds: cappedLocal }) === false, '10/09 deletion stays hidden');
+assert(R.plannerMayRebuildOrphanCard({ id: 'd1-c1783678521226', serverDeletedIds: serverDeleted, localDeletedIds: cappedLocal }) === true, 'never-deleted orphan d1 still rebuilds');
+assert(R.plannerMayRebuildOrphanCard({ id: 'd2-c1793153417688', serverDeletedIds: serverDeleted, localDeletedIds: cappedLocal }) === true, 'never-deleted orphan d2 still rebuilds');
+assert(R.plannerMayRebuildOrphanCard({
+  id: 'd1-c1784202777750',
+  serverDeletedIds: serverDeleted,
+  restoredIds: { 'd1-c1784202777750': true },
+  localDeletedIds: { 'd1-c1784202777750': '2026-08-13T10:49:54.234Z' }
+}) === true, 'a live card row is an explicit restore and is not hidden');
+assert(R.plannerMayRebuildOrphanCard({ id: 'd9-c1', localDeletedIds: { 'd9-c1': '2026-01-01' }, serverDeletedIds: {} }) === false, 'a local deletion still blocks before the server index arrives');
+var fromRows = R.plannerServerDeletedIdMap([
+  { key: 'deleted:d1-c1779249870612', deleted: false, updated_at: '2026-10-20T03:37:00.252Z' },
+  { key: 'deleted:d1-c1783678521226', deleted: true, updated_at: '2026-11-01T00:00:00.000Z' },
+  { key: 'draft:d2-c1793153417688', deleted: true },
+  { key: 'generated:d1-c1783678521226', deleted: false, value: { blog: { title: 'keep' } } }
+]);
+assert(fromRows['d1-c1779249870612'] === '2026-10-20T03:37:00.252Z' && !fromRows['d1-c1783678521226'] && !fromRows['d2-c1793153417688'], 'only live deleted: rows count, and a withdrawn tombstone does not');
+var bag = { old: '2020-01-01T00:00:00.000Z', mid: '2024-06-01T00:00:00.000Z', neu: '2026-11-01T00:00:00.000Z' };
+var capped = R.plannerCapDeletedIds(bag, { old: true }, 2);
+assert(capped.old && capped.neu && !capped.mid && Object.keys(capped).length === 2, 'the cap keeps server-known deletions ahead of newer local ones');
+var over = { a: '2026-01-01T00:00:00.000Z', b: '2026-01-02T00:00:00.000Z', c: '2026-01-03T00:00:00.000Z', localNew: '2026-11-01T00:00:00.000Z', localOld: '2020-01-01T00:00:00.000Z' };
+var keptOver = R.plannerCapDeletedIds(over, { a: true, b: true, c: true }, 2);
+assert(keptOver.a && keptOver.b && keptOver.c && !keptOver.localNew && Object.keys(keptOver).length === 3, 'server deletions are kept even when they sit past the cap');
+assert(plannerSrc.indexOf('dkeys.slice(0, 400)') < 0, 'the 400-id deletion cap is gone');
+assert(plannerSrc.indexOf('draftBlockedByDeletion_') >= 0, 'rebuild and show consult the server deletion set');
+assert(plannerSrc.indexOf('noteServerDeletionIndex_') >= 0, 'the pull result is stored without a planner save');
+assert(socialSrc.indexOf('예: 파일이름.mp4') >= 0, 'reel placeholder is an example filename');
+assert(socialSrc.indexOf('1031_인스타_고관절릴스.mp4') < 0, 'the old reel filename is not a placeholder');
+assert(supaSrc.indexOf("loadPrefixIndex('deleted:')") >= 0, 'every pull reads the full deleted: index');
 
 if(failed){
   console.error(failed + ' assertion(s) failed');

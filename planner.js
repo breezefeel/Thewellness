@@ -6692,7 +6692,7 @@ function getVisibleDraftsInMain_(catId){
   if(!cat || !cat.drafts) return [];
   if(isDailyShareCategory(catId)){
     return (cat.drafts || []).filter(function(d){
-      return d && d.id && !(state.deletedDraftIds && state.deletedDraftIds[d.id]);
+      return d && d.id && !draftBlockedByDeletion_(d.id);
     });
   }
   var plan = getSubGoalPlan_(catId);
@@ -6700,7 +6700,7 @@ function getVisibleDraftsInMain_(catId){
   var seen = {};
   function pushDraft(d){
     if(!d || !d.id || seen[d.id]) return;
-    if(state.deletedDraftIds && state.deletedDraftIds[d.id]) return;
+    if(draftBlockedByDeletion_(d.id)) return;
     seen[d.id] = true;
     out.push(d);
   }
@@ -11834,7 +11834,7 @@ function listLocalUserDraftIds_(){
   var deleted = state.deletedDraftIds || {};
   CATEGORIES.forEach(function(cat){
     (cat.drafts || []).forEach(function(d){
-      if(d && isUserAddedDraftId_(d.id) && !d._syncPlaceholder && !deleted[d.id]) ids[d.id] = true;
+      if(d && isUserAddedDraftId_(d.id) && !d._syncPlaceholder && !draftBlockedByDeletion_(d.id)) ids[d.id] = true;
     });
   });
   return ids;
@@ -17850,6 +17850,12 @@ function listChangedSyncEntityKeys_(previousPayload, currentPayload){
     var prev = lookupSyncEntityAliased_(prevEntities, key);
     var next = lookupSyncEntityAliased_(nextEntities, key);
     if(syncEntitiesEquivalent_(key, prev, next)) return;
+    // 서버에 이미 없는 카드 행을 이 기기 목록에서 빼는 것은 삭제를 다시 올리는 일이 아니다.
+    if(String(key).indexOf('draft:') === 0 && (next === undefined || next === null) && prev != null){
+      var droppedId = String(key).slice('draft:'.length);
+      var restoredLive = state.serverRestoredDraftIds && state.serverRestoredDraftIds[droppedId];
+      if(!restoredLive && state.serverDeletedDraftIds && state.serverDeletedDraftIds[droppedId]) return;
+    }
     changed.push(key);
   });
   return changed;
@@ -24715,19 +24721,98 @@ function userAddedDraftTimestamp_(id){
   var m = String(id || '').match(/-c(\d+)$/);
   return m ? parseInt(m[1], 10) : 0;
 }
+var SERVER_DELETION_CACHE_KEY_ = 'ht_planner_server_deleted_ids_v1';
+function persistServerDeletionCache_(){
+  try {
+    localStorage.setItem(SERVER_DELETION_CACHE_KEY_, JSON.stringify({
+      deleted: state.serverDeletedDraftIds || {},
+      restored: state.serverRestoredDraftIds || {}
+    }));
+  } catch(eStore){}
+}
+function loadServerDeletionCache_(){
+  if(state._serverDeletionIndexReady || state._serverDeletedHydrated) return;
+  state._serverDeletedHydrated = true;
+  var parsed = null;
+  try { parsed = JSON.parse(localStorage.getItem(SERVER_DELETION_CACHE_KEY_) || 'null'); } catch(eRead){ parsed = null; }
+  if(!parsed || typeof parsed !== 'object' || Array.isArray(parsed)){
+    state.serverDeletedDraftIds = state.serverDeletedDraftIds || {};
+    state.serverRestoredDraftIds = state.serverRestoredDraftIds || {};
+    return;
+  }
+  state.serverDeletedDraftIds = (parsed.deleted && typeof parsed.deleted === 'object' && !Array.isArray(parsed.deleted)) ? parsed.deleted : {};
+  state.serverRestoredDraftIds = (parsed.restored && typeof parsed.restored === 'object' && !Array.isArray(parsed.restored)) ? parsed.restored : {};
+}
+function noteDraftExplicitlyRestored_(id){
+  if(!id) return;
+  try { loadServerDeletionCache_(); } catch(eLoad){}
+  if(!state.serverRestoredDraftIds) state.serverRestoredDraftIds = {};
+  state.serverRestoredDraftIds[id] = true;
+  if(!state.restoredDraftIds) state.restoredDraftIds = {};
+  state.restoredDraftIds[id] = true;
+  persistServerDeletionCache_();
+}
+/** 서버 deleted: 전체와, 그 중 카드 행이 다시 있는 id. 플래너 저장본에는 넣지 않는다. */
+function noteServerDeletionIndex_(deletedRows, draftRows){
+  var deleted = (typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerServerDeletedIdMap)
+    ? PlannerSyncRules.plannerServerDeletedIdMap(deletedRows)
+    : {};
+  var restored = {};
+  (draftRows || []).forEach(function(row){
+    if(!row || row.deleted) return;
+    var key = String(row.key || '');
+    if(key.indexOf('draft:') !== 0) return;
+    var id = key.slice('draft:'.length);
+    if(id && deleted[id]) restored[id] = true;
+  });
+  Object.keys(state.restoredDraftIds || {}).forEach(function(id){
+    if(state.restoredDraftIds[id]) restored[id] = true;
+  });
+  state.serverDeletedDraftIds = deleted;
+  state.serverRestoredDraftIds = restored;
+  state._serverDeletionIndexReady = true;
+  state._serverDeletedHydrated = true;
+  persistServerDeletionCache_();
+  var removed = 0;
+  try { removed = purgeDeletedDraftsFromCatalog_() || 0; } catch(ePurge){ removed = 0; }
+  return removed;
+}
+function draftBlockedByDeletion_(id){
+  if(!id) return false;
+  try { loadServerDeletionCache_(); } catch(eLoad){}
+  var explicit = !!(state.restoredDraftIds && state.restoredDraftIds[id]);
+  if(typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerMayRebuildOrphanCard){
+    return !PlannerSyncRules.plannerMayRebuildOrphanCard({
+      id: id,
+      explicitRestore: explicit,
+      restoredIds: state.serverRestoredDraftIds || {},
+      serverDeletedIds: state.serverDeletedDraftIds || {},
+      localDeletedIds: state.deletedDraftIds || {}
+    });
+  }
+  if(explicit) return false;
+  if(state.serverRestoredDraftIds && state.serverRestoredDraftIds[id]) return false;
+  if(state.serverDeletedDraftIds && state.serverDeletedDraftIds[id]) return true;
+  if(state.deletedDraftIds && state.deletedDraftIds[id]) return true;
+  return false;
+}
 function purgeDeletedDraftsFromCatalog_(){
   var deleted = state.deletedDraftIds || {};
-  if(!deleted || !Object.keys(deleted).length) return;
+  var serverDeleted = state.serverDeletedDraftIds || {};
+  if((!deleted || !Object.keys(deleted).length) && (!serverDeleted || !Object.keys(serverDeleted).length)) return 0;
+  var removed = 0;
   CATEGORIES.forEach(function(cat){
-    cat.drafts = (cat.drafts || []).filter(function(d){ return d && d.id && !deleted[d.id]; });
+    var before = (cat.drafts || []).length;
+    cat.drafts = (cat.drafts || []).filter(function(d){ return d && d.id && !draftBlockedByDeletion_(d.id); });
+    removed += before - cat.drafts.length;
   });
+  return removed;
 }
 function collectExtraDrafts(){
   var out = {};
-  var deleted = state.deletedDraftIds || {};
   CATEGORIES.forEach(function(cat, i){
     out[i] = (cat.drafts || []).filter(function(d){
-      return d && isUserAddedDraftId_(d.id) && !d._syncPlaceholder && !deleted[d.id];
+      return d && isUserAddedDraftId_(d.id) && !d._syncPlaceholder && !draftBlockedByDeletion_(d.id);
     }).map(function(d){
       return normalizeDraftRowForSync_({
         id: d.id,
@@ -24780,7 +24865,7 @@ function mergeExtraDrafts(byCat){
     var incoming = byCat[key] || byCat[i] || [];
     cat.drafts = (cat.drafts || []).filter(function(d){ return !d || !isUserAddedDraftId_(d.id); });
     incoming.forEach(function(d){
-      if(!d || !d.id || (state.deletedDraftIds && state.deletedDraftIds[d.id])) return;
+      if(!d || !d.id || draftBlockedByDeletion_(d.id)) return;
       cat.drafts.push({
         id: d.id, topic: d.topic || '', angle: d.angle || '',
         series: d.series || '', step: d.step || '', pillar: d.pillar || '', rationale: d.rationale || '',
@@ -24852,10 +24937,9 @@ function topicFromSyncedContent_(row, fromPublished){
 }
 /** 본문만 서버에 있고 카드 행이 없으면 목록·딥링크에 빈칸이 된다. 카드만 화면에 만들고, 서버로는 올리지 않는다. */
 function ensureSyncedContentDraftCards_(){
-  var deleted = state.deletedDraftIds || {};
   function consider(map, fromPublished){
     Object.keys(map || {}).forEach(function(id){
-      if(!id || deleted[id] || !isUserAddedDraftId_(id)) return;
+      if(!id || draftBlockedByDeletion_(id) || !isUserAddedDraftId_(id)) return;
       if(syncValueIsPruned_(map[id])) return;
       if(publishedDraftCardExists_(id)) return;
       var topic = topicFromSyncedContent_(map[id], fromPublished);
@@ -24946,10 +25030,9 @@ function publishedDraftCardExists_(draftId){
 /** 발행 기록은 있는데 카드가 없으면 완료 목록에 안 보인다. 기타 주제로 카드를 되살린다. */
 function ensurePublishedDraftCards_(){
   var pubs = state.published || {};
-  var deleted = state.deletedDraftIds || {};
   var added = 0;
   Object.keys(pubs).forEach(function(id){
-    if(!id || deleted[id]) return;
+    if(!id || draftBlockedByDeletion_(id)) return;
     var pub = pubs[id];
     if(!pub || !draftShowsOnPublishedList_(id, pub.catId)) return;
     if(publishedDraftCardExists_(id)) return;
@@ -24963,7 +25046,9 @@ function ensurePublishedDraftCards_(){
       angle: '',
       roadmapStepId: SUBGOAL_MISC_ID,
       miscLocked: true,
-      createdAt: pub.savedAt || ''
+      createdAt: pub.savedAt || '',
+      // 카드 행이 없는 본문만 화면에 붙인다. 서버 draft: 행은 만들지 않는다.
+      _syncPlaceholder: true
     });
     added++;
   });
@@ -24971,6 +25056,7 @@ function ensurePublishedDraftCards_(){
 }
 function applyPersistPayload(s, opts){
   if(!s) return;
+  try { loadServerDeletionCache_(); } catch(eDelCache){}
   try {
     if(s.published) s.published = restoreOmittedBinaries_(s.published, state.published);
     if(s.generatedOnly) s.generatedOnly = restoreOmittedBinaries_(s.generatedOnly, state.generatedOnly);
@@ -25027,7 +25113,9 @@ function applyPersistPayload(s, opts){
     state.deletedDraftIds = Object.assign({}, s.deletedDraftIds || {}, prevDeleted);
     if(opts && Array.isArray(opts.clearDeletedDraftIds)){
       opts.clearDeletedDraftIds.forEach(function(id){
-        if(id) delete state.deletedDraftIds[id];
+        if(!id) return;
+        delete state.deletedDraftIds[id];
+        try { noteDraftExplicitlyRestored_(id); } catch(eRestore){}
       });
     }
   }
@@ -25408,15 +25496,13 @@ function persistPlannerUnderQuota_(opts){
       onlyCatId: scopeCat
     }) || 0;
   } catch(e0){}
-  // deletedDraftIds 가 수천 개면 문자열만으로도 커짐 → 최근 400개만 유지
+  // 삭제 기록은 서버 전체가 기준이다. 최근 400개만 남기면 잘린 id의 카드가 되살아난다.
+  // 한도가 아주 클 때만 자르고, 서버가 알고 있는 삭제는 그때도 남긴다.
   try {
     var del = state.deletedDraftIds || {};
     var dkeys = Object.keys(del);
-    if(dkeys.length > 400){
-      dkeys.sort(function(a, b){ return String(del[b] || '').localeCompare(String(del[a] || '')); });
-      var keepDel = {};
-      dkeys.slice(0, 400).forEach(function(k){ keepDel[k] = del[k]; });
-      state.deletedDraftIds = keepDel;
+    if(dkeys.length > 8000 && typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerCapDeletedIds){
+      state.deletedDraftIds = PlannerSyncRules.plannerCapDeletedIds(del, state.serverDeletedDraftIds || {}, 8000);
       stripped++;
     }
   } catch(e2){}
@@ -26955,7 +27041,7 @@ function setupPlannerServiceWorker_(){
   } catch(eOff){}
   // 첫 화면 이후에만 등록 — URL 이동 자체가 SW에 막히지 않게
   var registerLater_ = function(){
-    navigator.serviceWorker.register('planner-sw.js?v=433').then(function(reg){
+    navigator.serviceWorker.register('planner-sw.js?v=434').then(function(reg){
       try { reg.update(); } catch(eUp){}
       if(reg.waiting) suggestPlannerSwRefresh_('waiting');
       reg.addEventListener('updatefound', function(){
@@ -31097,7 +31183,7 @@ function collectOpsPlanByDay_(){
     if(!cat || !isBlogInstaCategory(cat.id)) return;
     (cat.drafts || []).forEach(function(draft){
       if(!draft || !draft.id) return;
-      if(state.deletedDraftIds && state.deletedDraftIds[draft.id]) return;
+      if(draftBlockedByDeletion_(draft.id)) return;
       var reviewState = resolveDraftReviewState_(draft);
       if(reviewState !== 'review' && reviewState !== 'reviewed' && reviewState !== 'scheduled') return;
       var ms = reviewMarkMs_(draft, reviewState);
@@ -32068,7 +32154,7 @@ function collectTopicSearchHits_(q){
     if(!cat || !cat.drafts) return;
     cat.drafts.forEach(function(d, index){
       if(!d || !d.id || seen[d.id]) return;
-      if(state.deletedDraftIds && state.deletedDraftIds[d.id]) return;
+      if(draftBlockedByDeletion_(d.id)) return;
       if(draftSearchText_(d).indexOf(q) < 0) return;
       seen[d.id] = true;
       hits.push({ d: d, cat: cat, index: index });

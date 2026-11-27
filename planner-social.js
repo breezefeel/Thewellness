@@ -293,7 +293,7 @@ var PlannerSocial = (function(){
   }
   function reelFieldHTML(){
     return '<label for="social-reel-file" style="display:block;font-size:12px;font-weight:700;margin:10px 0 4px">릴스 파일</label>' +
-      '<textarea id="social-reel-file" rows="2" placeholder="1031_인스타_고관절릴스.mp4" ' +
+      '<textarea id="social-reel-file" rows="2" placeholder="예: 파일이름.mp4" ' +
       'style="width:100%;box-sizing:border-box;font:inherit;font-size:13px;line-height:1.45;padding:8px;border-radius:8px;border:1px solid #cbd5e1" ' +
       'onclick="PlannerSocial.openReelFolder()" onchange="PlannerSocial.saveReelFile(this.value)" onblur="PlannerSocial.saveReelFile(this.value)">' +
       esc(readReelFile(curDraft())) + '</textarea>' +

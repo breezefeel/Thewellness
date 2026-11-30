@@ -7337,6 +7337,13 @@ function plannerFnClickAttr_(fnName){
 function bindPlannerMainClickDelegation_(){
   if(document._plannerStepClickBound) return;
   document._plannerStepClickBound = true;
+  if(!document._reviewActionPointerBound){
+    document._reviewActionPointerBound = true;
+    document.addEventListener('pointerdown', function(ev){
+      var btn = ev.target && ev.target.closest ? ev.target.closest('[data-review-action]') : null;
+      reviewActionPointerKey_ = btn ? reviewActionPointerKeyFromEl_(btn) : '';
+    }, true);
+  }
   document.addEventListener('click', function(ev){
     var clamp = ev.target.closest('.planner-clamp-text');
     if(clamp){
@@ -18706,6 +18713,33 @@ function clearDividedSaveToast_(){
   try { clearTimeout(appToastTimer); } catch(eClr){}
   el.classList.remove('show');
 }
+/** 대기열이 비면 「서버 반영 N건」안내를 바로 지운다. 끝난 뒤에도 숫자를 남기지 않는다. */
+function dismissFlushedSyncToast_(){
+  var el = document.getElementById('app-toast');
+  if(!el || !el.classList.contains('show')) return;
+  var text = String(el.textContent || '');
+  var pendingNote = text.indexOf('서버 반영') >= 0 || text.indexOf('나눠 저장') >= 0 || text.indexOf('남은 ') >= 0;
+  if(!pendingNote || text.indexOf('남') < 0) return;
+  try { clearTimeout(appToastTimer); } catch(eClr){}
+  el.classList.remove('show');
+}
+function sendableSyncOutboxCount_(){
+  var n = 0;
+  (state.syncOutbox || []).forEach(function(op){
+    if(!op || !op.key || isDeviceLocalSyncEntityKey_(op.key) || conflictKeyIsSnoozed_(op.key)) return;
+    n++;
+  });
+  return n;
+}
+/** 서버가 받은 뒤 보낼 대기열이 없으면 남은 건수를 0으로 맞추고 안내를 지운다. */
+function settleFlushedSyncQueue_(serverPayload){
+  if(sendableSyncOutboxCount_() > 0 || countSnoozedHeldOps_() > 0) return false;
+  markLocalInSyncWithServer_(serverPayload || { syncRevision: state.syncRevision });
+  try { save({ skipDriveUpload: true, skipGasPush: true, skipMarkDirty: true, skipEntityStamp: true }); } catch(eSave){}
+  try { dismissFlushedSyncToast_(); } catch(eToast){}
+  try { updateSyncStatusUI_(); } catch(eUi){}
+  return true;
+}
 /** 한쪽만 추가된 키·로컬 생성 초안(서버에 본문 없음)은 충돌 UI 없이 병합 */
 function shouldSkipPlannerConflict_(key, localVal, remoteVal){
   key = String(key || '');
@@ -20467,6 +20501,7 @@ async function plannerGasPushNow_(){
         dropSkippableOutboxConflicts_(data.conflicts);
         save({ skipDriveUpload: true, skipGasPush: true, skipMarkDirty: true, skipEntityStamp: true });
         if(hasPendingLocalSyncChanges_() && !plannerSyncConflictPending_) continue;
+        settleFlushedSyncQueue_({ syncRevision: data.serverRevision || state.syncRevision, savedAt: data.savedAt });
         return { ok: true, conflict: false };
       }
       if((state.syncOutbox || []).length && !plannerSyncConflictPending_){
@@ -20478,7 +20513,7 @@ async function plannerGasPushNow_(){
         save({ skipDriveUpload: true, skipGasPush: true, skipMarkDirty: true, skipEntityStamp: true });
         continue;
       }
-      save({ skipDriveUpload: true, skipGasPush: true, skipMarkDirty: true, skipEntityStamp: true });
+      settleFlushedSyncQueue_({ syncRevision: data.serverRevision || state.syncRevision, savedAt: data.savedAt });
       return { ok: true, revision: state.syncRevision, batches: round };
     }
     if(Array.isArray(data.conflicts) && data.conflicts.length && data.payload){
@@ -20573,7 +20608,9 @@ async function plannerGasPushNow_(){
           clearStuckSyncFlagsIfClean_(data.payload);
         }
         save({ skipDriveUpload: true, skipGasPush: true, skipMarkDirty: true, skipEntityStamp: true });
-        if(hasPendingLocalSyncChanges_() && !plannerSyncConflictPending_){
+        if(sendableSyncOutboxCount_() < 1){
+          settleFlushedSyncQueue_(data.payload || { syncRevision: data.serverRevision || state.syncRevision, savedAt: data.savedAt });
+        } else if(hasPendingLocalSyncChanges_() && !plannerSyncConflictPending_){
           schedulePlannerGasPush_(true);
         }
         return { ok: true, revision: state.syncRevision, batches: round };
@@ -20608,8 +20645,7 @@ async function plannerGasPushNow_(){
       return { ok: true, revision: state.syncRevision };
     } else if(data.result === 'success'){
       clearPlannerGasRetry_();
-      markLocalInSyncWithServer_({ syncRevision: data.serverRevision || state.syncRevision, savedAt: data.savedAt });
-      save({ skipDriveUpload: true, skipGasPush: true, skipMarkDirty: true, skipEntityStamp: true });
+      settleFlushedSyncQueue_({ syncRevision: data.serverRevision || state.syncRevision, savedAt: data.savedAt });
       return { ok: true, revision: state.syncRevision };
     }
     break;
@@ -20623,6 +20659,7 @@ async function plannerGasPushNow_(){
       try { updateSyncStatusUI_(); } catch(eStallUi){}
       return { ok: false, stalled: true, remain: remainAfter, error: new Error(stalledMsg), message: stalledMsg };
     }
+    settleFlushedSyncQueue_({ syncRevision: lastOkRevision || state.syncRevision });
     return { ok: true, revision: lastOkRevision, batches: round };
   } catch(err) {
     console.warn('[GAS push]', err);
@@ -20643,6 +20680,7 @@ async function plannerGasPushNow_(){
     clearSyncSending_();
     // 나눠 저장 안내는 전송 중에만 맞는 말이다. 끝난 뒤에는 남기지 않는다.
     try { clearDividedSaveToast_(); } catch(eFinToast){}
+    try { if(sendableSyncOutboxCount_() < 1) dismissFlushedSyncToast_(); } catch(eFinPend){}
     try { updateSyncStatusUI_(); } catch(eFinUi){}
   }
   });
@@ -27041,7 +27079,7 @@ function setupPlannerServiceWorker_(){
   } catch(eOff){}
   // 첫 화면 이후에만 등록 — URL 이동 자체가 SW에 막히지 않게
   var registerLater_ = function(){
-    navigator.serviceWorker.register('planner-sw.js?v=434').then(function(reg){
+    navigator.serviceWorker.register('planner-sw.js?v=435').then(function(reg){
       try { reg.update(); } catch(eUp){}
       if(reg.waiting) suggestPlannerSwRefresh_('waiting');
       reg.addEventListener('updatefound', function(){
@@ -31026,7 +31064,41 @@ function notifyReviewCompletedAfterSave_(draftId, payload){
 }
 /** 카드 필드 reviewStatus. reviewed=검토 완료, scheduled=예약 완료.
  *  draft 행과 override에 같이 저장한다. 이 버튼을 눌렀을 때만 저장한다. */
-function setDraftReviewStatus_(draftId, status){
+var reviewActionShieldUntil_ = 0;
+var reviewActionShieldTimer_ = 0;
+var reviewActionPointerKey_ = '';
+function reviewActionPointerKeyFromEl_(el){
+  if(!el) return '';
+  return String(el.getAttribute('data-draft-id') || '') + '|' + String(el.getAttribute('data-review-action') || '');
+}
+/** 카드를 열거나 자세히·탭을 누르는 클릭이 검토 버튼까지 닿지 않게 잠시 막는다. */
+function shieldReviewActions_(ms){
+  var wait = ms || 500;
+  reviewActionShieldUntil_ = Date.now() + wait;
+  try { document.body.classList.add('review-actions-shielded'); } catch(eBody){}
+  if(reviewActionShieldTimer_) clearTimeout(reviewActionShieldTimer_);
+  reviewActionShieldTimer_ = setTimeout(function(){
+    reviewActionShieldTimer_ = 0;
+    if(Date.now() >= reviewActionShieldUntil_){
+      try { document.body.classList.remove('review-actions-shielded'); } catch(eBody2){}
+    }
+  }, wait + 40);
+}
+function reviewActionEventIsDeliberate_(ev, draftId, status){
+  if(!ev || Date.now() < reviewActionShieldUntil_) return false;
+  var want = String(draftId || '') + '|' + (status === 'scheduled' ? 'mark-scheduled' : 'mark-reviewed');
+  var keyboard = ev.detail === 0 && !ev.clientX && !ev.clientY;
+  if(keyboard){
+    var el = ev.target && ev.target.closest ? ev.target.closest('[data-review-action]') : null;
+    return !!(el && reviewActionPointerKeyFromEl_(el) === want);
+  }
+  return reviewActionPointerKey_ === want;
+}
+function setDraftReviewStatus_(draftId, status, ev){
+  if(ev){
+    try { ev.preventDefault(); ev.stopPropagation(); } catch(eEv){}
+  }
+  if(!reviewActionEventIsDeliberate_(ev, draftId, status)) return;
   var draft = typeof findDraftByIdAnywhere_ === 'function' ? findDraftByIdAnywhere_(draftId) : null;
   if(!draft){
     if(typeof setAppToast === 'function') setAppToast('카드를 찾지 못했습니다.', { duration: 2500, variant: 'err' });
@@ -31068,21 +31140,36 @@ function openOpsReviewCard_(draftId){
   openDetail(draftId, catId, tab);
 }
 window.openOpsReviewCard_ = openOpsReviewCard_;
-function renderDraftReviewControlsHTML_(draft){
+function renderDraftReviewBadgeHTML_(draft){
   if(!draft) return '';
   var stateName = '';
   try { stateName = resolveDraftReviewState_(draft); } catch(eSt){ stateName = ''; }
   if(stateName !== 'review' && stateName !== 'reviewed' && stateName !== 'scheduled') return '';
   var label = PlannerSyncRules.plannerReviewStateLabel(stateName);
+  return '<div class="card-review-row is-badge-only" data-review-status="' + stateName + '" data-draft-id="' + escapeHtml(draft.id) + '">' +
+    '<span class="ops-review-badge is-' + stateName + '">' + escapeHtml(label) + '</span></div>';
+}
+function renderDraftReviewActionHTML_(draft){
+  if(!draft) return '';
+  var stateName = '';
+  try { stateName = resolveDraftReviewState_(draft); } catch(eSt){ stateName = ''; }
+  var status = '';
   var action = '';
+  var label = '';
   if(stateName === 'review'){
-    action = '<button type="button" class="card-review-act" data-review-action="mark-reviewed" data-draft-id="' + escapeHtml(draft.id) + '" onclick="event.stopPropagation();setDraftReviewStatus_(\'' + jsAttrString_(draft.id) + '\',\'reviewed\')" onkeydown="event.stopPropagation()">검토 완료</button>';
+    status = 'reviewed';
+    action = 'mark-reviewed';
+    label = '검토 완료';
   } else if(stateName === 'reviewed'){
-    action = '<button type="button" class="card-review-act" data-review-action="mark-scheduled" data-draft-id="' + escapeHtml(draft.id) + '" onclick="event.stopPropagation();setDraftReviewStatus_(\'' + jsAttrString_(draft.id) + '\',\'scheduled\')" onkeydown="event.stopPropagation()">예약 완료</button>';
-  }
-  return '<div class="card-review-row" data-review-status="' + stateName + '" data-draft-id="' + escapeHtml(draft.id) + '" onclick="event.stopPropagation()">' +
-    '<span class="ops-review-badge is-' + stateName + '">' + escapeHtml(label) + '</span>' +
-    action + '</div>';
+    status = 'scheduled';
+    action = 'mark-scheduled';
+    label = '예약 완료';
+  } else return '';
+  return '<div class="card-review-actions" onclick="event.stopPropagation()">' +
+    '<button type="button" class="card-review-act" data-review-action="' + action + '" data-draft-id="' + escapeHtml(draft.id) + '" onclick="setDraftReviewStatus_(\'' + jsAttrString_(draft.id) + '\',\'' + status + '\', event)">' + label + '</button></div>';
+}
+function renderDraftReviewControlsHTML_(draft){
+  return renderDraftReviewBadgeHTML_(draft);
 }
 function paintSheetReviewBar_(){
   var bar = document.getElementById('sheet-review-bar');
@@ -31104,10 +31191,10 @@ function paintSheetReviewBar_(){
     : (stateName === 'reviewed' ? '확인했습니다. 예약이 끝나면 예약 완료로 바꿉니다.' : '예약이 끝났습니다.');
   var actions = '';
   if(stateName === 'review'){
-    actions += '<button type="button" class="card-review-act" data-review-action="mark-reviewed" data-draft-id="' + escapeHtml(draft.id) + '" onclick="setDraftReviewStatus_(\'' + jsAttrString_(draft.id) + '\',\'reviewed\')">검토 완료</button>';
+    actions += '<button type="button" class="card-review-act" data-review-action="mark-reviewed" data-draft-id="' + escapeHtml(draft.id) + '" onclick="setDraftReviewStatus_(\'' + jsAttrString_(draft.id) + '\',\'reviewed\', event)">검토 완료</button>';
   }
   if(stateName === 'review' || stateName === 'reviewed'){
-    actions += '<button type="button" class="card-review-act" data-review-action="mark-scheduled" data-draft-id="' + escapeHtml(draft.id) + '" onclick="setDraftReviewStatus_(\'' + jsAttrString_(draft.id) + '\',\'scheduled\')">예약 완료</button>';
+    actions += '<button type="button" class="card-review-act" data-review-action="mark-scheduled" data-draft-id="' + escapeHtml(draft.id) + '" onclick="setDraftReviewStatus_(\'' + jsAttrString_(draft.id) + '\',\'scheduled\', event)">예약 완료</button>';
   }
   bar.hidden = false;
   bar.setAttribute('data-review-status', stateName);
@@ -31136,7 +31223,7 @@ function renderOpsReviewQueueHTML_(days){
       var summary = dateLabel + ' · ' + (it.topic || '제목 없는 글') + (ch ? (' · ' + ch) : '');
       return '<li class="ops-review-queue-item" data-review-status="' + stateName + '" data-draft-id="' + escapeHtml(it.draftId) + '">' +
         '<button type="button" class="ops-review-open" onclick="openOpsReviewCard_(\'' + jsAttrString_(it.draftId) + '\')">' + escapeHtml(summary) + '</button>' +
-        '<button type="button" class="ops-review-act" data-review-action="' + action + '" data-draft-id="' + escapeHtml(it.draftId) + '" onclick="setDraftReviewStatus_(\'' + jsAttrString_(it.draftId) + '\',\'' + nextStatus + '\')">' + actionLabel + '</button>' +
+        '<button type="button" class="ops-review-act" data-review-action="' + action + '" data-draft-id="' + escapeHtml(it.draftId) + '" onclick="setDraftReviewStatus_(\'' + jsAttrString_(it.draftId) + '\',\'' + nextStatus + '\', event)">' + actionLabel + '</button>' +
       '</li>';
     }).join('');
     return '<div class="ops-review-queue" id="' + boxId + '">' +
@@ -31313,11 +31400,11 @@ function openOpsPlanDay_(ymd){
     btn.onclick = function(){ var it = list[Number(btn.getAttribute('data-i'))]; box.remove(); go(it); };
   });
   box.querySelectorAll('[data-act]').forEach(function(btn){
-    btn.onclick = function(){
+    btn.onclick = function(ev){
       var it = list[Number(btn.getAttribute('data-act'))];
       var next = it.reviewState === 'review' ? 'reviewed' : 'scheduled';
       box.remove();
-      setDraftReviewStatus_(it.draftId, next);
+      setDraftReviewStatus_(it.draftId, next, ev);
     };
   });
 }
@@ -32357,12 +32444,14 @@ function draftCardHTML(d, cat, isRec, draftIndex, compactInSeries, cardOpts) {
   } catch(eSid){}
   var reviewStateAttr = '';
   var reviewControls = '';
+  var reviewAction = '';
   try {
     var reviewStateName = resolveDraftReviewState_(d);
     if(reviewStateName === 'review' || reviewStateName === 'reviewed' || reviewStateName === 'scheduled'){
       reviewStateAttr = ' data-review-status="' + reviewStateName + '"';
     }
-    reviewControls = renderDraftReviewControlsHTML_(d);
+    reviewControls = renderDraftReviewBadgeHTML_(d);
+    reviewAction = renderDraftReviewActionHTML_(d);
   } catch(eReview){}
   return `<div class="draft-card topic-line plan-tier-topic${isPub?' published':''}${isPartialPub?' partial-published':''}${isRec?' recommended':''}" data-plan-tier="4" data-draft-id="${escapeHtml(d.id)}" data-cat-id="${cat.id}"${stepIdAttr}${reviewStateAttr} draggable="true" style="--cc:${color}" tabindex="0" role="button" aria-label="${escapeHtml(lineTitle)}" onclick="onTopicCardClick_(event,'${d.id}',${cat.id})" onkeydown="if((event.key==='Enter'||event.key===' ')&&event.target===this){event.preventDefault();openDetail('${d.id}',${cat.id});}">
     ${searchWhereHtml}
@@ -32375,7 +32464,7 @@ function draftCardHTML(d, cat, isRec, draftIndex, compactInSeries, cardOpts) {
     </div>
     ${reviewControls}
     ${draftCollabLineHTML_(d)}
-    <div class="card-more-body" onclick="event.stopPropagation()">${moreBody}</div>
+    <div class="card-more-body" onclick="event.stopPropagation()">${reviewAction}${moreBody}</div>
   </div>`;
 }
 
@@ -32404,6 +32493,7 @@ function toggleTopicLineMore_(btn, ev){
     ev.stopPropagation();
     ev.preventDefault();
   }
+  try { shieldReviewActions_(); } catch(eShield){}
   if(!btn) return;
   var card = btn.closest('.draft-card');
   if(!card) return;
@@ -35285,6 +35375,7 @@ window.onTopicCardClick_ = function(ev, draftId, catId){
     if(ev){ ev.preventDefault(); ev.stopPropagation(); }
     return;
   }
+  if(ev && ev.target && ev.target.closest && ev.target.closest('button, a, input, textarea, select, .card-more-body, [data-review-action]')) return;
   openDetail(draftId, catId);
 };
 
@@ -42624,6 +42715,7 @@ function openDetail(draftId, catId, tab, opts) {
   if(!opts.skipHash){
     setOpenDetailHash_(draftId, catId, state.activeTab);
   }
+  try { shieldReviewActions_(); } catch(eShield){}
   try { paintSheetReviewBar_(); } catch(eReviewBar){}
 }
 
@@ -42685,7 +42777,7 @@ function renderSheetEmpty(draft, cat) {
     evidenceHtml +
     `<div style="background:#F8F7F4;border-radius:12px;padding:28px 20px;text-align:center;" class="sheet-gen-cta">
       <div style="font-size:14px;color:#6B7280;line-height:1.7;margin-bottom:20px;">${genLine}</div>
-      <button onclick="genContent(event)" style="background:linear-gradient(135deg,#2DD4BF,#0EA5E9);color:#fff;border:none;border-radius:12px;padding:13px 28px;font-size:14px;font-weight:800;cursor:pointer;font-family:inherit;">초안 생성하기</button>
+      <button type="button" onclick="genContent(event)" style="background:linear-gradient(135deg,#2DD4BF,#0EA5E9);color:#fff;border:none;border-radius:12px;padding:13px 28px;font-size:14px;font-weight:800;cursor:pointer;font-family:inherit;">초안 생성하기</button>
     </div>`;
   setSheetActionsHtml_('');
   scheduleWorkshopTextareaGrow_(document.getElementById('sheet-body'));
@@ -42735,7 +42827,7 @@ function renderSheetContent(content, opts) {
       bodyHTML = composeSheetTabLayout_(tab,
         addSourceHtml + sheetFullCopyBar_() +
         clinicBranchLabelSheetHtml_(blogCatId) +
-        sheetEditField_('제목', 'sheet-blog-title', b.title, { rows: 2, title: true, syncTopic: true, regen: 'blog.title', copy: true }) +
+        sheetEditField_('제목', 'sheet-blog-title', b.title, { rows: 2, title: true, regen: 'blog.title', copy: true }) +
         sheetEditField_('문제 제기', 'sheet-blog-problem', getGeneralBlogProblemText_(b), { rows: 5, help: '공감 질문 → 일상에서 바로 풀 수 있다는 한 줄까지 · **굵게** · &gt; 인용 · --- 구분선', regen: 'blog.problem', copy: true, paragraphs: true, markupPreview: true }) +
         sheetEditField_('셀프 케어', 'sheet-blog-selfcare', b.selfCare || '', { rows: 8, help: '👉 먼저 확인 한 줄 · 👉 1.~4. 3~4단계(초·회) · 실수 2~3개 · 단계 사이 빈 줄', regen: 'blog.selfCare', copy: true, stepPreview: true }) +
         sheetEditField_('원리 설명', 'sheet-blog-explanation', b.explanation || '', { rows: 6, help: '**굵게** · &gt; 인용 · --- 구분선', regen: 'blog.explanation', copy: true, paragraphs: true, markupPreview: true }) +
@@ -42754,7 +42846,7 @@ function renderSheetContent(content, opts) {
         addSourceHtml + sheetFullCopyBar_() +
         clinicBranchLabelSheetHtml_(blogCatId) +
         renderExpertEvidencePanelHTML_(sheetDraft, { catId: blogCatId }) +
-        sheetEditField_('제목', 'sheet-blog-title', b.title, { rows: 2, title: true, syncTopic: true, regen: 'blog.title', copy: true }) +
+        sheetEditField_('제목', 'sheet-blog-title', b.title, { rows: 2, title: true, regen: 'blog.title', copy: true }) +
         sheetEditField_('영상·사진 맥락', 'sheet-blog-hook', b.hook, { rows: 4, help: '이번 영상·사진에서 다룬 장면·상황 · **굵게** · &gt; 인용 · --- 구분선', regen: 'blog.hook', copy: true, paragraphs: true, markupPreview: true }) +
         sheetEditField_('시연·핵심 포인트', 'sheet-blog-outline', PlannerSyncRules.plannerOutlineDisplayText(b.outlineText, b.outline), { rows: 5, help: '손 위치·동작·주의사항 — 한 줄에 하나씩', regen: 'blog.outline', copy: true }) +
         sheetEditField_('원리 설명', 'sheet-blog-draft', b.draft, { rows: 12, help: '본문의 중심. 왜 이렇게 하는지·짧은 메커니즘 · **굵게** · &gt; 인용 · --- 구분선', regen: 'blog.draft', copy: true, paragraphs: true, markupPreview: true }) +
@@ -42771,7 +42863,7 @@ function renderSheetContent(content, opts) {
       bodyHTML = composeSheetTabLayout_(tab,
         addSourceHtml + sheetFullCopyBar_() +
         clinicBranchLabelSheetHtml_(blogCatId) +
-        sheetEditField_('제목', 'sheet-blog-title', b.title, { rows: 2, title: true, syncTopic: true, regen: 'blog.title', copy: true }) +
+        sheetEditField_('제목', 'sheet-blog-title', b.title, { rows: 2, title: true, regen: 'blog.title', copy: true }) +
         sheetEditField_('후킹 오프닝', 'sheet-blog-hook', b.hook, { rows: 4, help: '**굵게** · &gt; 인용 · --- 구분선', regen: 'blog.hook', copy: true, paragraphs: true, markupPreview: true }) +
         sheetEditField_('목차 구성', 'sheet-blog-outline', PlannerSyncRules.plannerOutlineDisplayText(b.outlineText, b.outline), { rows: 5, help: '한 줄에 소제목 하나씩', regen: 'blog.outline', copy: true }) +
         sheetEditField_('본문 초안', 'sheet-blog-draft', b.draft, { rows: 14, help: '**굵게** · &gt; 인용 · --- 구분선', regen: 'blog.draft', copy: true, paragraphs: true, markupPreview: true }) +
@@ -44517,6 +44609,8 @@ window.regenSheetField_ = async function(key, btn){
     if(meta.threadNorm){ content.thread = normalizeThreadBlock(block) || block; }
     if(key === 'blog.title' || key === 'community.title'){
       syncThumbnailOverlayHook_(content, catId);
+    }
+    if(key === 'community.title'){
       syncDraftTopicFromTitle_(block[meta.__field], { draftId: draftId, save: false, auto: true });
     }
     persistDraftContent_(draftId, content);
@@ -44622,6 +44716,8 @@ window.polishSheetField_ = async function(key, btn){
     if(meta.threadNorm){ content.thread = normalizeThreadBlock(block) || block; }
     if(key === 'blog.title' || key === 'community.title'){
       syncThumbnailOverlayHook_(content, catId);
+    }
+    if(key === 'community.title'){
       syncDraftTopicFromTitle_(block[meta.__field], { draftId: draftId, save: false, auto: true });
     }
     persistDraftContent_(draftId, content);
@@ -45419,8 +45515,7 @@ function commitSheetTitleIfNeeded_(opts){
   if(!draftId) return false;
   var title = state._sheetPendingTitle;
   if(title == null){
-    var el = document.getElementById('sheet-blog-title') || document.getElementById('sheet-community-title') ||
-      document.getElementById('sheet-thread-title');
+    var el = document.getElementById('sheet-community-title') || document.getElementById('sheet-thread-title');
     if(el) title = el.value;
   }
   if(title == null) return false;
@@ -45487,8 +45582,6 @@ function applySheetBlogEdits_(content){
   if(nextTitle && nextTitle !== prevTitle){
     var catId = state.selectedCatId != null ? state.selectedCatId : getCatIdFromDraftId_(state.selectedId);
     syncThumbnailOverlayHook_(content, catId);
-    // topic 확정은 저장 시 commitSheetTitleIfNeeded_ 에서만. 여기서는 미리보기.
-    syncDraftTopicFromTitle_(nextTitle, { previewOnly: true });
   }
   var reelEl = document.getElementById('sheet-reel-caption');
   if(reelEl){
@@ -46355,7 +46448,17 @@ window.onSheetDraftSave_ = function(){
   sectionChanged = sheetSectionLayoutChanged_;
   photoFromBlog = tab === 'blog' && refreshTopicPhotoPromptFromBlog_(content, draftId, state.selectedCatId);
   if(isDailyShareCategory(state.selectedCatId)) persistSheetDailyFactsToDraft_();
-  try { commitSheetTitleIfNeeded_({ draftId: draftId, auto: false }); } catch(eTitleCommit){}
+  if(tab !== 'blog'){
+    try { commitSheetTitleIfNeeded_({ draftId: draftId, auto: false }); } catch(eTitleCommit){}
+  } else {
+    try {
+      var blogTitleEl = document.getElementById('sheet-blog-title');
+      var blogTitleNow = blogTitleEl ? String(blogTitleEl.value || '').trim() : '';
+      if(state._sheetPendingTitle != null && String(state._sheetPendingTitle || '').trim() === blogTitleNow){
+        state._sheetPendingTitle = null;
+      }
+    } catch(eDropBlogTitle){}
+  }
   persistDraftContent_(draftId, content);
   captureSheetBaseline_(draftId);
   try { schedulePlannerGasPush_(true); } catch(eOnePush){}
@@ -46709,6 +46812,7 @@ window.switchTab = function(t){
     if(t === 'community' || t === 'thread') t = 'blog';
     if(t !== 'blog' && t !== 'insta' && t !== 'threads' && t !== 'images' && t !== 'news') return;
   }
+  try { shieldReviewActions_(); } catch(eShield){}
   // 탭만 바꿀 때는 저장·수정일·발행 상태를 바꾸지 않는다. 화면 값은 메모리에만 반영.
   var keepDirty = !!(state._sheetUserEdited || state._sheetDomDirty);
   if(state.activeTab !== t && keepDirty){
@@ -48076,6 +48180,8 @@ setTimeout(function(){
 
 var genPendingCount = 0;
 var genActiveJob = null;
+var draftGenFlight_ = {};
+var genContentLockUntil_ = {};
 var genUiTimer = null;
 var genBatchRunning = false;
 var genBatchState = null;
@@ -48241,6 +48347,10 @@ function genStatusBusyLabel_(job){
 
 window.enqueueDraftGeneration = async function(jobCatId, jobDraftId, opts){
 opts = opts || {};
+  var flightKey = String(jobDraftId || '');
+  if(flightKey && draftGenFlight_[flightKey]) return false;
+  if(flightKey) draftGenFlight_[flightKey] = true;
+  try {
   if(!state.apiKey){
   if(!opts.batch) openApiModal();
   return false;
@@ -48267,7 +48377,8 @@ if(opts.userInitiated){
   else if(opts.statusKind === 'community') toastLabel = '게시판 초안';
   else if(opts.statusKind === 'thread') toastLabel = '일상 공유 초안';
   setAppToast('백그라운드에서 ' + toastLabel + '을 만들고 있어요.\n다른 카드나 브라우저 탭에서도 순서대로 처리되며, 완료되면 알려드릴게요.', { duration: 3000 });
-  closeSheet();
+  // 같은 클릭이 시트를 닫은 자리의 버튼을 다시 누르지 않게, 클릭이 끝난 뒤에 닫는다.
+  setTimeout(function(){ try { closeSheet(); } catch(eCloseGen){} }, 480);
 }
 beginGenIndicator();
 
@@ -48591,15 +48702,22 @@ try {
 } finally {
   endGenIndicator();
 }
+  } finally {
+    if(flightKey) delete draftGenFlight_[flightKey];
+  }
 };
 
 window.genContent = async function(ev){
+  if(ev){ try { ev.preventDefault(); ev.stopPropagation(); } catch(eGenEv){} }
   if(!state.selectedId){
     if(typeof setAppToast === 'function') setAppToast('먼저 초안 카드를 선택해 주세요.', { duration: 3500, variant: 'err' });
     return;
   }
   var clickBtn = ev && ev.target && ev.target.closest ? ev.target.closest('button') : null;
   var draftId = state.selectedId;
+  var nowLock = Date.now();
+  if(draftGenFlight_[draftId] || (genContentLockUntil_[draftId] && nowLock < genContentLockUntil_[draftId])) return;
+  genContentLockUntil_[draftId] = nowLock + 800;
   var catId = state.selectedCatId != null ? state.selectedCatId : getCatIdFromDraftId_(draftId);
   var tab = state.activeTab;
 

@@ -623,6 +623,11 @@ assert(/해시태그 정확히 9개/.test(plannerSrc) && !/해시태그 6~8개/.
 // 카드 제목 필드 입력은 저장 전까지 previewOnly. auto:true 는 재생성 경로만.
 assert((plannerSrc.match(/syncDraftTopicFromTitle_\([^)]*auto: true \}\)/g) || []).length === 2, 'regen title auto paths pass auto: true');
 assert(/previewOnly:\s*true/.test(plannerSrc) && /commitSheetTitleIfNeeded_/.test(plannerSrc), 'title edits stay preview until save');
+assert(plannerSrc.indexOf("if(tab !== 'blog')") >= 0 && plannerSrc.indexOf('sheet-blog-title') >= 0, 'blog tab save does not commit the blog title onto the card');
+assert((plannerSrc.match(/syncTopic: true/g) || []).length === 1, 'only the community title field still syncs into the card title');
+assert(plannerSrc.indexOf('draftGenFlight_') >= 0, 'a second draft generation for the same card is ignored while the first is running');
+assert(plannerSrc.indexOf('reviewActionEventIsDeliberate_') >= 0 && plannerSrc.indexOf('shieldReviewActions_') >= 0, 'opening a card cannot also press 검토 완료');
+assert(plannerSrc.indexOf('settleFlushedSyncQueue_') >= 0 && plannerSrc.indexOf('dismissFlushedSyncToast_') >= 0, 'a flushed sync queue clears the pending count message');
 
 assert(R.plannerKeepDraftCardMeta({}, { dateOverride: null }).dateOverride === undefined, 'null dateOverride written by an old patch loads as no override');
 assert(R.plannerNormalizeReviewStatus('검토 완료') === 'reviewed', 'korean reviewed label normalizes');

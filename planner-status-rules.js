@@ -138,7 +138,7 @@ var PlannerStatusRules = (function(){
   }
   /**
    * 리얼무브먼트(1)는 라벨 하나. 리얼페이스(2)는 인천.
-   * 도수(0)는 includeManual 이 true 일 때만 예전처럼 두 링크(별도 커밋에서 끈다).
+   * 도수(0)는 예약 꼬리말을 붙이지 않는다. includeManual 을 켠 경우에만 예전 두 링크.
    */
   function pickBlogBookingFooter(catId, branchLabel, urls, opts){
     urls = urls || {};
@@ -155,7 +155,7 @@ var PlannerStatusRules = (function(){
       if(label === '인천') return { kind: 'incheon', lines: ['👇리얼무브먼트 인천점', incheon].filter(Boolean), hint: '' };
       return { kind: 'need-label', lines: [], hint: '지점 라벨을 고르세요' };
     }
-    if(id === 0 && opts.includeManual !== false){
+    if(id === 0 && opts.includeManual === true){
       return {
         kind: 'both',
         lines: ['👇리얼무브먼트 약수점', yaksu, '', '👇리얼무브먼트 인천점', incheon],

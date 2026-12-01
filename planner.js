@@ -14377,10 +14377,10 @@ function stripTrailingBranchFooter_(body){
   if(cut < 0) return text.trim();
   return text.slice(0, cut).trim();
 }
-/** 리얼무브먼트는 카드 지점 하나, 리얼페이스는 인천 하나. 도수(0)는 아직 두 링크 */
+/** 리얼무브먼트는 카드 지점 하나, 리얼페이스는 인천 하나. 일반인 도수(0)는 예약 꼬리말 없음 */
 function isBranchBookingBlogCategory_(catId){
   var id = Number(catId);
-  return id === 0 || id === 1 || id === 2;
+  return id === 1 || id === 2;
 }
 function currentBlogBranchLabel_(){
   var id = (typeof state !== 'undefined' && state) ? state.selectedId : '';
@@ -14390,7 +14390,7 @@ function currentBlogBranchLabel_(){
 function blogFooterPick_(catId, branchLabel){
   var urls = { yaksu: REAL_MOVEMENT_BOOKING_YAKSU_URL, incheon: REAL_MOVEMENT_BOOKING_INCHEON_URL };
   if(typeof PlannerStatusRules !== 'undefined' && PlannerStatusRules.pickBlogBookingFooter){
-    return PlannerStatusRules.pickBlogBookingFooter(catId, branchLabel, urls, { includeManual: true });
+    return PlannerStatusRules.pickBlogBookingFooter(catId, branchLabel, urls, { includeManual: false });
   }
   return { kind: 'none', lines: [], hint: '' };
 }
@@ -16205,7 +16205,7 @@ ${BLOG_CONTENT_VOICE_RULE}
 표기: 「리얼무브먼트」붙여 쓰기. 「리얼 페이스」. 「리:얼」 금지. 영문 Re:Al / Re:Al Face는 유지.` + DEFAULT_PSP_CLINICAL_FRAMEWORK,
   categories: {
     0: { // 도수치료
-      blog: `${DEFAULT_BLOG_TITLE_HOOK_RULE}\n${DEFAULT_GENERAL_AUDIENCE_BLOG_FLOW}\n\n[도수치료] 지금은 도수치료를 하지 않습니다. 일반 건강 정보로 쓰고 「도수치료에서는」「치료 방향」「교정」과 태그 도수치료·계양도수·약수역도수·자세교정은 쓰지 마세요. 끝은 「이럴 땐 병원에 가 보세요」와 리얼무브먼트 평가 예약.`,
+      blog: `${DEFAULT_BLOG_TITLE_HOOK_RULE}\n${DEFAULT_GENERAL_AUDIENCE_BLOG_FLOW}\n\n[도수치료] 지금은 도수치료를 하지 않습니다. 일반 건강 정보로 쓰고 「도수치료에서는」「치료 방향」「교정」과 태그 도수치료·계양도수·약수역도수·자세교정은 쓰지 마세요. 끝은 일반 건강 정보로 맺고, 예약 링크는 붙이지 않는다.`,
       insta: CHANNEL_INSTA_FORMAT + '\n\n[도수치료] 시술 안내가 아니라 일반 건강 정보. 지점 줄은 약수역 3분 · 작전역 2분 · 1:1 예약제. 끝 행동은 DM 하나. 해시태그에 도수치료·계양도수·약수역도수·자세교정을 넣지 마세요.',
       image: DEFAULT_BLOG_INSTA_IMAGE_PROMPT,
       threads: DEFAULT_THREADS_SNS_PROMPT

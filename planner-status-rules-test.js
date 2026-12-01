@@ -27,7 +27,9 @@ assert(!missing.lines.length && missing.hint === '지점 라벨을 고르세요'
 var face = R.pickBlogBookingFooter(2, '약수', urls);
 assert(face.lines.join('\n').indexOf(urls.incheon) >= 0 && face.lines.join('\n').indexOf(urls.yaksu) < 0, '리얼페이스는 인천 하나');
 var manual = R.pickBlogBookingFooter(0, '약수', urls);
-assert(manual.kind === 'both' && manual.lines.join('\n').indexOf(urls.yaksu) >= 0 && manual.lines.join('\n').indexOf(urls.incheon) >= 0, '도수 꼬리말은 이 커밋까지 두 링크');
+assert(manual.kind === 'none' && !manual.lines.length, '일반인 도수 글에는 예약 꼬리말을 붙이지 않음');
+var manualKept = R.pickBlogBookingFooter(0, '약수', urls, { includeManual: true });
+assert(manualKept.kind === 'both', '명시적으로 켠 경우에만 예전 두 링크');
 
 var map = {
   pendingNote: '(메뉴 변경 승인 전: 현재 메뉴 사용)',

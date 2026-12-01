@@ -222,6 +222,22 @@ var PlannerStatusRules = (function(){
       { id: 'on', label: '캠페인 상태' },
       { id: 'asset', label: '소재' },
       { id: 'budget', label: '예산' }
+    ],
+    youtube: [
+      { id: 'photo', label: '프로필 사진' },
+      { id: 'bio', label: '소개' },
+      { id: 'link', label: '링크' },
+      { id: 'pin', label: '고정 글·하이라이트' },
+      { id: 'post', label: '이번 주 게시' },
+      { id: 'reply', label: '댓글·DM 응대' },
+      { id: 'edu-video', label: '전문가 과정 소개 영상' },
+      { id: 'playlist', label: '재생목록' }
+    ],
+    edu: [
+      { id: 'join', label: '가입·등업 상태' },
+      { id: 'rules', label: '게시판 규정 재확인' },
+      { id: 'post', label: '최근 올린 홍보글' },
+      { id: 'inbound', label: '문의 유입 확인' }
     ]
   };
   var TASK_ACTION = {

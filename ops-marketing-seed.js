@@ -81,7 +81,8 @@ var OPS_MARKETING_SEED = {
       { id: 'news', title: '지점 소식' },
       { id: 'community', title: '커뮤니티·카페' },
       { id: 'ads', title: '광고' },
-      { id: 'global', title: '해외·외국인 대상 확장 후보' }
+      { id: 'global', title: '해외·외국인 대상 확장 후보' },
+      { id: 'edu', title: '전문가 교육 홍보' }
     ],
     channels: [
       { id: 'blog', group: 'sns', label: '네이버 블로그', href: 'https://blog.naver.com/allenjoy', enabled: true, established: true, botPost: false, manualPost: false, checklist: 'sns', owner: '발행이', statId: 'blog', perWeek: 6.5, keys: ['blog'], cats: [0, 1, 2, 3, 4, 5] },
@@ -90,7 +91,7 @@ var OPS_MARKETING_SEED = {
       { id: 'ig_cmt', group: 'sns', label: '인스타 @cmt_academy', href: 'https://www.instagram.com/cmt_academy/', enabled: true, established: true, botPost: true, manualPost: false, checklist: 'sns', owner: '발행이', statId: 'ig_cmt', perWeek: 1, keys: ['insta'], cats: [3] },
       { id: 'ig_face', group: 'sns', label: '인스타 @dr.face_ifc', href: 'https://www.instagram.com/dr.face_ifc/', enabled: true, established: true, botPost: true, manualPost: false, checklist: 'sns', owner: '발행이', statId: 'ig_face', perWeek: 2, keys: ['insta'], cats: [2, 4] },
       { id: 'threads', group: 'sns', label: '쓰레드 @dr.park_dc.pt', href: 'https://www.threads.com/@dr.park_dc.pt', enabled: true, established: true, botPost: true, manualPost: false, checklist: 'sns', owner: '발행이', statId: 'threads', perWeek: 6.5, keys: ['threads', 'thread'], cats: [0, 1, 2, 3, 4, 5] },
-      { id: 'youtube', group: 'sns', label: '유튜브 @dr.face_body_mind', href: 'https://www.youtube.com/@dr.face_body_mind', enabled: true, established: false, botPost: false, manualPost: true, checklist: 'sns', owner: '발행이', perWeek: 0, keys: [] },
+      { id: 'youtube', group: 'sns', label: '유튜브 @dr.face_body_mind', href: 'https://www.youtube.com/@dr.face_body_mind', enabled: true, established: false, botPost: false, manualPost: true, checklist: 'youtube', owner: '발행이', perWeek: 0, keys: [], note: '소개에 CMT·IFC·Re:Al이 있음. 전문가 과정 소개 영상·재생목록을 이 항목에서 점검.' },
       { id: 'place_yaksu', group: 'news', label: '네이버 플레이스 · 약수점', enabled: true, established: true, botPost: false, manualPost: true, checklist: 'news', owner: '발행이', statId: 'place', branch: 'yaksu', perWeek: 2, keys: ['newsNaver'] },
       { id: 'place_jakjeon', group: 'news', label: '네이버 플레이스 · 인천점', enabled: true, established: true, botPost: false, manualPost: true, checklist: 'news', owner: '발행이', statId: 'place', branch: 'jakjeon', perWeek: 2, keys: ['newsNaver'] },
       { id: 'karrot_yaksu', group: 'news', label: '당근 · 약수점', enabled: true, established: true, botPost: false, manualPost: true, checklist: 'news', owner: '발행이', statId: 'karrot', branch: 'yaksu', perWeek: 2, keys: ['newsKarrot'] },
@@ -107,8 +108,12 @@ var OPS_MARKETING_SEED = {
       { id: 'x', group: 'global', label: 'X', enabled: false, established: false, botPost: false, manualPost: false, checklist: 'sns', owner: 'Ori', perWeek: 0 },
       { id: 'gbp', group: 'global', label: '구글 비즈니스 프로필·구글 지도 리뷰', enabled: false, established: false, botPost: false, manualPost: false, checklist: 'news', owner: 'Ori', perWeek: 0 },
       { id: 'en_blog', group: 'global', label: '영문 블로그', enabled: false, established: false, botPost: false, manualPost: false, checklist: 'sns', owner: 'Ori', perWeek: 0 },
-      { id: 'en_linkedin', group: 'global', label: '링크드인', enabled: false, established: false, botPost: false, manualPost: false, checklist: 'sns', owner: 'Ori', perWeek: 0 },
-      { id: 'en_ig', group: 'global', label: '인스타 영문', enabled: false, established: false, botPost: false, manualPost: false, checklist: 'sns', owner: 'Ori', perWeek: 0 }
+      { id: 'en_ig', group: 'global', label: '인스타 영문', enabled: false, established: false, botPost: false, manualPost: false, checklist: 'sns', owner: 'Ori', perWeek: 0 },
+      { id: 'edu_goodjob', group: 'edu', label: '굿잡피티 교육정보 공고등록', href: 'https://www.goodjobpt.com/edu', enabled: true, established: false, botPost: false, manualPost: true, checklist: 'edu', owner: '준규', perWeek: 0, keys: [], note: '대상 물리치료사. 회원이면 등록 가능. 물리치료 직무와 관련 있어야 하고, 홍보가 과하면 제한될 수 있음.' },
+      { id: 'edu_hoho', group: 'edu', label: '호호요가 워크샵·특강 정보', href: 'https://www.hohoyoga.com/lecture', enabled: true, established: false, botPost: false, manualPost: true, checklist: 'edu', owner: '준규', perWeek: 0, keys: [], note: '대상 운동·요가 강사. 외부 교육 모집글이 올라와 있음. 특강 게시판은 포인트 없음. 커뮤니티에 반복 홍보하면 포인트 차감.' },
+      { id: 'edu_sunbaakim', group: 'edu', label: '필요행', href: 'https://cafe.naver.com/sunbaakim', enabled: true, established: false, botPost: false, manualPost: true, checklist: 'edu', owner: '준규', perWeek: 0, keys: [], note: '네이버 카페. 대상 운동·필라테스 종사자. 실명 확인. 등업은 가입인사 1개와 댓글 1개. 메뉴에 자격증 정보, 필라테스 업체/홍보. 가입 후 공지 확인 필요.' },
+      { id: 'edu_spodream', group: 'edu', label: '스포드림', href: 'https://cafe.daum.net/spodream', enabled: true, established: false, botPost: false, manualPost: true, checklist: 'edu', owner: '준규', perWeek: 0, keys: [], note: '다음 카페. 1인 1페이지 1게시물. 도배 시 강제퇴장·재가입 불가. 구인 중심. 가입 후 공지 확인 필요.' },
+      { id: 'edu_beauty', group: 'edu', label: '최고피부관리사 모임', href: 'https://cafe.daum.net/beautynbeauty', enabled: true, established: false, botPost: false, manualPost: true, checklist: 'edu', owner: '준규', perWeek: 0, keys: [], note: '다음 카페. 대상 에스테티션(IFC 얼굴과정). 등업방법 필독 공지 있음. 교육 게시판 이름은 미확인. 가입 후 공지 확인 필요.' }
     ]
   },
   /** 인천점 리얼페이스 키워드 후보 — 화면 목록. 검색 의도가 어긋나는 말은 빼 둠 */

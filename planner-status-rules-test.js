@@ -90,6 +90,33 @@ assert(cared.lightLog.length === 1, '같은 색은 다시 쌓지 않음');
 var changed = R.noteLightChange(cared, 'green', 'c');
 assert(changed.lightLog.length === 2 && changed.lightLog[1].color === 'green', '색이 바뀌면 날짜를 남김');
 
+var seedContext = {};
+vm.createContext(seedContext);
+vm.runInContext(fs.readFileSync(path.join(__dirname, 'ops-marketing-seed.js'), 'utf8'), seedContext);
+var board = seedContext.OPS_MARKETING_SEED.channelBoard;
+var edu = board.channels.filter(function(ch){ return ch.group === 'edu'; });
+assert(board.groups.some(function(g){ return g.id === 'edu' && g.title === '전문가 교육 홍보'; }), '전문가 교육 홍보 그룹');
+assert(edu.length === 5, '교육 홍보 채널은 다섯 게시판');
+assert(!board.channels.some(function(ch){ return /linkedin|링크드인/.test(ch.id + ch.label); }), '링크드인 항목은 어느 그룹에도 없음');
+assert(board.channels.some(function(ch){ return ch.id === 'x' && ch.group === 'global'; }), 'X는 해외 그룹에 남음');
+assert(board.channels.some(function(ch){ return ch.id === 'gbp' && ch.group === 'global'; }), '구글 비즈니스 프로필은 해외 그룹에 남음');
+assert(board.channels.some(function(ch){ return ch.id === 'en_blog' && ch.group === 'global'; }), '영문 블로그는 해외 그룹에 남음');
+assert(board.channels.some(function(ch){ return ch.id === 'en_ig' && ch.group === 'global'; }), '인스타 영문은 해외 그룹에 남음');
+assert(board.channels.filter(function(ch){ return ch.label === '유튜브 @dr.face_body_mind'; }).length === 1, '유튜브는 한 줄');
+var yt = board.channels.filter(function(ch){ return ch.id === 'youtube'; })[0];
+var ytItems = R.CHECKLISTS[yt.checklist].map(function(item){ return item.label; });
+assert(ytItems.indexOf('전문가 과정 소개 영상') >= 0 && ytItems.indexOf('재생목록') >= 0, '유튜브 점검에 과정 영상·재생목록');
+edu.forEach(function(ch){
+  assert(ch.botPost === false && ch.established === false, ch.id + ' 는 직접 게시·미설정 시작');
+  assert(ch.enabled === true && ch.manualPost === true && ch.href, ch.id + ' 링크와 직접 게시');
+  assert(R.channelLight({ enabled: true, established: false }).color === 'unset', ch.id + ' 신호는 미설정');
+  var labels = R.CHECKLISTS[ch.checklist].map(function(item){ return item.label; }).join(' ');
+  assert(labels.indexOf('가입·등업 상태') >= 0 && labels.indexOf('문의 유입 확인') >= 0, ch.id + ' 점검 항목');
+  assert(labels.indexOf('쪽지') < 0, ch.id + ' 에 쪽지 항목 없음');
+});
+var eduText = edu.map(function(ch){ return (ch.note || '') + ch.label; }).join('\n');
+assert(!/교정|한 번에|끝내기|페이스리프트|펴는|완치|진료|더웰니스|경락/.test(eduText), '교육 채널 문구에 금지어 없음');
+
 var plannerSrc = fs.readFileSync(path.join(__dirname, 'planner.js'), 'utf8');
 var uiSrc = fs.readFileSync(path.join(__dirname, 'planner-status-ui.js'), 'utf8');
 function fnBody(src, name){

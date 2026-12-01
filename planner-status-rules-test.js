@@ -69,6 +69,26 @@ var shown = R.visibleWeeks(weeks, 8);
 assert(shown.length === 8 && shown[0] === '2026-11-26' && weeks.length === 9, '최근 8주만 보이고 원본은 지우지 않음');
 assert(JSON.stringify(R.opsUiSyncKeys('promo-tab')) === '[]', '서브탭 전환 동기화 키 없음');
 assert(JSON.stringify(R.opsUiSyncKeys('fold')) === '[]', '접기 동기화 키 없음');
+assert(JSON.stringify(R.opsUiSyncKeys('channel-open')) === '[]', '채널 펼치기는 동기화 키 없음');
+
+var fresh = R.channelLight({ enabled: true, established: true, checkedAt: '2026-12-01', checkAgeDays: 2, perWeek: 2, n7: 2, scheduled: 0 });
+assert(fresh.color === 'green', '점검이 최근이고 목표를 채우면 초록');
+var missed = R.channelLight({ enabled: true, established: true, checkedAt: '2026-12-01', checkAgeDays: 3, perWeek: 2, n7: 0, scheduled: 1 });
+assert(missed.color === 'yellow' && missed.reasonId === 'schedule', '목표 미달에 예약이 있으면 노랑');
+var dead = R.channelLight({ enabled: true, established: true, perWeek: 2, n7: 0, scheduled: 0 });
+assert(dead.color === 'red' && dead.reasonId === 'no-check', '점검 기록이 없으면 빨강');
+var stale = R.channelLight({ enabled: true, established: true, checkedAt: '2026-11-01', checkAgeDays: 30, perWeek: 1, n7: 1, scheduled: 0 });
+assert(stale.color === 'red' && stale.reasonId === 'check-stale', '점검 21일을 넘으면 빨강');
+var blank = R.channelLight({ enabled: true, established: false });
+assert(blank.color === 'unset', '기록 없는 신규 채널은 미설정');
+var prep = R.channelLight({ enabled: false, established: false });
+assert(prep.color === 'prep', '끈 채널은 준비 중');
+var task = R.channelTask({ id: 'blog', label: '네이버 블로그', owner: '발행이', light: dead }, '2026-12-01');
+assert(task.id === 'blog:no-check' && task.priority === 'today' && task.owner === '발행이' && task.dueDate === '2026-12-01', '할 일 id가 안정적');
+var cared = R.noteLightChange({ lightLog: [{ at: 'a', color: 'red' }] }, 'red', 'b');
+assert(cared.lightLog.length === 1, '같은 색은 다시 쌓지 않음');
+var changed = R.noteLightChange(cared, 'green', 'c');
+assert(changed.lightLog.length === 2 && changed.lightLog[1].color === 'green', '색이 바뀌면 날짜를 남김');
 
 var plannerSrc = fs.readFileSync(path.join(__dirname, 'planner.js'), 'utf8');
 var uiSrc = fs.readFileSync(path.join(__dirname, 'planner-status-ui.js'), 'utf8');

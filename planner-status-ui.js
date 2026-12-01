@@ -69,6 +69,15 @@ function ensureOpsStatusStyles_(){
     '.draft-card .blog-menu-hint{margin:2px 0 0 22px}',
     '.card-branch-pick{font:inherit;font-size:11px;font-weight:700;border-radius:999px;border:1px solid #E5E7EB;padding:2px 6px;background:#F3F4F6;max-width:72px}',
     '.ops-note-box textarea{width:100%;box-sizing:border-box;font:inherit;font-size:13px;line-height:1.5;min-height:88px}',
+    '.ops-ch-group{margin:0 0 12px}',
+    '.ops-ch-head{display:flex;justify-content:space-between;gap:8px;align-items:center;margin:0 0 6px}',
+    '.ops-ch-row{display:flex;gap:8px;align-items:flex-start;width:100%;text-align:left;background:#fff;border:0;border-bottom:1px solid rgba(15,23,42,.08);padding:8px 2px;font:inherit;cursor:pointer}',
+    '.ops-ch-dot{width:10px;height:10px;border-radius:50%;margin-top:5px;flex:0 0 auto}',
+    '.ops-ch-name{font-weight:700;font-size:13px}',
+    '.ops-ch-reason{font-size:12px;color:#4B5563;line-height:1.4}',
+    '.ops-ch-chip{font-size:11px;font-weight:700;border-radius:999px;padding:1px 7px;background:#F3F4F6;color:#374151}',
+    '.ops-ch-detail{padding:8px 0 10px 18px;font-size:13px}',
+    '.ops-task-group{margin:8px 0}',
     '@media (max-width:720px){.ops-measure-cards{grid-template-columns:1fr}}'
   ].join('');
   document.head.appendChild(style);
@@ -573,3 +582,368 @@ function blogMenuHintSheetHtml_(catId){
   return '<p class="blog-menu-hint">' + escapeHtml(line) + '</p><p class="blog-menu-hint is-note">' + escapeHtml(hint.note || '') + '</p>';
 }
 window.blogMenuHintSheetHtml_ = blogMenuHintSheetHtml_;
+
+var OPS_CH_OWNERS_ = ['준규', '소통이', '발행이', '서치', 'Ori'];
+var OPS_CH_COLORS_ = { green: '#047857', yellow: '#CA8A04', red: '#DC2626', unset: '#9CA3AF', prep: '#64748B' };
+var opsChannelChecks_ = {};
+function opsTodayYmd_(){
+  var dt = new Date();
+  var p = function(n){ return String(n).padStart(2, '0'); };
+  return dt.getFullYear() + '-' + p(dt.getMonth() + 1) + '-' + p(dt.getDate());
+}
+function opsDaysSince_(iso){
+  var ms = Date.parse(iso);
+  if(isNaN(ms)) return null;
+  return Math.floor((Date.now() - ms) / 86400000);
+}
+function readChannelCare_(id){
+  var om = typeof getOpsManualState_ === 'function' ? getOpsManualState_() : { notes: {} };
+  var raw = om.notes && om.notes['ch-' + id];
+  if(!raw) return {};
+  try {
+    var parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+  } catch(e){ return {}; }
+}
+function writeChannelCare_(id, care){
+  if(typeof setOpsSingleNote_ !== 'function') return;
+  setOpsSingleNote_('ch-' + id, JSON.stringify(care || {}));
+}
+function channelHref_(ch){
+  if(ch && ch.href) return ch.href;
+  if(ch && (ch.branch === 'yaksu' || ch.branch === 'jakjeon') && typeof opsBranchMeta_ === 'function'){
+    var meta = opsBranchMeta_(ch.branch) || {};
+    if(ch.statId === 'place') return meta.placeUrl || '';
+    if(ch.statId === 'kakao') return meta.kakaoChannelUrl || '';
+    if(ch.statId === 'karrot') return meta.karrotUrl || '';
+  }
+  return '';
+}
+function channelStat_(ch, rows){
+  rows = rows || [];
+  for(var i = 0; i < rows.length; i++){
+    if(rows[i] && (rows[i].rowKey === ch.id || rows[i].id === ch.id)) return rows[i];
+  }
+  return null;
+}
+function channelUpcoming_(keys){
+  if(!keys || !keys.length || typeof state === 'undefined' || !state.published) return 0;
+  var now = Date.now();
+  var end = now + 7 * 86400000;
+  var n = 0;
+  Object.keys(state.published).forEach(function(id){
+    var plan = state.published[id] && state.published[id].channelPlan;
+    if(!plan) return;
+    keys.forEach(function(key){
+      var at = plan[key] && Date.parse(plan[key].at);
+      if(at && at >= now - 86400000 && at <= end) n += 1;
+    });
+  });
+  return n;
+}
+function channelRecentCopies_(care){
+  var now = Date.now();
+  return (care && care.copies || []).filter(function(row){
+    var ms = Date.parse(row && row.at);
+    return !isNaN(ms) && now - ms < 7 * 86400000;
+  });
+}
+function channelProfileIssue_(ch){
+  if(!ch || !ch.statId || typeof getOpsChannelReviewSeed_ !== 'function') return false;
+  var done = typeof getOpsChannelReviewDone_ === 'function' ? getOpsChannelReviewDone_() : {};
+  var items = getOpsChannelReviewSeed_().items || [];
+  for(var i = 0; i < items.length; i++){
+    var it = items[i];
+    if(!it || done[it.id] || it.level === 'low' || it.channel !== ch.statId) continue;
+    if(ch.branch && it.branch && it.branch !== 'all' && it.branch !== ch.branch) continue;
+    return true;
+  }
+  return false;
+}
+function channelAdsInput_(ch){
+  var which = ch.id === 'ads_google' ? 'google' : 'naver';
+  var reps = [];
+  ['ops-y-26', 'ops-j-26'].forEach(function(id){
+    if(typeof getOpsMarketingState_ !== 'function') return;
+    var rep = (getOpsMarketingState_(id) || {}).report;
+    if(rep && rep[which]) reps.push(rep);
+  });
+  if(!reps.length) return { kind: 'ads', enabled: true, established: true, hasAnyRecord: false };
+  var problem = false;
+  var age = null;
+  reps.forEach(function(rep){
+    var days = rep.generatedAt ? opsDaysSince_(rep.generatedAt) : null;
+    if(days != null && (age == null || days < age)) age = days;
+    if(which === 'naver'){
+      var camp = (rep.naver && rep.naver.campaign) || {};
+      if(rep.budgetLock || !camp.on) problem = true;
+    } else {
+      var branch = rep.google && rep.google.branch;
+      var status = branch && branch.campaign && branch.campaign.status;
+      if(!branch || (status && status !== 'ENABLED')) problem = true;
+    }
+  });
+  return { kind: 'ads', enabled: true, established: true, hasAnyRecord: true, accountProblem: problem, reportAge: age };
+}
+function channelReady_(ch){
+  if(typeof opsMktReadyDraft_ !== 'function') return null;
+  var cats = ch.cats && ch.cats.length ? ch.cats : [0, 1, 2, 3, 4, 5];
+  var keys = ch.keys && ch.keys.length ? ch.keys : ['blog'];
+  return opsMktReadyDraft_(cats, keys);
+}
+function buildChannelInput_(ch, care, stat){
+  var activated = !!(care && care.activated);
+  var enabled = ch.enabled !== false || activated;
+  if(ch.kind === 'ads') return channelAdsInput_(ch);
+  var copies = channelRecentCopies_(care);
+  var n7 = (stat && stat.n7) || 0;
+  n7 += copies.length;
+  var scheduled = channelUpcoming_(ch.keys || []);
+  var checkedAt = care && care.checkedAt;
+  var input = {
+    enabled: enabled,
+    established: !!ch.established,
+    kind: ch.kind || '',
+    checkedAt: checkedAt || '',
+    checkAgeDays: checkedAt ? opsDaysSince_(checkedAt) : null,
+    perWeek: ch.perWeek || 0,
+    n7: n7,
+    scheduled: scheduled,
+    lastPostDays: stat && stat.days != null ? stat.days : null,
+    hasAnyRecord: !!(ch.established || checkedAt || (stat && stat.last) || copies.length),
+    profileIssue: channelProfileIssue_(ch),
+    profileReason: '프로필 점검 필요',
+    copyWaiting: false,
+    accountProblem: false
+  };
+  var target = input.perWeek >= 1 ? Math.round(input.perWeek) : 0;
+  if(ch.manualPost && checkedAt && target && n7 > 0 && n7 < target && !scheduled && channelReady_(ch)) input.copyWaiting = true;
+  return input;
+}
+function channelDraftText_(ch){
+  var ready = channelReady_(ch);
+  if(!ready || !ready.draftId || typeof getDraftContent_ !== 'function') return { text: '', topic: '' };
+  var content = getDraftContent_(ready.draftId);
+  var blog = content && content.blog;
+  var text = '';
+  if(blog){
+    text = [blog.title, blog.hook, blog.problem, blog.selfCare, blog.draft, blog.cta].filter(function(part){ return String(part || '').trim(); }).join('\n\n');
+  }
+  if(!text && content && content.community){
+    var co = content.community;
+    text = [co.title, co.problem, co.explanation, co.selfCare].filter(function(part){ return String(part || '').trim(); }).join('\n\n');
+  }
+  if(!text) text = ready.topic || '';
+  return { text: text, topic: ready.topic || '' };
+}
+function paintChannelBoard_(){
+  try { renderMain(); } catch(e){}
+}
+window.toggleOpsChannelOpen_ = function(id){
+  var bag = readOpsStatusUi_();
+  if(!bag.openChannels) bag.openChannels = {};
+  bag.openChannels[id] = !bag.openChannels[id];
+  writeOpsStatusUi_(bag);
+  paintChannelBoard_();
+};
+window.activateOpsChannel_ = function(id, on){
+  var care = readChannelCare_(id);
+  care.activated = !!on;
+  writeChannelCare_(id, care);
+  paintChannelBoard_();
+};
+window.setOpsChannelOwner_ = function(id, owner){
+  if(OPS_CH_OWNERS_.indexOf(owner) < 0) return;
+  var care = readChannelCare_(id);
+  care.owner = owner;
+  writeChannelCare_(id, care);
+  paintChannelBoard_();
+};
+window.setOpsChannelMemo_ = function(id){
+  var el = document.getElementById('ops-ch-memo-' + id);
+  var care = readChannelCare_(id);
+  care.memo = el ? String(el.value || '').replace(/^\s+|\s+$/g, '') : '';
+  writeChannelCare_(id, care);
+  paintChannelBoard_();
+};
+window.toggleOpsChannelCheck_ = function(id, itemId, on){
+  if(!opsChannelChecks_[id]) opsChannelChecks_[id] = {};
+  opsChannelChecks_[id][itemId] = !!on;
+};
+window.completeOpsChannelCheck_ = function(id){
+  var board = (getOpsMarketingSeed_().channelBoard || {});
+  var ch = (board.channels || []).filter(function(row){ return row.id === id; })[0];
+  if(!ch) return;
+  var care = readChannelCare_(id);
+  care.checks = opsChannelChecks_[id] || care.checks || {};
+  care.checkedAt = new Date().toISOString();
+  var stat = channelStat_(ch, window.__opsChannelRows_ || []);
+  var light = PlannerStatusRules.channelLight(buildChannelInput_(ch, care, stat), PlannerStatusRules.LIGHT_LIMITS);
+  PlannerStatusRules.noteLightChange(care, light.color, care.checkedAt);
+  writeChannelCare_(id, care);
+  paintChannelBoard_();
+};
+window.copyOpsChannelDraft_ = function(id){
+  var board = getOpsMarketingSeed_().channelBoard || {};
+  var ch = (board.channels || []).filter(function(row){ return row.id === id; })[0];
+  if(!ch) return;
+  var draft = channelDraftText_(ch);
+  if(!draft.text){
+    if(typeof setAppToast === 'function') setAppToast('복사할 초안이 없습니다.', { duration: 2600, variant: 'err' });
+    return;
+  }
+  var done = function(){
+    var care = readChannelCare_(id);
+    if(!Array.isArray(care.copies)) care.copies = [];
+    care.copies.push({ at: new Date().toISOString(), topic: draft.topic || '', confirmed: false });
+    if(care.copies.length > 20) care.copies = care.copies.slice(-20);
+    var stat = channelStat_(ch, window.__opsChannelRows_ || []);
+    var light = PlannerStatusRules.channelLight(buildChannelInput_(ch, care, stat), PlannerStatusRules.LIGHT_LIMITS);
+    PlannerStatusRules.noteLightChange(care, light.color, care.copies[care.copies.length - 1].at);
+    writeChannelCare_(id, care);
+    paintChannelBoard_();
+    if(typeof setAppToast === 'function') setAppToast('문안을 복사했습니다. 게시됨(추정)으로 남겼습니다.', { duration: 2800, variant: 'ok' });
+  };
+  if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(draft.text).then(done).catch(done);
+  else done();
+};
+window.undoOpsChannelCopy_ = function(id){
+  var care = readChannelCare_(id);
+  var copies = care.copies || [];
+  for(var i = copies.length - 1; i >= 0; i--){
+    if(!copies[i].confirmed){ copies.splice(i, 1); break; }
+  }
+  care.copies = copies;
+  writeChannelCare_(id, care);
+  paintChannelBoard_();
+};
+window.confirmOpsChannelCopy_ = function(id){
+  var care = readChannelCare_(id);
+  var copies = care.copies || [];
+  for(var i = copies.length - 1; i >= 0; i--){
+    if(!copies[i].confirmed){ copies[i].confirmed = true; break; }
+  }
+  care.copies = copies;
+  writeChannelCare_(id, care);
+  paintChannelBoard_();
+};
+window.setOpsChannelTask_ = function(id, taskId, stateName){
+  var care = readChannelCare_(id);
+  if(!care.tasks || typeof care.tasks !== 'object') care.tasks = {};
+  if(stateName === 'done' || stateName === 'skip') care.tasks[taskId] = stateName;
+  else delete care.tasks[taskId];
+  writeChannelCare_(id, care);
+  paintChannelBoard_();
+};
+function renderOpsChannelBoardHTML_(itemId, report){
+  var seed = getOpsMarketingSeed_();
+  var board = seed.channelBoard;
+  if(!board || typeof PlannerStatusRules === 'undefined' || !PlannerStatusRules.channelLight) return '';
+  ensureOpsStatusStyles_();
+  bindOpsStatusFold_();
+  var rows = (report && report.contentRows) || [];
+  window.__opsChannelRows_ = rows;
+  var openMap = (readOpsStatusUi_().openChannels) || {};
+  var limits = PlannerStatusRules.LIGHT_LIMITS;
+  var today = opsTodayYmd_();
+  var built = (board.channels || []).map(function(ch){
+    var care = readChannelCare_(ch.id);
+    var stat = channelStat_(ch, rows);
+    var input = buildChannelInput_(ch, care, stat);
+    var light = PlannerStatusRules.channelLight(input, limits);
+    var owner = care.owner || ch.owner || '';
+    var task = PlannerStatusRules.channelTask({ id: ch.id, label: ch.label, owner: owner, light: light }, today);
+    if(task && care.tasks && (care.tasks[task.id] === 'done' || care.tasks[task.id] === 'skip')) task = null;
+    return { ch: ch, care: care, stat: stat, light: light, owner: owner, task: task };
+  });
+  var html = '<div class="ops-review-group ops-kw-group"><div class="ops-review-group-title"><strong>채널 현황</strong> <span class="ops-review-group-hint">신호만 봅니다. 숫자는 자세히에 있습니다.</span></div>';
+  (board.groups || []).forEach(function(group){
+    var list = built.filter(function(row){ return row.ch.group === group.id; });
+    if(!list.length) return;
+    var counts = { green: 0, yellow: 0, red: 0, unset: 0, prep: 0 };
+    list.forEach(function(row){ if(counts[row.light.color] != null) counts[row.light.color] += 1; });
+    html += '<section class="ops-ch-group"><div class="ops-ch-head"><strong>' + escapeHtml(group.title) + '</strong><span class="ops-ch-chip">초록 ' + counts.green + ' · 노랑 ' + counts.yellow + ' · 빨강 ' + counts.red + (counts.unset ? ' · 회색 ' + counts.unset : '') + '</span></div>';
+    list.forEach(function(row){
+      var ch = row.ch;
+      var color = OPS_CH_COLORS_[row.light.color] || '#9CA3AF';
+      var mode = ch.botPost ? '봇 게시 가능' : (ch.manualPost ? '직접 게시' : '');
+      html += '<div><button type="button" class="ops-ch-row" onclick="toggleOpsChannelOpen_(\'' + ch.id + '\')">' +
+        '<i class="ops-ch-dot" style="background:' + color + '"></i>' +
+        '<span><span class="ops-ch-name">' + escapeHtml(ch.label) + '</span>' +
+        (mode ? ' <span class="ops-ch-chip">' + mode + '</span>' : '') +
+        (row.light.color === 'prep' ? ' <span class="ops-ch-chip">준비 중</span>' : '') +
+        (row.light.color === 'unset' ? ' <span class="ops-ch-chip">미설정</span>' : '') +
+        '<div class="ops-ch-reason">' + escapeHtml(row.light.reason) + '</div></span></button>';
+      if(openMap[ch.id]) html += renderChannelDetail_(row);
+      html += '</div>';
+    });
+    html += '</section>';
+  });
+  html += '</div>';
+  html += renderChannelTasks_(built, today);
+  return html;
+}
+function renderChannelDetail_(row){
+  var ch = row.ch;
+  var care = row.care;
+  var list = (PlannerStatusRules.CHECKLISTS[ch.checklist] || []);
+  var saved = care.checks || {};
+  var draft = opsChannelChecks_[ch.id] || {};
+  var checks = list.map(function(item){
+    var on = draft[item.id] != null ? draft[item.id] : !!saved[item.id];
+    return '<label style="display:block;margin:4px 0"><input type="checkbox"' + (on ? ' checked' : '') + ' onchange="toggleOpsChannelCheck_(\'' + ch.id + '\',\'' + item.id + '\', this.checked)"> ' + escapeHtml(item.label) + '</label>';
+  }).join('');
+  var href = channelHref_(ch);
+  var link = href ? '<p><a href="' + escapeHtml(href) + '" target="_blank" rel="noopener">채널 열기</a></p>' : '<p class="ops-ch-reason">주소는 아직 없습니다.</p>';
+  var next = care.checkedAt ? PlannerStatusRules.ymdAdd(String(care.checkedAt).slice(0, 10), 7) : '';
+  var when = care.checkedAt ? ('최근 점검 ' + String(care.checkedAt).slice(5, 10).replace('-', '/') + (next ? ' · 다음 ' + next.slice(5).replace('-', '/') : '')) : '점검 기록 없음';
+  var log = (care.lightLog || []).slice(-1)[0];
+  var trend = log ? ('<p class="ops-ch-reason">색 변화 ' + String(log.at || '').slice(5, 10).replace('-', '/') + ' ' + escapeHtml(log.color || '') + '</p>') : '';
+  var owner = '<label class="ops-ch-reason">담당 <select onchange="setOpsChannelOwner_(\'' + ch.id + '\', this.value)">' +
+    OPS_CH_OWNERS_.map(function(name){ return '<option' + (name === row.owner ? ' selected' : '') + '>' + name + '</option>'; }).join('') +
+    '</select></label>';
+  var memo = '<div class="ops-note-box"><textarea id="ops-ch-memo-' + ch.id + '">' + escapeHtml(care.memo || '') + '</textarea>' +
+    '<button type="button" class="ops-kw-btn" onclick="setOpsChannelMemo_(\'' + ch.id + '\')">메모 저장</button></div>';
+  var copy = '';
+  if(ch.manualPost){
+    var last = (care.copies || []).slice(-1)[0];
+    var chip = last ? (last.confirmed ? '<span class="ops-ch-chip">실제 게시 확인</span>' : '<span class="ops-ch-chip">게시됨(추정)</span>') : '';
+    copy = '<div style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0">' +
+      '<button type="button" class="ops-kw-btn" onclick="copyOpsChannelDraft_(\'' + ch.id + '\')">문안 복사</button>' +
+      (last && !last.confirmed ? '<button type="button" class="ops-kw-btn" onclick="undoOpsChannelCopy_(\'' + ch.id + '\')">취소</button>' : '') +
+      (last && !last.confirmed ? '<button type="button" class="ops-kw-btn" onclick="confirmOpsChannelCopy_(\'' + ch.id + '\')">실제 게시 확인</button>' : '') +
+      chip + '</div>';
+  }
+  var prep = ch.enabled === false ? '<button type="button" class="ops-kw-btn" onclick="activateOpsChannel_(\'' + ch.id + '\',' + (care.activated ? 'false' : 'true') + ')">' + (care.activated ? '준비 중으로' : '활성화') + '</button>' : '';
+  var note = ch.note ? '<p class="ops-ch-reason">' + escapeHtml(ch.note) + '</p>' : '';
+  return '<div class="ops-ch-detail">' + note + '<p class="ops-ch-reason">' + escapeHtml(when) + '</p>' + trend + link + owner + checks +
+    '<button type="button" class="ops-kw-btn ops-kw-btn-primary" onclick="completeOpsChannelCheck_(\'' + ch.id + '\')">점검 완료</button>' +
+    copy + prep + memo + '</div>';
+}
+function renderChannelTasks_(built, today){
+  var tasks = built.map(function(row){ return row.task; }).filter(Boolean);
+  var groups = [
+    { id: 'today', title: '오늘', color: '#DC2626' },
+    { id: 'week', title: '이번 주', color: '#CA8A04' },
+    { id: 'next', title: '다음', color: '#6B7280' }
+  ];
+  var yellow = built.filter(function(row){ return row.light.color === 'yellow'; }).length;
+  var red = built.filter(function(row){ return row.light.color === 'red'; }).length;
+  var head = (new Date().getDay() === 1 ? '월요일 9시 보고 · ' : '이번 주 신호 · ') + '노랑 ' + yellow + ' · 빨강 ' + red;
+  var html = '<div class="ops-review-group ops-kw-group"><div class="ops-review-group-title"><strong>할 일</strong> <span class="ops-review-group-hint">' + escapeHtml(head) + '</span></div>';
+  groups.forEach(function(group){
+    var list = tasks.filter(function(task){ return task.priority === group.id; });
+    html += '<div class="ops-task-group"><strong style="color:' + group.color + '">' + group.title + '</strong>';
+    if(!list.length) html += '<p class="ops-ch-reason">없습니다.</p>';
+    list.forEach(function(task){
+      html += '<div style="margin:8px 0;line-height:1.45"><span class="ops-ch-chip">' + escapeHtml(task.label) + '</span> ' +
+        escapeHtml(task.action) + ' · ' + escapeHtml(task.owner) +
+        '<div class="ops-ch-reason">근거 ' + escapeHtml(task.evidence) + (task.dueDate ? ' · ' + escapeHtml(task.dueDate) : '') + '</div>' +
+        '<button type="button" class="ops-kw-btn" onclick="setOpsChannelTask_(\'' + task.channelId + '\',\'' + task.id + '\',\'done\')">완료</button> ' +
+        '<button type="button" class="ops-kw-btn" onclick="setOpsChannelTask_(\'' + task.channelId + '\',\'' + task.id + '\',\'skip\')">건너뜀</button></div>';
+    });
+    html += '</div>';
+  });
+  return html + '</div>';
+}
+window.renderOpsChannelBoardHTML_ = renderOpsChannelBoardHTML_;

@@ -193,8 +193,119 @@ var PlannerStatusRules = (function(){
     return { menu: movement.posture || '', unsure: false, note: note };
   }
   function opsUiSyncKeys(action){
-    if(action === 'promo-tab' || action === 'fold' || action === 'measure-range') return [];
+    if(action === 'promo-tab' || action === 'fold' || action === 'measure-range' || action === 'channel-open') return [];
     return null;
+  }
+  var LIGHT_LIMITS = { fresh: 7, warn: 14, stale: 21 };
+  var CHECKLISTS = {
+    sns: [
+      { id: 'photo', label: '프로필 사진' },
+      { id: 'bio', label: '소개' },
+      { id: 'link', label: '링크' },
+      { id: 'pin', label: '고정 글·하이라이트' },
+      { id: 'post', label: '이번 주 게시' },
+      { id: 'reply', label: '댓글·DM 응대' }
+    ],
+    news: [
+      { id: 'photo', label: '프로필 사진' },
+      { id: 'bio', label: '소개' },
+      { id: 'image', label: '소식 이미지' },
+      { id: 'post', label: '이번 주 소식' },
+      { id: 'review', label: '리뷰 확인' }
+    ],
+    community: [
+      { id: 'draft', label: '이번 주 문안' },
+      { id: 'reply', label: '댓글 응대' },
+      { id: 'pin', label: '고정 안내' }
+    ],
+    ads: [
+      { id: 'on', label: '캠페인 상태' },
+      { id: 'asset', label: '소재' },
+      { id: 'budget', label: '예산' }
+    ]
+  };
+  var TASK_ACTION = {
+    'no-check': '주간 점검을 완료로 남기기',
+    'check-stale': '주간 점검을 다시 하기',
+    'check-due': '점검 예정일을 확인하기',
+    'no-post': '이번 주 글을 예약하거나 올리기',
+    target: '이번 주 게시 수를 채우기',
+    schedule: '예약된 글을 확인하기',
+    profile: '프로필·소개를 맞추기',
+    copy: '문안을 복사해 직접 올리기',
+    account: '계정 상태를 확인하기',
+    'report-old': '광고 보고서를 다시 받기',
+    watch: '채널 상태를 확인하기',
+    unset: '채널 기준을 처음 정하기',
+    prep: '목표와 문구 정책을 정하기'
+  };
+  function ymdAdd_(ymd, days){
+    var m = String(ymd || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if(!m) return '';
+    var dt = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    dt.setDate(dt.getDate() + days);
+    var p = function(n){ return String(n).padStart(2, '0'); };
+    return dt.getFullYear() + '-' + p(dt.getMonth() + 1) + '-' + p(dt.getDate());
+  }
+  function channelLight(input, limits){
+    input = input || {};
+    limits = limits || LIGHT_LIMITS;
+    if(input.enabled === false){
+      return { color: 'prep', reason: '준비 중', reasonId: 'prep', priority: 'next' };
+    }
+    var hasRecord = !!(input.hasAnyRecord || input.checkedAt || input.n7 || input.lastPostDays != null);
+    if(!input.established && !hasRecord){
+      return { color: 'unset', reason: '미설정', reasonId: 'unset', priority: 'next' };
+    }
+    if(input.kind === 'ads'){
+      if(!input.hasAnyRecord) return { color: 'unset', reason: '미설정', reasonId: 'unset', priority: 'next' };
+      if(input.accountProblem) return { color: 'red', reason: '계정 확인 필요', reasonId: 'account', priority: 'today' };
+      var age = input.reportAge;
+      if(age == null || age > limits.stale) return { color: 'red', reason: '보고서가 오래됨', reasonId: 'report-old', priority: 'today' };
+      if(age > limits.fresh) return { color: 'yellow', reason: '보고서 갱신 필요', reasonId: 'report-old', priority: 'week' };
+      return { color: 'green', reason: '운영 중', reasonId: 'ok', priority: '' };
+    }
+    var checkAge = input.checkedAt ? input.checkAgeDays : null;
+    var target = input.perWeek >= 1 ? Math.round(input.perWeek) : 0;
+    var n7 = input.n7 || 0;
+    var scheduled = input.scheduled || 0;
+    var postsOk = !target || n7 >= target || (n7 + scheduled) >= target;
+    var noWork = !input.profileIssue && !input.copyWaiting && !input.accountProblem;
+    if(input.accountProblem) return { color: 'red', reason: '계정 확인 필요', reasonId: 'account', priority: 'today' };
+    if(checkAge == null) return { color: 'red', reason: '점검 기록 없음', reasonId: 'no-check', priority: 'today' };
+    if(checkAge > limits.stale) return { color: 'red', reason: '점검 ' + checkAge + '일 경과', reasonId: 'check-stale', priority: 'today' };
+    if(target > 0 && n7 === 0 && scheduled === 0) return { color: 'red', reason: '이번 주 게시 0, 예약 없음', reasonId: 'no-post', priority: 'today' };
+    if(input.profileIssue) return { color: 'yellow', reason: input.profileReason || '프로필 점검 필요', reasonId: 'profile', priority: 'week' };
+    if(input.copyWaiting) return { color: 'yellow', reason: '직접 올릴 문안 대기', reasonId: 'copy', priority: 'week' };
+    if(!postsOk && scheduled > 0) return { color: 'yellow', reason: '이번 주 목표 미달, 예약 있음', reasonId: 'schedule', priority: 'week' };
+    if(!postsOk) return { color: 'yellow', reason: '이번 주 목표 미달', reasonId: 'target', priority: 'week' };
+    if(checkAge > limits.warn) return { color: 'yellow', reason: '점검 ' + checkAge + '일 경과', reasonId: 'check-due', priority: 'week' };
+    if(checkAge <= limits.warn && postsOk && noWork) return { color: 'green', reason: '이번 주 흐름이 맞음', reasonId: 'ok', priority: '' };
+    return { color: 'yellow', reason: '확인이 필요함', reasonId: 'watch', priority: 'week' };
+  }
+  function channelTask(row, today){
+    var light = row && row.light;
+    if(!light || !light.priority) return null;
+    var due = light.priority === 'today' ? today : (light.priority === 'week' ? ymdAdd_(today, 7) : ymdAdd_(today, 14));
+    return {
+      id: row.id + ':' + light.reasonId,
+      channelId: row.id,
+      label: row.label,
+      priority: light.priority,
+      action: TASK_ACTION[light.reasonId] || light.reason,
+      owner: row.owner || '',
+      dueDate: due,
+      evidence: light.reason
+    };
+  }
+  function noteLightChange(care, color, nowIso){
+    care = care && typeof care === 'object' ? care : {};
+    var log = Array.isArray(care.lightLog) ? care.lightLog.slice() : [];
+    var last = log.length ? log[log.length - 1] : null;
+    if(!last || last.color !== color) log.push({ at: nowIso, color: color });
+    if(log.length > 12) log = log.slice(-12);
+    care.lightLog = log;
+    return care;
   }
 
   return {
@@ -210,7 +321,13 @@ var PlannerStatusRules = (function(){
     blankNum: blankNum_,
     pickBlogBookingFooter: pickBlogBookingFooter,
     suggestBlogMenu: suggestBlogMenu,
-    opsUiSyncKeys: opsUiSyncKeys
+    opsUiSyncKeys: opsUiSyncKeys,
+    LIGHT_LIMITS: LIGHT_LIMITS,
+    CHECKLISTS: CHECKLISTS,
+    channelLight: channelLight,
+    channelTask: channelTask,
+    noteLightChange: noteLightChange,
+    ymdAdd: ymdAdd_
   };
 })();
 if(typeof module !== 'undefined' && module.exports){

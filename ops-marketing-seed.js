@@ -71,6 +71,46 @@ var OPS_MARKETING_SEED = {
     yaksu: { label: '약수점', desc: '리얼무브먼트 약수점 · 네이버·구글 키워드 광고 리포트', ads: true, cats: [1], channels: {} },
     jakjeon: { label: '인천점', desc: '리얼무브먼트·리얼페이스 인천점 · 네이버·구글 키워드 광고 리포트', ads: true, cats: [1, 2], face: true, channels: {} }
   },
+  /**
+   * 채널 현황 신호등. enabled:false 는 준비 중. href 가 비어 있으면 주소를 만들지 않는다.
+   * 물작메 카페 id 10913751 은 2026-12-01 안내. 유튜브는 지정된 핸들만 적는다.
+   */
+  channelBoard: {
+    groups: [
+      { id: 'sns', title: '콘텐츠·SNS' },
+      { id: 'news', title: '지점 소식' },
+      { id: 'community', title: '커뮤니티·카페' },
+      { id: 'ads', title: '광고' },
+      { id: 'global', title: '해외·외국인 대상 확장 후보' }
+    ],
+    channels: [
+      { id: 'blog', group: 'sns', label: '네이버 블로그', href: 'https://blog.naver.com/allenjoy', enabled: true, established: true, botPost: false, manualPost: false, checklist: 'sns', owner: '발행이', statId: 'blog', perWeek: 6.5, keys: ['blog'], cats: [0, 1, 2, 3, 4, 5] },
+      { id: 'ig_park', group: 'sns', label: '인스타 @dr.park_dc.pt', href: 'https://www.instagram.com/dr.park_dc.pt/', enabled: true, established: true, botPost: true, manualPost: false, checklist: 'sns', owner: '발행이', statId: 'ig_park', perWeek: 6.5, keys: ['insta'], cats: [0, 1, 2, 3, 4, 5] },
+      { id: 'ig_movement', group: 'sns', label: '인스타 @re.al_movement_official', href: 'https://www.instagram.com/re.al_movement_official/', enabled: true, established: true, botPost: true, manualPost: false, checklist: 'sns', owner: '발행이', statId: 'ig_movement', perWeek: 3, keys: ['insta'], cats: [1, 5] },
+      { id: 'ig_cmt', group: 'sns', label: '인스타 @cmt_academy', href: 'https://www.instagram.com/cmt_academy/', enabled: true, established: true, botPost: true, manualPost: false, checklist: 'sns', owner: '발행이', statId: 'ig_cmt', perWeek: 1, keys: ['insta'], cats: [3] },
+      { id: 'ig_face', group: 'sns', label: '인스타 @dr.face_ifc', href: 'https://www.instagram.com/dr.face_ifc/', enabled: true, established: true, botPost: true, manualPost: false, checklist: 'sns', owner: '발행이', statId: 'ig_face', perWeek: 2, keys: ['insta'], cats: [2, 4] },
+      { id: 'threads', group: 'sns', label: '쓰레드 @dr.park_dc.pt', href: 'https://www.threads.com/@dr.park_dc.pt', enabled: true, established: true, botPost: true, manualPost: false, checklist: 'sns', owner: '발행이', statId: 'threads', perWeek: 6.5, keys: ['threads', 'thread'], cats: [0, 1, 2, 3, 4, 5] },
+      { id: 'youtube', group: 'sns', label: '유튜브 @dr.face_body_mind', href: 'https://www.youtube.com/@dr.face_body_mind', enabled: true, established: false, botPost: false, manualPost: true, checklist: 'sns', owner: '발행이', perWeek: 0, keys: [] },
+      { id: 'place_yaksu', group: 'news', label: '네이버 플레이스 · 약수점', enabled: true, established: true, botPost: false, manualPost: true, checklist: 'news', owner: '발행이', statId: 'place', branch: 'yaksu', perWeek: 2, keys: ['newsNaver'] },
+      { id: 'place_jakjeon', group: 'news', label: '네이버 플레이스 · 인천점', enabled: true, established: true, botPost: false, manualPost: true, checklist: 'news', owner: '발행이', statId: 'place', branch: 'jakjeon', perWeek: 2, keys: ['newsNaver'] },
+      { id: 'karrot_yaksu', group: 'news', label: '당근 · 약수점', enabled: true, established: true, botPost: false, manualPost: true, checklist: 'news', owner: '발행이', statId: 'karrot', branch: 'yaksu', perWeek: 2, keys: ['newsKarrot'] },
+      { id: 'karrot_jakjeon', group: 'news', label: '당근 · 인천점', enabled: true, established: true, botPost: false, manualPost: true, checklist: 'news', owner: '발행이', statId: 'karrot', branch: 'jakjeon', perWeek: 2, keys: ['newsKarrot'] },
+      { id: 'kakao_yaksu', group: 'news', label: '카카오 채널 · 약수점', enabled: true, established: true, botPost: false, manualPost: true, checklist: 'news', owner: '발행이', statId: 'kakao', branch: 'yaksu', perWeek: 2, keys: ['newsKakao'] },
+      { id: 'kakao_jakjeon', group: 'news', label: '카카오 채널 · 인천점', enabled: true, established: true, botPost: false, manualPost: true, checklist: 'news', owner: '발행이', statId: 'kakao', branch: 'jakjeon', perWeek: 2, keys: ['newsKakao'] },
+      { id: 'aptner', group: 'community', label: '아파트너', href: 'https://www.aptner.com/', enabled: true, established: false, botPost: false, manualPost: true, checklist: 'community', owner: '준규', perWeek: 1, keys: ['community'], note: '매주 수요일 · 직접 게시' },
+      { id: 'cafe_muljak', group: 'community', label: '물작메 카페', href: 'https://cafe.naver.com/ca-fe/cafes/10913751', enabled: true, established: false, botPost: false, manualPost: true, checklist: 'community', owner: '준규', perWeek: 2, keys: [], note: '네이버 카페 · 물리치료-근골격 05.교육/강좌 · 매주 목 CMT · 일 Re:Al · 직접 게시' },
+      { id: 'cafe_ifc', group: 'community', label: '교육 카페 IFC', href: 'https://cafe.naver.com/ifc', enabled: true, established: false, botPost: false, manualPost: true, checklist: 'community', owner: '준규', perWeek: 1, keys: [] },
+      { id: 'cafe_cmt', group: 'community', label: '교육 카페 CMT', href: 'https://cafe.naver.com/ksnim', enabled: true, established: false, botPost: false, manualPost: true, checklist: 'community', owner: '준규', perWeek: 1, keys: [] },
+      { id: 'cafe_real', group: 'community', label: '교육 카페 Re:Al', href: 'https://cafe.naver.com/koreaposture', enabled: true, established: false, botPost: false, manualPost: true, checklist: 'community', owner: '준규', perWeek: 1, keys: [] },
+      { id: 'ads_naver', group: 'ads', label: '네이버 검색광고', kind: 'ads', enabled: true, established: true, botPost: false, manualPost: false, checklist: 'ads', owner: '서치', perWeek: 0 },
+      { id: 'ads_google', group: 'ads', label: '구글 검색광고', kind: 'ads', enabled: true, established: true, botPost: false, manualPost: false, checklist: 'ads', owner: '서치', perWeek: 0 },
+      { id: 'x', group: 'global', label: 'X', enabled: false, established: false, botPost: false, manualPost: false, checklist: 'sns', owner: 'Ori', perWeek: 0 },
+      { id: 'gbp', group: 'global', label: '구글 비즈니스 프로필·구글 지도 리뷰', enabled: false, established: false, botPost: false, manualPost: false, checklist: 'news', owner: 'Ori', perWeek: 0 },
+      { id: 'en_blog', group: 'global', label: '영문 블로그', enabled: false, established: false, botPost: false, manualPost: false, checklist: 'sns', owner: 'Ori', perWeek: 0 },
+      { id: 'en_linkedin', group: 'global', label: '링크드인', enabled: false, established: false, botPost: false, manualPost: false, checklist: 'sns', owner: 'Ori', perWeek: 0 },
+      { id: 'en_ig', group: 'global', label: '인스타 영문', enabled: false, established: false, botPost: false, manualPost: false, checklist: 'sns', owner: 'Ori', perWeek: 0 }
+    ]
+  },
   /** 인천점 리얼페이스 키워드 후보 — 화면 목록. 검색 의도가 어긋나는 말은 빼 둠 */
   faceKeywordCandidates: [
     { kw: '인천안면비대칭', vol: 65, note: '지역' },

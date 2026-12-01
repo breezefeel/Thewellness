@@ -29642,17 +29642,18 @@ function renderOpsMarketingPanelHTML_(itemId){
     '</div>';
   }
   if(!r.adsOn){
+    var boardHtml = '';
+    try { if(typeof renderOpsChannelBoardHTML_ === 'function') boardHtml = renderOpsChannelBoardHTML_(itemId, r); } catch(eBoard){ boardHtml = ''; }
+    var numberTable = '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px;margin-top:6px"><tr><th style="' + head + ';text-align:left">채널</th><th style="' + head + '">최근 게시</th><th style="' + head + '">7일</th><th style="' + head + '">30일</th><th style="' + head + '">목표</th><th style="' + head + '">상태</th></tr>' + contentRowsHtml + '</table></div>' +
+      '<p class="ops-kw-chip-hint">' + (rep && rep.channels
+        ? '블로그는 RSS, 지점 소식은 각 페이지에서 직접 확인한 결과입니다 (' + escapeHtml(String(rep.channels.checkedAt || '').slice(0, 16).replace('T', ' ')) + '). 인스타·쓰레드는 플래너 「발행완료」 기준입니다. 플래너 밖에서 올린 글은 세지 않습니다.'
+        : '아직 분석 결과가 없어 플래너 「발행완료」 기록으로만 셉니다. 「분석하기」를 누르면 블로그와 지점 소식을 직접 확인합니다.') + '</p>' +
+      manualPostHtml + reportButtons;
+    var detailOpen = '';
+    try { if(typeof opsStatusFoldOpen_ === 'function' && opsStatusFoldOpen_('channel-numbers')) detailOpen = ' open'; } catch(eOpen){}
     return '<div class="ops-kw-panel ops-mkt-panel" data-ops-mkt="' + escapeHtml(itemId) + '">' +
-      '<div class="ops-review-group ops-kw-group">' +
-        '<div class="ops-review-group-title"><strong>콘텐츠 · SNS · 소식</strong> <span class="ops-review-group-hint">계정 확인 · 블로그 RSS · 플래너 발행 기록 순으로 사용</span></div>' +
-        '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px;margin-top:6px"><tr><th style="' + head + ';text-align:left">채널</th><th style="' + head + '">최근 게시</th><th style="' + head + '">7일</th><th style="' + head + '">30일</th><th style="' + head + '">목표</th><th style="' + head + '">상태</th></tr>' + contentRowsHtml + '</table></div>' +
-        '<p class="ops-kw-chip-hint">' + (rep && rep.channels
-          ? '블로그는 RSS, 지점 소식은 각 페이지에서 직접 확인한 결과입니다 (' + escapeHtml(String(rep.channels.checkedAt || '').slice(0, 16).replace('T', ' ')) + '). 인스타·쓰레드는 플래너 「발행완료」 기준입니다 — 플래너 밖에서 올린 글은 세지 않습니다.'
-          : '아직 분석 결과가 없어 플래너 「발행완료」 기록으로만 셉니다. 「분석하기」를 누르면 블로그와 지점 소식을 직접 확인합니다.') + '</p>' +
-        manualPostHtml +
-        reportButtons +
-      '</div>' +
-      tipsBlock +
+      (boardHtml || ('<div class="ops-review-group ops-kw-group"><div class="ops-review-group-title"><strong>콘텐츠 · SNS · 소식</strong></div>' + numberTable + '</div>' + tipsBlock)) +
+      (boardHtml ? ('<details class="ops-fold" data-ops-fold="channel-numbers"' + detailOpen + '><summary>자세히</summary><div class="ops-fold-body">' + numberTable + tipsBlock + '</div></details>') : '') +
       buildOpsChannelReviewHTML_(itemId) +
       '<div class="ops-review-group ops-kw-group">' +
         '<div class="ops-review-group-title"><strong>같이 해볼 것</strong> <span class="ops-review-group-hint">비용 낮은 순</span></div>' +
@@ -31997,7 +31998,7 @@ function enqueueOneSyncKey_(key, value){
 }
 function setOpsSingleNote_(noteId, note){
   noteId = String(noteId || '').trim();
-  if(!/^(handover-status|weekly-report-\d{8}|kw-pick-[a-z]+)$/.test(noteId)) return;
+  if(!/^(handover-status|weekly-report-\d{8}|kw-pick-[a-z]+|ch-[a-z0-9-]{1,48})$/.test(noteId)) return;
   var om = getOpsManualState_();
   note = String(note == null ? '' : note).replace(/^\s+|\s+$/g, '');
   if(note) om.notes[noteId] = note;

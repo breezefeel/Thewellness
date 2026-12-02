@@ -15026,17 +15026,33 @@ const MANGO_PALETTES_BY_CAT = {
   }
 };
 
-/** 썸네일 스크림 — 프로그램 메인색. 8(현황)은 스크림을 두지 않는다 */
-const THUMB_SCRIM_BY_CAT = {
-  0: { tint: '#2A2E66', tint2: '#4A4E92', glow: '#4A4E92' },
-  1: { tint: '#146E6B', tint2: '#1A9A96', glow: '#7ED8D0' },
-  2: { tint: '#6E3040', tint2: '#C45B78', glow: '#E59AAD' },
-  3: { tint: '#1A1C40', tint2: '#2A2E66', glow: '#6A6EAE' },
-  4: { tint: '#5C2436', tint2: '#C45B78', glow: '#E59AAD' },
-  5: { tint: '#0E5C5A', tint2: '#1A9A96', glow: '#7ED8D0' },
-  6: { tint: '#4C3568', tint2: '#8E6BB8', glow: '#C4A8DE' },
-  7: { tint: '#4C3568', tint2: '#8E6BB8', glow: '#C4A8DE' }
+/**
+ * 썸네일 템플릿 색표. 기본색(base)이 프로그램 색이고, tint 는 같은 색을 어둡게 한 하단,
+ * tint2·glow 는 워시. 8(현황)은 프로그램이 아니라 여기 두지 않는다.
+ * 저장된 카드의 썸네일 파일은 이 표를 다시 굽지 않는다.
+ */
+const THUMB_PROGRAM_COLORS = {
+  amber: '#b06d1a',
+  byCat: {
+    0: { name: '도수치료', base: '#3A5080', tint: '#1e2a44', tint2: '#3A5080', glow: '#3A5080' },
+    1: { name: '리얼 무브먼트', base: '#1f1f1f', tint: '#333333', tint2: '#2a2a2a', glow: '#1f1f1f' },
+    2: { name: '리얼 페이스', base: '#9ca98a', tint: '#332b23', tint2: '#9ca98a', glow: '#7c8a6c' },
+    3: { name: 'CMT 전문가 교육', base: '#1E3A5F', tint: '#0F172A', tint2: '#1E3A5F', glow: '#3E6A9E' },
+    4: { name: 'IFC 얼굴교육', base: '#7c8a6c', tint: '#332b23', tint2: '#7c8a6c', glow: '#9ca98a' },
+    5: { name: 'Re:Al 움직임 과정', base: '#8B1E3D', tint: '#1A1A1A', tint2: '#2a2a2a', glow: '#8B1E3D' },
+    6: { name: '일상 공유', base: '#3D8B6A', tint: '#1f3d32', tint2: '#3D8B6A', glow: '#3D8B6A' },
+    7: { name: '기타', base: '#34D399', tint: '#065F46', tint2: '#34D399', glow: '#34D399' }
+  }
 };
+/** 썸네일 스크림. 색표 THUMB_PROGRAM_COLORS 만 읽는다. */
+const THUMB_SCRIM_BY_CAT = (function(){
+  var out = {};
+  Object.keys(THUMB_PROGRAM_COLORS.byCat).forEach(function(id){
+    var row = THUMB_PROGRAM_COLORS.byCat[id];
+    out[id] = { tint: row.tint, tint2: row.tint2, glow: row.glow };
+  });
+  return out;
+})();
 
 function getMangoPaletteForCat_(catId){
   var id = parseInt(catId, 10);
@@ -37969,11 +37985,11 @@ function getThumbPosterPaletteForCat_(catId){
   return THUMB_SCRIM_BY_CAT[id];
 }
 
-/** 밝은 바탕 / 어두운 바탕. 썸네일 글은 어두운 스크림 위라 어두운 쪽을 쓴다. */
-var THUMB_AMBER_ON_LIGHT = '#b06d1a';
-var THUMB_AMBER_ON_DARK = '#d48a2c';
+/** 썸네일 강조는 색표 앰버 하나. 밝은 바탕·어두운 스크림을 나누지 않는다. */
+var THUMB_AMBER_ON_LIGHT = THUMB_PROGRAM_COLORS.amber;
+var THUMB_AMBER_ON_DARK = THUMB_PROGRAM_COLORS.amber;
 function thumbAmberForBackdrop_(dark){
-  return dark ? THUMB_AMBER_ON_DARK : THUMB_AMBER_ON_LIGHT;
+  return THUMB_PROGRAM_COLORS.amber;
 }
 function isThumbExpertAudience_(catId){
   var id = parseInt(catId, 10);
@@ -39025,14 +39041,15 @@ function layoutThumbSianAText_(ctx, W, H, copy, scale){
     '900', 3
   );
   var brandText = buildThumbSianBrandLine_(copy);
+  var brandFloor = Math.max(28, Math.round(W * 28 / 1080));
   var brandFit = brandText
     ? fitThumbTextBlock_(
       ctx, brandText, textMax,
-      Math.max(13, Math.round(W * 0.026 * scale)),
-      Math.max(11, Math.round(W * 0.018)),
-      '500', 2
+      Math.max(brandFloor, Math.round(W * 0.036 * scale)),
+      brandFloor,
+      '600', 2
     )
-    : { size: Math.round(W * 0.024), lines: [] };
+    : { size: brandFloor, lines: [] };
 
   var lightLines = (lightFit.lines || []).filter(function(l){ return String(l || '').trim(); });
   var heavyLines = (heavyFit.lines || []).filter(function(l){ return String(l || '').trim(); });
@@ -39119,15 +39136,15 @@ function drawThumbSianAOnCanvas_(ctx, W, H, copy, layout, opts){
   var scrimStart = Math.max(0, textTop - scrimPad);
   var dark = ctx.createLinearGradient(0, scrimStart, 0, H);
   dark.addColorStop(0, 'rgba(0,0,0,0)');
-  dark.addColorStop(0.22, hexToRgba_(tint, 0.18));
-  dark.addColorStop(0.62, hexToRgba_(tint, 0.46));
-  dark.addColorStop(1, hexToRgba_(tint, 0.62));
+  dark.addColorStop(0.18, hexToRgba_(tint, 0.28));
+  dark.addColorStop(0.55, hexToRgba_(tint, 0.62));
+  dark.addColorStop(1, hexToRgba_(tint, 0.82));
   ctx.fillStyle = dark;
   ctx.fillRect(0, scrimStart, W, H - scrimStart);
   var wash = ctx.createLinearGradient(0, scrimStart, 0, H);
   wash.addColorStop(0, 'rgba(0,0,0,0)');
-  wash.addColorStop(0.55, hexToRgba_(tint2, 0.10));
-  wash.addColorStop(1, hexToRgba_(tint2, 0.2));
+  wash.addColorStop(0.45, hexToRgba_(tint2, 0.16));
+  wash.addColorStop(1, hexToRgba_(tint2, 0.34));
   ctx.fillStyle = wash;
   ctx.fillRect(0, scrimStart, W, H - scrimStart);
 
@@ -39207,8 +39224,8 @@ function drawThumbSianAOnCanvas_(ctx, W, H, copy, layout, opts){
   if(layout.brandLines.length){
     y += layout.gapBrand;
     var brandY0 = y;
-    ctx.font = '500 ' + layout.brandSize + 'px ' + fontFamily;
-    ctx.fillStyle = 'rgba(255,255,255,0.82)';
+    ctx.font = '600 ' + layout.brandSize + 'px ' + fontFamily;
+    ctx.fillStyle = '#ffffff';
     var brandW = 0;
     for(var bi = 0; bi < layout.brandLines.length; bi++){
       brandW = Math.max(brandW, ctx.measureText(layout.brandLines[bi]).width);
@@ -39278,10 +39295,11 @@ function layoutThumbPosterText_(ctx, W, H, copy, scale, variant){
   var progText = normalizeThumbBrandOneLine_(copy.program);
   var progIsBrand = isThumbBrandKeepOneLine_(progText) || isKnownThumbBrandHero_(progText);
   var progMaxLines = progIsBrand ? 1 : 2;
+  var brandFloor = Math.max(28, Math.round(W * 28 / 1080));
   var progFit = fitThumbTextBlock_(
     ctx, progText, textMax,
-    Math.max(16, Math.round(W * (progIsBrand ? 0.056 : 0.034) * scale)),
-    Math.max(12, Math.round(W * (progIsBrand ? 0.032 : 0.02))),
+    Math.max(brandFloor, Math.round(W * (progIsBrand ? 0.056 : 0.04) * scale)),
+    brandFloor,
     '800', progMaxLines
   );
   var bodyMaxLines = scale < 0.85 ? 3 : 4;
@@ -39404,17 +39422,17 @@ function drawThumbPosterOnCanvas_(ctx, W, H, copy, bgImg, opts){
   var scrimStart = Math.max(0, textTop - scrimPad);
   var scrimDark = ctx.createLinearGradient(0, scrimStart, 0, H);
   scrimDark.addColorStop(0, 'rgba(0,0,0,0)');
-  scrimDark.addColorStop(0.18, 'rgba(0,0,0,0.28)');
-  scrimDark.addColorStop(0.55, 'rgba(0,0,0,0.58)');
-  scrimDark.addColorStop(1, 'rgba(0,0,0,0.72)');
+  scrimDark.addColorStop(0.16, 'rgba(0,0,0,0.38)');
+  scrimDark.addColorStop(0.5, 'rgba(0,0,0,0.7)');
+  scrimDark.addColorStop(1, 'rgba(0,0,0,0.86)');
   ctx.fillStyle = scrimDark;
   ctx.fillRect(0, scrimStart, W, H - scrimStart);
   var scrimTint = ctx.createLinearGradient(0, scrimStart, 0, H);
   scrimTint.addColorStop(0, 'rgba(0,0,0,0)');
-  scrimTint.addColorStop(0.28, hexToRgba_(tint, 0.22));
-  scrimTint.addColorStop(0.58, hexToRgba_(glow, 0.48));
-  scrimTint.addColorStop(0.82, hexToRgba_(tint2, 0.62));
-  scrimTint.addColorStop(1, hexToRgba_(tint, 0.74));
+  scrimTint.addColorStop(0.24, hexToRgba_(tint, 0.32));
+  scrimTint.addColorStop(0.55, hexToRgba_(glow, 0.58));
+  scrimTint.addColorStop(0.8, hexToRgba_(tint2, 0.72));
+  scrimTint.addColorStop(1, hexToRgba_(tint, 0.88));
   ctx.fillStyle = scrimTint;
   ctx.fillRect(0, scrimStart, W, H - scrimStart);
   var side = ctx.createLinearGradient(0, 0, W * 0.55, 0);

@@ -78,6 +78,8 @@ function ensureOpsStatusStyles_(){
     '.ops-ch-chip{font-size:11px;font-weight:700;border-radius:999px;padding:1px 7px;background:#F3F4F6;color:#374151}',
     '.ops-ch-detail{padding:8px 0 10px 18px;font-size:13px}',
     '.ops-task-group{margin:8px 0}',
+    '.ops-manual-pub{margin:6px 0 8px;padding:8px;border:1px dashed rgba(15,23,42,.2);border-radius:10px}',
+    '.ops-manual-pub-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}',
     '@media (max-width:720px){.ops-measure-cards{grid-template-columns:1fr}}'
   ].join('');
   document.head.appendChild(style);
@@ -691,13 +693,35 @@ function channelReady_(ch){
   var keys = ch.keys && ch.keys.length ? ch.keys : ['blog'];
   return opsMktReadyDraft_(cats, keys);
 }
+function newestManualMark_(care){
+  var best = null;
+  (care && care.marks || []).forEach(function(mark){
+    if(!mark || !mark.at) return;
+    if(!best || Date.parse(mark.at) > Date.parse(best.at)) best = mark;
+  });
+  return best;
+}
+function formatManualMark_(iso){
+  var dt = new Date(iso);
+  if(isNaN(dt.getTime())) return '';
+  var p = function(n){ return String(n).padStart(2, '0'); };
+  return (dt.getMonth() + 1) + '/' + dt.getDate() + ' ' + p(dt.getHours()) + ':' + p(dt.getMinutes());
+}
+function recentManualMarks_(care){
+  return (care && care.marks || []).filter(function(mark){
+    var days = mark && mark.at ? opsDaysSince_(mark.at) : null;
+    return days != null && days < 7;
+  });
+}
 function buildChannelInput_(ch, care, stat){
   var activated = !!(care && care.activated);
   var enabled = ch.enabled !== false || activated;
   if(ch.kind === 'ads') return channelAdsInput_(ch);
   var copies = channelRecentCopies_(care);
+  var marks = recentManualMarks_(care);
+  var newest = newestManualMark_(care);
   var n7 = (stat && stat.n7) || 0;
-  n7 += copies.length;
+  n7 += copies.length + marks.length;
   var scheduled = channelUpcoming_(ch.keys || []);
   var checkedAt = care && care.checkedAt;
   var input = {
@@ -710,7 +734,8 @@ function buildChannelInput_(ch, care, stat){
     n7: n7,
     scheduled: scheduled,
     lastPostDays: stat && stat.days != null ? stat.days : null,
-    hasAnyRecord: !!(ch.established || checkedAt || (stat && stat.last) || copies.length),
+    manualDoneDays: newest ? opsDaysSince_(newest.at) : null,
+    hasAnyRecord: !!(ch.established || checkedAt || (stat && stat.last) || copies.length || newest),
     profileIssue: channelProfileIssue_(ch),
     profileReason: '프로필 점검 필요',
     copyWaiting: false,
@@ -873,7 +898,7 @@ function renderOpsChannelBoardHTML_(itemId, report){
         (mode ? ' <span class="ops-ch-chip">' + mode + '</span>' : '') +
         (row.light.color === 'prep' ? ' <span class="ops-ch-chip">준비 중</span>' : '') +
         (row.light.color === 'unset' ? ' <span class="ops-ch-chip">미설정</span>' : '') +
-        '<div class="ops-ch-reason">' + escapeHtml(row.light.reason) + '</div></span></button>';
+        '<div class="ops-ch-reason">' + escapeHtml(row.light.reason) + escapeHtml(channelLastPublishText_(row)) + '</div></span></button>';
       if(openMap[ch.id]) html += renderChannelDetail_(row);
       html += '</div>';
     });
@@ -947,3 +972,88 @@ function renderChannelTasks_(built, today){
   return html + '</div>';
 }
 window.renderOpsChannelBoardHTML_ = renderOpsChannelBoardHTML_;
+function channelLastPublishText_(row){
+  var newest = newestManualMark_(row && row.care);
+  if(newest) return ' · 마지막 발행 ' + formatManualMark_(newest.at);
+  if(row && row.stat && row.stat.last){
+    var dt = new Date(row.stat.last);
+    if(!isNaN(dt.getTime())) return ' · 마지막 발행 ' + (dt.getMonth() + 1) + '/' + dt.getDate();
+  }
+  return '';
+}
+function manualChannelsForCard_(catId, draft){
+  var board = (typeof getOpsMarketingSeed_ === 'function' && getOpsMarketingSeed_().channelBoard) || {};
+  var label = draft && (draft.branchLabel === '약수' || draft.branchLabel === '인천') ? draft.branchLabel : '';
+  return (board.channels || []).filter(function(ch){
+    if(!ch || !ch.manualPost || ch.botPost || ch.enabled === false) return false;
+    if(!ch.cardCats || ch.cardCats.indexOf(Number(catId)) < 0) return false;
+    if(ch.branch === 'yaksu' && label === '인천') return false;
+    if(ch.branch === 'jakjeon' && label === '약수') return false;
+    return true;
+  });
+}
+function markForDraft_(care, draftId){
+  var found = null;
+  (care && care.marks || []).forEach(function(mark){
+    if(mark && mark.draftId === draftId) found = mark;
+  });
+  return found;
+}
+function renderManualPublishBarHTML_(draft, catId){
+  if(!draft || !draft.id) return '';
+  var channels = manualChannelsForCard_(catId, draft);
+  if(!channels.length) return '';
+  var id = String(draft.id).replace(/[^A-Za-z0-9_-]/g, '');
+  var rows = channels.map(function(ch){
+    var care = readChannelCare_(ch.id);
+    var mark = markForDraft_(care, draft.id);
+    var when = mark ? formatManualMark_(mark.at) : '';
+    var button = mark
+      ? '<button type="button" class="ops-kw-btn" onclick="event.stopPropagation();undoManualChannelPublished_(\'' + ch.id + '\',\'' + id + '\')">되돌리기</button>'
+      : '<button type="button" class="ops-kw-btn" onclick="event.stopPropagation();markManualChannelPublished_(\'' + ch.id + '\',\'' + id + '\')">발행 완료</button>';
+    return '<div class="ops-manual-pub-row"><span class="ops-ch-name">' + escapeHtml(ch.label) + '</span> ' +
+      button + (when ? ' <span class="ops-ch-reason">완료 ' + escapeHtml(when) + '</span>' : '') + '</div>';
+  }).join('');
+  return '<div class="ops-manual-pub" onclick="event.stopPropagation()"><div class="ops-ch-reason">직접 게시 기록입니다. 버튼을 눌러도 채널에는 올라가지 않습니다.</div>' + rows + '</div>';
+}
+window.renderManualPublishBarHTML_ = renderManualPublishBarHTML_;
+function refreshManualPublishBars_(){
+  try { renderMain(); } catch(e){}
+  var host = document.getElementById('sheet-manual-publish');
+  if(!host || typeof state === 'undefined' || !state.selectedId) return;
+  var draft = typeof findDraftByIdAnywhere_ === 'function' ? findDraftByIdAnywhere_(state.selectedId) : null;
+  host.innerHTML = renderManualPublishBarHTML_(draft, state.selectedCatId);
+}
+function findManualChannel_(id){
+  var board = (getOpsMarketingSeed_().channelBoard || {});
+  var list = board.channels || [];
+  for(var i = 0; i < list.length; i++) if(list[i].id === id) return list[i];
+  return null;
+}
+window.markManualChannelPublished_ = function(channelId, draftId){
+  var ch = findManualChannel_(channelId);
+  var draft = typeof findDraftByIdAnywhere_ === 'function' ? findDraftByIdAnywhere_(draftId) : null;
+  if(!ch || !draft) return;
+  var care = readChannelCare_(channelId);
+  if(!Array.isArray(care.marks)) care.marks = [];
+  var now = new Date().toISOString();
+  var next = { draftId: draft.id, at: now, topic: draft.topic || '' };
+  var replaced = false;
+  care.marks = care.marks.map(function(mark){
+    if(mark && mark.draftId === draft.id){ replaced = true; return next; }
+    return mark;
+  });
+  if(!replaced) care.marks.push(next);
+  if(care.marks.length > 40) care.marks = care.marks.slice(-40);
+  var light = PlannerStatusRules.channelLight(buildChannelInput_(ch, care, null), PlannerStatusRules.LIGHT_LIMITS);
+  PlannerStatusRules.noteLightChange(care, light.color, now);
+  writeChannelCare_(channelId, care);
+  refreshManualPublishBars_();
+};
+window.undoManualChannelPublished_ = function(channelId, draftId){
+  if(typeof confirm === 'function' && !confirm('이 채널의 발행 완료 기록을 취소할까요?')) return;
+  var care = readChannelCare_(channelId);
+  care.marks = (care.marks || []).filter(function(mark){ return !mark || mark.draftId !== draftId; });
+  writeChannelCare_(channelId, care);
+  refreshManualPublishBars_();
+};

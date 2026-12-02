@@ -269,7 +269,10 @@ var PlannerStatusRules = (function(){
     if(input.enabled === false){
       return { color: 'prep', reason: '준비 중', reasonId: 'prep', priority: 'next' };
     }
-    var hasRecord = !!(input.hasAnyRecord || input.checkedAt || input.n7 || input.lastPostDays != null);
+    if(input.manualDoneDays != null && input.manualDoneDays <= limits.warn && !input.accountProblem){
+      return { color: 'green', reason: '발행 완료', reasonId: 'manual-done', priority: '' };
+    }
+    var hasRecord = !!(input.hasAnyRecord || input.checkedAt || input.n7 || input.lastPostDays != null || input.manualDoneDays != null);
     if(!input.established && !hasRecord){
       return { color: 'unset', reason: '미설정', reasonId: 'unset', priority: 'next' };
     }

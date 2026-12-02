@@ -32513,7 +32513,12 @@ function draftCardHTML(d, cat, isRec, draftIndex, compactInSeries, cardOpts) {
       }
     }
   } catch(eOrd){}
+  var manualPublishHtml = '';
+  try {
+    if(typeof renderManualPublishBarHTML_ === 'function') manualPublishHtml = renderManualPublishBarHTML_(d, cat.id);
+  } catch(eManualPub){}
   var moreBody =
+    manualPublishHtml +
     intentLines.join('') +
     '<div class="card-intent-foot">' +
       '<div class="card-intent-dates"><span>' + dateLabel + '</span><span>' + (listDate.edited ? '수정 ' : '생성 ') + createdDateLabel + '</span></div>' +
@@ -42791,6 +42796,16 @@ function openDetail(draftId, catId, tab, opts) {
   state._sheetDomDirty = false;
   const content = getDraftContent_(draftId);
   document.getElementById('sheet-title').textContent = stripClinicBlogTitlePrefix_(draft.topic);
+  var manualHost = document.getElementById('sheet-manual-publish');
+  if(!manualHost){
+    manualHost = document.createElement('div');
+    manualHost.id = 'sheet-manual-publish';
+    var titleEl = document.getElementById('sheet-title');
+    if(titleEl && titleEl.parentNode) titleEl.parentNode.insertBefore(manualHost, titleEl.nextSibling);
+  }
+  try {
+    manualHost.innerHTML = typeof renderManualPublishBarHTML_ === 'function' ? renderManualPublishBarHTML_(draft, catId) : '';
+  } catch(eManualHost){ manualHost.innerHTML = ''; }
   if(content){
     captureSheetBaseline_(draftId);
     var viewContent = content;

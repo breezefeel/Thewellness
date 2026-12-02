@@ -1878,7 +1878,7 @@ function opsPlaceLiveRecord_(branchKey){
       keywords: '패시브스트레칭\n재활운동\n자세교정\n기능운동\n스포츠재활',
       photos: '사진 탭에 업체 사진이 등록되어 있습니다.',
       extra: '편의: 예약 · 무선 인터넷 · 남/녀 화장실 구분 · 대기공간 · 간편결제 · 주차\n결제: 지역화폐(지류·카드·모바일) · 제로페이 · 간편결제\n주차: 무료\n주차 안내: 오시는길 / 주차위치 안내\nhttps://blog.naver.com/allenjoy/224307689748',
-      hours: '월–금 09:00–21:00\n토 09:00–18:00\n일 정기휴무 (매주 일요일)',
+      hours: '월–금 09:00–21:00\n토 09:00–16:00\n일 정기휴무 (매주 일요일)',
       prices: '👍미국 등 해외 임상경력 多보유 · 무료\n👍대학교 겸임교수 경력의 대표진 · 무료\n🎓기능재활 석/박사 전문가의 레슨 · 무료\n🎓재활전문 임상경력 강사진 구성 · 무료\n🎓재활트레이너를 가르치는 교육기관 · 무료\n🔴약수 체형/재활운동 PT · 무료\n🔴약수 운동 목적별 맞춤PT · 무료\n🏃🏻약수역 도보 3분거리 · 무료',
       booking: '예약 버튼: 방문\nhttps://booking.naver.com/booking/13/bizes/1704376',
       talk: 'http://talk.naver.com/w3iw2d3',
@@ -2076,7 +2076,7 @@ function opsKakaoLiveRecord_(branchKey){
       category: '요가,필라테스',
       address: '서울 중구 동호로7길 32 4층\n우편번호 04597\n지번: 신당동 366-2',
       phone: '0503-7154-6736',
-      hours: '월–금 09:00–21:00\n토 09:00–18:00\n일 휴무',
+      hours: '월–금 09:00–21:00\n토 09:00–16:00\n일 휴무',
       intro: '자세교정과 재활운동으로 편안한 움직임을 찾아드립니다.',
       parking: '무료 주차',
       way: '약수역 8번 출구에서 167m · 도보 4분',
@@ -2244,10 +2244,10 @@ function opsKakaoChannelLiveRecord_(branchKey){
       phone: '0503-7154-6736 (카카오맵)\n0507-1359-4596 (고객센터)',
       address: '서울 중구 동호로7길 32 4층',
       store: '리얼무브먼트 약수점\n요가,필라테스\nhttps://place.map.kakao.com/897942207',
-      hours: '월–금 09:00–21:00\n토 09:00–18:00\n일 휴무',
+      hours: '월–금 09:00–21:00\n토 09:00–16:00\n일 휴무',
       extra: '주차',
       site: 'https://m.blog.naver.com/PostView.naver?blogId=allenjoy&logNo=223768872305\n인스타그램 https://www.instagram.com/re.al_movement_official',
-      chatInfo: '월–토 09:00–18:00\n시작 문구: 지금 바로 \'대화\' 해보세요!\'',
+      chatInfo: '월–금 09:00–18:00\n토 09:00–16:00\n시작 문구: 지금 바로 \'대화\' 해보세요!\'',
       coupon: 'http://pf.kakao.com/_nVSxdn/coupons'
     };
   }
@@ -2412,7 +2412,7 @@ function opsGoogleLiveRecord_(branchKey){
       category: '건강 센터',
       address: '서울특별시 중구 동호로7길 32 4층',
       phone: '0507-1359-4596',
-      hours: '월–금 09:00–21:00\n토 09:00–18:00\n일 휴무',
+      hours: '월–금 09:00–21:00\n토 09:00–16:00\n일 휴무',
       site: 'https://realmovement.imweb.me/',
       booking: 'https://pcmap.place.naver.com/place/2018185163',
       photos: '35장'
@@ -2453,7 +2453,7 @@ function opsKarrotLiveRecord_(branchKey){
       area: '서울시 중구 신당동',
       address: '서울특별시 중구 동호로7길 32 (신당동)',
       phone: '0507-1359-4596',
-      hours: '월–금 09:00–21:00\n토 09:00–17:00\n일 휴무',
+      hours: '월–금 09:00–21:00\n토 09:00–16:00\n일 휴무',
       conveniences: '주차, 남/녀 화장실 구분, 일일권, 1:1 수업, 무료 주차, 간편결제, 사물함',
       site: 'https://naver.me/xgXopslt',
       intro: '리얼무브먼트 약수점\nBetter Movement, Better Life\n몸이 굳고 뻐근할 때, 무작정 운동부터 하기보다\n제대로 움직이게 만드는 1:1 메디컬트레이닝 센터입니다.\n-패시브 스트레칭\n-자세 및 생활습관 교정\n-1:1 맞춤 기능재활운동\n물리치료사 · 미국 Doctor of Chiropractic 면허를 보유한 원장이 회원님의 움직임 패턴과 불편한 동작을 살펴보고 맞춤 운동으로 진행합니다.\n자세가 무너진 청소년,\n목/어깨가 무거운 분 주부,\n골프로 허리가 뻐근한 분,\n오래 앉아있는 직장인,\n운동을 해도 몸이 개운치 못한 분\n리얼무브먼트에서 진짜 움직임을 찾아보세요!\n* 체험이나 상담이 궁금하시다면\n언제든 편하게 채팅주세요 :)',
@@ -13775,7 +13775,7 @@ function displaySubGoalStepTitle_(title, catId){
   }
   return t;
 }
-/** 리얼무브먼트 블로그 — 말미에 약수·인천 예약 링크를 고정 삽입. 리얼페이스는 인천만 */
+/** 리얼무브먼트 블로그 — 카드 지점 라벨의 예약 링크 하나만. 리얼페이스는 인천만 */
 function isRealMovementBlogCategory_(catId){ return Number(catId) === 1; }
 /** 도수치료·CMT Academy만 치료·시술 행위 서술 허용 */
 function allowsTreatmentActLanguage_(catId){
@@ -14377,21 +14377,32 @@ function stripTrailingBranchFooter_(body){
   if(cut < 0) return text.trim();
   return text.slice(0, cut).trim();
 }
-/** 리얼무브먼트는 예약 링크 두 개, 리얼페이스는 인천 링크 하나 */
+/** 리얼무브먼트는 카드 지점 하나, 리얼페이스는 인천 하나. 일반인 도수(0)는 예약 꼬리말 없음 */
 function isBranchBookingBlogCategory_(catId){
   var id = Number(catId);
-  return id === 0 || id === 1 || id === 2;
+  return id === 1 || id === 2;
 }
-function getBranchBlogFooterText_(catId){
-  var id = Number(catId);
-  if(id === 2) return getRealFaceBlogFooterText_();
-  if(id === 0 || id === 1) return getRealMovementBlogFooterText_();
-  return '';
+function currentBlogBranchLabel_(){
+  var id = (typeof state !== 'undefined' && state) ? state.selectedId : '';
+  var draft = id && typeof findDraftByIdAnywhere_ === 'function' ? findDraftByIdAnywhere_(id) : null;
+  return clinicBranchLabel_(null, draft);
 }
-function withRealMovementBlogFooter_(text, catId){
+function blogFooterPick_(catId, branchLabel){
+  var urls = { yaksu: REAL_MOVEMENT_BOOKING_YAKSU_URL, incheon: REAL_MOVEMENT_BOOKING_INCHEON_URL };
+  if(typeof PlannerStatusRules !== 'undefined' && PlannerStatusRules.pickBlogBookingFooter){
+    return PlannerStatusRules.pickBlogBookingFooter(catId, branchLabel, urls, { includeManual: false });
+  }
+  return { kind: 'none', lines: [], hint: '' };
+}
+function getBranchBlogFooterText_(catId, branchLabel){
+  var picked = blogFooterPick_(catId, branchLabel || currentBlogBranchLabel_());
+  if(!picked || !picked.lines || !picked.lines.length) return '';
+  return picked.lines.join('\n');
+}
+function withRealMovementBlogFooter_(text, catId, branchLabel){
   var body = stripTrailingBranchFooter_(text);
   if(!body || !isBranchBookingBlogCategory_(catId)) return body;
-  var footer = getBranchBlogFooterText_(catId);
+  var footer = getBranchBlogFooterText_(catId, branchLabel || currentBlogBranchLabel_());
   if(!footer) return body;
   return body + '\n\n' + footer;
 }
@@ -14432,7 +14443,16 @@ function realMovementBlogFooterHtml_(catId){
   }).join('');
 }
 function realMovementBlogFooterSheetHtml_(catId){
-  var t = catId == null ? getRealMovementBlogFooterText_() : getBranchBlogFooterText_(catId);
+  var label = currentBlogBranchLabel_();
+  var picked = blogFooterPick_(catId, label);
+  if(picked && picked.hint){
+    var draft = state.selectedId && typeof findDraftByIdAnywhere_ === 'function' ? findDraftByIdAnywhere_(state.selectedId) : null;
+    var picker = typeof renderDraftBranchPickerHTML_ === 'function' ? renderDraftBranchPickerHTML_(draft, catId) : '';
+    return '<div class="cb"><div class="cb-label">말미 링크</div>' +
+      '<div class="cb-box" style="white-space:pre-wrap;color:#9A3412;font-size:13px;line-height:1.65;">' +
+      escapeHtml(picked.hint) + '</div>' + picker + '</div>';
+  }
+  var t = catId == null ? getRealMovementBlogFooterText_() : getBranchBlogFooterText_(catId, label);
   if(!t) return '';
   return '<div class="cb"><div class="cb-label">말미 링크 (고정 · 네이버에 붙여넣으면 카드로 변환)</div>' +
     '<div class="cb-box" style="white-space:pre-wrap;color:#6B7280;font-size:13px;line-height:1.65;">' +
@@ -16185,13 +16205,13 @@ ${BLOG_CONTENT_VOICE_RULE}
 표기: 「리얼무브먼트」붙여 쓰기. 「리얼 페이스」. 「리:얼」 금지. 영문 Re:Al / Re:Al Face는 유지.` + DEFAULT_PSP_CLINICAL_FRAMEWORK,
   categories: {
     0: { // 도수치료
-      blog: `${DEFAULT_BLOG_TITLE_HOOK_RULE}\n${DEFAULT_GENERAL_AUDIENCE_BLOG_FLOW}\n\n[도수치료] 지금은 도수치료를 하지 않습니다. 일반 건강 정보로 쓰고 「도수치료에서는」「치료 방향」「교정」과 태그 도수치료·계양도수·약수역도수·자세교정은 쓰지 마세요. 끝은 「이럴 땐 병원에 가 보세요」와 리얼무브먼트 평가 예약.`,
+      blog: `${DEFAULT_BLOG_TITLE_HOOK_RULE}\n${DEFAULT_GENERAL_AUDIENCE_BLOG_FLOW}\n\n[도수치료] 지금은 도수치료를 하지 않습니다. 일반 건강 정보로 쓰고 「도수치료에서는」「치료 방향」「교정」과 태그 도수치료·계양도수·약수역도수·자세교정은 쓰지 마세요. 끝은 일반 건강 정보로 맺고, 예약 링크는 붙이지 않는다.`,
       insta: CHANNEL_INSTA_FORMAT + '\n\n[도수치료] 시술 안내가 아니라 일반 건강 정보. 지점 줄은 약수역 3분 · 작전역 2분 · 1:1 예약제. 끝 행동은 DM 하나. 해시태그에 도수치료·계양도수·약수역도수·자세교정을 넣지 마세요.',
       image: DEFAULT_BLOG_INSTA_IMAGE_PROMPT,
       threads: DEFAULT_THREADS_SNS_PROMPT
     },
     1: { // 리얼무브먼트
-      blog: `${DEFAULT_BLOG_TITLE_HOOK_RULE}\n${DEFAULT_GENERAL_AUDIENCE_BLOG_FLOW}\n\n[리얼무브먼트] 바닥→앉기→서기 순서를 쉬운 말로. 표기 「리얼무브먼트」. 주어는 「우리」「리얼무브먼트」.\n[말미 링크] 약수·인천 예약 URL 두 개는 시스템이 붙인다. cta에 URL을 넣지 않는다.`,
+      blog: `${DEFAULT_BLOG_TITLE_HOOK_RULE}\n${DEFAULT_GENERAL_AUDIENCE_BLOG_FLOW}\n\n[리얼무브먼트] 바닥→앉기→서기 순서를 쉬운 말로. 표기 「리얼무브먼트」. 주어는 「우리」「리얼무브먼트」.\n[말미 링크] 카드 지점 라벨이 약수면 약수 예약 URL 하나, 인천이면 인천 예약 URL 하나만 시스템이 붙인다. 라벨이 없으면 붙이지 않는다. cta에 URL을 넣지 않는다.`,
       insta: CHANNEL_INSTA_FORMAT + '\n\n[리얼무브먼트] 지점 줄은 약수역 3분 · 작전역 2분 · 1:1 예약제. 해시태그에 약수역운동, 작전역운동.',
       image: DEFAULT_BLOG_INSTA_IMAGE_PROMPT,
       threads: DEFAULT_THREADS_SNS_PROMPT
@@ -17360,7 +17380,7 @@ function collectSyncEntities_(payload, opts){
     Object.keys(ops.notes || {}).forEach(function(key){
       out['ops:note:' + key] = { value: ops.notes[key], updatedAt: (ops.notesAt || {})[key] || '' };
     });
-    ['collapsed','review','newBranchMeta','keywordAds'].forEach(function(field){
+    ['collapsed','review','newBranchMeta','keywordAds','measure'].forEach(function(field){
       Object.keys(ops[field] || {}).forEach(function(key){
         out['ops:' + field + ':' + key] = ops[field][key];
       });
@@ -19059,7 +19079,7 @@ function isValidClientSyncEntityKey_(key){
     /^setting:.+$/.test(key) ||
     /^(?:milestone|deleted|pinned|override|draft|published|generated):.+$/.test(key) ||
     key === 'ops:root' ||
-    /^ops:(?:checked|note|collapsed|review|newBranchMeta|keywordAds):.+$/.test(key) ||
+    /^ops:(?:checked|note|collapsed|review|newBranchMeta|keywordAds|measure):.+$/.test(key) ||
     /^blob:.+$/.test(key);
 }
 function normalizeSyncOutbox_(raw, opts){
@@ -28261,7 +28281,7 @@ function getNextPublishRecommendation() {
 // ── Main render ──
 function getOpsManualState_(){
   if(!state.opsManual || typeof state.opsManual !== 'object'){
-    state.opsManual = { activeBranch: OPS_BRANCH_DEFAULT, checked: {}, checkedAt: {}, notes: {}, notesAt: {}, collapsed: {}, review: {}, keywordAds: {}, newBranchMeta: { name: '', area: '', note: '' } };
+    state.opsManual = { activeBranch: OPS_BRANCH_DEFAULT, checked: {}, checkedAt: {}, notes: {}, notesAt: {}, collapsed: {}, review: {}, keywordAds: {}, measure: {}, newBranchMeta: { name: '', area: '', note: '' } };
   }
   if(!state.opsManual.checked) state.opsManual.checked = {};
   if(!state.opsManual.checkedAt) state.opsManual.checkedAt = {};
@@ -28270,6 +28290,7 @@ function getOpsManualState_(){
   if(!state.opsManual.collapsed) state.opsManual.collapsed = {};
   if(!state.opsManual.review) state.opsManual.review = {};
   if(!state.opsManual.keywordAds) state.opsManual.keywordAds = {};
+  if(!state.opsManual.measure) state.opsManual.measure = {};
   if(!state.opsManual.newBranchMeta) state.opsManual.newBranchMeta = { name: '', area: '', note: '' };
   if(!OPS_BRANCH_IDS.includes(state.opsManual.activeBranch)) state.opsManual.activeBranch = OPS_BRANCH_DEFAULT;
   return state.opsManual;
@@ -29587,10 +29608,11 @@ function renderOpsMarketingPanelHTML_(itemId){
     '</div>' +
     '<p class="ops-kw-chip-hint">「분석하기」는 이 데스크탑에 네이버 광고 연결이 있으면 광고 연결을 켜고 바로 분석을 시작합니다. 약수·인천 어디서 눌러도 네이버·구글 광고, 블로그, 플레이스·카카오·당근 소식을 새로 확인해 브랜딩·약수·인천에 한 번에 넣습니다. 결과는 동기화로 핸드폰에서도 보입니다. 인스타·쓰레드는 플래너 「발행완료」로 셉니다. 버튼의 날짜는 마지막 분석 시각입니다. 「커서용 보고서 복사」는 제안마다 번호와 `->` 코멘트 칸이 있습니다. 칸에 답을 적고 커서에 붙여 넣으세요.</p>';
   var faceHtml = (r.faceCandidates || []).length
-    ? ('<div class="ops-kw-preview-head" style="margin-top:12px">리얼페이스 키워드 <span>네이버 월간 검색수 · 「리얼페이스」 광고그룹(계양·부평 지역)에 들어가 있음</span></div>' +
+    ? ('<div class="ops-kw-preview-head" style="margin-top:12px">리얼페이스 키워드 <span>월 검색수 · 비어 있으면 확인 필요</span></div>' +
       '<table style="width:100%;border-collapse:collapse;font-size:12.5px"><tr><th style="' + head + ';text-align:left">키워드</th><th style="' + head + '">월 검색</th><th style="' + head + ';text-align:left">메모</th></tr>' +
       r.faceCandidates.map(function(f){
-        return '<tr><td style="' + cell + ';text-align:left;font-weight:700">' + escapeHtml(f.kw) + '</td><td style="' + cell + '">' + f.vol.toLocaleString() + '</td><td style="' + cell + ';text-align:left;opacity:.75">' + escapeHtml(f.note || '') + '</td></tr>';
+        var volText = f.vol == null ? '확인 필요' : Number(f.vol).toLocaleString();
+        return '<tr><td style="' + cell + ';text-align:left;font-weight:700">' + escapeHtml(f.kw) + '</td><td style="' + cell + '">' + escapeHtml(volText) + '</td><td style="' + cell + ';text-align:left;opacity:.75">' + escapeHtml(f.note || '') + '</td></tr>';
       }).join('') + '</table>')
     : '';
   var tipsBlock = '<div class="ops-review-group ops-kw-group" style="border:1px solid rgba(30,58,110,.2);background:rgba(30,58,110,.03)">' +
@@ -29620,17 +29642,18 @@ function renderOpsMarketingPanelHTML_(itemId){
     '</div>';
   }
   if(!r.adsOn){
+    var boardHtml = '';
+    try { if(typeof renderOpsChannelBoardHTML_ === 'function') boardHtml = renderOpsChannelBoardHTML_(itemId, r); } catch(eBoard){ boardHtml = ''; }
+    var numberTable = '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px;margin-top:6px"><tr><th style="' + head + ';text-align:left">채널</th><th style="' + head + '">최근 게시</th><th style="' + head + '">7일</th><th style="' + head + '">30일</th><th style="' + head + '">목표</th><th style="' + head + '">상태</th></tr>' + contentRowsHtml + '</table></div>' +
+      '<p class="ops-kw-chip-hint">' + (rep && rep.channels
+        ? '블로그는 RSS, 지점 소식은 각 페이지에서 직접 확인한 결과입니다 (' + escapeHtml(String(rep.channels.checkedAt || '').slice(0, 16).replace('T', ' ')) + '). 인스타·쓰레드는 플래너 「발행완료」 기준입니다. 플래너 밖에서 올린 글은 세지 않습니다.'
+        : '아직 분석 결과가 없어 플래너 「발행완료」 기록으로만 셉니다. 「분석하기」를 누르면 블로그와 지점 소식을 직접 확인합니다.') + '</p>' +
+      manualPostHtml + reportButtons;
+    var detailOpen = '';
+    try { if(typeof opsStatusFoldOpen_ === 'function' && opsStatusFoldOpen_('channel-numbers')) detailOpen = ' open'; } catch(eOpen){}
     return '<div class="ops-kw-panel ops-mkt-panel" data-ops-mkt="' + escapeHtml(itemId) + '">' +
-      '<div class="ops-review-group ops-kw-group">' +
-        '<div class="ops-review-group-title"><strong>콘텐츠 · SNS · 소식</strong> <span class="ops-review-group-hint">계정 확인 · 블로그 RSS · 플래너 발행 기록 순으로 사용</span></div>' +
-        '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px;margin-top:6px"><tr><th style="' + head + ';text-align:left">채널</th><th style="' + head + '">최근 게시</th><th style="' + head + '">7일</th><th style="' + head + '">30일</th><th style="' + head + '">목표</th><th style="' + head + '">상태</th></tr>' + contentRowsHtml + '</table></div>' +
-        '<p class="ops-kw-chip-hint">' + (rep && rep.channels
-          ? '블로그는 RSS, 지점 소식은 각 페이지에서 직접 확인한 결과입니다 (' + escapeHtml(String(rep.channels.checkedAt || '').slice(0, 16).replace('T', ' ')) + '). 인스타·쓰레드는 플래너 「발행완료」 기준입니다 — 플래너 밖에서 올린 글은 세지 않습니다.'
-          : '아직 분석 결과가 없어 플래너 「발행완료」 기록으로만 셉니다. 「분석하기」를 누르면 블로그와 지점 소식을 직접 확인합니다.') + '</p>' +
-        manualPostHtml +
-        reportButtons +
-      '</div>' +
-      tipsBlock +
+      (boardHtml || ('<div class="ops-review-group ops-kw-group"><div class="ops-review-group-title"><strong>콘텐츠 · SNS · 소식</strong></div>' + numberTable + '</div>' + tipsBlock)) +
+      (boardHtml ? ('<details class="ops-fold" data-ops-fold="channel-numbers"' + detailOpen + '><summary>자세히</summary><div class="ops-fold-body">' + numberTable + tipsBlock + '</div></details>') : '') +
       buildOpsChannelReviewHTML_(itemId) +
       '<div class="ops-review-group ops-kw-group">' +
         '<div class="ops-review-group-title"><strong>같이 해볼 것</strong> <span class="ops-review-group-hint">비용 낮은 순</span></div>' +
@@ -30745,13 +30768,16 @@ var OPS_PROMO_TABS = [
   { id: 'jakjeon', label: '인천점', itemId: 'ops-j-26' }
 ];
 function getOpsPromoTab_(){
-  var t = getOpsManualState_().promoTab;
+  var t = '';
+  try { t = localStorage.getItem('ht_ops_promo_tab') || ''; } catch(eTab){}
+  if(!t){
+    try { t = getOpsManualState_().promoTab || ''; } catch(eOm){}
+  }
   return OPS_PROMO_TABS.some(function(x){ return x.id === t; }) ? t : 'mikadoc';
 }
 function setOpsPromoTab_(tab){
-  var om = getOpsManualState_();
-  om.promoTab = OPS_PROMO_TABS.some(function(x){ return x.id === tab; }) ? tab : 'mikadoc';
-  save({ skipDriveUpload: true, skipGasPush: true });
+  tab = OPS_PROMO_TABS.some(function(x){ return x.id === tab; }) ? tab : 'mikadoc';
+  try { localStorage.setItem('ht_ops_promo_tab', tab); } catch(eTab){}
   renderMain();
 }
 window.setOpsPromoTab_ = setOpsPromoTab_;
@@ -30773,8 +30799,13 @@ function renderOpsPromoMainHTML_(){
     setupJump +
     '<p class="ops-manual-desc">' + escapeHtml(scope.desc || '') + ' — 오늘·이번 주 할 일을 정리합니다.</p>' +
   '</div>';
+  var extras = '';
+  try {
+    if(typeof renderOpsStatusExtrasHTML_ === 'function') extras = renderOpsStatusExtrasHTML_(tab);
+  } catch(eExtras){ extras = ''; }
   return '<div class="ops-manual-wrap">' + tabs + intro +
     (tab === 'mikadoc' ? renderOpsPlanStripHTML_() : '') +
+    extras +
     '<div class="ops-review-panel open ops-promo-status" data-item-id="' + cur.itemId + '">' + renderOpsMarketingPanelHTML_(cur.itemId) + '</div>' +
   '</div>';
 }
@@ -31928,6 +31959,64 @@ function toggleOpsCheck_(itemId, checked){
   renderMain();
 }
 window.toggleOpsCheck_ = toggleOpsCheck_;
+function enqueueOneSyncKey_(key, value){
+  key = String(key || '');
+  if(!key || typeof isValidClientSyncEntityKey_ === 'function' && !isValidClientSyncEntityKey_(key)) return;
+  if(!Array.isArray(state.syncOutbox)) state.syncOutbox = [];
+  var now = new Date().toISOString();
+  if(!state.syncEntityUpdatedAt) state.syncEntityUpdatedAt = {};
+  state.syncEntityUpdatedAt[key] = now;
+  var existing = null;
+  for(var i = 0; i < state.syncOutbox.length; i++){
+    if(state.syncOutbox[i] && state.syncOutbox[i].key === key){ existing = state.syncOutbox[i]; break; }
+  }
+  if(existing){
+    existing.value = value == null ? null : cloneSyncValue_(value);
+    existing.deleted = value == null;
+    existing.fieldPatch = null;
+    existing.updatedAt = now;
+    if(typeof bumpOutboxOpVersion_ === 'function') bumpOutboxOpVersion_(existing);
+  } else {
+    state.syncOutbox.push({
+      mutationId: makePlannerMutationId_(),
+      version: 1,
+      key: key,
+      value: value == null ? null : cloneSyncValue_(value),
+      fieldPatch: null,
+      deleted: value == null,
+      baseEntityRevision: Object.prototype.hasOwnProperty.call(state.syncEntityRevisions || {}, key)
+        ? (parseInt(state.syncEntityRevisions[key], 10) || 0) : 0,
+      updatedAt: now
+    });
+  }
+  if(typeof rebuildDirtyStateFromOutbox_ === 'function') rebuildDirtyStateFromOutbox_();
+  state._sessionUserEdit = true;
+  save({ skipMarkDirty: true, skipEntityStamp: true, skipDriveUpload: true });
+  try {
+    if(plannerSyncBootstrapReady_ && !plannerSyncConflictPending_) schedulePlannerGasPush_(false);
+  } catch(ePush){}
+}
+function setOpsSingleNote_(noteId, note){
+  noteId = String(noteId || '').trim();
+  if(!/^(handover-status|weekly-report-\d{8}|kw-pick-[a-z]+|ch-[a-z0-9-]{1,48})$/.test(noteId)) return;
+  var om = getOpsManualState_();
+  note = String(note == null ? '' : note).replace(/^\s+|\s+$/g, '');
+  if(note) om.notes[noteId] = note;
+  else delete om.notes[noteId];
+  if(!om.notesAt) om.notesAt = {};
+  var now = new Date().toISOString();
+  om.notesAt[noteId] = now;
+  enqueueOneSyncKey_('ops:note:' + noteId, note ? { value: note, updatedAt: now } : null);
+}
+window.setOpsSingleNote_ = setOpsSingleNote_;
+function setOpsMeasureWeek_(week, data){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(String(week || '')) || !data) return;
+  var om = getOpsManualState_();
+  if(!om.measure || typeof om.measure !== 'object') om.measure = {};
+  om.measure[week] = data;
+  enqueueOneSyncKey_('ops:measure:' + week, data);
+}
+window.setOpsMeasureWeek_ = setOpsMeasureWeek_;
 function setOpsNote_(itemId, note){
   var om = getOpsManualState_();
   note = String(note || '').trim();
@@ -32387,8 +32476,17 @@ function draftCardHTML(d, cat, isRec, draftIndex, compactInSeries, cardOpts) {
   if(d.angle) intentLines.push('<div class="card-intent-line">' + escapeHtml(oneLine_(d.angle)) + '</div>');
   if(brandMeta.rationale) intentLines.push('<div class="card-intent-line">' + escapeHtml(oneLine_(stripTopicRationaleStepPrefix_(brandMeta.rationale))) + '</div>');
   var lineTitle = oneLine_(stripClinicBlogTitlePrefix_(blogTitleOfContent_(getDraftContent_(d.id)) || d.topic)) || '(제목 없음)';
-  var branchLabel = clinicBranchLabel_(cat.id);
-  var branchHtml = branchLabel ? '<span class="card-branch-label">' + escapeHtml(branchLabel) + '</span>' : '';
+  var branchLabel = clinicBranchLabel_(cat.id, d);
+  var branchHtml = '';
+  if(Number(cat.id) === 1 && typeof renderDraftBranchPickerHTML_ === 'function'){
+    branchHtml = renderDraftBranchPickerHTML_(d, cat.id);
+  } else if(branchLabel){
+    branchHtml = '<span class="card-branch-label">' + escapeHtml(branchLabel) + '</span>';
+  }
+  var menuHintHtml = '';
+  try {
+    if(typeof renderBlogMenuHintHTML_ === 'function') menuHintHtml = renderBlogMenuHintHTML_(d, cat.id);
+  } catch(eMenuHint){}
   var orderBtns = '';
   try {
     var stepIdForOrder = getDraftRoadmapStepId_(d, cat.id, draftIndex);
@@ -32415,7 +32513,12 @@ function draftCardHTML(d, cat, isRec, draftIndex, compactInSeries, cardOpts) {
       }
     }
   } catch(eOrd){}
+  var manualPublishHtml = '';
+  try {
+    if(typeof renderManualPublishBarHTML_ === 'function') manualPublishHtml = renderManualPublishBarHTML_(d, cat.id);
+  } catch(eManualPub){}
   var moreBody =
+    manualPublishHtml +
     intentLines.join('') +
     '<div class="card-intent-foot">' +
       '<div class="card-intent-dates"><span>' + dateLabel + '</span><span>' + (listDate.edited ? '수정 ' : '생성 ') + createdDateLabel + '</span></div>' +
@@ -32463,6 +32566,7 @@ function draftCardHTML(d, cat, isRec, draftIndex, compactInSeries, cardOpts) {
       <button type="button" class="topic-line-more" onclick="toggleTopicLineMore_(this,event)">자세히</button>
     </div>
     ${reviewControls}
+    ${menuHintHtml}
     ${draftCollabLineHTML_(d)}
     <div class="card-more-body" onclick="event.stopPropagation()">${reviewAction}${moreBody}</div>
   </div>`;
@@ -36990,13 +37094,21 @@ function stripClinicBlogTitlePrefix_(title){
   }
   return t;
 }
-function clinicBranchLabel_(catId){
+function clinicBranchLabel_(catId, draft){
+  if(!draft && typeof state !== 'undefined' && state && state.selectedId && typeof findDraftByIdAnywhere_ === 'function'){
+    draft = findDraftByIdAnywhere_(state.selectedId);
+  }
+  var label = String(draft && draft.branchLabel || '').trim();
+  if(label === '약수' || label === '인천') return label;
   return '';
 }
 function clinicBranchLabelSheetHtml_(catId){
-  var label = clinicBranchLabel_(catId);
-  if(!label) return '';
-  return '<div class="sheet-branch-label">' + escapeHtml(label) + '</div>';
+  var draft = (typeof state !== 'undefined' && state && state.selectedId && typeof findDraftByIdAnywhere_ === 'function') ? findDraftByIdAnywhere_(state.selectedId) : null;
+  var label = clinicBranchLabel_(catId, draft);
+  var picker = (Number(catId) === 1 && typeof renderDraftBranchPickerHTML_ === 'function') ? renderDraftBranchPickerHTML_(draft, catId) : '';
+  var menu = (typeof blogMenuHintSheetHtml_ === 'function') ? blogMenuHintSheetHtml_(catId) : '';
+  var badge = label ? '<div class="sheet-branch-label">' + escapeHtml(label) + '</div>' : '';
+  return badge + picker + menu;
 }
 function withClinicBlogTitle_(title, catId){
   return stripClinicBlogTitlePrefix_(title);
@@ -42684,6 +42796,16 @@ function openDetail(draftId, catId, tab, opts) {
   state._sheetDomDirty = false;
   const content = getDraftContent_(draftId);
   document.getElementById('sheet-title').textContent = stripClinicBlogTitlePrefix_(draft.topic);
+  var manualHost = document.getElementById('sheet-manual-publish');
+  if(!manualHost){
+    manualHost = document.createElement('div');
+    manualHost.id = 'sheet-manual-publish';
+    var titleEl = document.getElementById('sheet-title');
+    if(titleEl && titleEl.parentNode) titleEl.parentNode.insertBefore(manualHost, titleEl.nextSibling);
+  }
+  try {
+    manualHost.innerHTML = typeof renderManualPublishBarHTML_ === 'function' ? renderManualPublishBarHTML_(draft, catId) : '';
+  } catch(eManualHost){ manualHost.innerHTML = ''; }
   if(content){
     captureSheetBaseline_(draftId);
     var viewContent = content;

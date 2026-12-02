@@ -1,0 +1,354 @@
+/* 현황 탭 · 블로그 꼬리말 · 메뉴 추천 — 화면과 테스트가 같이 쓰는 순수 함수 */
+var PlannerStatusRules = (function(){
+  var SUMMARY_KEYS = ['channel', 'branch', 'inquiries', 'bookings', 'trials', 'signups', 'cost', 'costPerLead', 'status'];
+  var CHANNEL_KEYS = ['id', 'branch', 'status', 'posts', 'target', 'metrics', 'profileCheck', 'next'];
+  var METRIC_KEYS = ['label', 'value', 'delta'];
+  var NEXT_KEYS = ['text', 'owner', 'needsApproval'];
+  var STATUSES = { good: 1, normal: 1, check: 1 };
+  var BRANCHES = { yaksu: 1, jakjeon: 1, all: 1 };
+
+  function numOrNull_(v){
+    if(v == null || v === '') return null;
+    if(typeof v === 'boolean') return null;
+    if(typeof v === 'number' && isFinite(v)) return v;
+    return null;
+  }
+  function strOrEmpty_(v){
+    if(v == null) return '';
+    if(typeof v !== 'string' && typeof v !== 'number') return '';
+    return String(v);
+  }
+  function pickSummary_(row){
+    var out = {
+      channel: strOrEmpty_(row && row.channel),
+      branch: BRANCHES[row && row.branch] ? row.branch : '',
+      inquiries: numOrNull_(row && row.inquiries),
+      bookings: numOrNull_(row && row.bookings),
+      trials: numOrNull_(row && row.trials),
+      signups: numOrNull_(row && row.signups),
+      cost: numOrNull_(row && row.cost),
+      costPerLead: numOrNull_(row && row.costPerLead),
+      status: STATUSES[row && row.status] ? row.status : ''
+    };
+    return out;
+  }
+  function pickNext_(row){
+    return {
+      text: strOrEmpty_(row && row.text),
+      owner: strOrEmpty_(row && row.owner),
+      needsApproval: !!(row && row.needsApproval)
+    };
+  }
+  function pickChannel_(row){
+    var metrics = Array.isArray(row && row.metrics) ? row.metrics.map(function(m){
+      return {
+        label: strOrEmpty_(m && m.label),
+        value: numOrNull_(m && m.value),
+        delta: numOrNull_(m && m.delta)
+      };
+    }).slice(0, 8) : [];
+    var next = Array.isArray(row && row.next) ? row.next.map(pickNext_).filter(function(n){ return n.text; }).slice(0, 3) : [];
+    return {
+      id: strOrEmpty_(row && row.id),
+      branch: BRANCHES[row && row.branch] ? row.branch : '',
+      status: STATUSES[row && row.status] ? row.status : '',
+      posts: numOrNull_(row && row.posts),
+      target: numOrNull_(row && row.target),
+      metrics: metrics,
+      profileCheck: !!(row && row.profileCheck),
+      next: next
+    };
+  }
+  /** kind가 맞을 때만 허용 키만 남긴다. 알 수 없는 키·개인정보 칸은 저장하지 않는다. */
+  function validateMeasure(raw){
+    if(!raw || typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, error: '형식이 아닙니다.' };
+    if(raw.kind !== 'realmovement-measure') return { ok: false, error: '측정 파일만 불러올 수 있습니다.' };
+    var week = strOrEmpty_(raw.week);
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(week)) return { ok: false, error: '주 날짜를 확인해 주세요.' };
+    var summary = Array.isArray(raw.summary) ? raw.summary.map(pickSummary_).filter(function(r){ return r.channel; }) : [];
+    var channels = Array.isArray(raw.channels) ? raw.channels.map(pickChannel_).filter(function(r){ return r.id; }) : [];
+    var geoRaw = raw.geo && typeof raw.geo === 'object' ? raw.geo : {};
+    var data = {
+      kind: 'realmovement-measure',
+      week: week,
+      generatedAt: strOrEmpty_(raw.generatedAt),
+      summary: summary,
+      channels: channels,
+      geo: {
+        asked: numOrNull_(geoRaw.asked),
+        mentioned: numOrNull_(geoRaw.mentioned),
+        wrong: numOrNull_(geoRaw.wrong)
+      }
+    };
+    return { ok: true, week: week, data: data };
+  }
+  function visibleWeeks(weeks, limit){
+    var list = (weeks || []).filter(function(w){ return /^\d{4}-\d{2}-\d{2}$/.test(String(w || '')); });
+    list.sort();
+    list.reverse();
+    return list.slice(0, limit == null ? 8 : limit);
+  }
+  function sumNullable_(rows, key){
+    var any = false;
+    var sum = 0;
+    (rows || []).forEach(function(row){
+      if(!row || row[key] == null) return;
+      any = true;
+      sum += row[key];
+    });
+    return any ? sum : null;
+  }
+  function worstStatus_(rows){
+    var rank = { good: 1, normal: 2, check: 3 };
+    var worst = '';
+    (rows || []).forEach(function(row){
+      var s = row && row.status;
+      if(rank[s] > (rank[worst] || 0)) worst = s;
+    });
+    return worst;
+  }
+  function aggregateSummary(rows){
+    var out = {
+      inquiries: sumNullable_(rows, 'inquiries'),
+      bookings: sumNullable_(rows, 'bookings'),
+      trials: sumNullable_(rows, 'trials'),
+      signups: sumNullable_(rows, 'signups'),
+      cost: sumNullable_(rows, 'cost'),
+      status: worstStatus_(rows)
+    };
+    if(out.inquiries === 0) out.costPerLead = null;
+    else if(out.cost != null && out.inquiries) out.costPerLead = Math.round(out.cost / out.inquiries);
+    else out.costPerLead = null;
+    return out;
+  }
+  function leadCostText(row){
+    if(!row) return '';
+    if(row.inquiries === 0) return '—';
+    if(row.costPerLead == null) return '';
+    return String(row.costPerLead);
+  }
+  function signupCostText(row){
+    if(!row) return '';
+    if(row.signups === 0) return '—';
+    if(row.cost == null || row.signups == null) return '';
+    return String(Math.round(row.cost / row.signups));
+  }
+  function blankNum_(v){
+    return v == null ? '' : String(v);
+  }
+  /**
+   * 리얼무브먼트(1)는 라벨 하나. 리얼페이스(2)는 인천.
+   * 도수(0)는 예약 꼬리말을 붙이지 않는다. includeManual 을 켠 경우에만 예전 두 링크.
+   */
+  function pickBlogBookingFooter(catId, branchLabel, urls, opts){
+    urls = urls || {};
+    opts = opts || {};
+    var id = Number(catId);
+    var yaksu = String(urls.yaksu || '');
+    var incheon = String(urls.incheon || '');
+    var label = String(branchLabel || '').trim();
+    if(id === 2){
+      return { kind: 'incheon', lines: ['👇리얼무브먼트 인천점', incheon].filter(Boolean), hint: '' };
+    }
+    if(id === 1){
+      if(label === '약수') return { kind: 'yaksu', lines: ['👇리얼무브먼트 약수점', yaksu].filter(Boolean), hint: '' };
+      if(label === '인천') return { kind: 'incheon', lines: ['👇리얼무브먼트 인천점', incheon].filter(Boolean), hint: '' };
+      return { kind: 'need-label', lines: [], hint: '지점 라벨을 고르세요' };
+    }
+    if(id === 0 && opts.includeManual === true){
+      return {
+        kind: 'both',
+        lines: ['👇리얼무브먼트 약수점', yaksu, '', '👇리얼무브먼트 인천점', incheon],
+        hint: ''
+      };
+    }
+    return { kind: 'none', lines: [], hint: '' };
+  }
+  function hasSpine_(text){
+    var t = String(text || '');
+    if(/허리|척추|거북목|일자목|뒷목|목덜미/.test(t)) return true;
+    if(/(^|[^가-힣])목|목이|목과|목은|목을|목에|목의/.test(t)) return true;
+    if(/등이|등과|등은|등을|등에|등쪽|등허리/.test(t)) return true;
+    return false;
+  }
+  function hasLimb_(text){
+    return /어깨|손목|팔꿈치|골반|무릎|발목|다리|팔/.test(String(text || ''));
+  }
+  function suggestBlogMenu(catId, title, topic, map){
+    map = map || {};
+    var note = map.pendingNote || '(메뉴 변경 승인 전: 현재 메뉴 사용)';
+    var id = Number(catId);
+    var byCat = map.byCat || {};
+    var movement = map.movement || {};
+    if(byCat[id] && id !== 1){
+      return { menu: byCat[id], unsure: false, note: note };
+    }
+    if(id !== 1) return null;
+    var text = String(title || '') + '\n' + String(topic || '');
+    var spine = hasSpine_(text);
+    var limb = hasLimb_(text);
+    if(spine && limb) return { menu: movement.posture || '', unsure: true, note: note };
+    if(spine) return { menu: movement.spine || '', unsure: false, note: note };
+    if(limb) return { menu: movement.limb || '', unsure: false, note: note };
+    return { menu: movement.posture || '', unsure: false, note: note };
+  }
+  function opsUiSyncKeys(action){
+    if(action === 'promo-tab' || action === 'fold' || action === 'measure-range' || action === 'channel-open') return [];
+    return null;
+  }
+  var LIGHT_LIMITS = { fresh: 7, warn: 14, stale: 21 };
+  var CHECKLISTS = {
+    sns: [
+      { id: 'photo', label: '프로필 사진' },
+      { id: 'bio', label: '소개' },
+      { id: 'link', label: '링크' },
+      { id: 'pin', label: '고정 글·하이라이트' },
+      { id: 'post', label: '이번 주 게시' },
+      { id: 'reply', label: '댓글·DM 응대' }
+    ],
+    news: [
+      { id: 'photo', label: '프로필 사진' },
+      { id: 'bio', label: '소개' },
+      { id: 'image', label: '소식 이미지' },
+      { id: 'post', label: '이번 주 소식' },
+      { id: 'review', label: '리뷰 확인' }
+    ],
+    community: [
+      { id: 'draft', label: '이번 주 문안' },
+      { id: 'reply', label: '댓글 응대' },
+      { id: 'pin', label: '고정 안내' }
+    ],
+    ads: [
+      { id: 'on', label: '캠페인 상태' },
+      { id: 'asset', label: '소재' },
+      { id: 'budget', label: '예산' }
+    ],
+    youtube: [
+      { id: 'photo', label: '프로필 사진' },
+      { id: 'bio', label: '소개' },
+      { id: 'link', label: '링크' },
+      { id: 'pin', label: '고정 글·하이라이트' },
+      { id: 'post', label: '이번 주 게시' },
+      { id: 'reply', label: '댓글·DM 응대' },
+      { id: 'edu-video', label: '전문가 과정 소개 영상' },
+      { id: 'playlist', label: '재생목록' }
+    ],
+    edu: [
+      { id: 'join', label: '가입·등업 상태' },
+      { id: 'rules', label: '게시판 규정 재확인' },
+      { id: 'post', label: '최근 올린 홍보글' },
+      { id: 'inbound', label: '문의 유입 확인' }
+    ]
+  };
+  var TASK_ACTION = {
+    'no-check': '주간 점검을 완료로 남기기',
+    'check-stale': '주간 점검을 다시 하기',
+    'check-due': '점검 예정일을 확인하기',
+    'no-post': '이번 주 글을 예약하거나 올리기',
+    target: '이번 주 게시 수를 채우기',
+    schedule: '예약된 글을 확인하기',
+    profile: '프로필·소개를 맞추기',
+    copy: '문안을 복사해 직접 올리기',
+    account: '계정 상태를 확인하기',
+    'report-old': '광고 보고서를 다시 받기',
+    watch: '채널 상태를 확인하기',
+    unset: '채널 기준을 처음 정하기',
+    prep: '목표와 문구 정책을 정하기'
+  };
+  function ymdAdd_(ymd, days){
+    var m = String(ymd || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if(!m) return '';
+    var dt = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    dt.setDate(dt.getDate() + days);
+    var p = function(n){ return String(n).padStart(2, '0'); };
+    return dt.getFullYear() + '-' + p(dt.getMonth() + 1) + '-' + p(dt.getDate());
+  }
+  function channelLight(input, limits){
+    input = input || {};
+    limits = limits || LIGHT_LIMITS;
+    if(input.enabled === false){
+      return { color: 'prep', reason: '준비 중', reasonId: 'prep', priority: 'next' };
+    }
+    if(input.manualDoneDays != null && input.manualDoneDays <= limits.warn && !input.accountProblem){
+      return { color: 'green', reason: '발행 완료', reasonId: 'manual-done', priority: '' };
+    }
+    var hasRecord = !!(input.hasAnyRecord || input.checkedAt || input.n7 || input.lastPostDays != null || input.manualDoneDays != null);
+    if(!input.established && !hasRecord){
+      return { color: 'unset', reason: '미설정', reasonId: 'unset', priority: 'next' };
+    }
+    if(input.kind === 'ads'){
+      if(!input.hasAnyRecord) return { color: 'unset', reason: '미설정', reasonId: 'unset', priority: 'next' };
+      if(input.accountProblem) return { color: 'red', reason: '계정 확인 필요', reasonId: 'account', priority: 'today' };
+      var age = input.reportAge;
+      if(age == null || age > limits.stale) return { color: 'red', reason: '보고서가 오래됨', reasonId: 'report-old', priority: 'today' };
+      if(age > limits.fresh) return { color: 'yellow', reason: '보고서 갱신 필요', reasonId: 'report-old', priority: 'week' };
+      return { color: 'green', reason: '운영 중', reasonId: 'ok', priority: '' };
+    }
+    var checkAge = input.checkedAt ? input.checkAgeDays : null;
+    var target = input.perWeek >= 1 ? Math.round(input.perWeek) : 0;
+    var n7 = input.n7 || 0;
+    var scheduled = input.scheduled || 0;
+    var postsOk = !target || n7 >= target || (n7 + scheduled) >= target;
+    var noWork = !input.profileIssue && !input.copyWaiting && !input.accountProblem;
+    if(input.accountProblem) return { color: 'red', reason: '계정 확인 필요', reasonId: 'account', priority: 'today' };
+    if(checkAge == null) return { color: 'red', reason: '점검 기록 없음', reasonId: 'no-check', priority: 'today' };
+    if(checkAge > limits.stale) return { color: 'red', reason: '점검 ' + checkAge + '일 경과', reasonId: 'check-stale', priority: 'today' };
+    if(target > 0 && n7 === 0 && scheduled === 0) return { color: 'red', reason: '이번 주 게시 0, 예약 없음', reasonId: 'no-post', priority: 'today' };
+    if(input.profileIssue) return { color: 'yellow', reason: input.profileReason || '프로필 점검 필요', reasonId: 'profile', priority: 'week' };
+    if(input.copyWaiting) return { color: 'yellow', reason: '직접 올릴 문안 대기', reasonId: 'copy', priority: 'week' };
+    if(!postsOk && scheduled > 0) return { color: 'yellow', reason: '이번 주 목표 미달, 예약 있음', reasonId: 'schedule', priority: 'week' };
+    if(!postsOk) return { color: 'yellow', reason: '이번 주 목표 미달', reasonId: 'target', priority: 'week' };
+    if(checkAge > limits.warn) return { color: 'yellow', reason: '점검 ' + checkAge + '일 경과', reasonId: 'check-due', priority: 'week' };
+    if(checkAge <= limits.warn && postsOk && noWork) return { color: 'green', reason: '이번 주 흐름이 맞음', reasonId: 'ok', priority: '' };
+    return { color: 'yellow', reason: '확인이 필요함', reasonId: 'watch', priority: 'week' };
+  }
+  function channelTask(row, today){
+    var light = row && row.light;
+    if(!light || !light.priority) return null;
+    var due = light.priority === 'today' ? today : (light.priority === 'week' ? ymdAdd_(today, 7) : ymdAdd_(today, 14));
+    return {
+      id: row.id + ':' + light.reasonId,
+      channelId: row.id,
+      label: row.label,
+      priority: light.priority,
+      action: TASK_ACTION[light.reasonId] || light.reason,
+      owner: row.owner || '',
+      dueDate: due,
+      evidence: light.reason
+    };
+  }
+  function noteLightChange(care, color, nowIso){
+    care = care && typeof care === 'object' ? care : {};
+    var log = Array.isArray(care.lightLog) ? care.lightLog.slice() : [];
+    var last = log.length ? log[log.length - 1] : null;
+    if(!last || last.color !== color) log.push({ at: nowIso, color: color });
+    if(log.length > 12) log = log.slice(-12);
+    care.lightLog = log;
+    return care;
+  }
+
+  return {
+    SUMMARY_KEYS: SUMMARY_KEYS,
+    CHANNEL_KEYS: CHANNEL_KEYS,
+    METRIC_KEYS: METRIC_KEYS,
+    NEXT_KEYS: NEXT_KEYS,
+    validateMeasure: validateMeasure,
+    visibleWeeks: visibleWeeks,
+    aggregateSummary: aggregateSummary,
+    leadCostText: leadCostText,
+    signupCostText: signupCostText,
+    blankNum: blankNum_,
+    pickBlogBookingFooter: pickBlogBookingFooter,
+    suggestBlogMenu: suggestBlogMenu,
+    opsUiSyncKeys: opsUiSyncKeys,
+    LIGHT_LIMITS: LIGHT_LIMITS,
+    CHECKLISTS: CHECKLISTS,
+    channelLight: channelLight,
+    channelTask: channelTask,
+    noteLightChange: noteLightChange,
+    ymdAdd: ymdAdd_
+  };
+})();
+if(typeof module !== 'undefined' && module.exports){
+  module.exports = PlannerStatusRules;
+}

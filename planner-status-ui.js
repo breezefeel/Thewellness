@@ -62,6 +62,7 @@ function ensureOpsStatusStyles_(){
     '.ops-md-table th,.ops-md-table td,.ops-status-table th,.ops-status-table td{border-bottom:1px solid rgba(15,23,42,.08);padding:6px 8px;text-align:left;vertical-align:top;word-break:keep-all}',
     '.ops-md-code{display:block;max-width:100%;overflow-x:auto;background:#F8FAFC;border-radius:8px;padding:8px;font-size:12px;white-space:pre-wrap;word-break:break-word}',
     '.ops-md p,.ops-md li{font-size:13px;line-height:1.55;margin:6px 0}',
+    '.ops-md ul,.ops-md ol{margin:6px 0;padding-left:20px}',
     '.ops-measure-cards{display:grid;grid-template-columns:1fr 1fr;gap:8px}',
     '.ops-measure-card{border:1px solid rgba(15,23,42,.1);border-radius:10px;padding:10px}',
     '.ops-status-badge{display:inline-block;color:#fff;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:700}',

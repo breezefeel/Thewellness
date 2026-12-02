@@ -1272,6 +1272,90 @@ var PlannerSyncRules = (function(){
     return t;
   }
 
+  // 카드 자동 점검 규칙. 오탐을 줄이려고 범위·문구·프로그램 구분을 여기 한곳에 둔다.
+  var PLANNER_LINT = {
+    BLOG_MIN: 1700,
+    BLOG_MAX: 2100,
+    SAFETY: '하다가 불편하면 바로 멈추세요.',
+    SAFETY_THREADS: '멈춰',
+    CTA: '온라인 문진',
+    THUMB_RATIO: 4 / 5,
+    CHIRO: [0, 3],
+    MOVEMENT: [1, 5],
+    GENERAL: [0, 1, 2],
+    KNOWN: [0, 1, 2, 3, 4, 5, 6, 7, 8]
+  };
+  var PLANNER_LINT_PROGRAM_NAMES = {
+    '도수': 0,
+    '도수치료': 0,
+    'cmt': 3,
+    'cmt전문가교육': 3,
+    '리얼무브먼트': 1,
+    '무브먼트': 1,
+    're:al': 5,
+    're:al움직임과정': 5,
+    '리얼페이스': 2,
+    'ifc': 4,
+    'ifc얼굴교육': 4,
+    '일상공유': 6,
+    '생활건강': 7,
+    '지점브랜딩': 8
+  };
+  function plannerLintKnownCat(value){
+    if(value == null || value === '') return null;
+    var s = String(value).trim();
+    if(!/^\d+$/.test(s)) return null;
+    var n = parseInt(s, 10);
+    if(PLANNER_LINT.KNOWN.indexOf(n) < 0) return null;
+    return n;
+  }
+  function plannerLintProgramNameCat(name){
+    var key = String(name || '').trim().toLowerCase().replace(/[\s·ㆍ._-]/g, '');
+    if(!key) return null;
+    if(Object.prototype.hasOwnProperty.call(PLANNER_LINT_PROGRAM_NAMES, key)) return PLANNER_LINT_PROGRAM_NAMES[key];
+    return null;
+  }
+  // programCatId → 프로그램 이름 → catId. 아무것도 없으면 null(통증·치료 경고 없음).
+  function plannerLintProgramCat(input){
+    input = input || {};
+    var fromProgram = plannerLintKnownCat(input.programCatId);
+    if(fromProgram != null) return fromProgram;
+    var fromName = plannerLintProgramNameCat(input.program || input.programName);
+    if(fromName != null) return fromName;
+    return plannerLintKnownCat(input.catId);
+  }
+  function plannerLintWordPolicy(cat){
+    if(cat == null) return null;
+    if(PLANNER_LINT.CHIRO.indexOf(cat) >= 0) return { pain: 'off', treat: 'off' };
+    if(PLANNER_LINT.MOVEMENT.indexOf(cat) >= 0) return { pain: 'info', treat: 'warn' };
+    if(PLANNER_LINT.KNOWN.indexOf(cat) >= 0) return { pain: 'info', treat: 'warn' };
+    return null;
+  }
+  function plannerLintReferenceCount(text){
+    var n = 0;
+    String(text == null ? '' : text).replace(/\r\n?/g, '\n').split('\n').forEach(function(line){
+      var s = String(line || '').trim();
+      if(!s || s === '참고 문헌' || s === '참고문헌' || s === '근거') return;
+      n += 1;
+    });
+    return n;
+  }
+  function plannerLintThumbIssue(thumb){
+    if(!thumb || typeof thumb !== 'object') return null;
+    var present = !!(thumb.present || thumb.dataUrl || thumb.fileName || thumb.sizeKey || (Number(thumb.width) > 0 && Number(thumb.height) > 0));
+    if(!present) return { code: 'thumb', msg: '썸네일이 없어요' };
+    var key = String(thumb.sizeKey || '').replace(/\s/g, '').toLowerCase();
+    if(key === '4x5' || key === '4:5') return null;
+    var w = Number(thumb.width);
+    var h = Number(thumb.height);
+    if(w > 0 && h > 0){
+      if(Math.abs((w / h) - PLANNER_LINT.THUMB_RATIO) <= 0.02) return null;
+      return { code: 'thumb-ratio', msg: '썸네일 비율이 4:5가 아니에요' };
+    }
+    if(!key) return null;
+    return { code: 'thumb-ratio', msg: '썸네일 비율이 4:5가 아니에요' };
+  }
+
   /** 블로그 본문 글자 수(공백 포함). 제목·해시태그·끝 링크는 세지 않는다. */
   function plannerBlogBodyLength(parts){
     var arr = Array.isArray(parts) ? parts : [parts];
@@ -1281,10 +1365,10 @@ var PlannerSyncRules = (function(){
 
   /** 일반 대상 글은 1,900자 안팎. 전문가 글은 제한 없음. */
   function plannerBlogLengthState(len, expert){
-    var base = { min: 1700, max: 2100, expert: !!expert };
+    var base = { min: PLANNER_LINT.BLOG_MIN, max: PLANNER_LINT.BLOG_MAX, expert: !!expert };
     if(!len) return Object.assign({ state: 'empty' }, base);
-    if(len < 1700) return Object.assign({ state: 'short' }, base);
-    if(len > 2100) return Object.assign({ state: 'long' }, base);
+    if(len < PLANNER_LINT.BLOG_MIN) return Object.assign({ state: 'short' }, base);
+    if(len > PLANNER_LINT.BLOG_MAX) return Object.assign({ state: 'long' }, base);
     return Object.assign({ state: 'ok' }, base);
   }
 
@@ -1320,6 +1404,8 @@ var PlannerSyncRules = (function(){
     var FORBID = BW && BW.FORBID ? BW.FORBID : [];
     var CAUTION = BW && BW.cautionList ? BW.cautionList()
       : (BW && BW.CAUTION ? BW.CAUTION : []);
+    var programCat = plannerLintProgramCat(input);
+    var wordPolicy = plannerLintWordPolicy(programCat);
     function eachLine(text, fn){
       String(text == null ? '' : text).replace(/\r\n?/g, '\n').split('\n').forEach(fn);
     }
@@ -1347,9 +1433,16 @@ var PlannerSyncRules = (function(){
       FORBID.forEach(function(w){
         if(t.indexOf(w) >= 0) add(channel, field, 'forbidden', '금지어 「' + w + '」', findExcerpt_(t, w));
       });
+      // 통증·치료는 금지어가 아니다. 프로그램이 있을 때만, 도수·CMT는 경고하지 않는다.
+      if(wordPolicy && wordPolicy.treat === 'warn' && t.indexOf('치료') >= 0){
+        add(channel, field, 'warn', '「치료」는 도수·CMT 글에서만 써요', findExcerpt_(t, '치료'));
+      }
+      if(wordPolicy && wordPolicy.pain === 'info' && t.indexOf('통증') >= 0){
+        add(channel, field, 'info', '「통증」은 이 프로그램에서 조심해서 쓰세요', findExcerpt_(t, '통증'));
+      }
       CAUTION.forEach(function(entry){
         var word = entry && entry.word;
-        if(!word || t.indexOf(word) < 0) return;
+        if(!word || word === '치료' || t.indexOf(word) < 0) return;
         var okCh = BW && BW.channelAllowsCaution
           ? BW.channelAllowsCaution(channel, entry)
           : ((entry.channels || []).indexOf(channel) >= 0);
@@ -1425,6 +1518,79 @@ var PlannerSyncRules = (function(){
       Object.keys(input.ads).forEach(function(k){
         if(typeof input.ads[k] === 'string') checkText('ads', k, input.ads[k]);
       });
+    }
+    var bodyLen = 0;
+    if(b){
+      var structured = !!(String(b.problem || '').trim() || String(b.selfCare || '').trim() || String(b.explanation || '').trim());
+      var outlineSrc = (typeof b.outlineText === 'string' && b.outlineText) ? b.outlineText : (Array.isArray(b.outline) ? b.outline.join('\n') : '');
+      var bodyParts = structured
+        ? [
+          fieldVisible('blog', 'problem') ? b.problem : '',
+          fieldVisible('blog', 'selfCare') ? b.selfCare : '',
+          fieldVisible('blog', 'explanation') ? b.explanation : '',
+          fieldVisible('blog', 'cta') ? b.cta : ''
+        ]
+        : [
+          fieldVisible('blog', 'hook') ? b.hook : '',
+          fieldVisible('blog', 'outline') ? outlineSrc : '',
+          fieldVisible('blog', 'draft') ? b.draft : '',
+          fieldVisible('blog', 'cta') ? b.cta : ''
+        ];
+      bodyLen = plannerBlogBodyLength(bodyParts);
+      if(bodyLen > 0){
+        var lenState = plannerBlogLengthState(bodyLen, false);
+        if(lenState.state === 'short' || lenState.state === 'long'){
+          add('blog', structured ? 'explanation' : 'draft', 'length', '블로그 본문이 ' + lenState.min.toLocaleString() + '~' + lenState.max.toLocaleString() + '자 범위 밖이에요(지금 ' + bodyLen.toLocaleString() + '자)');
+        }
+        if(programCat != null && PLANNER_LINT.GENERAL.indexOf(programCat) >= 0){
+          var joined = bodyParts.map(function(part){ return String(part || ''); }).join('\n');
+          if(joined.indexOf(PLANNER_LINT.SAFETY) < 0){
+            add('blog', 'selfCare', 'safety', '일반 대상 글에 「' + PLANNER_LINT.SAFETY + '」가 없어요');
+          }
+          if(fieldVisible('blog', 'cta') && String(b.cta || '').indexOf(PLANNER_LINT.CTA) < 0){
+            add('blog', 'cta', 'cta', '일반 대상 글의 마무리에 「' + PLANNER_LINT.CTA + '」가 없어요');
+          }
+        }
+        var refsInView = !visible || !visible.blog || visible.blog.indexOf('references') >= 0;
+        if(refsInView && (typeof b.references === 'string' || (visible && visible.blog && visible.blog.indexOf('references') >= 0))){
+          if(plannerLintReferenceCount(typeof b.references === 'string' ? b.references : '') === 0){
+            add('blog', 'references', 'references', '근거가 0편이에요');
+          }
+        }
+      }
+    }
+    if(programCat != null && PLANNER_LINT.GENERAL.indexOf(programCat) >= 0){
+      if(ig && fieldVisible('insta', 'caption') && String(ig.caption || '').trim() && String(ig.caption).indexOf(PLANNER_LINT.SAFETY) < 0){
+        add('insta', 'caption', 'safety', '일반 대상 캡션에 「' + PLANNER_LINT.SAFETY + '」가 없어요');
+      }
+      if(th){
+        var threadText = String(th.body || '') + '\n' + String(th.comment || '');
+        var threadHas = (fieldVisible('threads', 'body') && String(th.body || '').trim()) || (fieldVisible('threads', 'comment') && String(th.comment || '').trim());
+        if(threadHas && threadText.indexOf(PLANNER_LINT.SAFETY_THREADS) < 0){
+          add('threads', 'body', 'safety', '쓰레드에는 「…멈춰.」가 필요해요');
+        }
+      }
+      if(news && typeof news === 'object'){
+        ['naver', 'kakao', 'karrot'].forEach(function(ch){
+          var item = news[ch];
+          if(!item || !fieldVisible('news', ch + '.body')) return;
+          if(String(item.body || '').trim() && String(item.body).indexOf(PLANNER_LINT.SAFETY) < 0){
+            add('news', ch + '.body', 'safety', '일반 대상 소식에 「' + PLANNER_LINT.SAFETY + '」가 없어요');
+          }
+        });
+      }
+    }
+    var hasWritten = bodyLen > 0
+      || (ig && (String(ig.caption || '').trim() || String(ig.hook || '').trim()))
+      || (th && (String(th.body || '').trim() || String(th.comment || '').trim()));
+    if(hasWritten && input.thumb && typeof input.thumb === 'object'){
+      var thumbIssue = plannerLintThumbIssue(input.thumb);
+      if(thumbIssue) add('image', 'thumb', thumbIssue.code, thumbIssue.msg);
+    }
+    if(input.reviewStatus != null && String(input.reviewStatus).trim()){
+      if(plannerNormalizeReviewStatus(input.reviewStatus) === 'scheduled' && !input.hasScheduleAt){
+        add('card', 'schedule', 'schedule', '예약 완료인데 예약 일시가 없어요');
+      }
     }
     return issues;
   }

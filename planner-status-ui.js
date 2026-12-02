@@ -86,7 +86,7 @@ function ensureOpsStatusStyles_(){
 }
 function opsFoldHtml_(id, title, body){
   var open = opsStatusFoldOpen_(id) ? ' open' : '';
-  return '<details class="ops-fold" data-ops-fold="' + escapeHtml(id) + '"' + open + '>' +
+  return '<details class="ops-fold" id="ops-fold-' + escapeHtml(id) + '" data-ops-fold="' + escapeHtml(id) + '"' + open + '>' +
     '<summary>' + title + '</summary><div class="ops-fold-body">' + body + '</div></details>';
 }
 function opsStatusLoggedIn_(){
@@ -106,7 +106,25 @@ function setOpsMeasureRange_(range){
 window.setOpsMeasureRange_ = setOpsMeasureRange_;
 
 function mdInline_(s){
-  return String(s || '').replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+  return String(s || '')
+    .replace(/\[([^\]]+)\]\(((?:#[A-Za-z0-9_-]+|https?:\/\/[^)\s]+))\)/g, function(_, label, href){
+      return '<a href="' + href + '">' + label + '</a>';
+    })
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+}
+function openOpsFoldFromLink_(ev){
+  var a = ev.target && ev.target.closest ? ev.target.closest('a[href^="#ops-fold-"]') : null;
+  if(!a) return;
+  var id = String(a.getAttribute('href') || '').slice(1);
+  var el = id ? document.getElementById(id) : null;
+  if(!el) return;
+  ev.preventDefault();
+  if(el.tagName === 'DETAILS') el.open = true;
+  try { el.scrollIntoView({ block: 'start' }); } catch(eScroll){ el.scrollIntoView(); }
+}
+if(typeof document !== 'undefined' && !window.__opsFoldLinkBound){
+  window.__opsFoldLinkBound = true;
+  document.addEventListener('click', openOpsFoldFromLink_);
 }
 function mdTableHtml_(lines){
   var rows = [];
@@ -1017,12 +1035,38 @@ function renderManualPublishBarHTML_(draft, catId){
   return '<div class="ops-manual-pub" onclick="event.stopPropagation()"><div class="ops-ch-reason">직접 게시 기록입니다. 버튼을 눌러도 채널에는 올라가지 않습니다.</div>' + rows + '</div>';
 }
 window.renderManualPublishBarHTML_ = renderManualPublishBarHTML_;
+function renderManualPublishSheetHTML_(draft, catId, opts){
+  opts = opts || {};
+  var inner = renderManualPublishBarHTML_(draft, catId);
+  if(!inner) return '';
+  var channels = manualChannelsForCard_(catId, draft);
+  var done = 0;
+  channels.forEach(function(ch){
+    var care = readChannelCare_(ch.id);
+    if(markForDraft_(care, draft.id)) done += 1;
+  });
+  return '<details class="ops-manual-pub-fold"' + (opts.open ? ' open' : '') + '>' +
+    '<summary class="ops-manual-pub-summary">게시 기록 (' + done + '/' + channels.length + ')</summary>' +
+    inner + '</details>';
+}
+window.renderManualPublishSheetHTML_ = renderManualPublishSheetHTML_;
+function sheetManualPublishOpen_(){
+  var host = document.getElementById('sheet-manual-publish');
+  if(!host) return false;
+  var fold = host.querySelector('details.ops-manual-pub-fold');
+  return !!(fold && fold.open);
+}
+window.sheetManualPublishOpen_ = sheetManualPublishOpen_;
 function refreshManualPublishBars_(){
   try { renderMain(); } catch(e){}
   var host = document.getElementById('sheet-manual-publish');
   if(!host || typeof state === 'undefined' || !state.selectedId) return;
   var draft = typeof findDraftByIdAnywhere_ === 'function' ? findDraftByIdAnywhere_(state.selectedId) : null;
-  host.innerHTML = renderManualPublishBarHTML_(draft, state.selectedCatId);
+  var open = sheetManualPublishOpen_();
+  var html = '';
+  try { html = renderManualPublishSheetHTML_(draft, state.selectedCatId, { open: open }); } catch(eHtml){ html = ''; }
+  host.innerHTML = html;
+  host.hidden = !html;
 }
 function findManualChannel_(id){
   var board = (getOpsMarketingSeed_().channelBoard || {});

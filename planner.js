@@ -3818,7 +3818,13 @@ function tickButtonCountdowns_(){
     if(!w.btn || !document.body.contains(w.btn)) return false;
     var leftSec = (w.endMs - Date.now()) / 1000;
     w.btn.disabled = true;
-    w.btn.textContent = buttonCountdownText_(w.busyLabel, leftSec);
+    var countdown = buttonCountdownText_(w.busyLabel, leftSec);
+    if(w.btn.classList && w.btn.classList.contains('sheet-field-btn')){
+      w.btn.title = countdown;
+      w.btn.textContent = '…';
+    } else {
+      w.btn.textContent = countdown;
+    }
     return true;
   });
 }
@@ -31001,6 +31007,89 @@ function draftHasChannelSchedule_(draftId){
   if(!plan) return false;
   return Object.keys(plan).some(function(k){ return !!(plan[k] && plan[k].at); });
 }
+function draftHasScheduleAt_(draftId){
+  if(draftHasChannelSchedule_(draftId)) return true;
+  var pub = draftId && state.published && state.published[draftId];
+  var er = pub && pub.externalReserve;
+  if(!er || typeof er !== 'object') return false;
+  return Object.keys(er).some(function(k){ return !!(er[k] && er[k].at); });
+}
+function thumbLintFromContent_(content){
+  var images = content && content.images;
+  var saved = images && images.thumbMakerSaved;
+  if(saved && (saved.dataUrl || saved.fileName)){
+    return { present: true, sizeKey: saved.sizeKey || '', width: saved.width, height: saved.height };
+  }
+  var daily = images && images.dailyPhotos;
+  if(Array.isArray(daily) && daily.some(function(p){ return p && (p.dataUrl || p.fileName); })){
+    return { present: true, sizeKey: '4x5' };
+  }
+  return { present: false };
+}
+function lintVisibleFromContent_(content, catId){
+  var visible = { blog: [], insta: [], threads: [], reel: [], news: [] };
+  var blog = content && content.blog;
+  if(blog){
+    if(typeof blogUsesStructuredGeneralFormat_ === 'function' && blogUsesStructuredGeneralFormat_(catId, blog)){
+      visible.blog = ['title', 'problem', 'selfCare', 'explanation', 'cta', 'references', 'hashtags'];
+    } else {
+      visible.blog = ['title', 'hook', 'outline', 'draft', 'cta', 'references', 'hashtags'];
+    }
+  }
+  if(content && content.insta) visible.insta = ['hook', 'caption', 'hashtags'];
+  if(content && content.threads) visible.threads = ['body', 'comment'];
+  if(content && content.news){
+    ['naver', 'kakao', 'karrot'].forEach(function(ch){
+      visible.news.push(ch + '.title', ch + '.body', ch + '.cta');
+    });
+  }
+  return visible;
+}
+function lintPayloadForContent_(draft, catId, content, visible){
+  content = content || {};
+  var blog = content.blog ? Object.assign({}, content.blog) : null;
+  if(blog && blog.references == null) blog.references = '';
+  return {
+    catId: catId,
+    programCatId: draft && draft.programCatId != null ? draft.programCatId : '',
+    program: draft && (draft.program || draft.programName || ''),
+    blog: blog,
+    insta: content.insta || null,
+    threads: content.threads || null,
+    news: content.news || null,
+    visible: visible || null,
+    thumb: thumbLintFromContent_(content),
+    reviewStatus: draft && typeof readStoredReviewStatus_ === 'function' ? readStoredReviewStatus_(draft) : '',
+    hasScheduleAt: !!(draft && draftHasScheduleAt_(draft.id)),
+    expectedComments: 4
+  };
+}
+function draftLintIssues_(draft, catId, content, visible){
+  if(typeof PlannerSyncRules === 'undefined' || !PlannerSyncRules.plannerLintContent) return [];
+  try {
+    return PlannerSyncRules.plannerLintContent(lintPayloadForContent_(draft, catId, content, visible)) || [];
+  } catch(eLint){ return []; }
+}
+function draftLintBadgeHTML_(draft, catId){
+  if(!draft || !draft.id) return '';
+  var content = null;
+  try { content = getDraftContent_(draft.id); } catch(eContent){ content = null; }
+  if(!content) return '';
+  var issues = draftLintIssues_(draft, catId, content, lintVisibleFromContent_(content, catId));
+  if(!issues.length) return '';
+  return '<span class="badge badge-lint" title="자동 점검입니다. 저장은 막지 않아요.">점검 ' + issues.length + '건</span>';
+}
+function paintDraftLintBadge_(draftId){
+  if(!draftId) return;
+  var draft = typeof findDraftByIdAnywhere_ === 'function' ? findDraftByIdAnywhere_(draftId) : null;
+  var catId = typeof getCatIdFromDraftId_ === 'function' ? getCatIdFromDraftId_(draftId) : 0;
+  var html = draft ? draftLintBadgeHTML_(draft, catId) : '';
+  document.querySelectorAll('.draft-card[data-draft-id="' + draftId + '"] .topic-line-meta').forEach(function(meta){
+    var old = meta.querySelector('.badge-lint');
+    if(old) old.remove();
+    if(html) meta.insertAdjacentHTML('beforeend', html);
+  });
+}
 function resolveDraftReviewState_(draft){
   if(!draft || typeof PlannerSyncRules === 'undefined' || !PlannerSyncRules.plannerResolveReviewState) return '';
   var stored = readStoredReviewStatus_(draft);
@@ -31187,15 +31276,10 @@ function renderDraftReviewActionHTML_(draft){
   var status = '';
   var action = '';
   var label = '';
-  if(stateName === 'review'){
-    status = 'reviewed';
-    action = 'mark-reviewed';
-    label = '검토 완료';
-  } else if(stateName === 'reviewed'){
-    status = 'scheduled';
-    action = 'mark-scheduled';
-    label = '예약 완료';
-  } else return '';
+  if(stateName !== 'review') return '';
+  status = 'reviewed';
+  action = 'mark-reviewed';
+  label = '검토 완료';
   return '<div class="card-review-actions" onclick="event.stopPropagation()">' +
     '<button type="button" class="card-review-act" data-review-action="' + action + '" data-draft-id="' + escapeHtml(draft.id) + '" onclick="setDraftReviewStatus_(\'' + jsAttrString_(draft.id) + '\',\'' + status + '\', event)">' + label + '</button></div>';
 }
@@ -31219,20 +31303,17 @@ function paintSheetReviewBar_(){
   var label = PlannerSyncRules.plannerReviewStateLabel(stateName);
   var hint = stateName === 'review'
     ? '확인이 필요한 글입니다. 확인하면 검토 완료로 바뀝니다.'
-    : (stateName === 'reviewed' ? '확인했습니다. 예약이 끝나면 예약 완료로 바꿉니다.' : '예약이 끝났습니다.');
+    : (stateName === 'reviewed' ? '확인했습니다. 예약은 발행이가 합니다.' : '예약이 끝났습니다.');
   var actions = '';
   if(stateName === 'review'){
     actions += '<button type="button" class="card-review-act" data-review-action="mark-reviewed" data-draft-id="' + escapeHtml(draft.id) + '" onclick="setDraftReviewStatus_(\'' + jsAttrString_(draft.id) + '\',\'reviewed\', event)">검토 완료</button>';
-  }
-  if(stateName === 'review' || stateName === 'reviewed'){
-    actions += '<button type="button" class="card-review-act" data-review-action="mark-scheduled" data-draft-id="' + escapeHtml(draft.id) + '" onclick="setDraftReviewStatus_(\'' + jsAttrString_(draft.id) + '\',\'scheduled\', event)">예약 완료</button>';
   }
   bar.hidden = false;
   bar.setAttribute('data-review-status', stateName);
   bar.setAttribute('data-draft-id', draft.id);
   bar.innerHTML = '<span class="ops-review-badge is-' + stateName + '">' + escapeHtml(label) + '</span>' +
     '<span class="sheet-review-hint">' + escapeHtml(hint) + '</span>' +
-    '<span class="sheet-review-actions">' + actions + '</span>';
+    (actions ? '<span class="sheet-review-actions">' + actions + '</span>' : '');
 }
 window.paintSheetReviewBar_ = paintSheetReviewBar_;
 function renderOpsReviewQueueHTML_(days){
@@ -31252,9 +31333,12 @@ function renderOpsReviewQueueHTML_(days){
       var parts = String(it.ymd || '').split('-');
       var dateLabel = (parts.length === 3) ? (parseInt(parts[1], 10) + '/' + parseInt(parts[2], 10)) : it.ymd;
       var summary = dateLabel + ' · ' + (it.topic || '제목 없는 글') + (ch ? (' · ' + ch) : '');
+      var actBtn = action
+        ? '<button type="button" class="ops-review-act" data-review-action="' + action + '" data-draft-id="' + escapeHtml(it.draftId) + '" onclick="setDraftReviewStatus_(\'' + jsAttrString_(it.draftId) + '\',\'' + nextStatus + '\', event)">' + actionLabel + '</button>'
+        : '';
       return '<li class="ops-review-queue-item" data-review-status="' + stateName + '" data-draft-id="' + escapeHtml(it.draftId) + '">' +
         '<button type="button" class="ops-review-open" onclick="openOpsReviewCard_(\'' + jsAttrString_(it.draftId) + '\')">' + escapeHtml(summary) + '</button>' +
-        '<button type="button" class="ops-review-act" data-review-action="' + action + '" data-draft-id="' + escapeHtml(it.draftId) + '" onclick="setDraftReviewStatus_(\'' + jsAttrString_(it.draftId) + '\',\'' + nextStatus + '\', event)">' + actionLabel + '</button>' +
+        actBtn +
       '</li>';
     }).join('');
     return '<div class="ops-review-queue" id="' + boxId + '">' +
@@ -31262,7 +31346,7 @@ function renderOpsReviewQueueHTML_(days){
       '<ul class="ops-review-queue-list">' + lis + '</ul></div>';
   }
   return rows('review', '검토할 글', 'mark-reviewed', 'reviewed', '검토 완료', 'ops-review-queue') +
-    rows('reviewed', '검토 완료 · 예약 대기', 'mark-scheduled', 'scheduled', '예약 완료', 'ops-review-approved');
+    rows('reviewed', '검토 완료 · 예약 대기', '', '', '', 'ops-review-approved');
 }
 function collectOpsPlanByDay_(){
   var days = {};
@@ -31416,8 +31500,6 @@ function openOpsPlanDay_(ymd){
       var action = '';
       if(it.reviewState === 'review'){
         action = '<button type="button" class="ops-review-act" data-act="' + i + '" data-review-action="mark-reviewed" data-draft-id="' + escapeHtml(it.draftId) + '">검토 완료</button>';
-      } else if(it.reviewState === 'reviewed'){
-        action = '<button type="button" class="ops-review-act" data-act="' + i + '" data-review-action="mark-scheduled" data-draft-id="' + escapeHtml(it.draftId) + '">예약 완료</button>';
       }
       return '<div class="ops-plan-pick-row" data-review-status="' + escapeHtml(it.reviewState || '') + '" data-draft-id="' + escapeHtml(it.draftId) + '">' +
         '<button type="button" class="ops-review-open" data-i="' + i + '">' +
@@ -32466,6 +32548,7 @@ function draftCardHTML(d, cat, isRec, draftIndex, compactInSeries, cardOpts) {
     planBadge,
     publishBadges,
     publishDots,
+    draftLintBadgeHTML_(d, cat.id),
   ].filter(Boolean).join('');
   function oneLine_(value){
     return String(value || '').replace(/\s+/g, ' ').trim();
@@ -37106,9 +37189,8 @@ function clinicBranchLabelSheetHtml_(catId){
   var draft = (typeof state !== 'undefined' && state && state.selectedId && typeof findDraftByIdAnywhere_ === 'function') ? findDraftByIdAnywhere_(state.selectedId) : null;
   var label = clinicBranchLabel_(catId, draft);
   var picker = (Number(catId) === 1 && typeof renderDraftBranchPickerHTML_ === 'function') ? renderDraftBranchPickerHTML_(draft, catId) : '';
-  var menu = (typeof blogMenuHintSheetHtml_ === 'function') ? blogMenuHintSheetHtml_(catId) : '';
   var badge = label ? '<div class="sheet-branch-label">' + escapeHtml(label) + '</div>' : '';
-  return badge + picker + menu;
+  return badge + picker;
 }
 function withClinicBlogTitle_(title, catId){
   return stripClinicBlogTitlePrefix_(title);
@@ -42785,6 +42867,7 @@ function openDetail(draftId, catId, tab, opts) {
   const cat = CATEGORIES[catId];
   const draft = cat.drafts.find(d=>d.id===draftId);
   if(!draft) return;
+  var keepManualOpen = state.selectedId === draftId && typeof sheetManualPublishOpen_ === 'function' && sheetManualPublishOpen_();
   state.selectedId = draftId;
   state.selectedCatId = catId;
   // 썸네일 작업 상태는 IndexedDB에서 초안별로 복원 (시트를 열 때마다 초기화하지 않음)
@@ -42796,16 +42879,22 @@ function openDetail(draftId, catId, tab, opts) {
   state._sheetDomDirty = false;
   const content = getDraftContent_(draftId);
   document.getElementById('sheet-title').textContent = stripClinicBlogTitlePrefix_(draft.topic);
+  document.getElementById('sheet-title').classList.remove('is-echo');
   var manualHost = document.getElementById('sheet-manual-publish');
   if(!manualHost){
     manualHost = document.createElement('div');
     manualHost.id = 'sheet-manual-publish';
-    var titleEl = document.getElementById('sheet-title');
-    if(titleEl && titleEl.parentNode) titleEl.parentNode.insertBefore(manualHost, titleEl.nextSibling);
+    manualHost.className = 'sheet-manual-publish';
+    var reviewBar = document.getElementById('sheet-review-bar');
+    if(reviewBar && reviewBar.parentNode) reviewBar.parentNode.insertBefore(manualHost, reviewBar);
   }
   try {
-    manualHost.innerHTML = typeof renderManualPublishBarHTML_ === 'function' ? renderManualPublishBarHTML_(draft, catId) : '';
-  } catch(eManualHost){ manualHost.innerHTML = ''; }
+    var manualHtml = '';
+    if(typeof renderManualPublishSheetHTML_ === 'function') manualHtml = renderManualPublishSheetHTML_(draft, catId, { open: keepManualOpen });
+    else if(typeof renderManualPublishBarHTML_ === 'function') manualHtml = renderManualPublishBarHTML_(draft, catId);
+    manualHost.innerHTML = manualHtml;
+    manualHost.hidden = !manualHtml;
+  } catch(eManualHost){ manualHost.innerHTML = ''; manualHost.hidden = true; }
   if(content){
     captureSheetBaseline_(draftId);
     var viewContent = content;
@@ -42947,55 +43036,48 @@ function renderSheetContent(content, opts) {
     const b = blogForSheet_(content.blog, blogCatId);
     if(blogUsesStructuredGeneralFormat_(blogCatId, b)){
       bodyHTML = composeSheetTabLayout_(tab,
-        addSourceHtml + sheetFullCopyBar_() +
-        clinicBranchLabelSheetHtml_(blogCatId) +
-        sheetEditField_('제목', 'sheet-blog-title', b.title, { rows: 2, title: true, regen: 'blog.title', copy: true }) +
-        sheetEditField_('문제 제기', 'sheet-blog-problem', getGeneralBlogProblemText_(b), { rows: 5, help: '공감 질문 → 일상에서 바로 풀 수 있다는 한 줄까지 · **굵게** · &gt; 인용 · --- 구분선', regen: 'blog.problem', copy: true, paragraphs: true, markupPreview: true }) +
-        sheetEditField_('셀프 케어', 'sheet-blog-selfcare', b.selfCare || '', { rows: 8, help: '👉 먼저 확인 한 줄 · 👉 1.~4. 3~4단계(초·회) · 실수 2~3개 · 단계 사이 빈 줄', regen: 'blog.selfCare', copy: true, stepPreview: true }) +
-        sheetEditField_('원리 설명', 'sheet-blog-explanation', b.explanation || '', { rows: 6, help: '**굵게** · &gt; 인용 · --- 구분선', regen: 'blog.explanation', copy: true, paragraphs: true, markupPreview: true }) +
+        addSourceHtml + sheetBlogReviewHead_(blogCatId) +
+        sheetEditField_('제목', 'sheet-blog-title', b.title, { rows: 1, title: true, regen: 'blog.title', copy: true }) +
+        sheetEditField_('문제 제기', 'sheet-blog-problem', getGeneralBlogProblemText_(b), { rows: 6, regen: 'blog.problem', copy: true, paragraphs: true, markupPreview: true }) +
+        sheetEditField_('셀프 케어', 'sheet-blog-selfcare', b.selfCare || '', { rows: 8, regen: 'blog.selfCare', copy: true, stepPreview: true }) +
+        sheetEditField_('원리 설명', 'sheet-blog-explanation', b.explanation || '', { rows: 8, regen: 'blog.explanation', copy: true, paragraphs: true, markupPreview: true }) +
         sheetEditField_('마무리 CTA', 'sheet-blog-cta', b.cta, { rows: 3, regen: 'blog.cta', copy: true, paragraphs: true, markupPreview: true }) +
-        sheetEditField_('참고 문헌', 'sheet-blog-references', b.references || '', { rows: 3, copy: true, help: '저자·연도·논문 제목·학술지만 한 줄에 하나. 링크 없음. 마무리 문장 뒤에 붙습니다.' }) +
-        sheetEditField_('해시태그', 'sheet-blog-hashtags', (b.hashtags || []).join(' '), { rows: 2, help: '띄어쓰기로 구분 · 넣은 #은 그대로 둬요 · 9개', regen: 'blog.hashtags', copy: true, copyHashtags: true }) +
+        sheetEditField_('참고 문헌', 'sheet-blog-references', b.references || '', { rows: 3, copy: true }) +
+        sheetEditField_('해시태그', 'sheet-blog-hashtags', (b.hashtags || []).join(' '), { rows: 2, regen: 'blog.hashtags', copy: true, copyHashtags: true }) +
         (isBranchBookingBlogCategory_(blogCatId) ? realMovementBlogFooterSheetHtml_(blogCatId) : expertCourseBlogFooterSheetHtml_(blogCatId)) +
         reelCaptionSheetBlock_() +
         externalReserveSheetBlock_('blog') +
-        '<div id="content-lint-box" class="content-lint-box">' + contentLintHTML_(content) + '</div>' +
-        '<p class="empty-note" style="padding:8px 0 0;font-size:11px;color:#9CA3AF;line-height:1.55;">각 박스를 수정하거나 <strong>재생성</strong>으로 그 부분만 다시 만들 수 있어요. <strong>지금 올리기·예약하기</strong>는 글을 복사하고 글쓰기로 이동해요. 데스크탑은 글쓰기 페이지, 모바일·태블릿은 블로그 앱입니다. 예약하면 브랜딩 날짜 칩에 점이 붙고, 버튼으로 날짜를 바꿀 수 있어요. <strong>수정된 블로그 최종본</strong>으로 인스타 캡션이 백그라운드에서 만들어져요.' +
-        ((isBranchBookingBlogCategory_(blogCatId) || isExpertCourseCategory(blogCatId)) ? ' 하단 <strong>말미 링크</strong>는 고정으로 붙어요.' : '') + '</p>'
+        '<div id="content-lint-box" class="content-lint-box">' + contentLintHTML_(content) + '</div>'
       );
     } else if(isExpertCourseCategory(blogCatId)){
       bodyHTML = composeSheetTabLayout_(tab,
-        addSourceHtml + sheetFullCopyBar_() +
-        clinicBranchLabelSheetHtml_(blogCatId) +
+        addSourceHtml + sheetBlogReviewHead_(blogCatId) +
         renderExpertEvidencePanelHTML_(sheetDraft, { catId: blogCatId }) +
-        sheetEditField_('제목', 'sheet-blog-title', b.title, { rows: 2, title: true, regen: 'blog.title', copy: true }) +
-        sheetEditField_('영상·사진 맥락', 'sheet-blog-hook', b.hook, { rows: 4, help: '이번 영상·사진에서 다룬 장면·상황 · **굵게** · &gt; 인용 · --- 구분선', regen: 'blog.hook', copy: true, paragraphs: true, markupPreview: true }) +
-        sheetEditField_('시연·핵심 포인트', 'sheet-blog-outline', PlannerSyncRules.plannerOutlineDisplayText(b.outlineText, b.outline), { rows: 5, help: '손 위치·동작·주의사항 — 한 줄에 하나씩', regen: 'blog.outline', copy: true }) +
-        sheetEditField_('원리 설명', 'sheet-blog-draft', b.draft, { rows: 12, help: '본문의 중심. 왜 이렇게 하는지·짧은 메커니즘 · **굵게** · &gt; 인용 · --- 구분선', regen: 'blog.draft', copy: true, paragraphs: true, markupPreview: true }) +
+        sheetEditField_('제목', 'sheet-blog-title', b.title, { rows: 1, title: true, regen: 'blog.title', copy: true }) +
+        sheetEditField_('영상·사진 맥락', 'sheet-blog-hook', b.hook, { rows: 4, regen: 'blog.hook', copy: true, paragraphs: true, markupPreview: true }) +
+        sheetEditField_('시연·핵심 포인트', 'sheet-blog-outline', PlannerSyncRules.plannerOutlineDisplayText(b.outlineText, b.outline), { rows: 5, regen: 'blog.outline', copy: true }) +
+        sheetEditField_('원리 설명', 'sheet-blog-draft', b.draft, { rows: 12, regen: 'blog.draft', copy: true, paragraphs: true, markupPreview: true }) +
         sheetEditField_('마무리', 'sheet-blog-cta', b.cta, { rows: 3, regen: 'blog.cta', copy: true, paragraphs: true, markupPreview: true }) +
-        sheetEditField_('참고 문헌', 'sheet-blog-references', b.references || '', { rows: 3, copy: true, help: 'API로 확인·선택한 근거만. 저자 (연도). 제목. 저널. · 링크 없음. 마무리 문장 뒤에 붙습니다.' }) +
-        sheetEditField_('해시태그', 'sheet-blog-hashtags', (b.hashtags || []).join(' '), { rows: 2, help: '띄어쓰기로 구분 · 넣은 #은 그대로 둬요 · 9개', regen: 'blog.hashtags', copy: true, copyHashtags: true }) +
+        sheetEditField_('참고 문헌', 'sheet-blog-references', b.references || '', { rows: 3, copy: true }) +
+        sheetEditField_('해시태그', 'sheet-blog-hashtags', (b.hashtags || []).join(' '), { rows: 2, regen: 'blog.hashtags', copy: true, copyHashtags: true }) +
         expertCourseBlogFooterSheetHtml_(blogCatId) +
         reelCaptionSheetBlock_() +
         externalReserveSheetBlock_('blog') +
-        '<div id="content-lint-box" class="content-lint-box">' + contentLintHTML_(content) + '</div>' +
-        '<p class="empty-note" style="padding:8px 0 0;font-size:11px;color:#9CA3AF;line-height:1.55;">각 박스를 수정하거나 <strong>재생성</strong>으로 그 부분만 다시 만들 수 있어요. 다듬은 뒤 <strong>지금 올리기·예약하기</strong>는 저장·복사되고 글쓰기로 이동해요. 하단 <strong>말미 링크</strong>는 해당 과정 안내로 고정해서 붙어요. 데스크탑은 글쓰기 페이지, 모바일·태블릿은 블로그 앱입니다. 예약하면 브랜딩 날짜 칩에 점이 붙습니다.</p>'
+        '<div id="content-lint-box" class="content-lint-box">' + contentLintHTML_(content) + '</div>'
       );
     } else {
       bodyHTML = composeSheetTabLayout_(tab,
-        addSourceHtml + sheetFullCopyBar_() +
-        clinicBranchLabelSheetHtml_(blogCatId) +
-        sheetEditField_('제목', 'sheet-blog-title', b.title, { rows: 2, title: true, regen: 'blog.title', copy: true }) +
-        sheetEditField_('후킹 오프닝', 'sheet-blog-hook', b.hook, { rows: 4, help: '**굵게** · &gt; 인용 · --- 구분선', regen: 'blog.hook', copy: true, paragraphs: true, markupPreview: true }) +
-        sheetEditField_('목차 구성', 'sheet-blog-outline', PlannerSyncRules.plannerOutlineDisplayText(b.outlineText, b.outline), { rows: 5, help: '한 줄에 소제목 하나씩', regen: 'blog.outline', copy: true }) +
-        sheetEditField_('본문 초안', 'sheet-blog-draft', b.draft, { rows: 14, help: '**굵게** · &gt; 인용 · --- 구분선', regen: 'blog.draft', copy: true, paragraphs: true, markupPreview: true }) +
+        addSourceHtml + sheetBlogReviewHead_(blogCatId) +
+        sheetEditField_('제목', 'sheet-blog-title', b.title, { rows: 1, title: true, regen: 'blog.title', copy: true }) +
+        sheetEditField_('후킹 오프닝', 'sheet-blog-hook', b.hook, { rows: 4, regen: 'blog.hook', copy: true, paragraphs: true, markupPreview: true }) +
+        sheetEditField_('목차 구성', 'sheet-blog-outline', PlannerSyncRules.plannerOutlineDisplayText(b.outlineText, b.outline), { rows: 5, regen: 'blog.outline', copy: true }) +
+        sheetEditField_('본문 초안', 'sheet-blog-draft', b.draft, { rows: 14, regen: 'blog.draft', copy: true, paragraphs: true, markupPreview: true }) +
         sheetEditField_('마무리 CTA', 'sheet-blog-cta', b.cta, { rows: 3, regen: 'blog.cta', copy: true, paragraphs: true, markupPreview: true }) +
-        sheetEditField_('참고 문헌', 'sheet-blog-references', b.references || '', { rows: 3, copy: true, help: '저자·연도·논문 제목·학술지만 한 줄에 하나. 링크 없음. 마무리 문장 뒤에 붙습니다.' }) +
-        sheetEditField_('해시태그', 'sheet-blog-hashtags', (b.hashtags || []).join(' '), { rows: 2, help: '띄어쓰기로 구분 · 넣은 #은 그대로 둬요 · 9개', regen: 'blog.hashtags', copy: true, copyHashtags: true }) +
+        sheetEditField_('참고 문헌', 'sheet-blog-references', b.references || '', { rows: 3, copy: true }) +
+        sheetEditField_('해시태그', 'sheet-blog-hashtags', (b.hashtags || []).join(' '), { rows: 2, regen: 'blog.hashtags', copy: true, copyHashtags: true }) +
         reelCaptionSheetBlock_() +
         externalReserveSheetBlock_('blog') +
-        '<div id="content-lint-box" class="content-lint-box">' + contentLintHTML_(content) + '</div>' +
-        '<p class="empty-note" style="padding:8px 0 0;font-size:11px;color:#9CA3AF;line-height:1.55;">각 박스를 수정하거나 <strong>재생성</strong>으로 그 부분만 다시 만들 수 있어요. 다듬은 뒤 <strong>지금 올리기·예약하기</strong>는 블로그가 저장·복사되고 글쓰기로 이동해요. 데스크탑은 글쓰기 페이지, 모바일·태블릿은 블로그 앱입니다. 예약하면 브랜딩 날짜 칩에 점이 붙습니다.</p>'
+        '<div id="content-lint-box" class="content-lint-box">' + contentLintHTML_(content) + '</div>'
       );
     }
   } else if(tab==='insta'){
@@ -44124,11 +44206,11 @@ function sheetEditField_(label, id, value, opts){
   if(opts.regen || opts.copy){
     tools = '<span class="sheet-field-tools">';
     if(opts.regen){
-      tools += '<button type="button" class="sheet-field-btn sheet-field-polish" data-for="' + escapeHtml(id) + '" disabled title="수정한 뒤 오타·문법·표현만 가볍게 다듬습니다" onclick="polishSheetField_(\'' + opts.regen + '\', this)">글 다듬기</button>';
-      tools += '<button type="button" class="sheet-field-btn sheet-field-regen" title="제목·다른 칸·현재 박스 글을 참고해서 재작성할까요?" onclick="confirmRegenSheetField_(\'' + opts.regen + '\', this)">재생성</button>';
+      tools += '<button type="button" class="sheet-field-btn sheet-field-polish" data-for="' + escapeHtml(id) + '" disabled aria-label="글 다듬기" title="수정한 뒤 오타·문법·표현만 가볍게 다듬습니다" onclick="polishSheetField_(\'' + opts.regen + '\', this)">다듬기</button>';
+      tools += '<button type="button" class="sheet-field-btn sheet-field-regen" aria-label="재생성" title="이 칸만 다시 씁니다" onclick="confirmRegenSheetField_(\'' + opts.regen + '\', this)">재생성</button>';
     }
     if(opts.copy){
-      tools += '<button type="button" class="sheet-field-btn sheet-field-copy" onclick="copySheetField_(\'' + id + '\', this' + (opts.copyHashtags ? ', true' : '') + ')">복사</button>';
+      tools += '<button type="button" class="sheet-field-btn sheet-field-copy" aria-label="복사" title="이 칸 복사" onclick="copySheetField_(\'' + id + '\', this' + (opts.copyHashtags ? ', true' : '') + ')">복사</button>';
     }
     tools += '</span>';
   }
@@ -44265,11 +44347,32 @@ function splitProseSentences_(text){
 }
 
 /* ── 구분 박스: 박스별 복사·재생성 + 상단 전체 복사 + 셀프 케어 단계 미리보기 ── */
-function sheetFullCopyBar_(){
+function sheetFullCopyBar_(opts){
+  opts = opts || {};
+  var hint = opts.hint === false ? '' : '<span class="sheet-fullcopy-hint">**굵게** · &gt; 인용 · --- 구분선 · HTML은 네이버 붙여넣기용</span>';
+  var count = opts.count ? '<span id="blog-quality-note" class="sheet-blog-count"></span>' : '';
   return '<div class="sheet-fullcopy-bar">' +
     '<button type="button" class="sheet-fullcopy-btn" onclick="copyWholeTab_(this)">전체 복사</button>' +
     '<button type="button" class="sheet-fullcopy-btn sheet-fullcopy-html" onclick="copyWholeTab_(this, { htmlPreferred: true })">전체 복사(HTML)</button>' +
-    '<span class="sheet-fullcopy-hint">**굵게** · &gt; 인용 · --- 구분선 · HTML은 네이버 붙여넣기용</span></div>';
+    count + hint + '</div>';
+}
+function sheetBlogHelpHtml_(catId){
+  var menu = (typeof blogMenuHintSheetHtml_ === 'function') ? blogMenuHintSheetHtml_(catId) : '';
+  var lines = [
+    '서식: **굵게** · > 인용 · --- 구분선. HTML 복사는 네이버에 붙여 넣을 때 씁니다.',
+    '문제 제기: 공감 질문 다음에, 일상에서 바로 해볼 수 있다는 한 줄.',
+    '셀프 케어: 먼저 확인 한 줄, 3~4단계(초·회), 자주 하는 실수.',
+    '참고 문헌: 저자·연도·제목·학술지. 링크는 넣지 않습니다.',
+    '해시태그: 띄어쓰기 · 9개.',
+    '지금 올리기·예약하기는 글을 복사하고 글쓰기로 이동합니다. 예약은 발행이가 합니다.'
+  ];
+  return '<details class="sheet-blog-help"><summary>설정 · 도움말</summary><div class="sheet-blog-help-body">' +
+    (menu || '') +
+    lines.map(function(line){ return '<p>' + escapeHtml(line) + '</p>'; }).join('') +
+    '</div></details>';
+}
+function sheetBlogReviewHead_(catId){
+  return sheetFullCopyBar_({ hint: false, count: true }) + sheetBlogHelpHtml_(catId) + clinicBranchLabelSheetHtml_(catId);
 }
 
 /** 해시태그 입력을 나눈다. 사용자가 넣은 #은 지우지 않고 그대로 둔다(#태그 → #태그, 태그 → 태그). */
@@ -44807,7 +44910,7 @@ window.polishSheetField_ = async function(key, btn){
   ].join('\n');
 
   if(btn){
-    startButtonCountdown_(btn, { estimateSec: Math.min(SHEET_FIELD_REGEN_ESTIMATE_SEC, 18), busyLabel: '글 다듬는 중', idleText: '글 다듬기' });
+    startButtonCountdown_(btn, { estimateSec: Math.min(SHEET_FIELD_REGEN_ESTIMATE_SEC, 18), busyLabel: '글 다듬는 중', idleText: '다듬기' });
   }
   try {
     var text = await callClaudePlanner_(prompt, { maxTokens: 1400 });
@@ -45073,23 +45176,24 @@ function blogQualityNoteHTML_(info){
   }
   return html;
 }
+function syncSheetHeaderTitleEcho_(){
+  var header = document.getElementById('sheet-title');
+  var field = document.getElementById('sheet-blog-title');
+  if(!header) return;
+  var head = String(header.textContent || '').replace(/\s+/g, ' ').trim();
+  var value = field ? String(field.value || '').replace(/\s+/g, ' ').trim() : '';
+  header.classList.toggle('is-echo', !!(head && value && head === value));
+}
 function ensureBlogQualityNote_(){
   var body = document.getElementById('sheet-body');
-  var title = document.getElementById('sheet-blog-title');
-  var old = document.getElementById('blog-quality-note');
-  if(!body || !title){ if(old) old.remove(); return; }
-  if(!old){
-    old = document.createElement('div');
-    old.id = 'blog-quality-note';
-    old.style.cssText = 'margin:0 0 10px;padding:8px 10px;border-radius:8px;background:#F9FAFB;border:1px solid #E5E7EB;font-size:12px;line-height:1.6;';
-    var anchor = title.closest ? (title.closest('.cb') || title) : title;
-    anchor.parentNode.insertBefore(old, anchor);
-  }
+  var slot = document.getElementById('blog-quality-note');
+  if(!body || !slot) return;
   var catId = state.selectedCatId != null ? state.selectedCatId : getCatIdFromDraftId_(state.selectedId);
   var edits = null;
   try { edits = readSheetBlogEdits_(); } catch(eRead){}
   var cur = Object.assign({}, (getDraftContent_(state.selectedId) || {}).blog || {}, edits || {});
-  old.innerHTML = blogQualityNoteHTML_(blogQualityNoteInfo_(cur, catId)) || '<span style="color:#6B7280;">글자 수는 본문을 쓰면 표시돼요.</span>';
+  slot.innerHTML = blogQualityNoteHTML_(blogQualityNoteInfo_(cur, catId)) || '<span style="color:#6B7280;">글자 수는 본문을 쓰면 표시돼요.</span>';
+  try { syncSheetHeaderTitleEcho_(); } catch(eEcho){}
   if(!body._blogNoteBound){
     body._blogNoteBound = true;
     var timer = null;
@@ -45472,6 +45576,8 @@ function persistDraftContent_(draftId, content, opts){
   state.generatedOnly[draftId] = content;
   saveFocusedDraftChange_(draftId);
   try { paintDraftListDate_(draftId); } catch(eDate){}
+  try { refreshContentLint_(); } catch(eLint){}
+  try { paintDraftLintBadge_(draftId); } catch(eBadge){}
 }
 
 var sheetTitleBgTimer_ = null;
@@ -45820,15 +45926,13 @@ function contentLintHTML_(content){
     news[newsChLive].cta = sheetFieldText_(document.getElementById('sheet-news-cta'));
   }
   var visible = contentLintVisibleFields_(content);
-  var issues = PlannerSyncRules.plannerLintContent({
-    catId: catId,
-    blog: blog,
-    insta: ig,
-    threads: th,
-    news: news,
-    expectedComments: 4,
-    visible: visible
-  });
+  var lintDraft = (state.selectedId && typeof findDraftByIdAnywhere_ === 'function') ? findDraftByIdAnywhere_(state.selectedId) : null;
+  if(blog && blog.references == null) blog.references = '';
+  var liveContent = { blog: blog, insta: ig, threads: th, news: news, images: content.images || null };
+  var issues = PlannerSyncRules.plannerLintContent(Object.assign(
+    lintPayloadForContent_(lintDraft, catId, liveContent, visible),
+    { visible: visible, blog: blog, insta: ig, threads: th, news: news }
+  ));
   if(ig && ig.reelCaption && (!visible.reel || visible.reel.indexOf('caption') >= 0)){
     PlannerSyncRules.plannerLintContent({
       catId: catId,
@@ -45838,8 +45942,9 @@ function contentLintHTML_(content){
   }
   if(!issues.length) return '<div style="font-size:12px;color:#047857;padding:6px 0;">자동 점검: 걸리는 곳이 없어요.</div>';
   var chLabel = { blog: '블로그', insta: '인스타', threads: '쓰레드', reel: '릴스', news: '소식', ads: '광고' };
-  var hard = issues.filter(function(x){ return x.code !== 'caution'; });
+  var hard = issues.filter(function(x){ return x.code !== 'caution' && x.code !== 'info'; });
   var soft = issues.filter(function(x){ return x.code === 'caution'; });
+  var info = issues.filter(function(x){ return x.code === 'info'; });
   function lintItemHtml_(x, color){
     var label = (chLabel[x.channel] || x.channel) + ' · ' + x.field + ': ' + x.msg;
     var excerpt = x.excerpt ? (' — 「' + x.excerpt + '」') : '';
@@ -45858,6 +45963,12 @@ function contentLintHTML_(content){
     html += '<div style="font-size:12px;color:#92400E;background:#FFF7ED;border:1px solid #FED7AA;border-radius:8px;padding:8px 10px;margin:8px 0;line-height:1.55;">' +
       '<strong>주의 ' + soft.length + '건</strong> (오류 아님 · 광고·소식 표현 점검)<ul style="margin:4px 0 0 16px;padding:0;">' +
       soft.slice(0, 8).map(function(x){ return lintItemHtml_(x, '#C2410C'); }).join('') +
+      '</ul></div>';
+  }
+  if(info.length){
+    html += '<div style="font-size:12px;color:#1E3A8A;background:#EFF6FF;border:1px solid #BFDBFE;border-radius:8px;padding:8px 10px;margin:8px 0;line-height:1.55;">' +
+      '<strong>정보 ' + info.length + '건</strong> (막지 않아요 · 조심해서 쓰기)<ul style="margin:4px 0 0 16px;padding:0;">' +
+      info.slice(0, 8).map(function(x){ return lintItemHtml_(x, '#1D4ED8'); }).join('') +
       '</ul></div>';
   }
   return html;
@@ -45890,7 +46001,7 @@ window.jumpContentLintIssue_ = function(channel, field, excerpt){
     'news.karrot.body': 'sheet-news-body',
     'news.karrot.cta': 'sheet-news-cta'
   };
-  var tabMap = { blog: 'blog', insta: 'insta', threads: 'threads', reel: 'insta', news: 'news' };
+  var tabMap = { blog: 'blog', insta: 'insta', threads: 'threads', reel: 'insta', news: 'news', image: 'images' };
   var wantTab = tabMap[channel] || '';
   var fieldId = idMap[String(channel || '') + '.' + String(field || '')] || '';
   function focusField(){

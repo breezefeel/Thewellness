@@ -548,13 +548,65 @@ assert(R.plannerLintContent({ catId: 0, blog: { draft: '회원이 아파요' } }
 assert(R.plannerLintContent({ catId: 2, blog: { selfCare: '적신호면 병원 진료를 먼저 받으세요.' }, visible: { blog: ['selfCare'] } }).some(function(i){ return i.code === 'forbidden' && /진료/.test(i.msg || ''); }), '병원 진료 still flags 진료');
 assert(!R.plannerLintContent({ catId: 2, blog: { selfCare: '괜찮아요', draft: '숨은 칸에 진료' }, visible: { blog: ['title', 'problem', 'selfCare', 'explanation', 'cta'] } }).some(function(i){ return /진료/.test(i.msg || ''); }), 'hidden draft is skipped');
 assert((R.plannerLintContent({ catId: 2, blog: { selfCare: '혼자 진료하지 마세요' }, visible: { blog: ['selfCare'] } })[0] || {}).excerpt, 'lint includes excerpt for jump');
-assert(R.plannerLintContent({ catId: 2, news: { naver: { body: '통증 치료 안내' } }, visible: { news: ['naver.body'] } }).some(function(i){ return i.code === 'caution' && /치료/.test(i.msg || ''); }), '치료 is caution in 소식');
-assert(!R.plannerLintContent({ catId: 2, blog: { cta: '통증 치료 안내' }, visible: { blog: ['cta'] } }).some(function(i){ return /치료/.test(i.msg || ''); }), '치료 is not flagged in blog');
+assert(R.plannerLintContent({ catId: 2, news: { naver: { body: '통증 치료 안내' } }, visible: { news: ['naver.body'] } }).some(function(i){ return i.code === 'warn' && /치료/.test(i.msg || ''); }), '리얼페이스 소식의 치료는 경고');
+assert(R.plannerLintContent({ catId: 2, blog: { cta: '통증 치료 안내' }, visible: { blog: ['cta'] } }).some(function(i){ return i.code === 'warn' && /치료/.test(i.msg || ''); }), '리얼페이스 블로그의 치료도 경고');
 // 최소 마크업: 표기 기호는 금지어 점검에서 빼고, HTML·plain 변환을 맞춘다.
 assert(R.plannerStripBlogMarkup('**진료**는 피하세요') === '진료는 피하세요', 'strip bold markers');
 assert(R.plannerStripBlogMarkup('> 인용문\n---\n본문') === '인용문\n\n본문', 'strip quote and hr markers');
 assert(!R.plannerLintContent({ catId: 2, blog: { draft: '**괜찮아요**\n> 한 줄\n---\n본문' }, visible: { blog: ['draft'] } }).some(function(i){ return i.code === 'forbidden'; }), 'markup markers alone are not forbidden');
 assert(R.plannerLintContent({ catId: 2, blog: { draft: '**진료**는 피하세요' }, visible: { blog: ['draft'] } }).some(function(i){ return i.code === 'forbidden' && /진료/.test(i.msg || ''); }), 'forbidden words still flag after stripping markup');
+
+function lintCodes(input){
+  return R.plannerLintContent(input);
+}
+function hasCode(list, code, re){
+  return list.some(function(i){ return i.code === code && (!re || re.test(i.msg || '')); });
+}
+var painTreat = '통증은 남고 치료는 빼요';
+assert(!hasCode(lintCodes({ catId: 0, blog: { draft: painTreat }, visible: { blog: ['draft'] } }), 'warn', /치료/) && !hasCode(lintCodes({ catId: 0, blog: { draft: painTreat }, visible: { blog: ['draft'] } }), 'info', /통증/), '도수치료 does not warn 통증 or 치료');
+assert(!hasCode(lintCodes({ catId: 3, blog: { draft: painTreat }, visible: { blog: ['draft'] } }), 'warn', /치료/) && !hasCode(lintCodes({ catId: 3, blog: { draft: painTreat }, visible: { blog: ['draft'] } }), 'info', /통증/), 'CMT does not warn 통증 or 치료');
+assert(hasCode(lintCodes({ catId: 1, blog: { draft: painTreat }, visible: { blog: ['draft'] } }), 'info', /통증/) && hasCode(lintCodes({ catId: 1, blog: { draft: painTreat }, visible: { blog: ['draft'] } }), 'warn', /치료/), '리얼무브먼트: 통증 info, 치료 warn');
+assert(hasCode(lintCodes({ catId: 5, blog: { draft: painTreat }, visible: { blog: ['draft'] } }), 'info', /통증/) && hasCode(lintCodes({ catId: 5, blog: { draft: painTreat }, visible: { blog: ['draft'] } }), 'warn', /치료/), 'Re:Al: 통증 info, 치료 warn');
+assert(hasCode(lintCodes({ catId: 2, blog: { draft: painTreat }, visible: { blog: ['draft'] } }), 'info', /통증/) && hasCode(lintCodes({ catId: 4, blog: { draft: painTreat }, visible: { blog: ['draft'] } }), 'warn', /치료/), '리얼페이스·IFC follow the other-program rule');
+assert(!hasCode(lintCodes({ blog: { draft: painTreat }, visible: { blog: ['draft'] } }), 'info', /통증/) && !hasCode(lintCodes({ blog: { draft: painTreat }, visible: { blog: ['draft'] } }), 'warn', /치료/), 'missing program does not warn');
+assert(!hasCode(lintCodes({ program: 'CMT', blog: { draft: '치료 이야기' }, visible: { blog: ['draft'] } }), 'warn', /치료/), 'program name CMT skips 치료');
+assert(hasCode(lintCodes({ programCatId: 0, catId: 2, blog: { draft: '치료' }, visible: { blog: ['draft'] } }), 'warn', /치료/) === false, 'programCatId wins over catId');
+assert(!lintCodes({ catId: 1, blog: { draft: '통증이 있어요' }, visible: { blog: ['draft'] } }).some(function(i){ return i.code === 'forbidden' && /통증/.test(i.msg || ''); }), '통증 is never a forbidden word');
+var longOk = new Array(1801).join('가');
+assert(hasCode(lintCodes({ catId: 5, blog: { draft: '짧은 글', references: '김 (2020). 제목. 저널.' }, visible: { blog: ['draft', 'references'] } }), 'length'), 'short blog is out of range');
+assert(!hasCode(lintCodes({ catId: 5, blog: { draft: longOk, references: '김 (2020). 제목. 저널.' }, visible: { blog: ['draft', 'references'] } }), 'length'), '1800 chars is inside 1700-2100');
+assert(hasCode(lintCodes({ catId: 5, blog: { draft: longOk, references: '' }, visible: { blog: ['draft', 'references'] } }), 'references'), 'empty references is 0편');
+assert(!hasCode(lintCodes({ catId: 5, blog: { draft: longOk, references: '김 (2020). 제목. 저널.' }, visible: { blog: ['draft', 'references'] } }), 'references'), 'one reference is enough');
+assert(hasCode(lintCodes({ catId: 1, blog: { problem: longOk, selfCare: '동작', cta: '예약하세요', references: '김 (2020). 제목. 저널.' }, visible: { blog: ['problem', 'selfCare', 'cta', 'references'] } }), 'safety'), 'general blog needs the safety sentence');
+assert(hasCode(lintCodes({ catId: 1, blog: { problem: longOk, cta: '예약하세요', references: '김 (2020). 제목. 저널.' }, visible: { blog: ['problem', 'cta', 'references'] } }), 'cta'), 'general blog needs 온라인 문진');
+assert(!hasCode(lintCodes({ catId: 1, blog: { problem: longOk + '하다가 불편하면 바로 멈추세요.', cta: '온라인 문진으로 확인', references: '김 (2020). 제목. 저널.' }, visible: { blog: ['problem', 'cta', 'references'] } }), 'safety'), 'safety sentence satisfies the check');
+assert(!hasCode(lintCodes({ catId: 3, blog: { draft: longOk, cta: '과정 신청', references: '김 (2020). 제목. 저널.' }, visible: { blog: ['draft', 'cta', 'references'] } }), 'cta'), 'expert blog does not need 온라인 문진');
+assert(hasCode(lintCodes({ catId: 1, threads: { body: '한 줄?', comment: 'a\n\nb\n\nc\n\nd' }, visible: { threads: ['body', 'comment'] } }), 'safety'), 'general threads needs 멈춰');
+assert(!hasCode(lintCodes({ catId: 1, threads: { body: '그러다 …멈춰.', comment: 'a\n\nb\n\nc\n\nd' }, visible: { threads: ['body', 'comment'] } }), 'safety'), 'threads 멈춰 passes');
+assert(!hasCode(lintCodes({ catId: 5, insta: { hook: '훅 🤲', caption: '본문', hashtags: ['1','2','3','4','5','6','7','8','9'] }, threads: { body: '한 줄', comment: 'a\n\nb\n\nc\n\nd' } }), 'safety'), 'expert threads does not need 멈춰');
+assert(hasCode(lintCodes({ catId: 5, blog: { draft: longOk, references: '김 (2020). 제목. 저널.' }, thumb: { present: false }, visible: { blog: ['draft', 'references'] } }), 'thumb'), 'missing thumb is reported');
+assert(hasCode(lintCodes({ catId: 5, blog: { draft: longOk, references: '김 (2020). 제목. 저널.' }, thumb: { present: true, sizeKey: '9x16' }, visible: { blog: ['draft', 'references'] } }), 'thumb-ratio'), 'non 4:5 thumb is reported');
+assert(!hasCode(lintCodes({ catId: 5, blog: { draft: longOk, references: '김 (2020). 제목. 저널.' }, thumb: { present: true, width: 1080, height: 1350 }, visible: { blog: ['draft', 'references'] } }), 'thumb-ratio') && !hasCode(lintCodes({ catId: 5, blog: { draft: longOk, references: '김 (2020). 제목. 저널.' }, thumb: { present: true, sizeKey: '4x5' }, visible: { blog: ['draft', 'references'] } }), 'thumb'), '4:5 thumb passes');
+assert(hasCode(lintCodes({ reviewStatus: 'scheduled', hasScheduleAt: false }), 'schedule'), '예약 완료 without a datetime is reported');
+assert(!hasCode(lintCodes({ reviewStatus: 'scheduled', hasScheduleAt: true }), 'schedule'), '예약 완료 with a datetime is quiet');
+assert(!hasCode(lintCodes({ reviewStatus: 'reviewed', hasScheduleAt: false }), 'schedule'), '검토 완료 without a datetime is not this rule');
+assert(plannerSrc.indexOf("norm !== 'reviewed' && norm !== 'scheduled'") >= 0, '예약 완료 can still be stored by the existing status path');
+var barSrc = plannerSrc.slice(plannerSrc.indexOf('function paintSheetReviewBar_()'), plannerSrc.indexOf('window.paintSheetReviewBar_'));
+assert(barSrc.indexOf('mark-scheduled') < 0 && barSrc.indexOf('>예약 완료<') < 0, 'sheet review bar has no manual 예약 완료 button');
+assert(barSrc.indexOf('검토 완료') >= 0, 'sheet review bar still offers 검토 완료');
+var queueSrc = plannerSrc.slice(plannerSrc.indexOf('function renderOpsReviewQueueHTML_'), plannerSrc.indexOf('function collectOpsPlanByDay_'));
+assert(queueSrc.indexOf('>예약 완료<') < 0 && queueSrc.indexOf('검토 완료 · 예약 대기') >= 0, '예약 대기 목록 keeps the label and drops the button');
+var daySrc = plannerSrc.slice(plannerSrc.indexOf('function openOpsPlanDay_'), plannerSrc.indexOf('var scheduleFilterCatId_'));
+assert(daySrc.indexOf('>예약 완료<') < 0 && daySrc.indexOf('>검토 완료<') >= 0, 'date picker keeps 검토 완료 and drops 예약 완료');
+var moreSrc = plannerSrc.slice(plannerSrc.indexOf('function renderDraftReviewActionHTML_'), plannerSrc.indexOf('function renderDraftReviewControlsHTML_'));
+assert(moreSrc.indexOf('예약 완료') < 0 && moreSrc.indexOf('검토 완료') >= 0, 'card 자세히 keeps only 검토 완료');
+assert(plannerSrc.indexOf('설정 · 도움말') >= 0 && plannerSrc.indexOf('sheet-blog-help') >= 0, 'blog guidance is folded');
+assert(plannerSrc.indexOf('점검 ') >= 0 && plannerSrc.indexOf('badge-lint') >= 0, 'card list can show the lint badge');
+var handover = fs.readFileSync(path.join(__dirname, 'docs/업무현황.md'), 'utf8');
+assert(handover.indexOf('교육이(관련 자료·근거 조사)') >= 0 && handover.indexOf('검수이(검토)') >= 0, 'handover uses the confirmed flow');
+assert(handover.indexOf('예약 완료') < 0, 'handover no longer says 예약 완료');
+assert(handover.indexOf('#ops-fold-facts-mikadoc') >= 0, 'branch table is a fact-sheet link');
+assert(handover.indexOf('| 약수점 | 인천점 |') < 0, 'duplicate branch table is gone');
 var htmlMark = R.plannerBlogMarkupToHtml('**굵게**\n\n> 인용\n\n---\n\n끝');
 assert(/<strong>굵게<\/strong>/.test(htmlMark) && /<blockquote>인용<\/blockquote>/.test(htmlMark) && /<hr>/.test(htmlMark), 'markup becomes strong/blockquote/hr');
 

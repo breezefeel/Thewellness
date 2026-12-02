@@ -71,8 +71,8 @@
 })();
 </script>
 <!-- CSS는 비차단 로드 — 렌더 막지 않음 -->
-<link rel="stylesheet" href="planner.css?v=431" media="print" onload="this.media='all'">
-  <noscript><link rel="stylesheet" href="planner.css?v=431"></noscript>
+<link rel="stylesheet" href="planner.css?v=433" media="print" onload="this.media='all'">
+  <noscript><link rel="stylesheet" href="planner.css?v=433"></noscript>
 <!-- 서비스워커는 head에서 등록하지 않음 — 문서 이동이 SW 대기(수십 초)에 걸리지 않게 함 -->
 </head>
 <body>
@@ -139,6 +139,7 @@
       <button type="button" class="sheet-edit-info" id="sheet-edit-info" onclick="openDraftInfoEditor_(); event.stopPropagation();" aria-label="카드 제목·날짜·메모 고치기">카드 정보</button>
       <button type="button" class="sheet-close" onclick="requestCloseSheet_(); event.stopPropagation();" aria-label="닫기">닫기</button>
     </div>
+    <div id="sheet-manual-publish" class="sheet-manual-publish" hidden></div>
     <div id="sheet-review-bar" class="sheet-review-bar" hidden></div>
     <div class="sheet-body" id="sheet-body"></div>
     <div class="sheet-actions" id="sheet-actions"></div>
@@ -516,14 +517,14 @@
 <script src="planner-reel.js?v=27"></script>
 <script src="planner-sync-config.js?v=1"></script>
 <script src="planner-banned-words.js?v=2"></script>
-<script src="planner-sync-rules.js?v=427"></script>
+<script src="planner-sync-rules.js?v=428"></script>
 <script src="planner-evidence.js?v=1"></script>
 <script src="planner-import.js?v=407"></script>
 <script src="planner-sync-supabase.js?v=401"></script>
 <script src="planner-field-sync.js?v=11"></script>
 <script src="planner-draft-polish.js?v=2"></script>
-<script src="planner.js?v=459" defer></script>
-<script src="planner-status-ui.js?v=3" defer></script>
+<script src="planner.js?v=461" defer></script>
+<script src="planner-status-ui.js?v=5" defer></script>
 <script src="planner-thumbs.js?v=399" defer></script>
 <script src="planner-social.js?v=11" defer></script>
 <script>

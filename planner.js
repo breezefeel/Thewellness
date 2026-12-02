@@ -31220,19 +31220,17 @@ function paintSheetReviewBar_(){
   var hint = stateName === 'review'
     ? '확인이 필요한 글입니다. 확인하면 검토 완료로 바뀝니다.'
     : (stateName === 'reviewed' ? '확인했습니다. 예약이 끝나면 예약 완료로 바꿉니다.' : '예약이 끝났습니다.');
+  // 예약 완료는 발행이가 예약 뒤에 넣는다. 이 바에는 검토 완료 버튼만 두고, 예약 완료는 뱃지로만 보여 준다.
   var actions = '';
   if(stateName === 'review'){
     actions += '<button type="button" class="card-review-act" data-review-action="mark-reviewed" data-draft-id="' + escapeHtml(draft.id) + '" onclick="setDraftReviewStatus_(\'' + jsAttrString_(draft.id) + '\',\'reviewed\', event)">검토 완료</button>';
-  }
-  if(stateName === 'review' || stateName === 'reviewed'){
-    actions += '<button type="button" class="card-review-act" data-review-action="mark-scheduled" data-draft-id="' + escapeHtml(draft.id) + '" onclick="setDraftReviewStatus_(\'' + jsAttrString_(draft.id) + '\',\'scheduled\', event)">예약 완료</button>';
   }
   bar.hidden = false;
   bar.setAttribute('data-review-status', stateName);
   bar.setAttribute('data-draft-id', draft.id);
   bar.innerHTML = '<span class="ops-review-badge is-' + stateName + '">' + escapeHtml(label) + '</span>' +
     '<span class="sheet-review-hint">' + escapeHtml(hint) + '</span>' +
-    '<span class="sheet-review-actions">' + actions + '</span>';
+    (actions ? '<span class="sheet-review-actions">' + actions + '</span>' : '');
 }
 window.paintSheetReviewBar_ = paintSheetReviewBar_;
 function renderOpsReviewQueueHTML_(days){
@@ -42785,6 +42783,7 @@ function openDetail(draftId, catId, tab, opts) {
   const cat = CATEGORIES[catId];
   const draft = cat.drafts.find(d=>d.id===draftId);
   if(!draft) return;
+  var keepManualOpen = state.selectedId === draftId && typeof sheetManualPublishOpen_ === 'function' && sheetManualPublishOpen_();
   state.selectedId = draftId;
   state.selectedCatId = catId;
   // 썸네일 작업 상태는 IndexedDB에서 초안별로 복원 (시트를 열 때마다 초기화하지 않음)
@@ -42800,12 +42799,21 @@ function openDetail(draftId, catId, tab, opts) {
   if(!manualHost){
     manualHost = document.createElement('div');
     manualHost.id = 'sheet-manual-publish';
-    var titleEl = document.getElementById('sheet-title');
-    if(titleEl && titleEl.parentNode) titleEl.parentNode.insertBefore(manualHost, titleEl.nextSibling);
+    manualHost.className = 'sheet-manual-publish';
+    var reviewBar = document.getElementById('sheet-review-bar');
+    if(reviewBar && reviewBar.parentNode) reviewBar.parentNode.insertBefore(manualHost, reviewBar);
+    else {
+      var titleEl = document.getElementById('sheet-title');
+      if(titleEl && titleEl.parentNode) titleEl.parentNode.insertBefore(manualHost, titleEl.nextSibling);
+    }
   }
   try {
-    manualHost.innerHTML = typeof renderManualPublishBarHTML_ === 'function' ? renderManualPublishBarHTML_(draft, catId) : '';
-  } catch(eManualHost){ manualHost.innerHTML = ''; }
+    var manualHtml = '';
+    if(typeof renderManualPublishSheetHTML_ === 'function') manualHtml = renderManualPublishSheetHTML_(draft, catId, { open: keepManualOpen });
+    else if(typeof renderManualPublishBarHTML_ === 'function') manualHtml = renderManualPublishBarHTML_(draft, catId);
+    manualHost.innerHTML = manualHtml;
+    manualHost.hidden = !manualHtml;
+  } catch(eManualHost){ manualHost.innerHTML = ''; manualHost.hidden = true; }
   if(content){
     captureSheetBaseline_(draftId);
     var viewContent = content;

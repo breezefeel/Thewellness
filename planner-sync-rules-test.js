@@ -712,6 +712,86 @@ assert(socialSrc.indexOf('예: 파일이름.mp4') >= 0, 'reel placeholder is an 
 assert(socialSrc.indexOf('1031_인스타_고관절릴스.mp4') < 0, 'the old reel filename is not a placeholder');
 assert(supaSrc.indexOf("loadPrefixIndex('deleted:')") >= 0, 'every pull reads the full deleted: index');
 
+(function(){
+  var start = plannerSrc.indexOf('function paintSheetReviewBar_()');
+  var end = plannerSrc.indexOf('window.paintSheetReviewBar_ = paintSheetReviewBar_;');
+  assert(start >= 0 && end > start, 'sheet review bar function is present');
+  var setFn = plannerSrc.slice(plannerSrc.indexOf('function setDraftReviewStatus_'), plannerSrc.indexOf('window.setDraftReviewStatus_'));
+  assert(setFn.indexOf("norm !== 'reviewed' && norm !== 'scheduled'") >= 0, '예약 완료 can still be stored by the existing status path');
+  var barSrc = plannerSrc.slice(start, end);
+  assert(barSrc.indexOf('mark-scheduled') < 0, 'sheet review bar has no manual 예약 완료 button');
+  assert(barSrc.indexOf('검토 완료') >= 0 && barSrc.indexOf("'reviewed'") >= 0, 'sheet review bar still offers 검토 완료');
+  function makeEl(){
+    var node = {
+      hidden: false, innerHTML: '', attrs: {}, _classes: {},
+      setAttribute: function(k, v){ this.attrs[k] = String(v); },
+      removeAttribute: function(k){ delete this.attrs[k]; }
+    };
+    node.classList = { contains: function(name){ return !!node._classes[name]; } };
+    return node;
+  }
+  var bar = makeEl();
+  var overlay = makeEl();
+  overlay._classes.open = true;
+  var reviewName = 'review';
+  var draft = { id: 'd1-card' };
+  var document = { getElementById: function(id){ return id === 'sheet-review-bar' ? bar : (id === 'detail-overlay' ? overlay : null); } };
+  var state = { selectedId: draft.id };
+  function findDraftByIdAnywhere_(){ return draft; }
+  function resolveDraftReviewState_(){ return reviewName; }
+  function escapeHtml(s){ return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function jsAttrString_(s){ return String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'"); }
+  var PlannerSyncRules = R;
+  eval(barSrc + '\npaintSheetReviewBar_();');
+  assert(bar.hidden === false && bar.attrs['data-review-status'] === 'review', '검토 state still paints the bar');
+  assert(bar.innerHTML.indexOf('data-review-action="mark-reviewed"') >= 0 && bar.innerHTML.indexOf('>검토 완료</button>') >= 0, '검토 완료 button stays on the bar');
+  assert(bar.innerHTML.indexOf('mark-scheduled') < 0 && bar.innerHTML.indexOf('>예약 완료</button>') < 0, '검토 state does not show a 예약 완료 button');
+  assert((bar.innerHTML.match(/<button/g) || []).length === 1, 'the review bar has only the 검토 완료 button');
+  reviewName = 'reviewed';
+  eval(barSrc + '\npaintSheetReviewBar_();');
+  assert(bar.attrs['data-review-status'] === 'reviewed' && bar.innerHTML.indexOf('is-reviewed') >= 0 && bar.innerHTML.indexOf('검토 완료') >= 0, '검토 완료 stays visible as a label');
+  assert(bar.innerHTML.indexOf('<button') < 0, '검토 완료 state has no manual button');
+  reviewName = 'scheduled';
+  eval(barSrc + '\npaintSheetReviewBar_();');
+  assert(bar.attrs['data-review-status'] === 'scheduled' && bar.innerHTML.indexOf('is-scheduled') >= 0 && bar.innerHTML.indexOf('예약 완료') >= 0, '예약 완료 stays visible as a read-only label');
+  assert(bar.innerHTML.indexOf('<button') < 0 && bar.innerHTML.indexOf('setDraftReviewStatus_') < 0, '예약 완료 label is not a button');
+})();
+
+(function(){
+  var uiCtx = {
+    console: console,
+    document: {
+      getElementById: function(){ return null; },
+      addEventListener: function(){},
+      createElement: function(){ return { textContent: '', id: '' }; },
+      head: { appendChild: function(){} }
+    },
+    getOpsMarketingSeed_: function(){
+      return { channelBoard: { channels: [
+        { id: 'yt', label: '유튜브', manualPost: true, botPost: false, enabled: true, cardCats: [1] },
+        { id: 'place', label: '플레이스', manualPost: true, botPost: false, enabled: true, cardCats: [1] },
+        { id: 'bot', label: '봇', manualPost: false, botPost: true, enabled: true, cardCats: [1] }
+      ] } };
+    },
+    getOpsManualState_: function(){
+      return { notes: { 'ch-yt': JSON.stringify({ marks: [{ draftId: 'd1', at: '2026-12-01T00:00:00.000Z' }] }) } };
+    },
+    escapeHtml: function(s){ return String(s == null ? '' : s); }
+  };
+  uiCtx.window = uiCtx;
+  uiCtx.global = uiCtx;
+  vm.createContext(uiCtx);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, 'planner-status-ui.js'), 'utf8'), uiCtx);
+  var folded = uiCtx.renderManualPublishSheetHTML_({ id: 'd1' }, 1);
+  assert(folded.indexOf('게시 기록 (1/2)') >= 0, 'sheet publish record starts collapsed with a count');
+  assert(folded.indexOf('<details') >= 0 && folded.indexOf(' open') < 0, 'the record is closed until the owner opens it');
+  assert(folded.indexOf('직접 게시 기록입니다.') >= 0 && folded.indexOf('발행 완료') >= 0, 'opening the record still has the channel buttons');
+  var opened = uiCtx.renderManualPublishSheetHTML_({ id: 'd1' }, 1, { open: true });
+  assert(opened.indexOf('<details class="ops-manual-pub-fold" open>') >= 0, 'a refresh can keep the record open');
+  var listHtml = uiCtx.renderManualPublishBarHTML_({ id: 'd1' }, 1);
+  assert(listHtml.indexOf('<details') < 0 && listHtml.indexOf('발행 완료') >= 0, 'the card list still uses the full publish record');
+})();
+
 if(failed){
   console.error(failed + ' assertion(s) failed');
   process.exit(1);

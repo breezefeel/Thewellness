@@ -1017,12 +1017,38 @@ function renderManualPublishBarHTML_(draft, catId){
   return '<div class="ops-manual-pub" onclick="event.stopPropagation()"><div class="ops-ch-reason">직접 게시 기록입니다. 버튼을 눌러도 채널에는 올라가지 않습니다.</div>' + rows + '</div>';
 }
 window.renderManualPublishBarHTML_ = renderManualPublishBarHTML_;
+function renderManualPublishSheetHTML_(draft, catId, opts){
+  opts = opts || {};
+  var inner = renderManualPublishBarHTML_(draft, catId);
+  if(!inner) return '';
+  var channels = manualChannelsForCard_(catId, draft);
+  var done = 0;
+  channels.forEach(function(ch){
+    var care = readChannelCare_(ch.id);
+    if(markForDraft_(care, draft.id)) done += 1;
+  });
+  return '<details class="ops-manual-pub-fold"' + (opts.open ? ' open' : '') + '>' +
+    '<summary class="ops-manual-pub-summary">게시 기록 (' + done + '/' + channels.length + ')</summary>' +
+    inner + '</details>';
+}
+window.renderManualPublishSheetHTML_ = renderManualPublishSheetHTML_;
+function sheetManualPublishOpen_(){
+  var host = document.getElementById('sheet-manual-publish');
+  if(!host) return false;
+  var fold = host.querySelector('details.ops-manual-pub-fold');
+  return !!(fold && fold.open);
+}
+window.sheetManualPublishOpen_ = sheetManualPublishOpen_;
 function refreshManualPublishBars_(){
   try { renderMain(); } catch(e){}
   var host = document.getElementById('sheet-manual-publish');
   if(!host || typeof state === 'undefined' || !state.selectedId) return;
   var draft = typeof findDraftByIdAnywhere_ === 'function' ? findDraftByIdAnywhere_(state.selectedId) : null;
-  host.innerHTML = renderManualPublishBarHTML_(draft, state.selectedCatId);
+  var open = sheetManualPublishOpen_();
+  var html = '';
+  try { html = renderManualPublishSheetHTML_(draft, state.selectedCatId, { open: open }); } catch(eHtml){ html = ''; }
+  host.innerHTML = html;
+  host.hidden = !html;
 }
 function findManualChannel_(id){
   var board = (getOpsMarketingSeed_().channelBoard || {});

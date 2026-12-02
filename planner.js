@@ -12683,9 +12683,11 @@ function mergeIncomingDraftEntity_(localEnt, serverVal){
     ? PlannerSyncRules.plannerNormalizeReviewStatus(localRow.reviewStatus) : '';
   var serverStatus = (typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerNormalizeReviewStatus)
     ? PlannerSyncRules.plannerNormalizeReviewStatus(serverRow.reviewStatus) : '';
-  var nextStatus = (typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerPreferReviewStatus)
-    ? PlannerSyncRules.plannerPreferReviewStatus(localStatus, serverStatus)
-    : (localStatus || serverStatus);
+  var nextStatus = (typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerMergeReviewStatus)
+    ? PlannerSyncRules.plannerMergeReviewStatus(localStatus, serverStatus, preferLocalMeta)
+    : ((typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerPreferReviewStatus)
+      ? PlannerSyncRules.plannerPreferReviewStatus(localStatus, serverStatus)
+      : (localStatus || serverStatus));
   var sameStatus = nextStatus === serverStatus;
   if(activity === (serverRow.activityAt || '') && created === (serverRow.createdAt || '') &&
      channels.length === serverChannels.length && sameOv && sameLock && sameStatus) return serverVal;
@@ -17033,11 +17035,13 @@ function setAppToast(message, options) {
   if(!options.protect && Date.now() < sheetFieldRegenToastUntil_){
     if(msg.indexOf('나눠 저장 중') === 0 || msg.indexOf('남은 ') === 0) return;
   }
+  var reviewNotice = (state && state._reviewReopenedNotice) ? String(state._reviewReopenedNotice) : '';
+  if(reviewNotice && msg.indexOf(reviewNotice) < 0) msg = msg ? (reviewNotice + '\n' + msg) : reviewNotice;
   if(options.protect){
     sheetFieldRegenToastUntil_ = Date.now() + Math.max(duration, 0) + 400;
   }
   var el = document.getElementById('app-toast');
-  if (!el) return;
+  if (!el || !msg) return;
   // 카드 닫기 확인(저장/저장 안 함/취소)이 열려 있으면 버튼을 가리지 않도록 토스트를 숨긴다.
   try {
     var leaveOv = document.getElementById('sheet-leave-overlay');
@@ -17054,6 +17058,7 @@ function setAppToast(message, options) {
   el.classList.remove('app-toast--ok', 'app-toast--err');
   if (variant === 'ok') el.classList.add('app-toast--ok');
   else if (variant === 'err') el.classList.add('app-toast--err');
+  if(reviewNotice) state._reviewReopenedNotice = '';
   el.textContent = msg;
   el.classList.add('show');
   if(!wasTyping) scheduleAppToastLift_();
@@ -30862,7 +30867,7 @@ function setChannelPlan_(draftId, catId, key, iso, postId){
     if(draft && draft.topic) pub.topic = draft.topic;
   }
   save({ skipDriveUpload: true, skipGasPush: true });
-  paintOpsPlanStrip_();
+  paintReviewSurfaces_(draftId);
 }
 function clearChannelPlanByPostId_(postId){
   if(!postId || !state.published) return;
@@ -30876,7 +30881,7 @@ function clearChannelPlanByPostId_(postId){
   });
   if(!changed) return;
   save({ skipDriveUpload: true, skipGasPush: true });
-  paintOpsPlanStrip_();
+  paintReviewSurfaces_('');
 }
 window.getChannelPlan_ = getChannelPlan_;
 window.setChannelPlan_ = setChannelPlan_;
@@ -30929,6 +30934,7 @@ function setExternalReserveAt_(draftId, catId, channelKey, isoOrEmpty){
   save({ skipDriveUpload: true, skipGasPush: false });
   try { updatePublishScheduleHeaderCount_(); } catch(eCnt){}
   try { refreshPublishScheduleIfOpen_(); } catch(eRef){}
+  paintReviewSurfaces_(draftId);
 }
 function externalReserveSheetBlock_(channelKey){
   var draftId = state.selectedId;
@@ -31112,7 +31118,7 @@ function resolveDraftReviewState_(draft){
   return PlannerSyncRules.plannerResolveReviewState({
     reviewStatus: stored,
     published: typeof draftHasAnyPublish_ === 'function' ? draftHasAnyPublish_(draft.id) : false,
-    scheduled: draftHasChannelSchedule_(draft.id),
+    scheduled: draftHasScheduleAt_(draft.id),
     drafted: draftHasSavedBody_(draft) || !!stored
   });
 }
@@ -31121,10 +31127,19 @@ function reviewMarkMs_(draft, reviewState){
     var pub = state.published && state.published[draft.id];
     var plan = pub && pub.channelPlan;
     var best = 0;
+    function considerAt_(at){
+      var ms = at ? Date.parse(at) : NaN;
+      if(!isNaN(ms) && (!best || ms < best)) best = ms;
+    }
     if(plan){
       Object.keys(plan).forEach(function(k){
-        var ms = plan[k] && plan[k].at ? Date.parse(plan[k].at) : NaN;
-        if(!isNaN(ms) && (!best || ms < best)) best = ms;
+        if(plan[k] && plan[k].at) considerAt_(plan[k].at);
+      });
+    }
+    var reserve = pub && pub.externalReserve;
+    if(reserve){
+      Object.keys(reserve).forEach(function(k){
+        if(reserve[k] && reserve[k].at) considerAt_(reserve[k].at);
       });
     }
     if(best) return best;
@@ -31262,6 +31277,9 @@ function setDraftReviewStatus_(draftId, status, ev){
   if(typeof setAppToast === 'function'){
     setAppToast(norm === 'reviewed' ? '검토 완료로 표시했습니다.' : '예약 완료로 표시했습니다.', { duration: 2800, variant: 'ok' });
   }
+  if(norm === 'reviewed'){
+    try { rememberPublishBodyBaseline_(draftId, typeof getDraftContent_ === 'function' ? getDraftContent_(draftId) : null); } catch(eBase){}
+  }
   if(notifyPlan.notify){
     try { notifyReviewCompletedAfterSave_(draftId, reviewNotifyPayload_(draft)); } catch(eNotify){}
   }
@@ -31276,6 +31294,63 @@ function openOpsReviewCard_(draftId){
   openDetail(draftId, catId, tab);
 }
 window.openOpsReviewCard_ = openOpsReviewCard_;
+function paintReviewSurfaces_(draftId){
+  try { paintSheetReviewBar_(); } catch(eBar){}
+  try { paintOpsPlanStrip_(); } catch(eStrip){}
+  if(draftId) try { paintDraftReviewChrome_(draftId); } catch(eChrome){}
+}
+function paintDraftReviewChrome_(draftId){
+  if(!draftId || typeof document === 'undefined') return;
+  var draft = typeof findDraftByIdAnywhere_ === 'function' ? findDraftByIdAnywhere_(draftId) : null;
+  if(!draft) return;
+  var stateName = '';
+  try { stateName = resolveDraftReviewState_(draft); } catch(eSt){ stateName = ''; }
+  var html = renderDraftReviewBadgeHTML_(draft);
+  var action = renderDraftReviewActionHTML_(draft);
+  document.querySelectorAll('.draft-card[data-draft-id="' + draftId + '"]').forEach(function(card){
+    if(stateName === 'review' || stateName === 'reviewed' || stateName === 'scheduled') card.setAttribute('data-review-status', stateName);
+    else card.removeAttribute('data-review-status');
+    var row = card.querySelector('.card-review-row');
+    if(row){
+      if(html) row.outerHTML = html;
+      else row.remove();
+    } else if(html){
+      var topicRow = card.querySelector('.topic-line-row');
+      if(topicRow) topicRow.insertAdjacentHTML('afterend', html);
+    }
+    var oldAct = card.querySelector('.card-review-actions');
+    if(oldAct && !action) oldAct.remove();
+    else if(!oldAct && action){
+      var more = card.querySelector('.card-more-body');
+      if(more) more.insertAdjacentHTML('afterbegin', action);
+    }
+  });
+}
+function rememberPublishBodyBaseline_(draftId, content){
+  if(!draftId || typeof PlannerSyncRules === 'undefined' || !PlannerSyncRules.plannerPublishBodySnapshot) return;
+  if(!state._publishBodyBaseline) state._publishBodyBaseline = {};
+  var snap = PlannerSyncRules.plannerPublishBodySnapshot(content);
+  try { snap = JSON.parse(JSON.stringify(snap)); } catch(eSnap){}
+  state._publishBodyBaseline[draftId] = snap;
+}
+function armReviewReopenedNotice_(){
+  state._reviewReopenedNotice = '본문을 수정해서 검토 완료를 해제했습니다.';
+  setTimeout(function(){
+    if(!state._reviewReopenedNotice || typeof setAppToast !== 'function') return;
+    setAppToast('', { duration: 4200, variant: 'ok' });
+  }, 40);
+}
+function reopenReviewIfBodyChanged_(draftId, content){
+  var draft = typeof findDraftByIdAnywhere_ === 'function' ? findDraftByIdAnywhere_(draftId) : null;
+  if(!draft || typeof PlannerSyncRules === 'undefined' || !PlannerSyncRules.plannerClearReviewOnBodyEdit) return false;
+  var beforeBody = state._publishBodyBaseline && state._publishBodyBaseline[draftId];
+  var nextReview = PlannerSyncRules.plannerClearReviewOnBodyEdit(readStoredReviewStatus_(draft), beforeBody, content);
+  if(nextReview !== 'review') return false;
+  draft.reviewStatus = 'review';
+  try { stampDraftBrandOverride_(draftId, { reviewStatus: 'review' }); } catch(eReviewOv){}
+  armReviewReopenedNotice_();
+  return true;
+}
 function renderDraftReviewBadgeHTML_(draft){
   if(!draft) return '';
   var stateName = '';
@@ -31402,7 +31477,24 @@ function collectOpsPlanByDay_(){
     (cat.drafts || []).forEach(function(draft){
       if(!draft || !draft.id) return;
       if(draftBlockedByDeletion_(draft.id)) return;
-      var reviewState = resolveDraftReviewState_(draft);
+      var storedReview = readStoredReviewStatus_(draft);
+      var scheduledNow = draftHasScheduleAt_(draft.id);
+      var publishedNow = typeof draftHasAnyPublish_ === 'function' ? draftHasAnyPublish_(draft.id) : false;
+      var plannedDay = /^\d{4}-\d{2}-\d{2}$/.test(String(draft.dateOverride || ''));
+      var reviewState = '';
+      if(typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerStripReviewState){
+        reviewState = PlannerSyncRules.plannerStripReviewState({
+          reviewStatus: storedReview,
+          published: publishedNow,
+          scheduled: scheduledNow,
+          drafted: draftHasSavedBody_(draft) || !!storedReview,
+          planned: plannedDay,
+          deleted: false,
+          done: false
+        });
+      } else {
+        reviewState = resolveDraftReviewState_(draft);
+      }
       if(reviewState !== 'review' && reviewState !== 'reviewed' && reviewState !== 'scheduled') return;
       var ms = reviewMarkMs_(draft, reviewState);
       if(!ms) return;
@@ -45549,7 +45641,12 @@ function restoreCardRevision_(draftId, index){
   ['blog', 'insta', 'threads', 'thread', 'community', 'news', 'images'].forEach(function(tab){
     noteSheetEditedPaths_(draftId, tab);
   });
-  saveFocusedDraftChange_(draftId);
+  var clearedReview = reopenReviewIfBodyChanged_(draftId, content);
+  if(clearedReview) state._reviewLockSync = true;
+  try { saveFocusedDraftChange_(draftId); }
+  finally { if(clearedReview) state._reviewLockSync = false; }
+  rememberPublishBodyBaseline_(draftId, content);
+  if(clearedReview) paintReviewSurfaces_(draftId);
   if(typeof setAppToast === 'function') setAppToast('이전 버전으로 되돌렸습니다.', { duration: 3200, variant: 'ok' });
 }
 function markSheetUserEdited_(){
@@ -45581,8 +45678,10 @@ function persistDraftContent_(draftId, content, opts){
   }
   if(!shouldWrite){
     if(nextFp && !beforeFp) state._draftContentFp[draftId] = nextFp;
+    if(!(state._publishBodyBaseline && state._publishBodyBaseline[draftId])) rememberPublishBodyBaseline_(draftId, content);
     return;
   }
+  var clearedReview = reopenReviewIfBodyChanged_(draftId, content);
   if(nextFp) state._draftContentFp[draftId] = nextFp;
   state._explicitContentEdit = true;
   var prevList = editedDraft ? cardRevisionList_(draftId) : [];
@@ -45592,10 +45691,14 @@ function persistDraftContent_(draftId, content, opts){
   if(!state.published[draftId]) state.published[draftId] = {};
   state.published[draftId].content = content;
   state.generatedOnly[draftId] = content;
-  saveFocusedDraftChange_(draftId);
+  if(clearedReview) state._reviewLockSync = true;
+  try { saveFocusedDraftChange_(draftId); }
+  finally { if(clearedReview) state._reviewLockSync = false; }
+  rememberPublishBodyBaseline_(draftId, content);
   try { paintDraftListDate_(draftId); } catch(eDate){}
   try { refreshContentLint_(); } catch(eLint){}
   try { paintDraftLintBadge_(draftId); } catch(eBadge){}
+  if(clearedReview) paintReviewSurfaces_(draftId);
 }
 
 var sheetTitleBgTimer_ = null;
@@ -47145,6 +47248,7 @@ function captureSheetBaseline_(draftId){
   state._sheetPendingTitle = null;
   if(!state._draftContentFp) state._draftContentFp = {};
   if(content) state._draftContentFp[draftId] = draftContentFp_(content);
+  rememberPublishBodyBaseline_(draftId, content);
   state._sheetDomDirty = false;
   state._sheetUserEdited = false;
   cancelSheetQuietSave_();

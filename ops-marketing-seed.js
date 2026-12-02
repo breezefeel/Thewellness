@@ -112,7 +112,6 @@ var OPS_MARKETING_SEED = {
       { id: 'edu_goodjob', group: 'edu', label: '굿잡피티 교육정보 공고등록', href: 'https://www.goodjobpt.com/edu', enabled: true, established: false, botPost: false, manualPost: true, checklist: 'edu', owner: '준규', perWeek: 0, keys: [], note: '대상 물리치료사. 회원이면 등록 가능. 물리치료 직무와 관련 있어야 하고, 홍보가 과하면 제한될 수 있음.' },
       { id: 'edu_hoho', group: 'edu', label: '호호요가 워크샵·특강 정보', href: 'https://www.hohoyoga.com/lecture', enabled: true, established: false, botPost: false, manualPost: true, checklist: 'edu', owner: '준규', perWeek: 0, keys: [], note: '대상 운동·요가 강사. 외부 교육 모집글이 올라와 있음. 특강 게시판은 포인트 없음. 커뮤니티에 반복 홍보하면 포인트 차감.' },
       { id: 'edu_sunbaakim', group: 'edu', label: '필요행', href: 'https://cafe.naver.com/sunbaakim', enabled: true, established: false, botPost: false, manualPost: true, checklist: 'edu', owner: '준규', perWeek: 0, keys: [], note: '네이버 카페. 대상 운동·필라테스 종사자. 실명 확인. 등업은 가입인사 1개와 댓글 1개. 메뉴에 자격증 정보, 필라테스 업체/홍보. 가입 후 공지 확인 필요.' },
-      { id: 'edu_spodream', group: 'edu', label: '스포드림', href: 'https://cafe.daum.net/spodream', enabled: true, established: false, botPost: false, manualPost: true, checklist: 'edu', owner: '준규', perWeek: 0, keys: [], note: '다음 카페. 1인 1페이지 1게시물. 도배 시 강제퇴장·재가입 불가. 구인 중심. 가입 후 공지 확인 필요.' },
       { id: 'edu_beauty', group: 'edu', label: '최고피부관리사 모임', href: 'https://cafe.daum.net/beautynbeauty', enabled: true, established: false, botPost: false, manualPost: true, checklist: 'edu', owner: '준규', perWeek: 0, keys: [], note: '다음 카페. 대상 에스테티션(IFC 얼굴과정). 등업방법 필독 공지 있음. 교육 게시판 이름은 미확인. 가입 후 공지 확인 필요.' }
     ]
   },

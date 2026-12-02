@@ -547,15 +547,25 @@ var PlannerSyncRules = (function(){
     b = plannerNormalizeReviewStatus(b);
     return (rank[a] || 0) >= (rank[b] || 0) ? a : b;
   }
-  // published가 있으면 발행이 우선. 필드가 없으면 예약은 scheduled, 저장된 초안은 review.
-  // 필드가 reviewed면 예약이 있어도 검토 완료로 둔다. 예약 완료는 필드 scheduled일 때.
+  // 검토 완료를 검토로 되돌린 값은 더 최근 행을 따른다. 빈 값은 저장된 상태를 지우지 않는다.
+  function plannerMergeReviewStatus(localStatus, serverStatus, preferLocal){
+    localStatus = plannerNormalizeReviewStatus(localStatus);
+    serverStatus = plannerNormalizeReviewStatus(serverStatus);
+    if(localStatus && serverStatus && localStatus !== serverStatus){
+      var reopened = (localStatus === 'review' && serverStatus === 'reviewed') || (localStatus === 'reviewed' && serverStatus === 'review');
+      if(reopened) return preferLocal ? localStatus : serverStatus;
+    }
+    return plannerPreferReviewStatus(localStatus, serverStatus);
+  }
+  // published가 있으면 발행이 우선.
+  // 예약 시각·예약 표시가 있으면 저장된 검토 완료보다 예약 완료가 우선한다.
+  // 예약을 지우면 저장된 검토 상태로 돌아간다.
   function plannerResolveReviewState(card){
     card = card || {};
     if(card.published) return 'published';
     var field = plannerNormalizeReviewStatus(card.reviewStatus);
-    if(field === 'scheduled') return 'scheduled';
+    if(card.scheduled || field === 'scheduled') return 'scheduled';
     if(field === 'reviewed') return 'reviewed';
-    if(card.scheduled) return 'scheduled';
     if(card.drafted || field === 'review') return 'review';
     return '';
   }
@@ -571,6 +581,67 @@ var PlannerSyncRules = (function(){
     var prev = plannerNormalizeReviewStatus(prevStatus);
     var next = plannerNormalizeReviewStatus(nextStatus);
     return { notify: next === 'reviewed' && prev !== 'reviewed' };
+  }
+
+  var PUBLISH_BODY_FIELDS = {
+    blog: ['title', 'problem', 'selfCare', 'explanation', 'hook', 'draft', 'cta', 'outlineText', 'outline', 'closing', 'references', 'hashtags'],
+    insta: ['hook', 'caption', 'hashtags'],
+    threads: ['body', 'comment', 'text'],
+    thread: ['topicTitle', 'summary'],
+    community: ['title', 'problem', 'selfCare', 'explanation', 'empathy', 'empathyLead']
+  };
+  function plannerPublishBodyPick(obj, keys){
+    var out = {};
+    if(!obj || typeof obj !== 'object') return out;
+    keys.forEach(function(k){
+      if(!Object.prototype.hasOwnProperty.call(obj, k)) return;
+      var v = obj[k];
+      if(v == null || v === '') return;
+      out[k] = v;
+    });
+    return out;
+  }
+  // 캡션·블로그·스레드·소식 같은 게시 본문만. 메모·예약·썸네일·이미지 칸은 넣지 않는다.
+  function plannerPublishBodySnapshot(content){
+    content = content || {};
+    var newsIn = (content.news && typeof content.news === 'object') ? content.news : {};
+    var news = {};
+    ['naver', 'kakao', 'karrot'].forEach(function(ch){
+      news[ch] = plannerPublishBodyPick(newsIn[ch], ['title', 'body', 'cta']);
+    });
+    return {
+      blog: plannerPublishBodyPick(content.blog, PUBLISH_BODY_FIELDS.blog),
+      insta: plannerPublishBodyPick(content.insta, PUBLISH_BODY_FIELDS.insta),
+      threads: plannerPublishBodyPick(content.threads, PUBLISH_BODY_FIELDS.threads),
+      thread: plannerPublishBodyPick(content.thread, PUBLISH_BODY_FIELDS.thread),
+      community: plannerPublishBodyPick(content.community, PUBLISH_BODY_FIELDS.community),
+      news: news
+    };
+  }
+  function plannerPublishBodyChanged(before, after){
+    if(!before) return false;
+    try {
+      return JSON.stringify(plannerPublishBodySnapshot(before)) !== JSON.stringify(plannerPublishBodySnapshot(after));
+    } catch(eBody){
+      return false;
+    }
+  }
+  // 검토 완료인 카드의 게시 본문이 바뀌면 검토로 되돌린다. 이전 본문을 모르거나 같으면 빈 문자열.
+  function plannerClearReviewOnBodyEdit(prevStatus, beforeContent, afterContent){
+    if(plannerNormalizeReviewStatus(prevStatus) !== 'reviewed') return '';
+    if(!plannerPublishBodyChanged(beforeContent, afterContent)) return '';
+    return 'review';
+  }
+  // 2주 띠 표시용. 저장값은 바꾸지 않는다.
+  // 상태가 비어 있고 날짜가 잡힌 글(예약 전·아직 안 올라감)은 검토로 보여 준다.
+  function plannerStripReviewState(card){
+    card = card || {};
+    if(card.deleted || card.done) return '';
+    var state = plannerResolveReviewState(card);
+    if(state === 'published') return '';
+    if(state === 'review' || state === 'reviewed' || state === 'scheduled') return state;
+    if(card.planned && !card.scheduled && !card.published) return 'review';
+    return '';
   }
 
   // 서버·이 기기에서 받은 카드 행을 목록 카드에 옮길 때, 사용자가 카드 정보에서 정한 값을 빠뜨리지 않는다.
@@ -1277,7 +1348,7 @@ var PlannerSyncRules = (function(){
     BLOG_MIN: 1700,
     BLOG_MAX: 2100,
     SAFETY: '하다가 불편하면 바로 멈추세요.',
-    SAFETY_THREADS: '멈춰',
+    SAFETY_THREADS: '하다가 불편하면 바로 멈춰.',
     CTA: '온라인 문진',
     THUMB_RATIO: 4 / 5,
     CHIRO: [0, 3],
@@ -1339,6 +1410,15 @@ var PlannerSyncRules = (function(){
       n += 1;
     });
     return n;
+  }
+  function plannerLintPhraseStem(phrase){
+    return String(phrase || '').replace(/[.。\s]+$/g, '');
+  }
+  // 마침표 유무는 같은 문장으로 본다.
+  function plannerLintHasPhrase(text, phrase){
+    var stem = plannerLintPhraseStem(phrase);
+    if(!stem) return false;
+    return String(text || '').indexOf(stem) >= 0;
   }
   function plannerLintThumbIssue(thumb){
     if(!thumb || typeof thumb !== 'object') return null;
@@ -1544,7 +1624,7 @@ var PlannerSyncRules = (function(){
         }
         if(programCat != null && PLANNER_LINT.GENERAL.indexOf(programCat) >= 0){
           var joined = bodyParts.map(function(part){ return String(part || ''); }).join('\n');
-          if(joined.indexOf(PLANNER_LINT.SAFETY) < 0){
+          if(!plannerLintHasPhrase(joined, PLANNER_LINT.SAFETY)){
             add('blog', 'selfCare', 'safety', '일반 대상 글에 「' + PLANNER_LINT.SAFETY + '」가 없어요');
           }
           if(fieldVisible('blog', 'cta') && String(b.cta || '').indexOf(PLANNER_LINT.CTA) < 0){
@@ -1560,21 +1640,22 @@ var PlannerSyncRules = (function(){
       }
     }
     if(programCat != null && PLANNER_LINT.GENERAL.indexOf(programCat) >= 0){
-      if(ig && fieldVisible('insta', 'caption') && String(ig.caption || '').trim() && String(ig.caption).indexOf(PLANNER_LINT.SAFETY) < 0){
+      if(ig && fieldVisible('insta', 'caption') && String(ig.caption || '').trim() && !plannerLintHasPhrase(ig.caption, PLANNER_LINT.SAFETY)){
         add('insta', 'caption', 'safety', '일반 대상 캡션에 「' + PLANNER_LINT.SAFETY + '」가 없어요');
       }
       if(th){
         var threadText = String(th.body || '') + '\n' + String(th.comment || '');
         var threadHas = (fieldVisible('threads', 'body') && String(th.body || '').trim()) || (fieldVisible('threads', 'comment') && String(th.comment || '').trim());
-        if(threadHas && threadText.indexOf(PLANNER_LINT.SAFETY_THREADS) < 0){
-          add('threads', 'body', 'safety', '쓰레드에는 「…멈춰.」가 필요해요');
+        // 스레드는 안전 문구를 강제하지 않는다. 존댓말 문장이 있으면 반말만 허용한다.
+        if(threadHas && plannerLintHasPhrase(threadText, PLANNER_LINT.SAFETY)){
+          add('threads', 'body', 'safety', '쓰레드 안전 문구는 「' + PLANNER_LINT.SAFETY_THREADS + '」로 써요');
         }
       }
       if(news && typeof news === 'object'){
         ['naver', 'kakao', 'karrot'].forEach(function(ch){
           var item = news[ch];
           if(!item || !fieldVisible('news', ch + '.body')) return;
-          if(String(item.body || '').trim() && String(item.body).indexOf(PLANNER_LINT.SAFETY) < 0){
+          if(String(item.body || '').trim() && !plannerLintHasPhrase(item.body, PLANNER_LINT.SAFETY)){
             add('news', ch + '.body', 'safety', '일반 대상 소식에 「' + PLANNER_LINT.SAFETY + '」가 없어요');
           }
         });
@@ -1675,9 +1756,14 @@ var PlannerSyncRules = (function(){
     plannerKeepDraftCardMeta: plannerKeepDraftCardMeta,
     plannerNormalizeReviewStatus: plannerNormalizeReviewStatus,
     plannerPreferReviewStatus: plannerPreferReviewStatus,
+    plannerMergeReviewStatus: plannerMergeReviewStatus,
     plannerResolveReviewState: plannerResolveReviewState,
     plannerReviewStateLabel: plannerReviewStateLabel,
     plannerReviewNotifyPlan: plannerReviewNotifyPlan,
+    plannerPublishBodySnapshot: plannerPublishBodySnapshot,
+    plannerPublishBodyChanged: plannerPublishBodyChanged,
+    plannerClearReviewOnBodyEdit: plannerClearReviewOnBodyEdit,
+    plannerStripReviewState: plannerStripReviewState,
     plannerAutoTitleMayRenameCard: plannerAutoTitleMayRenameCard,
     plannerDraftActivityDay: plannerDraftActivityDay,
     plannerAcceptedSentByKey: plannerAcceptedSentByKey,

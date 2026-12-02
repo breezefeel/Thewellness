@@ -100,9 +100,13 @@ vm.runInContext(fs.readFileSync(path.join(__dirname, 'ops-marketing-seed.js'), '
 var board = seedContext.OPS_MARKETING_SEED.channelBoard;
 var edu = board.channels.filter(function(ch){ return ch.group === 'edu'; });
 assert(board.groups.some(function(g){ return g.id === 'edu' && g.title === '전문가 교육 홍보'; }), '전문가 교육 홍보 그룹');
-assert(edu.length === 4, '교육 홍보는 분야별 2곳 이내인 네 곳');
+assert(edu.length === 5, '교육 홍보는 물리치료사 2곳과 나머지 세 곳');
 assert(!edu.some(function(ch){ return ch.id === 'edu_spodream'; }), '스포드림은 없음');
-assert(edu.filter(function(ch){ return ch.id === 'edu_goodjob' || ch.id === 'edu_hoho' || ch.id === 'edu_sunbaakim' || ch.id === 'edu_beauty'; }).length === 4, '남긴 네 채널');
+assert(edu.filter(function(ch){ return ch.id === 'edu_muljak' || ch.id === 'edu_goodjob' || ch.id === 'edu_hoho' || ch.id === 'edu_sunbaakim' || ch.id === 'edu_beauty'; }).length === 5, '남긴 다섯 채널');
+var muljakEdu = edu.filter(function(ch){ return ch.id === 'edu_muljak'; })[0];
+assert(muljakEdu && muljakEdu.label === '물작메' && /10913751/.test(muljakEdu.href), '물작메는 네이버 카페');
+assert(muljakEdu && muljakEdu.note.indexOf('발행이가 글쓰기 화면까지 채우고, 올리기는 준규 OK 후') >= 0, '물작메 메모');
+assert(board.channels.some(function(ch){ return ch.id === 'cafe_muljak' && ch.group === 'community'; }), '커뮤니티 물작메 주간 글은 그대로');
 assert(!board.channels.some(function(ch){ return /linkedin|링크드인/.test(ch.id + ch.label); }), '링크드인 항목은 어느 그룹에도 없음');
 assert(board.channels.some(function(ch){ return ch.id === 'x' && ch.group === 'global'; }), 'X는 해외 그룹에 남음');
 assert(board.channels.some(function(ch){ return ch.id === 'gbp' && ch.group === 'global'; }), '구글 비즈니스 프로필은 해외 그룹에 남음');

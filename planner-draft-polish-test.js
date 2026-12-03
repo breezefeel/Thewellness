@@ -69,7 +69,7 @@ assert(insta.caption.indexOf(P.SAFETY) < 0 && insta.caption.indexOf('DM으로') 
 var pub = { hook: '목이 무거울 때', caption: '• 하나\n• 둘\n프로필 링크에서 온라인 문진으로 확인해 보세요.', hashtags: [] };
 P.polishContent({ insta: pub }, { catId: 1 });
 assert(pub.caption.indexOf(P.SAFETY) >= 0, 'public instagram gets the safety line');
-assert(pub.caption.indexOf(P.CTA_DM) >= 0 && pub.caption.indexOf('온라인 문진') < 0, 'instagram CTA is DM');
+assert(pub.caption.indexOf(P.CTA_INTAKE) >= 0 && pub.caption.indexOf('DM으로') < 0, 'general instagram CTA is the online intake line');
 assert(pub.caption.indexOf(P.BRANCH_BOTH) >= 0, 'instagram branch line is exact');
 assert(pub.caption.indexOf('• 하나\n\n• 둘') >= 0, 'instagram bullets have a blank line');
 
@@ -85,8 +85,11 @@ var news = { naver: { title: '앉기', body: '약수역에서 3분, 작전역에
 P.polishContent({ news: news }, { catId: 1 });
 assert(news.naver.body.indexOf(P.BRANCH_BOTH) >= 0 && news.naver.body.indexOf('약수역에서') < 0, 'news branch line is not a comma sentence');
 assert(news.naver.body.indexOf('http') < 0 && news.naver.cta.indexOf('http') < 0, 'news has no URL');
-assert(news.naver.cta === P.CTA_TALKTALK, 'naver news CTA is 톡톡');
-assert(news.karrot.cta === P.CTA_CHAT, 'karrot CTA is 채팅');
+assert(news.naver.cta === P.CTA_INTAKE, 'general naver news CTA is the online intake line');
+assert(news.karrot.cta === P.CTA_INTAKE, 'general karrot news CTA is the same intake line');
+var expertNews = { naver: { title: '강의', body: '원리', cta: '톡톡으로 문의해 주세요.' }, kakao: { title: '', body: '', cta: '' }, karrot: { title: '', body: '', cta: '채팅으로 문의해 주세요.' } };
+P.polishContent({ news: expertNews }, { catId: 3 });
+assert(expertNews.naver.cta === '과정 신청으로 이어가 주세요.' && expertNews.karrot.cta === '과정 신청으로 이어가 주세요.', 'expert news CTA stays the course line');
 assert(news.naver.body.indexOf(P.SAFETY) >= 0, 'news includes the safety line');
 assert(news.karrot.body.indexOf('진료') < 0, 'news drops 진료');
 

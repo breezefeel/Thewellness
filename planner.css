@@ -907,6 +907,7 @@ margin-left: 4px;
 .ops-review-badge.is-review { background: #FEF3C7; color: #92400E; }
 .ops-review-badge.is-reviewed { background: #DBEAFE; color: #1E3A8A; }
 .ops-review-badge.is-scheduled { background: #D1FAE5; color: #065F46; }
+.ops-review-badge.is-rereview { background: #FEE2E2; color: #991B1B; box-shadow: inset 0 0 0 1px #FCA5A5; }
 .ops-review-queue { margin-top: 12px; }
 .ops-review-queue-title { font-size: 13px; font-weight: 800; color: #1e3a6e; }
 .ops-review-queue-list { list-style: none; margin: 0; padding: 0; }

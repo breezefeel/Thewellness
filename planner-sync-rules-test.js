@@ -693,10 +693,19 @@ assert(plannerSrc.indexOf("if(tab !== 'blog')") >= 0 && plannerSrc.indexOf('shee
 assert((plannerSrc.match(/syncTopic: true/g) || []).length === 1, 'only the community title field still syncs into the card title');
 assert(plannerSrc.indexOf('draftGenFlight_') >= 0, 'a second draft generation for the same card is ignored while the first is running');
 assert(plannerSrc.indexOf('reviewActionEventIsDeliberate_') >= 0 && plannerSrc.indexOf('shieldReviewActions_') >= 0, 'opening a card cannot also press 검토 완료');
-var footSrc = extractFn(plannerSrc, 'sheetBlogFooterActionsHTML_');
+var footSrc = extractFn(plannerSrc, 'sheetFooterActionsHTML_');
 assert(footSrc.indexOf("stateName === 'review'") >= 0 && footSrc.indexOf('>검토 완료<') >= 0, 'footer offers 검토 완료 only while the card is in review');
-assert(footSrc.indexOf('>직접 올리기<') >= 0 && footSrc.indexOf('onSheetDirectPublish_') >= 0, 'blog footer direct publish keeps the old publish action');
-assert(footSrc.indexOf('예약하기') < 0 && footSrc.indexOf('>저장<') < 0 && footSrc.indexOf('>닫기<') < 0 && footSrc.indexOf('지금 올리기') < 0, 'blog footer drops save, close, schedule, and the old label');
+assert(footSrc.indexOf('>직접 올리기<') >= 0 && footSrc.indexOf('onSheetDirectPublish_') >= 0, 'direct publish keeps the copy-and-open action');
+assert(footSrc.indexOf('예약하기') < 0 && footSrc.indexOf('>저장<') < 0 && footSrc.indexOf('>닫기<') < 0 && footSrc.indexOf('지금 올리기') < 0 && footSrc.indexOf('직접 올림') < 0, 'text-tab footer drops save, close, schedule, and the old labels');
+var useCtx = {};
+vm.createContext(useCtx);
+vm.runInContext(extractFn(plannerSrc, 'sheetUsesReviewFooter_'), useCtx);
+['blog', 'insta', 'threads', 'news', 'thread', 'community'].forEach(function(tab){
+  assert(useCtx.sheetUsesReviewFooter_(tab) === true, tab + ' uses the shared review footer');
+});
+assert(useCtx.sheetUsesReviewFooter_('images') === false, 'the image tab is not this text footer');
+assert(plannerSrc.indexOf('sheetUsesReviewFooter_(tab)') >= 0 && plannerSrc.indexOf('PlannerSocial.actionsHTML(tab)') < 0, 'insta and threads footers no longer use the old social buttons');
+assert(plannerSrc.indexOf('onSheetPublishComplete();') >= 0, 'direct publish still runs the channel publish flow');
 var foldSrc = extractFn(plannerSrc, 'sheetIntentFoldHTML_');
 assert(foldSrc.indexOf('글 의도·안내 보기') >= 0 && foldSrc.indexOf('<details') >= 0 && foldSrc.indexOf(' open') < 0, 'intent fold starts closed and keeps its html');
 assert(!/한 번에|끝내기|페이스리프트|펴는|완치|진료|더웰니스|경락/.test(footSrc + foldSrc), 'new labels avoid banned words');

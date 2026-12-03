@@ -43162,10 +43162,10 @@ function renderSheetEmpty(draft, cat) {
     : isHeiljagyaeCategory(cat.id)
     ? 'AI가 <strong>아파트너 게시판 글</strong>을 만들어드려요'
     : isGeneralAudienceCategory(cat.id)
-    ? 'AI가 <strong>블로그(문제 제기·셀프 케어·원리)</strong>와 <strong>본문 사이 사진</strong>를 만들어드려요.<br>블로그 <strong>발행완료</strong> → 인스타 초안, 인스타 <strong>발행완료</strong> → 쓰레드 초안 순으로 만들어져요.<br><strong>소식</strong> 탭에서 같은 주제로 네이버·카카오·당근용 글도 만들 수 있어요.'
+    ? 'AI가 <strong>블로그(문제 제기·셀프 케어·원리)</strong>와 <strong>본문 사이 사진</strong>를 만들어드려요.<br>블로그 <strong>직접 올리기</strong> → 인스타 초안, 인스타 <strong>직접 올리기</strong> → 쓰레드 초안 순으로 만들어져요.<br><strong>소식</strong> 탭에서 같은 주제로 네이버·카카오·당근용 글도 만들 수 있어요.'
     : isExpertCourseCategory(cat.id)
-    ? '교육·강의 <strong>영상 링크</strong> 또는 <strong>실습 사진</strong>을 먼저 올리면, AI가 그에 맞춰<br><strong>영상·사진 맥락 → 시연 포인트 → 원리 설명</strong> 글과 <strong>본문 사이 사진</strong>를 만들어요.<br>블로그 <strong>발행완료</strong> → 인스타, 인스타 <strong>발행완료</strong> → 쓰레드 순으로 만들어져요.<br><strong>소식</strong> 탭에서 네이버·카카오·당근용 글도 만들 수 있어요.'
-    : 'AI가 <strong>블로그</strong>와 <strong>본문 사이 사진</strong>를 만들어드려요.<br>블로그 <strong>발행완료</strong> → 인스타 초안, 인스타 <strong>발행완료</strong> → 쓰레드 초안 순으로 만들어져요.<br><strong>소식</strong> 탭에서 네이버·카카오·당근용 글도 만들 수 있어요.';
+    ? '교육·강의 <strong>영상 링크</strong> 또는 <strong>실습 사진</strong>을 먼저 올리면, AI가 그에 맞춰<br><strong>영상·사진 맥락 → 시연 포인트 → 원리 설명</strong> 글과 <strong>본문 사이 사진</strong>를 만들어요.<br>블로그 <strong>직접 올리기</strong> → 인스타, 인스타 <strong>직접 올리기</strong> → 쓰레드 순으로 만들어져요.<br><strong>소식</strong> 탭에서 네이버·카카오·당근용 글도 만들 수 있어요.'
+    : 'AI가 <strong>블로그</strong>와 <strong>본문 사이 사진</strong>를 만들어드려요.<br>블로그 <strong>직접 올리기</strong> → 인스타 초안, 인스타 <strong>직접 올리기</strong> → 쓰레드 초안 순으로 만들어져요.<br><strong>소식</strong> 탭에서 네이버·카카오·당근용 글도 만들 수 있어요.';
   const sourceNoteHtml = buildDraftReferencePreviewHTML_(draft, { catId: cat.id });
   const ytAnalysisHtml = draft.youtubeAnalysis
     ? `<div style="margin-bottom:16px;padding:12px 14px;background:#EFF6FF;border:1px solid #BFDBFE;border-radius:10px;">
@@ -43226,7 +43226,7 @@ function renderSheetContent(content, opts) {
         sheetFullCopyBar_() +
         sheetEditField_('오늘의 한 줄', 'sheet-thread-title', th.topicTitle || '', { rows: 2, title: true, regen: 'thread.topicTitle', copy: true }) +
         sheetEditField_('본문 (일상 나눔)', 'sheet-thread-summary', th.summary || '', { rows: 10, regen: 'thread.summary', copy: true, paragraphs: true }) +
-        '<p class="empty-note" style="padding:8px 0 0;font-size:11px;color:#9CA3AF;line-height:1.55;">각 박스를 수정하거나 <strong>재생성</strong>으로 다시 만들 수 있어요. <strong>발행완료</strong>를 누르면 최종본이 저장돼요.</p>';
+        '<p class="empty-note" style="padding:8px 0 0;font-size:11px;color:#9CA3AF;line-height:1.55;">각 박스를 수정하거나 <strong>재생성</strong>으로 다시 만들 수 있어요. <strong>직접 올리기</strong>는 글을 복사하고 글쓰기 화면을 연 뒤 발행 기록을 남깁니다.</p>';
     }
   } else if(tab==='blog'){
     const blogCatId = state.selectedCatId != null ? state.selectedCatId : getCatIdFromDraftId_(state.selectedId);
@@ -43283,7 +43283,7 @@ function renderSheetContent(content, opts) {
       bodyHTML = tabsHTML + buildInstaPendingBox_(content, state.selectedId);
     } else if(!ig || (!ig.hook && !ig.caption && !(ig.hashtags && ig.hashtags.length))){
       bodyHTML = tabsHTML +
-        '<div class="sheet-insta-pending"><strong>인스타 캡션은 아직 없어요.</strong><br>블로그 탭에서 <strong>발행완료</strong>를 누르거나, 블로그 초안이 있으면 아래에서 만들 수 있어요.</div>' +
+        '<div class="sheet-insta-pending"><strong>인스타 캡션은 아직 없어요.</strong><br>블로그 탭에서 <strong>직접 올리기</strong>를 누르거나, 블로그 초안이 있으면 아래에서 만들 수 있어요.</div>' +
         '<button type="button" class="btn-gen-big" onclick="genContent(event)" style="width:100%;margin-top:12px;">인스타 캡션 만들기</button>';
     } else {
       var instaCaption = String(ig.caption || '').trim() || getInstaCaptionBodyMerged_(ig);
@@ -43297,7 +43297,7 @@ function renderSheetContent(content, opts) {
         '<div id="content-lint-box" class="content-lint-box">' + contentLintHTML_(content) + '</div>' +
         instagramCollabSheetHtml_(state.selectedCatId != null ? state.selectedCatId : getCatIdFromDraftId_(state.selectedId)) +
         '<div data-social-slot="insta"></div>' +
-        '<p class="empty-note" style="padding:8px 0 0;font-size:11px;color:#9CA3AF;line-height:1.55;">각 박스를 수정하거나 <strong>재생성</strong>으로 그 부분만 다시 만들 수 있어요. <strong>지금 올리기</strong>는 @dr.park_dc.pt에 바로 게시하고(연결 계정은 공동작업자로 초대), <strong>예약하기</strong>는 고른 시간에 클라우드가 올립니다. 올리면 <strong>수정된 인스타 최종본</strong>으로 쓰레드 초안이 만들어져요. 앱에서 직접 올렸다면 <strong>직접 올림</strong>을 누르세요.</p>'
+        '<p class="empty-note" style="padding:8px 0 0;font-size:11px;color:#9CA3AF;line-height:1.55;">각 박스를 수정하거나 <strong>재생성</strong>으로 그 부분만 다시 만들 수 있어요. <strong>직접 올리기</strong>는 캡션을 복사하고 인스타로 이동한 뒤 발행 기록을 남깁니다. 그러면 수정된 인스타 최종본으로 쓰레드 초안이 만들어져요.</p>'
       );
     }
   } else if(tab==='threads'){
@@ -43310,7 +43310,7 @@ function renderSheetContent(content, opts) {
         '<button type="button" class="btn-gen-big" onclick="genContent(event)" style="width:100%;margin-top:12px;">쓰레드 글 만들기</button>';
     } else if(!ths || !getThreadsBodyText_(ths)){
       bodyHTML = tabsHTML +
-        '<div class="sheet-insta-pending"><strong>쓰레드 글은 아직 없어요.</strong><br>인스타 탭에서 캡션을 다듬은 뒤 <strong>발행완료</strong>를 누르면, 그 최종본으로 쓰레드 초안이 만들어져요. 인스타 초안이 있으면 아래에서도 만들 수 있어요.</div>' +
+        '<div class="sheet-insta-pending"><strong>쓰레드 글은 아직 없어요.</strong><br>인스타 탭에서 캡션을 다듬은 뒤 <strong>직접 올리기</strong>를 누르면, 그 최종본으로 쓰레드 초안이 만들어져요. 인스타 초안이 있으면 아래에서도 만들 수 있어요.</div>' +
         '<button type="button" class="btn-gen-big" onclick="genContent(event)" style="width:100%;margin-top:12px;">쓰레드 글 만들기</button>';
     } else {
       bodyHTML = tabsHTML + addSourceHtml +
@@ -43320,7 +43320,7 @@ function renderSheetContent(content, opts) {
         externalReserveSheetBlock_('threads') +
         '<div id="content-lint-box" class="content-lint-box">' + contentLintHTML_(content) + '</div>' +
         '<div data-social-slot="threads"></div>' +
-        '<p class="empty-note" style="padding:8px 0 0;font-size:11px;color:#9CA3AF;line-height:1.55;"><strong>지금 올리기·예약하기</strong>는 본문을 올리고, 댓글 박스의 <strong>빈 줄마다</strong> 바로 아래 내 댓글로 이어 올립니다. 앱에서 직접 올렸다면 <strong>직접 올림</strong>을 누르세요.</p>';
+        '<p class="empty-note" style="padding:8px 0 0;font-size:11px;color:#9CA3AF;line-height:1.55;"><strong>직접 올리기</strong>는 본문을 복사하고 쓰레드로 이동한 뒤 발행 기록을 남깁니다. 댓글은 댓글 박스의 <strong>빈 줄마다</strong> 이어 붙입니다.</p>';
     }
   } else if(tab==='news'){
     ensureNewsBlock_(content);
@@ -43365,7 +43365,7 @@ function renderSheetContent(content, opts) {
         ${sheetEditField_('원리 설명', 'sheet-community-explanation', coNorm.explanation || '', { rows: 6, regen: 'community.explanation', copy: true, paragraphs: true })}
         <div class="cb"><div class="cb-label">마무리 (고정)</div>
           <div class="cb-box" style="white-space:pre-wrap;color:#6B7280;font-size:13px;line-height:1.65;">${escapeHtml(COMMUNITY_FIXED_CLOSING)}</div></div>
-        <p class="empty-note" style="padding:8px 0 0;font-size:11px;color:#9CA3AF;line-height:1.55;">각 박스를 눌러 바로 수정하거나 <strong>재생성</strong>으로 그 부분만 다시 만들 수 있어요. <strong>발행완료</strong>를 누르면 게시판 최종본이 저장돼요. 상단 <strong>전체 복사</strong>는 인사말·마무리까지 포함해 복사돼요.</p>`
+        <p class="empty-note" style="padding:8px 0 0;font-size:11px;color:#9CA3AF;line-height:1.55;">각 박스를 눌러 바로 수정하거나 <strong>재생성</strong>으로 그 부분만 다시 만들 수 있어요. <strong>직접 올리기</strong>는 글을 복사하고 게시판으로 이동한 뒤 발행 기록을 남깁니다. 상단 <strong>전체 복사</strong>는 인사말·마무리까지 포함해 복사돼요.</p>`
       );
     }
   } else {
@@ -43378,15 +43378,11 @@ function renderSheetContent(content, opts) {
   // 이미 저장했어도 CTA는 항상「발행완료」—「저장됨」은 상태처럼 보여 버튼을 못 찾는 경우가 많음
   var pubTitle = tabSaved ? ' title="이미 저장됨 · 다시 누르면 수정본을 저장·복사합니다"' : '';
   var isDailyImages = isDailyShareCategory(state.selectedCatId) && tab === 'images';
-  var socialTab = (tab === 'insta' || tab === 'threads') && isBlogInstaCategory(state.selectedCatId) && typeof PlannerSocial !== 'undefined';
-  var blogPlanTab = tab === 'blog';
-  setSheetActionsHtml_(socialTab
-    ? '<button type="button" class="btn-save-draft" onpointerdown="holdSheetSavePush_()" onclick="onSheetDraftSave_()" title="발행하지 않고 초안만 저장·서버 업로드">저장</button>' + PlannerSocial.actionsHTML(tab)
-    : blogPlanTab
-      ? sheetBlogFooterActionsHTML_(pubTitle)
-      : '<button type="button" class="btn-save-draft" onpointerdown="holdSheetSavePush_()" onclick="onSheetDraftSave_()" title="발행하지 않고 초안만 저장·서버 업로드">저장</button>' +
-        '<button type="button" class="btn-sheet-close-action" onclick="requestCloseSheet_()">닫기</button>' +
-        (isDailyImages ? '' : '<button type="button" class="btn-pub"' + pubTitle + ' onclick="onSheetPublishComplete()">발행완료</button>')
+  setSheetActionsHtml_(sheetUsesReviewFooter_(tab)
+    ? sheetFooterActionsHTML_(pubTitle)
+    : '<button type="button" class="btn-save-draft" onpointerdown="holdSheetSavePush_()" onclick="onSheetDraftSave_()" title="발행하지 않고 초안만 저장·서버 업로드">저장</button>' +
+      '<button type="button" class="btn-sheet-close-action" onclick="requestCloseSheet_()">닫기</button>' +
+      (isDailyImages ? '' : '<button type="button" class="btn-pub"' + pubTitle + ' onclick="onSheetPublishComplete()">발행완료</button>')
   );
   if(typeof PlannerSocial !== 'undefined' && document.querySelector('#sheet-body [data-social-slot]')) PlannerSocial.hydrate();
   restoreTextFieldFocus_(focusSnap);
@@ -44193,7 +44189,7 @@ function enqueueThreadsFromInsta_(draftId, catId, topic, insta, opts){
   if(!state.apiKey) return;
   if(!insta || (!insta.hook && !insta.caption && !(insta.hashtags && insta.hashtags.length))){
     if(typeof setAppToast === 'function' && !opts.resume){
-      setAppToast('인스타 최종본이 없어요.\n인스타 탭에서 발행완료를 먼저 눌러 주세요.', { duration: 4500, variant: 'err' });
+      setAppToast('인스타 최종본이 없어요.\n인스타 탭에서 직접 올리기를 먼저 눌러 주세요.', { duration: 4500, variant: 'err' });
     }
     return;
   }
@@ -46870,8 +46866,12 @@ function enqueueMangoFromBlog_(draftId, catId, topic, blog, draft){
   })();
 }
 
-/** 블로그 탭 하단. 검토 중일 때만 검토 완료. 예약하기·저장·닫기는 두지 않는다. */
-function sheetBlogFooterActionsHTML_(pubTitle){
+/** 글 탭 하단은 같다. 이미지 탭은 사진 작업이라 이 두 버튼을 쓰지 않는다. */
+function sheetUsesReviewFooter_(tab){
+  return tab === 'blog' || tab === 'insta' || tab === 'threads' || tab === 'news' || tab === 'thread' || tab === 'community';
+}
+/** 검토 중일 때만 검토 완료. 예약하기·저장·닫기·지금 올리기는 두지 않는다. */
+function sheetFooterActionsHTML_(pubTitle){
   var draft = state.selectedId && typeof findDraftByIdAnywhere_ === 'function' ? findDraftByIdAnywhere_(state.selectedId) : null;
   var stateName = '';
   try { if(draft) stateName = resolveDraftReviewState_(draft); } catch(eState){ stateName = ''; }
@@ -47128,7 +47128,7 @@ window.onSheetPublishComplete = async function(opts){
       return;
     }
     if(!igContent || !igContent.insta){
-      setAppToast('인스타 캡션이 없어요.\n블로그 탭에서 발행완료를 먼저 눌러 주세요.', { duration: 4500, variant: 'err' });
+      setAppToast('인스타 캡션이 없어요.\n블로그 탭에서 직접 올리기를 먼저 눌러 주세요.', { duration: 4500, variant: 'err' });
       return;
     }
     applySheetInstaEdits_(igContent);
@@ -47183,7 +47183,7 @@ window.onSheetPublishComplete = async function(opts){
       return;
     }
     if(!thContent || !getThreadsBodyText_(thContent.threads)){
-      setAppToast('쓰레드 글이 없어요.\n인스타 탭에서 발행완료를 먼저 눌러 주세요.', { duration: 4500, variant: 'err' });
+      setAppToast('쓰레드 글이 없어요.\n인스타 탭에서 직접 올리기를 먼저 눌러 주세요.', { duration: 4500, variant: 'err' });
       return;
     }
     applySheetThreadsEdits_(thContent);
@@ -47312,7 +47312,7 @@ window.onSheetPublishComplete = async function(opts){
     return;
   }
   if(!key){
-    setAppToast('이 탭에서는 발행완료를 사용할 수 없어요.', { duration: 4000, variant: 'err' });
+    setAppToast('이 탭에서는 직접 올리기를 사용할 수 없어요.', { duration: 4000, variant: 'err' });
     return;
   }
   if(pubBtn){ pubBtn.disabled = true; pubBtn.textContent = '저장 중…'; }

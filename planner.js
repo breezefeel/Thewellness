@@ -31491,11 +31491,14 @@ function renderDraftReviewActionHTML_(draft){
   var status = '';
   var action = '';
   var label = '';
-  var reconfirm = stateName === 'scheduled' && readStoredReviewStatus_(draft) !== 'reviewed';
-  if(stateName !== 'review' && stateName !== 'rereview' && !reconfirm) return '';
+  var stored = '';
+  try { stored = readStoredReviewStatus_(draft); } catch(eStored){ stored = ''; }
+  if(stateName !== 'review' && stateName !== 'rereview') return '';
   status = 'reviewed';
   action = 'mark-reviewed';
-  label = reconfirm ? '검토 완료 (재확인)' : '검토 완료';
+  label = (typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerReviewActionLabel)
+    ? PlannerSyncRules.plannerReviewActionLabel(stateName, false, stored)
+    : '검토 완료';
   return '<div class="card-review-actions" onclick="event.stopPropagation()">' +
     '<button type="button" class="card-review-act" data-review-action="' + action + '" data-draft-id="' + escapeHtml(draft.id) + '" onclick="setDraftReviewStatus_(\'' + jsAttrString_(draft.id) + '\',\'' + status + '\', event)">' + label + '</button></div>';
 }
@@ -31538,14 +31541,16 @@ function paintSheetReviewBar_(){
     return;
   }
   var label = PlannerSyncRules.plannerReviewStateLabel(stateName);
+  var stored = '';
+  try { stored = readStoredReviewStatus_(draft); } catch(eStored){ stored = ''; }
   var hint = stateName === 'review'
     ? '확인이 필요한 글입니다. 아래 검토 완료를 누르면 상태가 바뀝니다.'
     : (stateName === 'rereview'
-      ? '예약한 뒤 본문이 바뀌었습니다. 확인하고 아래 검토 완료를 눌러 주세요. 예약은 그대로 있습니다.'
+      ? (stored === 'review'
+        ? '예약한 뒤 본문이 바뀌었습니다. 확인하고 아래 검토 완료를 눌러 주세요. 예약은 그대로 있습니다.'
+        : '예약이 끝났습니다. 본문을 다시 확인했다면 아래 검토 완료(재확인)를 눌러 주세요. 예약은 그대로 있습니다.')
       : (stateName === 'reviewed' ? '확인했습니다. 예약은 발행이가 합니다.'
-        : (readStoredReviewStatus_(draft) === 'reviewed'
-          ? '예약이 끝났고 검토 완료로 확인했습니다. 예약은 그대로 있습니다.'
-          : '예약이 끝났습니다. 본문을 다시 확인했다면 아래 검토 완료(재확인)를 눌러 주세요. 예약은 그대로 있습니다.')));
+        : '예약이 끝났고 검토 완료로 확인했습니다. 예약은 그대로 있습니다.'));
   bar.hidden = false;
   bar.setAttribute('data-review-status', stateName);
   bar.setAttribute('data-draft-id', draft.id);
@@ -31583,7 +31588,7 @@ function renderOpsReviewQueueHTML_(days){
       '<div class="ops-review-queue-title">' + escapeHtml(title) + '</div>' +
       '<ul class="ops-review-queue-list">' + lis + '</ul></div>';
   }
-  return rows('rereview', '재검토 필요 · 예약 뒤 수정됨', 'mark-reviewed', 'reviewed', '검토 완료', 'ops-review-reopened') +
+  return rows('rereview', '재검토 필요 · 다시 확인해 주세요', 'mark-reviewed', 'reviewed', '검토 완료', 'ops-review-reopened') +
     rows('review', '검토할 글', 'mark-reviewed', 'reviewed', '검토 완료', 'ops-review-queue') +
     rows('reviewed', '검토 완료 · 예약 대기', '', '', '', 'ops-review-approved');
 }
@@ -31705,7 +31710,7 @@ function renderOpsPlanStripHTML_(){
     '<div class="ops-plan-strip-head"><strong>올라갈 글 · 2주</strong>' +
       '<span class="ops-plan-legend"><i class="card-ch-dot ch-dot-blog"></i>블로그 <i class="card-ch-dot ch-dot-insta"></i>인스타 <i class="card-ch-dot ch-dot-threads"></i>쓰레드</span></div>' +
     '<div class="ops-plan-row">' + chips + '</div>' +
-    '<p class="ops-kw-chip-hint">색이 찬 점은 그 날 올린 글, 테두리만 있는 점은 예약입니다. 재검토 필요·검토·검토 완료·예약 완료는 그 날 확인할 글입니다. 재검토 필요는 예약 뒤 본문이 바뀐 글입니다. 날짜를 누르면 그 글이 열립니다.</p>' +
+    '<p class="ops-kw-chip-hint">색이 찬 점은 그 날 올린 글, 테두리만 있는 점은 예약입니다. 재검토 필요·검토·검토 완료·예약 완료는 그 날 확인할 글입니다. 재검토 필요는 예약 뒤 본문이 바뀐 글, 또는 예약 뒤 검토 완료(재확인)를 아직 누르지 않은 글입니다. 날짜를 누르면 그 글이 열립니다.</p>' +
     renderOpsReviewQueueHTML_(days) + '</div>';
 }
 function paintOpsPlanStrip_(){
@@ -47519,7 +47524,9 @@ function sheetReviewButtonHTML_(){
     ? PlannerSyncRules.plannerFooterShowsReview(stateName, dirty, stored)
     : (stateName === 'review' || stateName === 'rereview');
   if(!show) return '';
-  var label = (stateName === 'scheduled' && !dirty) ? '검토 완료 (재확인)' : '검토 완료';
+  var label = (typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerReviewActionLabel)
+    ? PlannerSyncRules.plannerReviewActionLabel(stateName, dirty, stored)
+    : '검토 완료';
   return '<button type="button" class="btn-sheet-review" data-review-action="mark-reviewed" data-draft-id="' +
     escapeHtml(draft.id) + '" onclick="onSheetMarkReviewed_(event)">' + label + '</button>';
 }

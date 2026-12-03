@@ -560,15 +560,24 @@ var PlannerSyncRules = (function(){
     }
     return plannerPreferReviewStatus(localStatus, serverStatus);
   }
+  // 예약은 있는데 준규 님이 검토 완료(재확인)를 아직 누르지 않은 카드.
+  // 본문 수정으로 검토가 풀린 경우(저장값 review), 예약 완료로만 저장된 경우,
+  // 저장값이 비어 있는 경우를 포함한다. 저장값이 검토 완료이면 재확인이 필요 없다.
+  function plannerNeedsRereview(card){
+    card = card || {};
+    if(card.published) return false;
+    if(!card.scheduled) return false;
+    return plannerNormalizeReviewStatus(card.reviewStatus) !== 'reviewed';
+  }
   // published가 있으면 발행이 우선.
-  // 예약 시각·예약 표시가 있으면 저장된 검토 완료보다 예약 완료가 우선한다.
+  // 재확인이 필요한 예약 카드는 예약 완료보다 재검토 필요를 먼저 보여 준다.
+  // 예약 시각·예약 표시가 있고 검토 완료로 재확인한 카드는 예약 완료가 우선한다.
   // 예약을 지우면 저장된 검토 상태로 돌아간다.
   function plannerResolveReviewState(card){
     card = card || {};
     if(card.published) return 'published';
     var field = plannerNormalizeReviewStatus(card.reviewStatus);
-    // 예약이 잡힌 뒤 본문을 고쳐 검토 완료가 풀린 카드(저장값 review). 예약 완료보다 먼저 보여 준다.
-    if(card.scheduled && field === 'review') return 'rereview';
+    if(plannerNeedsRereview(card)) return 'rereview';
     if(card.scheduled || field === 'scheduled') return 'scheduled';
     if(field === 'reviewed') return 'reviewed';
     if(card.drafted || field === 'review') return 'review';
@@ -645,11 +654,21 @@ var PlannerSyncRules = (function(){
   // 카드 상세 하단에 검토 완료 버튼을 둘지. 검토·재검토 필요이거나, 검토 완료·예약 완료 카드를 고치는 중이면 보인다.
   // 발행된 카드는 두지 않는다. 예약 완료 버튼은 어디에도 두지 않는다(발행이가 정한다).
   // 예약 완료 카드는 고치지 않아도 준규 님이 검토 완료를 다시 눌러 재확인할 수 있다(저장값이 이미 검토 완료면 제외).
+  // 재확인이 필요한 예약 카드는 plannerResolveReviewState가 rereview를 돌려 주므로 첫 줄에서 버튼이 보인다.
   function plannerFooterShowsReview(stateName, dirty, storedStatus){
     if(stateName === 'review' || stateName === 'rereview') return true;
     if(dirty && (stateName === 'reviewed' || stateName === 'scheduled')) return true;
     if(stateName === 'scheduled' && plannerNormalizeReviewStatus(storedStatus) !== 'reviewed') return true;
     return false;
+  }
+  // 하단·자세히 버튼 문구. 예약 뒤 본문이 바뀐 카드(저장값 review)는 '검토 완료'.
+  // 예약만 되고 재확인 전인 카드는 '검토 완료 (재확인)'.
+  function plannerReviewActionLabel(stateName, dirty, storedStatus){
+    var stored = plannerNormalizeReviewStatus(storedStatus);
+    if(!dirty && (stateName === 'scheduled' || stateName === 'rereview') && stored !== 'reviewed' && stored !== 'review'){
+      return '검토 완료 (재확인)';
+    }
+    return '검토 완료';
   }
   // 저장값 검토 상태를 고른다. 카드 행과 override가 '검토 ↔ 검토 완료·예약 완료'로 갈리면 더 최근에 쓴 쪽을 따른다.
   // (카드 행만 review로 풀렸는데 override가 옛 reviewed로 남아 재검토 필요가 안 보이던 경우)
@@ -1788,9 +1807,11 @@ var PlannerSyncRules = (function(){
     plannerNormalizeReviewStatus: plannerNormalizeReviewStatus,
     plannerPreferReviewStatus: plannerPreferReviewStatus,
     plannerMergeReviewStatus: plannerMergeReviewStatus,
+    plannerNeedsRereview: plannerNeedsRereview,
     plannerResolveReviewState: plannerResolveReviewState,
     plannerReviewStateLabel: plannerReviewStateLabel,
     plannerFooterShowsReview: plannerFooterShowsReview,
+    plannerReviewActionLabel: plannerReviewActionLabel,
     plannerPickStoredReviewStatus: plannerPickStoredReviewStatus,
     plannerReviewNotifyPlan: plannerReviewNotifyPlan,
     plannerPublishBodySnapshot: plannerPublishBodySnapshot,

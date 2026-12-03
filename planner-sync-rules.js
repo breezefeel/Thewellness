@@ -554,7 +554,9 @@ var PlannerSyncRules = (function(){
     if(localStatus && serverStatus && localStatus !== serverStatus){
       var reopened = (localStatus === 'review' && (serverStatus === 'reviewed' || serverStatus === 'scheduled')) ||
         ((localStatus === 'reviewed' || localStatus === 'scheduled') && serverStatus === 'review');
-      if(reopened) return preferLocal ? localStatus : serverStatus;
+      // 예약 완료로 저장된 카드를 검토 완료로 다시 확인한 값(재확인)도 더 최근 행을 따른다.
+      var reconfirmed = (localStatus === 'reviewed' && serverStatus === 'scheduled') || (localStatus === 'scheduled' && serverStatus === 'reviewed');
+      if(reopened || reconfirmed) return preferLocal ? localStatus : serverStatus;
     }
     return plannerPreferReviewStatus(localStatus, serverStatus);
   }
@@ -642,10 +644,24 @@ var PlannerSyncRules = (function(){
   }
   // 카드 상세 하단에 검토 완료 버튼을 둘지. 검토·재검토 필요이거나, 검토 완료·예약 완료 카드를 고치는 중이면 보인다.
   // 발행된 카드는 두지 않는다. 예약 완료 버튼은 어디에도 두지 않는다(발행이가 정한다).
-  function plannerFooterShowsReview(stateName, dirty){
+  // 예약 완료 카드는 고치지 않아도 준규 님이 검토 완료를 다시 눌러 재확인할 수 있다(저장값이 이미 검토 완료면 제외).
+  function plannerFooterShowsReview(stateName, dirty, storedStatus){
     if(stateName === 'review' || stateName === 'rereview') return true;
     if(dirty && (stateName === 'reviewed' || stateName === 'scheduled')) return true;
+    if(stateName === 'scheduled' && plannerNormalizeReviewStatus(storedStatus) !== 'reviewed') return true;
     return false;
+  }
+  // 저장값 검토 상태를 고른다. 카드 행과 override가 '검토 ↔ 검토 완료·예약 완료'로 갈리면 더 최근에 쓴 쪽을 따른다.
+  // (카드 행만 review로 풀렸는데 override가 옛 reviewed로 남아 재검토 필요가 안 보이던 경우)
+  // 그 밖에는 더 진행된 값을 남긴다.
+  function plannerPickStoredReviewStatus(draftStatus, draftMs, overrideStatus, overrideMs){
+    var d = plannerNormalizeReviewStatus(draftStatus);
+    var o = plannerNormalizeReviewStatus(overrideStatus);
+    if(d && o && d !== o && (d === 'review' || o === 'review')){
+      var dm = Number(draftMs) || 0, om = Number(overrideMs) || 0;
+      if(dm && om && dm !== om) return dm > om ? d : o;
+    }
+    return plannerPreferReviewStatus(d, o);
   }
   // 2주 띠 표시용. 저장값은 바꾸지 않는다.
   // 상태가 비어 있고 날짜가 잡힌 글(예약 전·아직 안 올라감)은 검토로 보여 준다.
@@ -1775,6 +1791,7 @@ var PlannerSyncRules = (function(){
     plannerResolveReviewState: plannerResolveReviewState,
     plannerReviewStateLabel: plannerReviewStateLabel,
     plannerFooterShowsReview: plannerFooterShowsReview,
+    plannerPickStoredReviewStatus: plannerPickStoredReviewStatus,
     plannerReviewNotifyPlan: plannerReviewNotifyPlan,
     plannerPublishBodySnapshot: plannerPublishBodySnapshot,
     plannerPublishBodyChanged: plannerPublishBodyChanged,

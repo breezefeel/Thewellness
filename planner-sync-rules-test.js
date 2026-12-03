@@ -695,7 +695,7 @@ assert(plannerSrc.indexOf('draftGenFlight_') >= 0, 'a second draft generation fo
 assert(plannerSrc.indexOf('reviewActionEventIsDeliberate_') >= 0 && plannerSrc.indexOf('shieldReviewActions_') >= 0, 'opening a card cannot also press 검토 완료');
 var footSrc = extractFn(plannerSrc, 'sheetFooterActionsHTML_');
 var reviewBtnSrc = extractFn(plannerSrc, 'sheetReviewButtonHTML_');
-assert(footSrc.indexOf('sheetReviewButtonHTML_()') >= 0 && reviewBtnSrc.indexOf('plannerFooterShowsReview') >= 0 && reviewBtnSrc.indexOf('>검토 완료<') >= 0, 'footer offers 검토 완료 while the card needs review or is being edited');
+assert(footSrc.indexOf('sheetReviewButtonHTML_()') >= 0 && reviewBtnSrc.indexOf('plannerFooterShowsReview') >= 0 && reviewBtnSrc.indexOf('검토 완료') >= 0 && reviewBtnSrc.indexOf('mark-reviewed') >= 0, 'footer offers 검토 완료 while the card needs review, is being edited, or is a booked card to reconfirm');
 assert(footSrc.indexOf('>직접 올리기<') >= 0 && footSrc.indexOf('onSheetDirectPublish_') >= 0, 'direct publish keeps the copy-and-open action');
 assert(footSrc.indexOf('sheetSaveButtonHTML_()') >= 0, 'text-tab footer keeps a save button');
 assert(footSrc.indexOf('예약하기') < 0 && footSrc.indexOf('>닫기<') < 0 && footSrc.indexOf('지금 올리기') < 0 && footSrc.indexOf('직접 올림') < 0 && reviewBtnSrc.indexOf('예약 완료<') < 0, 'text-tab footer drops close, schedule, 예약 완료, and the old labels');
@@ -743,7 +743,9 @@ assert(R.plannerPreferReviewStatus('scheduled', 'reviewed') === 'scheduled', 'sc
 assert(R.plannerMergeReviewStatus('review', 'reviewed', true) === 'review', 'a newer reopen beats a stale 검토 완료');
 assert(R.plannerMergeReviewStatus('reviewed', 'review', false) === 'review', 'an older 검토 완료 does not overwrite a newer reopen');
 assert(R.plannerMergeReviewStatus('', 'reviewed', true) === 'reviewed', 'an empty local status still does not wipe 검토 완료');
-assert(R.plannerMergeReviewStatus('scheduled', 'reviewed', false) === 'scheduled', 'scheduled still beats reviewed when merging');
+assert(R.plannerMergeReviewStatus('scheduled', 'reviewed', true) === 'scheduled', 'a newer local 예약 완료 beats an older 검토 완료');
+assert(R.plannerMergeReviewStatus('scheduled', 'reviewed', false) === 'reviewed', 'a newer 검토 완료 재확인 is not undone by an older 예약 완료');
+assert(R.plannerMergeReviewStatus('reviewed', 'scheduled', true) === 'reviewed', 'a newer local 재확인 stays 검토 완료');
 assert(R.plannerResolveReviewState({ drafted: true }) === 'review', 'a saved draft without the field is 검토');
 assert(R.plannerResolveReviewState({ scheduled: true }) === 'scheduled', 'an existing schedule without the field is 예약 완료');
 assert(R.plannerResolveReviewState({ published: true, reviewStatus: 'reviewed' }) === 'published', 'published takes precedence');

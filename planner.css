@@ -1977,6 +1977,7 @@ background: #fff; box-shadow: 0 -4px 16px rgba(0,0,0,0.06);
 flex: 1 1 0; min-width: 0; text-align: center;
 padding: 9px 6px; font-size: 13px; min-height: 44px;
 }
+.sheet-actions .btn-sheet-review { word-break: keep-all; line-height: 1.25; }
 .sheet-actions .btn-sheet-review {
 background: #1e3a6e; color: #fff; border: none; border-radius: 12px;
 font-weight: 800; cursor: pointer; font-family: inherit; min-height: 44px;

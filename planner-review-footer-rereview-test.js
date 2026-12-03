@@ -41,7 +41,18 @@ assert(R.plannerMergeReviewStatus('review', 'scheduled', true) === 'review', '�
 assert(R.plannerMergeReviewStatus('review', 'scheduled', false) === 'scheduled', '서버 쪽이 더 최근이면 서버 값');
 assert(R.plannerFooterShowsReview('review', false) && R.plannerFooterShowsReview('rereview', false), '검토·재검토 필요면 검토 완료 버튼');
 assert(R.plannerFooterShowsReview('reviewed', true) && R.plannerFooterShowsReview('scheduled', true), '검토 완료·예약 완료 카드를 고치는 중이면 검토 완료 버튼');
-assert(!R.plannerFooterShowsReview('reviewed', false) && !R.plannerFooterShowsReview('scheduled', false) && !R.plannerFooterShowsReview('published', true), '고치지 않았거나 발행된 글은 버튼 없음');
+assert(!R.plannerFooterShowsReview('reviewed', false) && !R.plannerFooterShowsReview('published', true), '고치지 않은 검토 완료 카드나 발행된 글은 버튼 없음');
+assert(R.plannerFooterShowsReview('scheduled', false, 'scheduled') && R.plannerFooterShowsReview('scheduled', false, ''), '예약 완료 카드는 고치지 않아도 검토 완료(재확인)');
+assert(!R.plannerFooterShowsReview('scheduled', false, 'reviewed'), '이미 검토 완료로 재확인한 예약 카드는 버튼 없음');
+assert(R.plannerFooterShowsReview('scheduled', true, 'reviewed'), '재확인한 뒤 다시 고치면 버튼');
+assert(!R.plannerFooterShowsReview('published', false, 'scheduled'), '발행된 카드는 재확인 버튼 없음');
+// 카드 행과 override 저장값이 갈릴 때(12/6: 행은 review, override는 옛 reviewed)
+assert(R.plannerPickStoredReviewStatus('review', 200, 'reviewed', 100) === 'review', '행이 더 최근에 review로 풀렸으면 override의 옛 reviewed를 따르지 않는다');
+assert(R.plannerPickStoredReviewStatus('reviewed', 100, 'review', 200) === 'review', 'override가 더 최근이면 override');
+assert(R.plannerPickStoredReviewStatus('review', 100, 'reviewed', 200) === 'reviewed', '검토 완료를 나중에 눌렀으면 reviewed');
+assert(R.plannerPickStoredReviewStatus('review', 0, 'reviewed', 100) === 'reviewed', '시각을 모르면 기존처럼 더 진행된 값');
+assert(R.plannerPickStoredReviewStatus('scheduled', 200, 'reviewed', 100) === 'scheduled', 'review가 없는 조합은 더 진행된 값');
+assert(R.plannerResolveReviewState({ reviewStatus: R.plannerPickStoredReviewStatus('review', 200, 'reviewed', 100), scheduled: true }) === 'rereview', '12/6처럼 갈린 카드도 예약이 있으면 재검토 필요');
 
 // 2) 하단 버튼 HTML
 function footerCtx(stateName, dirty, tab){
@@ -68,7 +79,12 @@ function footerCtx(stateName, dirty, tab){
   assert(!/예약 완료<|mark-scheduled|예약하기</.test(h), tab + ': 하단에 예약 완료·예약하기 버튼은 없다');
 });
 var clean = footerCtx('scheduled', false, 'news').sheetActionsHTMLForTab_('news');
-assert(/>저장</.test(clean) && !/>검토 완료</.test(clean) && />직접 올리기</.test(clean), '고치기 전 예약 완료 카드: 저장·직접 올리기만');
+assert(/>저장</.test(clean) && />검토 완료 \(재확인\)</.test(clean) && />직접 올리기</.test(clean) && !/mark-scheduled|예약 완료</.test(clean), '고치기 전 예약 완료 카드: 저장·검토 완료(재확인)·직접 올리기, 예약 완료 버튼 없음');
+var confirmedCtx = footerCtx('scheduled', false, 'news');
+confirmedCtx.readStoredReviewStatus_ = function(){ return 'reviewed'; };
+assert(!/>검토 완료/.test(confirmedCtx.sheetActionsHTMLForTab_('news')), '이미 재확인한 예약 카드는 버튼이 다시 뜨지 않는다');
+assert(/readStoredReviewStatus_\(draft\) !== 'reviewed'/.test(grab('renderDraftReviewActionHTML_')) && /검토 완료 \(재확인\)/.test(grab('renderDraftReviewActionHTML_')), '카드 목록 자세히에도 재확인 버튼');
+assert(/plannerPickStoredReviewStatus/.test(grab('readStoredReviewStatus_')), '저장값을 고를 때 더 최근 값을 따른다');
 assert(/>검토 완료</.test(footerCtx('rereview', false, 'insta').sheetActionsHTMLForTab_('insta')), '재검토 필요 카드는 고치지 않아도 검토 완료');
 
 // 3) 연결

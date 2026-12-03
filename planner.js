@@ -31063,6 +31063,11 @@ function readStoredReviewStatus_(draft){
   var fromDraft = PlannerSyncRules.plannerNormalizeReviewStatus(draft.reviewStatus);
   var ov = state.draftBrandOverrides && state.draftBrandOverrides[draft.id];
   var fromOv = PlannerSyncRules.plannerNormalizeReviewStatus(ov && ov.reviewStatus);
+  if(PlannerSyncRules.plannerPickStoredReviewStatus){
+    var draftMs = Date.parse(draft.activityAt || draft.updatedAt || '') || 0;
+    var ovMs = Date.parse((ov && ov.updatedAt) || '') || 0;
+    return PlannerSyncRules.plannerPickStoredReviewStatus(fromDraft, draftMs, fromOv, ovMs);
+  }
   return PlannerSyncRules.plannerPreferReviewStatus(fromDraft, fromOv);
 }
 function draftHasSavedBody_(draft){
@@ -31368,7 +31373,9 @@ function setDraftReviewStatus_(draftId, status, ev){
   try { paintSheetReviewBar_(); } catch(eBar){}
   try { renderMain(); } catch(eRender){}
   if(typeof setAppToast === 'function'){
-    setAppToast(norm === 'reviewed' ? '검토 완료로 표시했습니다.' : '예약 완료로 표시했습니다.', { duration: 2800, variant: 'ok' });
+    var keepsBooking = false;
+    try { keepsBooking = norm === 'reviewed' && draftHasScheduleAt_(draftId); } catch(eKeep){ keepsBooking = false; }
+    setAppToast(norm === 'reviewed' ? (keepsBooking ? '검토 완료로 표시했습니다. 예약은 그대로 있어요.' : '검토 완료로 표시했습니다.') : '예약 완료로 표시했습니다.', { duration: 2800, variant: 'ok' });
   }
   if(norm === 'reviewed'){
     try { rememberPublishBodyBaseline_(draftId, typeof getDraftContent_ === 'function' ? getDraftContent_(draftId) : null); } catch(eBase){}
@@ -31462,10 +31469,11 @@ function renderDraftReviewActionHTML_(draft){
   var status = '';
   var action = '';
   var label = '';
-  if(stateName !== 'review' && stateName !== 'rereview') return '';
+  var reconfirm = stateName === 'scheduled' && readStoredReviewStatus_(draft) !== 'reviewed';
+  if(stateName !== 'review' && stateName !== 'rereview' && !reconfirm) return '';
   status = 'reviewed';
   action = 'mark-reviewed';
-  label = '검토 완료';
+  label = reconfirm ? '검토 완료 (재확인)' : '검토 완료';
   return '<div class="card-review-actions" onclick="event.stopPropagation()">' +
     '<button type="button" class="card-review-act" data-review-action="' + action + '" data-draft-id="' + escapeHtml(draft.id) + '" onclick="setDraftReviewStatus_(\'' + jsAttrString_(draft.id) + '\',\'' + status + '\', event)">' + label + '</button></div>';
 }
@@ -31512,7 +31520,10 @@ function paintSheetReviewBar_(){
     ? '확인이 필요한 글입니다. 아래 검토 완료를 누르면 상태가 바뀝니다.'
     : (stateName === 'rereview'
       ? '예약한 뒤 본문이 바뀌었습니다. 확인하고 아래 검토 완료를 눌러 주세요. 예약은 그대로 있습니다.'
-      : (stateName === 'reviewed' ? '확인했습니다. 예약은 발행이가 합니다.' : '예약이 끝났습니다.'));
+      : (stateName === 'reviewed' ? '확인했습니다. 예약은 발행이가 합니다.'
+        : (readStoredReviewStatus_(draft) === 'reviewed'
+          ? '예약이 끝났고 검토 완료로 확인했습니다. 예약은 그대로 있습니다.'
+          : '예약이 끝났습니다. 본문을 다시 확인했다면 아래 검토 완료(재확인)를 눌러 주세요. 예약은 그대로 있습니다.')));
   bar.hidden = false;
   bar.setAttribute('data-review-status', stateName);
   bar.setAttribute('data-draft-id', draft.id);
@@ -47480,12 +47491,15 @@ function sheetReviewButtonHTML_(){
   var stateName = '';
   try { stateName = resolveDraftReviewState_(draft); } catch(eState){ stateName = ''; }
   var dirty = !!(state._sheetUserEdited || state._sheetDomDirty);
+  var stored = '';
+  try { stored = readStoredReviewStatus_(draft); } catch(eStored){ stored = ''; }
   var show = (typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerFooterShowsReview)
-    ? PlannerSyncRules.plannerFooterShowsReview(stateName, dirty)
+    ? PlannerSyncRules.plannerFooterShowsReview(stateName, dirty, stored)
     : (stateName === 'review' || stateName === 'rereview');
   if(!show) return '';
+  var label = (stateName === 'scheduled' && !dirty) ? '검토 완료 (재확인)' : '검토 완료';
   return '<button type="button" class="btn-sheet-review" data-review-action="mark-reviewed" data-draft-id="' +
-    escapeHtml(draft.id) + '" onclick="onSheetMarkReviewed_(event)">검토 완료</button>';
+    escapeHtml(draft.id) + '" onclick="onSheetMarkReviewed_(event)">' + label + '</button>';
 }
 /** 글 탭 하단: 저장 · 검토 완료(필요할 때) · 직접 올리기. 예약하기·닫기·지금 올리기는 두지 않는다. */
 function sheetFooterActionsHTML_(pubTitle){

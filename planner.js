@@ -31010,6 +31010,22 @@ function setExternalReserveAt_(draftId, catId, channelKey, isoOrEmpty){
   try { refreshPublishScheduleIfOpen_(); } catch(eRef){}
   paintReviewSurfaces_(draftId);
 }
+/** 인스타·쓰레드 탭의 서버 예약 버튼. 하단은 검토 완료·직접 올리기만 두고, 예약은 본문 아래에 둔다.
+ *  예약 완료 상태는 이 예약이 저장되면 채널 예약(channelPlan)으로 자동 표시된다. 지금 올리기는 두지 않는다. */
+function socialScheduleBlockHTML_(channelKey){
+  if(typeof PlannerSocial === 'undefined' || !PlannerSocial.schedule) return '';
+  if(!isBlogInstaCategory(state.selectedCatId)) return '';
+  var platform = channelKey === 'insta' ? 'instagram' : 'threads';
+  var plan = typeof getChannelPlan_ === 'function' ? getChannelPlan_(state.selectedId, channelKey) : null;
+  var pub = state.published && state.published[state.selectedId];
+  var done = !!(pub && pub.tabPublished && pub.tabPublished[channelKey]);
+  var label = (plan && plan.at && !done && typeof opsPlanChipLabel_ === 'function') ? (opsPlanChipLabel_(plan.at) + ' 수정') : '예약하기';
+  return '<div class="cb social-schedule-block" style="margin-top:12px;">' +
+    '<div class="cb-label">클라우드 예약</div>' +
+    '<div class="publish-field-help" style="margin:4px 0 6px;line-height:1.45;">날짜를 고르면 그 시간에 클라우드가 ' + (platform === 'instagram' ? '인스타' : '쓰레드') + '에 올립니다. 예약을 지우려면 아래 목록의 「예약 취소」를 누르세요.</div>' +
+    '<button type="button" class="btn-save-draft" data-social-btn data-social-schedule onclick="PlannerSocial.schedule(\'' + platform + '\')">' + escapeHtml(label) + '</button>' +
+    '</div>';
+}
 function externalReserveSheetBlock_(channelKey){
   var draftId = state.selectedId;
   if(!draftId || !channelKey) return '';
@@ -43879,6 +43895,7 @@ function renderSheetContent(content, opts) {
         '<div id="content-lint-box" class="content-lint-box">' + contentLintHTML_(content) + '</div>' +
         instagramCollabSheetHtml_(state.selectedCatId != null ? state.selectedCatId : getCatIdFromDraftId_(state.selectedId)) +
         '<div data-social-slot="insta"></div>' +
+        socialScheduleBlockHTML_('insta') +
         '<p class="empty-note" style="padding:8px 0 0;font-size:11px;color:#9CA3AF;line-height:1.55;">각 박스를 수정하거나 <strong>재생성</strong>으로 그 부분만 다시 만들 수 있어요. <strong>직접 올리기</strong>는 캡션을 복사하고 인스타로 이동한 뒤 발행 기록을 남깁니다. 그러면 수정된 인스타 최종본으로 쓰레드 초안이 만들어져요.</p>'
       );
     }
@@ -43902,6 +43919,7 @@ function renderSheetContent(content, opts) {
         externalReserveSheetBlock_('threads') +
         '<div id="content-lint-box" class="content-lint-box">' + contentLintHTML_(content) + '</div>' +
         '<div data-social-slot="threads"></div>' +
+        socialScheduleBlockHTML_('threads') +
         '<p class="empty-note" style="padding:8px 0 0;font-size:11px;color:#9CA3AF;line-height:1.55;"><strong>직접 올리기</strong>는 본문을 복사하고 쓰레드로 이동한 뒤 발행 기록을 남깁니다. 댓글은 댓글 박스의 <strong>빈 줄마다</strong> 이어 붙입니다.</p>';
     }
   } else if(tab==='news'){

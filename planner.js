@@ -10664,6 +10664,25 @@ function buildDraftBrandBlockHTML_(draft, catId, editable){
     '</div>'
   );
 }
+/** 상세창의 시리즈·단계·글 작성 핵심이 카드와 다르면 카드에 옮긴다. 같으면 저장하지 않는다. */
+function applyDraftBrandFieldsFromSheet_(){
+  var wb = document.getElementById('draft-brand-writing-brief');
+  var s = document.getElementById('draft-brand-series');
+  var st = document.getElementById('draft-brand-step');
+  if(!wb && !s && !st) return false;
+  var draftId = state.selectedId;
+  if(!draftId) return false;
+  var catId = state.selectedCatId != null ? state.selectedCatId : getCatIdFromDraftId_(draftId);
+  var cat = CATEGORIES[catId];
+  var draft = cat && cat.drafts.find(function(d){ return d.id === draftId; });
+  if(!draft) return false;
+  var nextSeries = s ? String(s.value || '').trim() : String(draft.series || '');
+  var nextStep = st ? String(st.value || '').trim() : String(draft.step || '');
+  var nextBrief = wb ? String(wb.value || '').trim() : String(draft.writingBrief || '');
+  if(String(draft.series || '') === nextSeries && String(draft.step || '') === nextStep && String(draft.writingBrief || '') === nextBrief) return false;
+  flushDraftBrandFieldsFromDom_();
+  return true;
+}
 function flushDraftBrandFieldsFromDom_(){
   var draftId = state.selectedId;
   if(!draftId) return;
@@ -31392,6 +31411,17 @@ function renderDraftReviewActionHTML_(draft){
 function renderDraftReviewControlsHTML_(draft){
   return renderDraftReviewBadgeHTML_(draft);
 }
+/** 네이버에 예약한 글을 확인하는 버튼. 예약하기 버튼은 상세창에 두지 않는다. */
+function blogPublishConfirmButtonHTML_(){
+  if(!state || !state.selectedId) return '';
+  var plan = null;
+  try { plan = getChannelPlan_(state.selectedId, 'blog'); } catch(ePlan){ return ''; }
+  if(!plan || !plan.at) return '';
+  var passed = false;
+  try { passed = blogPlanDatePassed_(plan); } catch(ePass){}
+  return '<button type="button" class="card-review-act" data-blog-confirm onclick="onBlogPublishConfirm_()">' +
+    (passed ? '확인 필요' : '발행 확인') + '</button>';
+}
 function paintSheetReviewBar_(){
   var bar = document.getElementById('sheet-review-bar');
   if(!bar) return;
@@ -31399,7 +31429,16 @@ function paintSheetReviewBar_(){
   var overlay = document.getElementById('detail-overlay');
   var open = !!(overlay && overlay.classList.contains('open'));
   var stateName = draft && open ? resolveDraftReviewState_(draft) : '';
+  var confirmHtml = '';
+  try { if(open) confirmHtml = blogPublishConfirmButtonHTML_(); } catch(eConfirmBtn){ confirmHtml = ''; }
   if(!draft || !open || (stateName !== 'review' && stateName !== 'reviewed' && stateName !== 'scheduled')){
+    if(confirmHtml){
+      bar.hidden = false;
+      bar.removeAttribute('data-review-status');
+      bar.setAttribute('data-draft-id', draft && draft.id ? draft.id : '');
+      bar.innerHTML = '<span class="sheet-review-actions">' + confirmHtml + '</span>';
+      return;
+    }
     bar.hidden = true;
     bar.innerHTML = '';
     bar.removeAttribute('data-review-status');
@@ -31408,18 +31447,14 @@ function paintSheetReviewBar_(){
   }
   var label = PlannerSyncRules.plannerReviewStateLabel(stateName);
   var hint = stateName === 'review'
-    ? '확인이 필요한 글입니다. 확인하면 검토 완료로 바뀝니다.'
+    ? '확인이 필요한 글입니다. 아래 검토 완료를 누르면 상태가 바뀝니다.'
     : (stateName === 'reviewed' ? '확인했습니다. 예약은 발행이가 합니다.' : '예약이 끝났습니다.');
-  var actions = '';
-  if(stateName === 'review'){
-    actions += '<button type="button" class="card-review-act" data-review-action="mark-reviewed" data-draft-id="' + escapeHtml(draft.id) + '" onclick="setDraftReviewStatus_(\'' + jsAttrString_(draft.id) + '\',\'reviewed\', event)">검토 완료</button>';
-  }
   bar.hidden = false;
   bar.setAttribute('data-review-status', stateName);
   bar.setAttribute('data-draft-id', draft.id);
   bar.innerHTML = '<span class="ops-review-badge is-' + stateName + '">' + escapeHtml(label) + '</span>' +
     '<span class="sheet-review-hint">' + escapeHtml(hint) + '</span>' +
-    (actions ? '<span class="sheet-review-actions">' + actions + '</span>' : '');
+    (confirmHtml ? '<span class="sheet-review-actions">' + confirmHtml + '</span>' : '');
 }
 window.paintSheetReviewBar_ = paintSheetReviewBar_;
 function renderOpsReviewQueueHTML_(days){
@@ -38711,7 +38746,7 @@ function paintDraftSavedThumbFallback_(list){
       '<div class="thumb-maker-saved-hd">이 기기에 저장된 썸네일' +
         (when ? ' <span class="thumb-maker-saved-at">' + escapeHtml(when) + '</span>' : '') +
       '</div>' +
-      '<img class="thumb-maker-saved-img" src="' + String(hit.previewUrl).replace(/"/g, '') + '" alt="저장된 썸네일">' +
+      '<img class="thumb-maker-saved-img" src="' + String(hit.previewUrl).replace(/"/g, '') + '" alt="저장된 썸네일" loading="lazy" decoding="async">' +
       '<button type="button" class="img-tool-copy-btn" onclick="restoreThumbGalleryItem_(' + idx + ')">불러오기</button>' +
     '</div>';
 }
@@ -38741,7 +38776,7 @@ function renderThumbGalleryStrip_(){
       var label = escapeHtml(String(item.label || item.program || (photoOnly ? '일상 4:5' : '썸네일')).slice(0, 22));
       var src = String(item.previewUrl || '').replace(/"/g, '');
       html += '<div class="thumb-gallery-item">';
-      if(src) html += '<img src="' + src + '" alt="">';
+      if(src) html += '<img src="' + src + '" alt="" loading="lazy" decoding="async">';
       html += '<div class="thumb-gallery-label">' + label + '</div>';
       html += '<div class="thumb-gallery-actions">';
       html += '<button type="button" class="img-tool-copy-btn" onclick="restoreThumbGalleryItem_(' + idx + ')">불러오기</button>';
@@ -42255,9 +42290,7 @@ function renderTopicPhotoCard_(content){
   if(content && content.images && content.images.gptVisuals && content.images.gptVisuals[0]){
     prompt = String(content.images.gptVisuals[0].prompt || '');
   }
-  var st = ensureThumbMakerState_();
-  var preview = (st && st.bgDataUrl && st.draftId === state.selectedId && st.fileName === '주제 사진.jpg') ? st.bgDataUrl : '';
-  if(state && state._plannerSafeMode) preview = '';
+  var preview = topicPhotoPreviewUrl_();
   var html = '';
   html += '<div class="img-section-title">이미지 생성</div>';
   html += '<p class="empty-note" style="padding:0 0 8px;line-height:1.5;">1순위는 보관함 실사입니다. 해부 일러스트는 GPT, 인물은 나노바나나입니다. 인물은 앞의 둘이 안 맞을 때만.</p>';
@@ -42286,10 +42319,16 @@ function renderTopicPhotoCard_(content){
   html += '<textarea class="sheet-edit" id="sheet-image-prompt-0" data-image-index="0" rows="8" oninput="autoGrowTextarea_(this);markSheetUserEdited_();topicPhotoPromptEdited_(this)">' + escapeHtml(prompt) + '</textarea>';
   html += topicPhotoUserRefsHTML_();
   html += imageToolControlsHTML_();
-  html += '<div id="topic-photo-preview" class="topic-photo-preview">' +
-    (preview ? '<img alt="만든 주제 사진" src="' + preview + '">' : '') + '</div>';
+  html += '<div id="topic-photo-preview" class="topic-photo-preview"></div>';
   html += '</div>';
   return html;
+}
+function topicPhotoPreviewUrl_(){
+  if(state && state._plannerSafeMode) return '';
+  var st = null;
+  try { st = ensureThumbMakerState_(); } catch(eSt){ st = null; }
+  if(st && st.bgDataUrl && st.draftId === state.selectedId && st.fileName === '주제 사진.jpg') return st.bgDataUrl;
+  return '';
 }
 function fillTopicPhotoPreview_(dataUrl){
   var box = document.getElementById('topic-photo-preview');
@@ -43390,8 +43429,7 @@ function openDetail(draftId, catId, tab, opts) {
   } catch(eManualHost){ manualHost.innerHTML = ''; manualHost.hidden = true; }
   if(content){
     captureSheetBaseline_(draftId);
-    var viewContent = content;
-    try { viewContent = JSON.parse(JSON.stringify(content)); } catch(eView){}
+    var viewContent = cloneSheetViewContent_(content);
     normalizeContentImages_(viewContent, catId);
     renderSheetContent(viewContent);
   }
@@ -43423,6 +43461,50 @@ function openDetail(draftId, catId, tab, opts) {
   try { paintSheetReviewBar_(); } catch(eReviewBar){}
 }
 
+/** 큰 data URL은 원본 문자열을 그대로 쓴다. JSON으로 통째 복사하면 카드 열 때 같은 사진이 두 벌이 된다. */
+function cloneSheetViewContent_(content){
+  if(!content || typeof content !== 'object') return content;
+  var seen = typeof WeakMap === 'function' ? new WeakMap() : null;
+  function walk(v){
+    if(v == null || typeof v !== 'object') return v;
+    if(seen){
+      if(seen.has(v)) return seen.get(v);
+    }
+    if(Array.isArray(v)){
+      var arr = new Array(v.length);
+      if(seen) seen.set(v, arr);
+      for(var i = 0; i < v.length; i++) arr[i] = walk(v[i]);
+      return arr;
+    }
+    var o = {};
+    if(seen) seen.set(v, o);
+    var keys = Object.keys(v);
+    for(var k = 0; k < keys.length; k++){
+      var key = keys[k];
+      var child = v[key];
+      if(typeof child === 'string' && child.length > 800 && (child.indexOf('data:image') === 0 || child.indexOf('data:video') === 0)) o[key] = child;
+      else o[key] = walk(child);
+    }
+    return o;
+  }
+  try { return walk(content); }
+  catch(eClone){ return content; }
+}
+/** 의도·메모·반복 안내. 기본은 접힘. 내용은 DOM에 남겨 찾기와 복사가 된다. */
+function sheetIntentFoldHTML_(inner){
+  if(!inner || !String(inner).replace(/\s+/g, '')) return '';
+  return '<details class="sheet-intent-fold"><summary>글 의도·안내 보기</summary><div class="sheet-intent-fold-body">' + inner + '</div></details>';
+}
+function bindSheetIntentFoldGrow_(){
+  var body = document.getElementById('sheet-body');
+  if(!body || body._intentFoldBound) return;
+  body._intentFoldBound = true;
+  body.addEventListener('toggle', function(ev){
+    var node = ev.target;
+    if(!node || !node.classList || !node.classList.contains('sheet-intent-fold') || !node.open) return;
+    scheduleWorkshopTextareaGrow_(node);
+  }, true);
+}
 function buildDraftReferencePreviewHTML_(draft, opts){
   opts = opts || {};
   if(!draft) return '';
@@ -43463,10 +43545,10 @@ function renderSheetEmpty(draft, cat) {
     : isHeiljagyaeCategory(cat.id)
     ? 'AI가 <strong>아파트너 게시판 글</strong>을 만들어드려요'
     : isGeneralAudienceCategory(cat.id)
-    ? 'AI가 <strong>블로그(문제 제기·셀프 케어·원리)</strong>와 <strong>본문 사이 사진</strong>를 만들어드려요.<br>블로그 <strong>발행완료</strong> → 인스타 초안, 인스타 <strong>발행완료</strong> → 쓰레드 초안 순으로 만들어져요.<br><strong>소식</strong> 탭에서 같은 주제로 네이버·카카오·당근용 글도 만들 수 있어요.'
+    ? 'AI가 <strong>블로그(문제 제기·셀프 케어·원리)</strong>와 <strong>본문 사이 사진</strong>를 만들어드려요.<br>블로그 <strong>직접 올리기</strong> → 인스타 초안, 인스타 <strong>직접 올리기</strong> → 쓰레드 초안 순으로 만들어져요.<br><strong>소식</strong> 탭에서 같은 주제로 네이버·카카오·당근용 글도 만들 수 있어요.'
     : isExpertCourseCategory(cat.id)
-    ? '교육·강의 <strong>영상 링크</strong> 또는 <strong>실습 사진</strong>을 먼저 올리면, AI가 그에 맞춰<br><strong>영상·사진 맥락 → 시연 포인트 → 원리 설명</strong> 글과 <strong>본문 사이 사진</strong>를 만들어요.<br>블로그 <strong>발행완료</strong> → 인스타, 인스타 <strong>발행완료</strong> → 쓰레드 순으로 만들어져요.<br><strong>소식</strong> 탭에서 네이버·카카오·당근용 글도 만들 수 있어요.'
-    : 'AI가 <strong>블로그</strong>와 <strong>본문 사이 사진</strong>를 만들어드려요.<br>블로그 <strong>발행완료</strong> → 인스타 초안, 인스타 <strong>발행완료</strong> → 쓰레드 초안 순으로 만들어져요.<br><strong>소식</strong> 탭에서 네이버·카카오·당근용 글도 만들 수 있어요.';
+    ? '교육·강의 <strong>영상 링크</strong> 또는 <strong>실습 사진</strong>을 먼저 올리면, AI가 그에 맞춰<br><strong>영상·사진 맥락 → 시연 포인트 → 원리 설명</strong> 글과 <strong>본문 사이 사진</strong>를 만들어요.<br>블로그 <strong>직접 올리기</strong> → 인스타, 인스타 <strong>직접 올리기</strong> → 쓰레드 순으로 만들어져요.<br><strong>소식</strong> 탭에서 네이버·카카오·당근용 글도 만들 수 있어요.'
+    : 'AI가 <strong>블로그</strong>와 <strong>본문 사이 사진</strong>를 만들어드려요.<br>블로그 <strong>직접 올리기</strong> → 인스타 초안, 인스타 <strong>직접 올리기</strong> → 쓰레드 초안 순으로 만들어져요.<br><strong>소식</strong> 탭에서 네이버·카카오·당근용 글도 만들 수 있어요.';
   const sourceNoteHtml = buildDraftReferencePreviewHTML_(draft, { catId: cat.id });
   const ytAnalysisHtml = draft.youtubeAnalysis
     ? `<div style="margin-bottom:16px;padding:12px 14px;background:#EFF6FF;border:1px solid #BFDBFE;border-radius:10px;">
@@ -43475,15 +43557,19 @@ function renderSheetEmpty(draft, cat) {
       </div>`
     : '';
   var evidenceHtml = isExpertCourseCategory(cat.id) ? renderExpertEvidencePanelHTML_(draft, { catId: cat.id }) : '';
-  document.getElementById('sheet-body').innerHTML =
+  var intentFold = sheetIntentFoldHTML_(
     buildDraftBrandBlockHTML_(draft, cat.id, true) +
-    `${sourceNoteHtml}${ytAnalysisHtml}` +
+    sourceNoteHtml + ytAnalysisHtml +
+    '<div class="sheet-gen-note">' + genLine + '</div>'
+  );
+  document.getElementById('sheet-body').innerHTML =
+    intentFold +
     evidenceHtml +
-    `<div style="background:#F8F7F4;border-radius:12px;padding:28px 20px;text-align:center;" class="sheet-gen-cta">
-      <div style="font-size:14px;color:#6B7280;line-height:1.7;margin-bottom:20px;">${genLine}</div>
+    `<div style="background:#F8F7F4;border-radius:12px;padding:16px 20px;text-align:center;" class="sheet-gen-cta">
       <button type="button" onclick="genContent(event)" style="background:linear-gradient(135deg,#2DD4BF,#0EA5E9);color:#fff;border:none;border-radius:12px;padding:13px 28px;font-size:14px;font-weight:800;cursor:pointer;font-family:inherit;">초안 생성하기</button>
     </div>`;
   setSheetActionsHtml_('');
+  bindSheetIntentFoldGrow_();
   scheduleWorkshopTextareaGrow_(document.getElementById('sheet-body'));
   scrollSheetBodyToStart_();
 }
@@ -43498,7 +43584,7 @@ function renderSheetContent(content, opts) {
   var keepScroll = sheetBox ? sheetBox.scrollTop : 0;
   var focusSnap = captureTextFieldFocus_();
   if(focusSnap && content){
-    content = JSON.parse(JSON.stringify(content));
+    content = cloneSheetViewContent_(content);
     applySheetEditsForTab_(content, tab);
   }
   const tabsHTML = buildSheetTabsHTML(tab);
@@ -43506,6 +43592,7 @@ function renderSheetContent(content, opts) {
   var sheetCat = CATEGORIES[sheetCatId];
   var sheetDraft = sheetCat && state.selectedId ? sheetCat.drafts.find(function(d){ return d.id === state.selectedId; }) : null;
   var addSourceHtml = buildDraftReferencePreviewHTML_(sheetDraft, { catId: sheetCatId });
+  if(addSourceHtml) addSourceHtml = sheetIntentFoldHTML_(addSourceHtml);
 
   let bodyHTML = '';
   if(tab==='images'){
@@ -43522,7 +43609,7 @@ function renderSheetContent(content, opts) {
         sheetFullCopyBar_() +
         sheetEditField_('오늘의 한 줄', 'sheet-thread-title', th.topicTitle || '', { rows: 2, title: true, regen: 'thread.topicTitle', copy: true }) +
         sheetEditField_('본문 (일상 나눔)', 'sheet-thread-summary', th.summary || '', { rows: 10, regen: 'thread.summary', copy: true, paragraphs: true }) +
-        '<p class="empty-note" style="padding:8px 0 0;font-size:11px;color:#9CA3AF;line-height:1.55;">각 박스를 수정하거나 <strong>재생성</strong>으로 다시 만들 수 있어요. <strong>발행완료</strong>를 누르면 최종본이 저장돼요.</p>';
+        '<p class="empty-note" style="padding:8px 0 0;font-size:11px;color:#9CA3AF;line-height:1.55;">각 박스를 수정하거나 <strong>재생성</strong>으로 다시 만들 수 있어요. <strong>직접 올리기</strong>는 글을 복사하고 글쓰기 화면을 연 뒤 발행 기록을 남깁니다.</p>';
     }
   } else if(tab==='blog'){
     const blogCatId = state.selectedCatId != null ? state.selectedCatId : getCatIdFromDraftId_(state.selectedId);
@@ -43579,7 +43666,7 @@ function renderSheetContent(content, opts) {
       bodyHTML = tabsHTML + buildInstaPendingBox_(content, state.selectedId);
     } else if(!ig || (!ig.hook && !ig.caption && !(ig.hashtags && ig.hashtags.length))){
       bodyHTML = tabsHTML +
-        '<div class="sheet-insta-pending"><strong>인스타 캡션은 아직 없어요.</strong><br>블로그 탭에서 <strong>발행완료</strong>를 누르거나, 블로그 초안이 있으면 아래에서 만들 수 있어요.</div>' +
+        '<div class="sheet-insta-pending"><strong>인스타 캡션은 아직 없어요.</strong><br>블로그 탭에서 <strong>직접 올리기</strong>를 누르거나, 블로그 초안이 있으면 아래에서 만들 수 있어요.</div>' +
         '<button type="button" class="btn-gen-big" onclick="genContent(event)" style="width:100%;margin-top:12px;">인스타 캡션 만들기</button>';
     } else {
       var instaCaption = String(ig.caption || '').trim() || getInstaCaptionBodyMerged_(ig);
@@ -43593,7 +43680,7 @@ function renderSheetContent(content, opts) {
         '<div id="content-lint-box" class="content-lint-box">' + contentLintHTML_(content) + '</div>' +
         instagramCollabSheetHtml_(state.selectedCatId != null ? state.selectedCatId : getCatIdFromDraftId_(state.selectedId)) +
         '<div data-social-slot="insta"></div>' +
-        '<p class="empty-note" style="padding:8px 0 0;font-size:11px;color:#9CA3AF;line-height:1.55;">각 박스를 수정하거나 <strong>재생성</strong>으로 그 부분만 다시 만들 수 있어요. <strong>지금 올리기</strong>는 @dr.park_dc.pt에 바로 게시하고(연결 계정은 공동작업자로 초대), <strong>예약하기</strong>는 고른 시간에 클라우드가 올립니다. 올리면 <strong>수정된 인스타 최종본</strong>으로 쓰레드 초안이 만들어져요. 앱에서 직접 올렸다면 <strong>직접 올림</strong>을 누르세요.</p>'
+        '<p class="empty-note" style="padding:8px 0 0;font-size:11px;color:#9CA3AF;line-height:1.55;">각 박스를 수정하거나 <strong>재생성</strong>으로 그 부분만 다시 만들 수 있어요. <strong>직접 올리기</strong>는 캡션을 복사하고 인스타로 이동한 뒤 발행 기록을 남깁니다. 그러면 수정된 인스타 최종본으로 쓰레드 초안이 만들어져요.</p>'
       );
     }
   } else if(tab==='threads'){
@@ -43606,7 +43693,7 @@ function renderSheetContent(content, opts) {
         '<button type="button" class="btn-gen-big" onclick="genContent(event)" style="width:100%;margin-top:12px;">쓰레드 글 만들기</button>';
     } else if(!ths || !getThreadsBodyText_(ths)){
       bodyHTML = tabsHTML +
-        '<div class="sheet-insta-pending"><strong>쓰레드 글은 아직 없어요.</strong><br>인스타 탭에서 캡션을 다듬은 뒤 <strong>발행완료</strong>를 누르면, 그 최종본으로 쓰레드 초안이 만들어져요. 인스타 초안이 있으면 아래에서도 만들 수 있어요.</div>' +
+        '<div class="sheet-insta-pending"><strong>쓰레드 글은 아직 없어요.</strong><br>인스타 탭에서 캡션을 다듬은 뒤 <strong>직접 올리기</strong>를 누르면, 그 최종본으로 쓰레드 초안이 만들어져요. 인스타 초안이 있으면 아래에서도 만들 수 있어요.</div>' +
         '<button type="button" class="btn-gen-big" onclick="genContent(event)" style="width:100%;margin-top:12px;">쓰레드 글 만들기</button>';
     } else {
       bodyHTML = tabsHTML + addSourceHtml +
@@ -43616,7 +43703,7 @@ function renderSheetContent(content, opts) {
         externalReserveSheetBlock_('threads') +
         '<div id="content-lint-box" class="content-lint-box">' + contentLintHTML_(content) + '</div>' +
         '<div data-social-slot="threads"></div>' +
-        '<p class="empty-note" style="padding:8px 0 0;font-size:11px;color:#9CA3AF;line-height:1.55;"><strong>지금 올리기·예약하기</strong>는 본문을 올리고, 댓글 박스의 <strong>빈 줄마다</strong> 바로 아래 내 댓글로 이어 올립니다. 앱에서 직접 올렸다면 <strong>직접 올림</strong>을 누르세요.</p>';
+        '<p class="empty-note" style="padding:8px 0 0;font-size:11px;color:#9CA3AF;line-height:1.55;"><strong>직접 올리기</strong>는 본문을 복사하고 쓰레드로 이동한 뒤 발행 기록을 남깁니다. 댓글은 댓글 박스의 <strong>빈 줄마다</strong> 이어 붙입니다.</p>';
     }
   } else if(tab==='news'){
     ensureNewsBlock_(content);
@@ -43661,7 +43748,7 @@ function renderSheetContent(content, opts) {
         ${sheetEditField_('원리 설명', 'sheet-community-explanation', coNorm.explanation || '', { rows: 6, regen: 'community.explanation', copy: true, paragraphs: true })}
         <div class="cb"><div class="cb-label">마무리 (고정)</div>
           <div class="cb-box" style="white-space:pre-wrap;color:#6B7280;font-size:13px;line-height:1.65;">${escapeHtml(COMMUNITY_FIXED_CLOSING)}</div></div>
-        <p class="empty-note" style="padding:8px 0 0;font-size:11px;color:#9CA3AF;line-height:1.55;">각 박스를 눌러 바로 수정하거나 <strong>재생성</strong>으로 그 부분만 다시 만들 수 있어요. <strong>발행완료</strong>를 누르면 게시판 최종본이 저장돼요. 상단 <strong>전체 복사</strong>는 인사말·마무리까지 포함해 복사돼요.</p>`
+        <p class="empty-note" style="padding:8px 0 0;font-size:11px;color:#9CA3AF;line-height:1.55;">각 박스를 눌러 바로 수정하거나 <strong>재생성</strong>으로 그 부분만 다시 만들 수 있어요. <strong>직접 올리기</strong>는 글을 복사하고 게시판으로 이동한 뒤 발행 기록을 남깁니다. 상단 <strong>전체 복사</strong>는 인사말·마무리까지 포함해 복사돼요.</p>`
       );
     }
   } else {
@@ -43674,18 +43761,11 @@ function renderSheetContent(content, opts) {
   // 이미 저장했어도 CTA는 항상「발행완료」—「저장됨」은 상태처럼 보여 버튼을 못 찾는 경우가 많음
   var pubTitle = tabSaved ? ' title="이미 저장됨 · 다시 누르면 수정본을 저장·복사합니다"' : '';
   var isDailyImages = isDailyShareCategory(state.selectedCatId) && tab === 'images';
-  var socialTab = (tab === 'insta' || tab === 'threads') && isBlogInstaCategory(state.selectedCatId) && typeof PlannerSocial !== 'undefined';
-  var blogPlanTab = tab === 'blog';
-  setSheetActionsHtml_(socialTab
-    ? '<button type="button" class="btn-save-draft" onpointerdown="holdSheetSavePush_()" onclick="onSheetDraftSave_()" title="발행하지 않고 초안만 저장·서버 업로드">저장</button>' + PlannerSocial.actionsHTML(tab)
-    : blogPlanTab
-      ? '<button type="button" class="btn-save-draft" onpointerdown="holdSheetSavePush_()" onclick="onSheetDraftSave_()" title="발행하지 않고 초안만 저장·서버 업로드">저장</button>' +
-        '<button type="button" class="btn-sheet-close-action" onclick="requestCloseSheet_()">닫기</button>' +
-        blogScheduleButtonHTML_() +
-        '<button type="button" class="btn-pub"' + pubTitle + ' onclick="onSheetPublishComplete()">지금 올리기</button>'
-      : '<button type="button" class="btn-save-draft" onpointerdown="holdSheetSavePush_()" onclick="onSheetDraftSave_()" title="발행하지 않고 초안만 저장·서버 업로드">저장</button>' +
-        '<button type="button" class="btn-sheet-close-action" onclick="requestCloseSheet_()">닫기</button>' +
-        (isDailyImages ? '' : '<button type="button" class="btn-pub"' + pubTitle + ' onclick="onSheetPublishComplete()">발행완료</button>')
+  setSheetActionsHtml_(sheetUsesReviewFooter_(tab)
+    ? sheetFooterActionsHTML_(pubTitle)
+    : '<button type="button" class="btn-save-draft" onpointerdown="holdSheetSavePush_()" onclick="onSheetDraftSave_()" title="발행하지 않고 초안만 저장·서버 업로드">저장</button>' +
+      '<button type="button" class="btn-sheet-close-action" onclick="requestCloseSheet_()">닫기</button>' +
+      (isDailyImages ? '' : '<button type="button" class="btn-pub"' + pubTitle + ' onclick="onSheetPublishComplete()">발행완료</button>')
   );
   if(typeof PlannerSocial !== 'undefined' && document.querySelector('#sheet-body [data-social-slot]')) PlannerSocial.hydrate();
   restoreTextFieldFocus_(focusSnap);
@@ -43694,11 +43774,17 @@ function renderSheetContent(content, opts) {
   try { renderAllBlogMarkupPreviews_(); } catch(eMarkupPrev){}
   try { ensureBlogQualityNote_(); } catch(eQual){}
   scheduleThumbMakerInit_();
+  bindSheetIntentFoldGrow_();
   if(tab === 'images' && document.getElementById('topic-photo-go')){
     ensureTopicPhotoModelStatus_();
-    var topicPreview = document.querySelector('#topic-photo-preview img');
-    var topicPreviewSrc = topicPreview && (topicPreview.getAttribute('src') || '');
-    if(topicPreviewSrc) fillTopicPhotoPreview_(topicPreviewSrc);
+    var topicPreviewSrc = '';
+    try { topicPreviewSrc = topicPhotoPreviewUrl_(); } catch(eTopicPrev){ topicPreviewSrc = ''; }
+    if(topicPreviewSrc){
+      var srcNow = topicPreviewSrc;
+      var paintTopic = function(){ fillTopicPhotoPreview_(srcNow); };
+      if(typeof requestAnimationFrame === 'function') requestAnimationFrame(paintTopic);
+      else setTimeout(paintTopic, 0);
+    }
   }
   if(opts.scrollFieldId){
     scrollSheetFieldHeaderIntoView_(opts.scrollFieldId);
@@ -44486,7 +44572,7 @@ function enqueueThreadsFromInsta_(draftId, catId, topic, insta, opts){
   if(!state.apiKey) return;
   if(!insta || (!insta.hook && !insta.caption && !(insta.hashtags && insta.hashtags.length))){
     if(typeof setAppToast === 'function' && !opts.resume){
-      setAppToast('인스타 최종본이 없어요.\n인스타 탭에서 발행완료를 먼저 눌러 주세요.', { duration: 4500, variant: 'err' });
+      setAppToast('인스타 최종본이 없어요.\n인스타 탭에서 직접 올리기를 먼저 눌러 주세요.', { duration: 4500, variant: 'err' });
     }
     return;
   }
@@ -44857,7 +44943,7 @@ function sheetBlogHelpHtml_(catId){
     '셀프 케어: 먼저 확인 한 줄, 3~4단계(초·회), 자주 하는 실수.',
     '참고 문헌: 저자·연도·제목·학술지. 링크는 넣지 않습니다.',
     '해시태그: 띄어쓰기 · 9개.',
-    '지금 올리기·예약하기는 글을 복사하고 글쓰기로 이동합니다. 예약은 발행이가 합니다.'
+    '직접 올리기는 글을 복사하고 글쓰기로 이동합니다. 예약은 발행이가 합니다.'
   ];
   return '<details class="sheet-blog-help"><summary>설정 · 도움말</summary><div class="sheet-blog-help-body">' +
     (menu || '') +
@@ -47163,6 +47249,92 @@ function enqueueMangoFromBlog_(draftId, catId, topic, blog, draft){
   })();
 }
 
+/** 글 탭 하단은 같다. 이미지 탭은 사진 작업이라 이 두 버튼을 쓰지 않는다. */
+function sheetUsesReviewFooter_(tab){
+  return tab === 'blog' || tab === 'insta' || tab === 'threads' || tab === 'news' || tab === 'thread' || tab === 'community';
+}
+/** 검토 중일 때만 검토 완료. 예약하기·저장·닫기·지금 올리기는 두지 않는다. */
+function sheetFooterActionsHTML_(pubTitle){
+  var draft = state.selectedId && typeof findDraftByIdAnywhere_ === 'function' ? findDraftByIdAnywhere_(state.selectedId) : null;
+  var stateName = '';
+  try { if(draft) stateName = resolveDraftReviewState_(draft); } catch(eState){ stateName = ''; }
+  var review = '';
+  if(draft && stateName === 'review'){
+    review = '<button type="button" class="btn-sheet-review" data-review-action="mark-reviewed" data-draft-id="' +
+      escapeHtml(draft.id) + '" onclick="onSheetMarkReviewed_(event)">검토 완료</button>';
+  }
+  return review + '<button type="button" class="btn-pub"' + (pubTitle || '') + ' onclick="onSheetDirectPublish_()">직접 올리기</button>';
+}
+/** 열려 있는 탭의 편집값이 카드와 다르면 먼저 저장한다. 실패하면 ok:false. */
+function persistOpenSheetEdits_(){
+  state._holdSheetSavePush = true;
+  try {
+    var draftId = state.selectedId;
+    if(!draftId) return { ok: false, message: '먼저 카드를 열어 주세요.' };
+    var tab = state.activeTab;
+    var brandChanged = false;
+    try { brandChanged = applyDraftBrandFieldsFromSheet_(); } catch(eBrand){ throw eBrand; }
+    var userTouched = !!(brandChanged || state._sheetUserEdited || state._sheetDomDirty || sheetPendingTitleChanged_());
+    if(!userTouched) return { ok: true, saved: false };
+    if(isDailyShareCategory(state.selectedCatId)) persistSheetDailyFactsToDraft_();
+    var content = tab === 'blog' ? ensureSheetBlogOnContent_(draftId) : getDraftContent_(draftId);
+    if(content) applySheetEditsForTab_(content, tab);
+    if(!content){
+      if(brandChanged){
+        save({ driveImmediate: true });
+        return { ok: true, saved: true };
+      }
+      return { ok: false, message: '저장할 초안이 없어요. 먼저 초안을 만들어 주세요.' };
+    }
+    var photoFromBlog = tab === 'blog' && refreshTopicPhotoPromptFromBlog_(content, draftId, state.selectedCatId);
+    if(tab !== 'blog'){
+      try { commitSheetTitleIfNeeded_({ draftId: draftId, auto: false }); } catch(eTitleCommit){}
+    } else {
+      try {
+        var blogTitleEl = document.getElementById('sheet-blog-title');
+        var blogTitleNow = blogTitleEl ? String(blogTitleEl.value || '').trim() : '';
+        if(state._sheetPendingTitle != null && String(state._sheetPendingTitle || '').trim() === blogTitleNow){
+          state._sheetPendingTitle = null;
+        }
+      } catch(eDropBlogTitle){}
+    }
+    var sectionChanged = sheetSectionLayoutChanged_;
+    persistDraftContent_(draftId, content);
+    captureSheetBaseline_(draftId);
+    state._sheetUserEdited = false;
+    state._sheetDomDirty = false;
+    try { schedulePlannerGasPush_(true); } catch(eOnePush){}
+    if(sectionChanged) paintSheetAfterSectionSplit_(content);
+    if(isDailyShareCategory(state.selectedCatId) && tab === 'images'){
+      var stSave = ensureThumbMakerState_();
+      if(stSave.bgDataUrl && typeof persistThumbMakerToDraft_ === 'function'){
+        persistThumbMakerToDraft_(persistThumbMakerFieldsFromDom_()).catch(function(){});
+      }
+    }
+    return { ok: true, saved: true, photoFromBlog: !!photoFromBlog };
+  } catch(err){
+    return { ok: false, message: (err && err.message) || String(err) };
+  } finally {
+    clearSheetSaveHold_();
+  }
+}
+window.onSheetMarkReviewed_ = function(ev){
+  var saved = persistOpenSheetEdits_();
+  if(!saved.ok){
+    if(ev){ try { ev.preventDefault(); ev.stopPropagation(); } catch(eEv){} }
+    setAppToast('저장하지 못해서 검토 완료로 바꾸지 않았어요. ' + (saved.message || ''), { duration: 4200, variant: 'err' });
+    return;
+  }
+  setDraftReviewStatus_(state.selectedId, 'reviewed', ev);
+};
+window.onSheetDirectPublish_ = function(){
+  var saved = persistOpenSheetEdits_();
+  if(!saved.ok){
+    setAppToast('저장하지 못해서 멈췄어요. ' + (saved.message || ''), { duration: 4200, variant: 'err' });
+    return;
+  }
+  onSheetPublishComplete();
+};
 window.onSheetDraftSave_ = function(){
   state._holdSheetSavePush = true;
   var photoFromBlog = false;
@@ -47339,7 +47511,7 @@ window.onSheetPublishComplete = async function(opts){
       return;
     }
     if(!igContent || !igContent.insta){
-      setAppToast('인스타 캡션이 없어요.\n블로그 탭에서 발행완료를 먼저 눌러 주세요.', { duration: 4500, variant: 'err' });
+      setAppToast('인스타 캡션이 없어요.\n블로그 탭에서 직접 올리기를 먼저 눌러 주세요.', { duration: 4500, variant: 'err' });
       return;
     }
     applySheetInstaEdits_(igContent);
@@ -47394,7 +47566,7 @@ window.onSheetPublishComplete = async function(opts){
       return;
     }
     if(!thContent || !getThreadsBodyText_(thContent.threads)){
-      setAppToast('쓰레드 글이 없어요.\n인스타 탭에서 발행완료를 먼저 눌러 주세요.', { duration: 4500, variant: 'err' });
+      setAppToast('쓰레드 글이 없어요.\n인스타 탭에서 직접 올리기를 먼저 눌러 주세요.', { duration: 4500, variant: 'err' });
       return;
     }
     applySheetThreadsEdits_(thContent);
@@ -47523,7 +47695,7 @@ window.onSheetPublishComplete = async function(opts){
     return;
   }
   if(!key){
-    setAppToast('이 탭에서는 발행완료를 사용할 수 없어요.', { duration: 4000, variant: 'err' });
+    setAppToast('이 탭에서는 직접 올리기를 사용할 수 없어요.', { duration: 4000, variant: 'err' });
     return;
   }
   if(pubBtn){ pubBtn.disabled = true; pubBtn.textContent = '저장 중…'; }

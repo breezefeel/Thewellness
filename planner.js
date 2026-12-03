@@ -15854,7 +15854,7 @@ const MANGO_SLIDE_VISUAL_COPY_RULE = `[이미지용 카피 — 소개란 본문 
 3. 대상 — 「이런 분」한 줄 + 짧은 신호 1~2개. 공감 장 문장 반복 금지.
 4. 따라하기 — **동작·초·회만** STEP. 원리 설명 넣지 말 것.
 5. 원리 — 「왜」만 쉬운 비유 1헤드+불릿. 동작 STEP 반복 금지.
-6. 주의 — 병원 신호·무리 금지. 안내·주의 카드 톤.
+6. 주의 — 무리 금지. 불릿은 「무리해서 늘리지 말고 병원에서 먼저 확인」. 「진료」는 쓰지 마세요.
 7. 다음 — FAQ 1개 또는 CTA 한 줄. 새 정보만.
 
 쉬운 말만. 표·3열 표·긴 산문 금지.
@@ -37463,10 +37463,22 @@ ${g ? '\n[카테고리 이미지 지침]\n' + g : ''}
 `;
 }
 
+var MANGO_CAUTION_OLD_LINE_ = '무리해서 늘리지 말고 병원 진료를 먼저';
+var MANGO_CAUTION_LINE_ = '무리해서 늘리지 말고 병원에서 먼저 확인';
+function replaceMangoCautionPhrase_(text){
+  return String(text == null ? '' : text).split(MANGO_CAUTION_OLD_LINE_).join(MANGO_CAUTION_LINE_);
+}
+function applyMangoCautionPhraseToBrief_(brief){
+  if(!brief || typeof brief !== 'object') return brief;
+  if(brief.intro) brief.intro = replaceMangoCautionPhrase_(brief.intro);
+  if(brief.mangoInputPaste) brief.mangoInputPaste = replaceMangoCautionPhrase_(brief.mangoInputPaste);
+  return brief;
+}
 function formatMangoBriefPaste_(brief, catId){
   if(!brief) return '';
   // 소개란 = intro/mangoInputPaste + 디자인 블록(망고보드가 색을 읽도록)
-  return ensureMangoIntroHasDesignBlock_(brief.intro || brief.mangoInputPaste || '', catId);
+  // 저장된 카드의 옛 주의 문구는 여기서만 바꾼다. 원본 JSON은 다시 쓰지 않는다.
+  return replaceMangoCautionPhrase_(ensureMangoIntroHasDesignBlock_(brief.intro || brief.mangoInputPaste || '', catId));
 }
 
 function formatMangoTitlePaste_(brief){
@@ -37846,7 +37858,7 @@ function buildMangoBriefFromBlog_(content, topic, catId){
 
   var cautionBullets = [
     '갑자기 아파지거나 저림·마비가 커지면 중단',
-    '무리해서 늘리지 말고 병원 진료를 먼저'
+    MANGO_CAUTION_LINE_
   ];
 
   var ctaClean = String(cta || '').replace(/https?:\/\/\S+/g, '').replace(/\?hub=\w+/g, '');
@@ -37896,7 +37908,7 @@ function buildMangoBriefFromBlog_(content, topic, catId){
     mangoFormatSlideBlock_(7, '다음', '다음에 할 일', nextBullets, 'CTA 한 줄, 여백 넉넉히')
   ];
 
-  var intro = ensureMangoIntroHasDesignBlock_(blocks.join('\n\n'), catId);
+  var intro = replaceMangoCautionPhrase_(ensureMangoIntroHasDesignBlock_(blocks.join('\n\n'), catId));
   return {
     productName: productName,
     intro: intro,
@@ -38929,6 +38941,84 @@ function clampThumbTypeScale_(s){
   return Math.max(0.5, Math.min(1.6, Math.round((Number(s) || 1) * 100) / 100));
 }
 
+function thumbBrandMinPx_(W){
+  W = Number(W) || 1080;
+  return Math.max(28, Math.round(W * 28 / 1080));
+}
+function thumbScrimBlackStops_(){
+  return [
+    { t: 0, a: 0 },
+    { t: 0.1, a: 0.8 },
+    { t: 0.24, a: 0.9 },
+    { t: 1, a: 0.96 }
+  ];
+}
+function thumbScrimBlackAlphaAt_(t){
+  var stops = thumbScrimBlackStops_();
+  var x = Number(t);
+  if(!isFinite(x)) x = 0;
+  if(x <= stops[0].t) return stops[0].a;
+  var i;
+  for(i = 1; i < stops.length; i++){
+    if(x <= stops[i].t){
+      var prev = stops[i - 1];
+      var next = stops[i];
+      var u = (x - prev.t) / (next.t - prev.t);
+      return prev.a + (next.a - prev.a) * u;
+    }
+  }
+  return stops[stops.length - 1].a;
+}
+function thumbSrgbChannel_(c){
+  c = Number(c) / 255;
+  if(c <= 0.04045) return c / 12.92;
+  return Math.pow((c + 0.055) / 1.055, 2.4);
+}
+function thumbRelativeLuminance_(r, g, b){
+  return 0.2126 * thumbSrgbChannel_(r) + 0.7152 * thumbSrgbChannel_(g) + 0.0722 * thumbSrgbChannel_(b);
+}
+function thumbContrastRatio_(l1, l2){
+  var hi = Math.max(l1, l2);
+  var lo = Math.min(l1, l2);
+  return (hi + 0.05) / (lo + 0.05);
+}
+function thumbHexRgb_(hex){
+  var h = String(hex || '').replace('#', '').trim();
+  if(h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+  var n = parseInt(h, 16);
+  if(isNaN(n) || h.length !== 6) return { r: 0, g: 0, b: 0 };
+  return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+}
+/** 흰 사진 위에 검은 스크림, 그 위에 프로그램 색 워시. 소제목이 앉는 위치의 대비. */
+function thumbScrimContrastOnWhite_(blackAlpha, tintHex, tintAlpha){
+  var tint = thumbHexRgb_(tintHex || '#000000');
+  var ba = Math.max(0, Math.min(1, Number(blackAlpha) || 0));
+  var ta = Math.max(0, Math.min(1, Number(tintAlpha) || 0));
+  function over(dst, src, a){
+    return dst * (1 - a) + src * a;
+  }
+  var r = over(255, 0, ba);
+  var g = over(255, 0, ba);
+  var b = over(255, 0, ba);
+  r = over(r, tint.r, ta);
+  g = over(g, tint.g, ta);
+  b = over(b, tint.b, ta);
+  return thumbContrastRatio_(1, thumbRelativeLuminance_(r, g, b));
+}
+function paintThumbBottomScrim_(ctx, W, H, scrimStart, tint, tint2){
+  var dark = ctx.createLinearGradient(0, scrimStart, 0, H);
+  thumbScrimBlackStops_().forEach(function(stop){
+    dark.addColorStop(stop.t, 'rgba(0,0,0,' + stop.a + ')');
+  });
+  ctx.fillStyle = dark;
+  ctx.fillRect(0, scrimStart, W, H - scrimStart);
+  var wash = ctx.createLinearGradient(0, scrimStart, 0, H);
+  wash.addColorStop(0, 'rgba(0,0,0,0)');
+  wash.addColorStop(0.35, hexToRgba_(tint, 0.22));
+  wash.addColorStop(1, hexToRgba_(tint2 || tint, 0.38));
+  ctx.fillStyle = wash;
+  ctx.fillRect(0, scrimStart, W, H - scrimStart);
+}
 function hexToRgba_(hex, alpha){
   var h = String(hex || '').replace('#', '').trim();
   if(h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
@@ -39339,7 +39429,7 @@ function layoutThumbSianAText_(ctx, W, H, copy, scale){
     '900', 3
   );
   var brandText = buildThumbSianBrandLine_(copy);
-  var brandFloor = Math.max(28, Math.round(W * 28 / 1080));
+  var brandFloor = thumbBrandMinPx_(W);
   var brandFit = brandText
     ? fitThumbTextBlock_(
       ctx, brandText, textMax,
@@ -39430,21 +39520,9 @@ function drawThumbSianAOnCanvas_(ctx, W, H, copy, layout, opts){
   var tint = palette.tint || '#1a1a1a';
   var tint2 = palette.tint2 || tint;
   var textTop = layout.y;
-  var scrimPad = Math.round(H * 0.06);
+  var scrimPad = Math.round(H * 0.11);
   var scrimStart = Math.max(0, textTop - scrimPad);
-  var dark = ctx.createLinearGradient(0, scrimStart, 0, H);
-  dark.addColorStop(0, 'rgba(0,0,0,0)');
-  dark.addColorStop(0.18, hexToRgba_(tint, 0.28));
-  dark.addColorStop(0.55, hexToRgba_(tint, 0.62));
-  dark.addColorStop(1, hexToRgba_(tint, 0.82));
-  ctx.fillStyle = dark;
-  ctx.fillRect(0, scrimStart, W, H - scrimStart);
-  var wash = ctx.createLinearGradient(0, scrimStart, 0, H);
-  wash.addColorStop(0, 'rgba(0,0,0,0)');
-  wash.addColorStop(0.45, hexToRgba_(tint2, 0.16));
-  wash.addColorStop(1, hexToRgba_(tint2, 0.34));
-  ctx.fillStyle = wash;
-  ctx.fillRect(0, scrimStart, W, H - scrimStart);
+  paintThumbBottomScrim_(ctx, W, H, scrimStart, tint, tint2);
 
   var amber = thumbAmberForBackdrop_(true);
   var barH = Math.max(0, layout.bottom - layout.y);
@@ -39593,7 +39671,7 @@ function layoutThumbPosterText_(ctx, W, H, copy, scale, variant){
   var progText = normalizeThumbBrandOneLine_(copy.program);
   var progIsBrand = isThumbBrandKeepOneLine_(progText) || isKnownThumbBrandHero_(progText);
   var progMaxLines = progIsBrand ? 1 : 2;
-  var brandFloor = Math.max(28, Math.round(W * 28 / 1080));
+  var brandFloor = thumbBrandMinPx_(W);
   var progFit = fitThumbTextBlock_(
     ctx, progText, textMax,
     Math.max(brandFloor, Math.round(W * (progIsBrand ? 0.056 : 0.04) * scale)),
@@ -39716,23 +39794,9 @@ function drawThumbPosterOnCanvas_(ctx, W, H, copy, bgImg, opts){
   var tint2 = thumbPalette.tint2;
   var glow = thumbPalette.glow || tint2;
   var textTop = layout.y;
-  var scrimPad = Math.round(H * 0.045);
+  var scrimPad = Math.round(H * 0.11);
   var scrimStart = Math.max(0, textTop - scrimPad);
-  var scrimDark = ctx.createLinearGradient(0, scrimStart, 0, H);
-  scrimDark.addColorStop(0, 'rgba(0,0,0,0)');
-  scrimDark.addColorStop(0.16, 'rgba(0,0,0,0.38)');
-  scrimDark.addColorStop(0.5, 'rgba(0,0,0,0.7)');
-  scrimDark.addColorStop(1, 'rgba(0,0,0,0.86)');
-  ctx.fillStyle = scrimDark;
-  ctx.fillRect(0, scrimStart, W, H - scrimStart);
-  var scrimTint = ctx.createLinearGradient(0, scrimStart, 0, H);
-  scrimTint.addColorStop(0, 'rgba(0,0,0,0)');
-  scrimTint.addColorStop(0.24, hexToRgba_(tint, 0.32));
-  scrimTint.addColorStop(0.55, hexToRgba_(glow, 0.58));
-  scrimTint.addColorStop(0.8, hexToRgba_(tint2, 0.72));
-  scrimTint.addColorStop(1, hexToRgba_(tint, 0.88));
-  ctx.fillStyle = scrimTint;
-  ctx.fillRect(0, scrimStart, W, H - scrimStart);
+  paintThumbBottomScrim_(ctx, W, H, scrimStart, tint, tint2);
   var side = ctx.createLinearGradient(0, 0, W * 0.55, 0);
   side.addColorStop(0, 'rgba(0,0,0,0.24)');
   side.addColorStop(1, 'rgba(0,0,0,0)');
@@ -47036,7 +47100,7 @@ async function generateMangoBriefFromBlog_(catId, blog, topic, draft){
     return buildMangoBriefFromBlog_({ blog: blog }, topic, catId);
   }
   if(brief.productName) brief.productName = shortenMangoProductName_(brief.productName);
-  brief.intro = ensureMangoIntroHasDesignBlock_(brief.intro || brief.mangoInputPaste || '', catId);
+  brief.intro = replaceMangoCautionPhrase_(ensureMangoIntroHasDesignBlock_(brief.intro || brief.mangoInputPaste || '', catId));
   brief.mangoInputPaste = brief.intro;
   brief.designTone = tone;
   var modelGuide = getMangoModelGuideForCat_(catId);

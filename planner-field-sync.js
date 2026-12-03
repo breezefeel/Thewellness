@@ -613,7 +613,24 @@ var PlannerFieldSync = (function(){
     });
     return hits;
   }
+  /** 올릴 published 값에 본문(content)이 없는지. 빈 카드가 서버의 본문을 덮어쓰는 사고를 막는 데 쓴다. */
+  function publishedValueLacksContent(value){
+    var v = value;
+    if(v && typeof v === 'object' && v.value && typeof v.value === 'object' && !Array.isArray(v.value) && !v.content) v = v.value;
+    if(!v || typeof v !== 'object' || Array.isArray(v)) return true;
+    var c = v.content;
+    if(!c || typeof c !== 'object' || Array.isArray(c)) return true;
+    return Object.keys(c).filter(function(k){ return k !== '_prunedForBoot'; }).length === 0;
+  }
+  /** 서버에 이미 있는 published 카드(revision > 0)를 본문 없는 값으로 덮어쓰려는지. */
+  function publishedWriteWouldBlankServer(key, value, serverRevision){
+    if(String(key || '').indexOf('published:') !== 0) return false;
+    if((parseInt(serverRevision, 10) || 0) <= 0) return false;
+    return publishedValueLacksContent(value);
+  }
   return {
+    publishedValueLacksContent: publishedValueLacksContent,
+    publishedWriteWouldBlankServer: publishedWriteWouldBlankServer,
     pathsForTab: function(tab){ return (TAB_PATHS[tab] || []).slice(); },
     changedPaths: changedPaths,
     mergeChangedOntoBase: mergeChangedOntoBase,

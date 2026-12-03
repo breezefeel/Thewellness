@@ -19153,6 +19153,10 @@ function normalizeSyncOutbox_(raw, opts){
       return;
     }
     var key = String(item.key);
+    if(!item.deleted && publishedWouldBlankServer_(key, item.value)){
+      try { console.warn('[동기화] 본문 없는 카드 올리기를 대기열에서 뺌', key); } catch(eWarnBlank2){}
+      return;
+    }
     var previous = byKey[key];
     var normalized = {
       mutationId: String(item.mutationId || makePlannerMutationId_()),
@@ -19306,6 +19310,11 @@ function shapeSyncedContentValue_(key, localValue){
   try { console.info('[칸 저장]', key, '카드 전체', keyList); } catch(eLog){}
   return { value: localValue, fieldPatch: null };
 }
+/** 서버에 있는 published 카드를 본문 없는 값으로 덮어쓰는 올리기인지 (이 기기가 서버 카드를 못 받은 채 예약 정보만 올리는 사고 방지). */
+function publishedWouldBlankServer_(key, value){
+  if(typeof PlannerFieldSync === 'undefined' || !PlannerFieldSync.publishedWriteWouldBlankServer) return false;
+  return PlannerFieldSync.publishedWriteWouldBlankServer(key, value, (state.syncEntityRevisions || {})[key]);
+}
 function enqueueSyncOutboxChanges_(changedKeys, payload){
   if(!changedKeys || !changedKeys.length) return;
   var entities = collectSyncEntities_(payload || {}, { skipEnsureIds: true });
@@ -19317,6 +19326,11 @@ function enqueueSyncOutboxChanges_(changedKeys, payload){
     if(reviewHoldSkipsSyncKey_(key)) return;
     var hasValue = Object.prototype.hasOwnProperty.call(entities, key);
     if(isEmptyDefaultSyncEntity_(key, hasValue ? entities[key] : null)) return;
+    if(hasValue && publishedWouldBlankServer_(key, entities[key])){
+      state.syncOutbox = state.syncOutbox.filter(function(op){ return !(op && op.key === key && !op.deleted); });
+      try { console.warn('[동기화] 본문 없는 카드로 서버를 덮어쓰지 않도록 올리기를 막음', key); } catch(eWarnBlank){}
+      return;
+    }
     var shaped = hasValue ? shapeSyncedContentValue_(key, entities[key]) : { value: null, fieldPatch: null };
     var existing = state.syncOutbox.find(function(op){ return op && op.key === key; });
     if(shaped.unchanged && syncFieldBaseFromServer_(key)){
@@ -30884,8 +30898,21 @@ function getChannelPlan_(draftId, key){
   if(!plan || !plan.at) return null;
   return plan;
 }
+/** 서버에 이미 있는 published 카드를 이 기기가 본문 없이 가지고 있으면 true. 이때는 새로 만들거나 올리지 않는다. */
+function publishedLocalLacksServerContent_(draftId){
+  var rev = parseInt((state.syncEntityRevisions || {})['published:' + draftId], 10) || 0;
+  if(rev <= 0) return false;
+  var local = state.published && state.published[draftId];
+  if(typeof PlannerFieldSync === 'undefined' || !PlannerFieldSync.publishedValueLacksContent) return !local;
+  return PlannerFieldSync.publishedValueLacksContent(local);
+}
+/** @returns {boolean} 저장했으면 true. 이 기기에 서버 카드의 본문이 아직 없으면 false (빈 카드를 만들어 서버를 덮어쓰지 않는다). */
 function setChannelPlan_(draftId, catId, key, iso, postId){
-  if(!draftId || !key || !iso) return;
+  if(!draftId || !key || !iso) return false;
+  if(publishedLocalLacksServerContent_(draftId)){
+    try { console.warn('[예약 기록] 서버 카드의 본문을 아직 받지 못해 건너뜀', draftId); } catch(eWarn){}
+    return false;
+  }
   if(!state.published[draftId]) state.published[draftId] = {};
   var pub = state.published[draftId];
   if(!pub.channelPlan) pub.channelPlan = {};
@@ -30899,6 +30926,7 @@ function setChannelPlan_(draftId, catId, key, iso, postId){
   }
   save({ skipDriveUpload: true, skipGasPush: true });
   paintReviewSurfaces_(draftId);
+  return true;
 }
 function clearChannelPlanByPostId_(postId){
   if(!postId || !state.published) return;
@@ -30942,6 +30970,11 @@ function datetimeLocalValueToIso_(val){
 function setExternalReserveAt_(draftId, catId, channelKey, isoOrEmpty){
   if(!draftId || !channelKey) return;
   if(!state.published) state.published = {};
+  if(publishedLocalLacksServerContent_(draftId)){
+    try { console.warn('[외부 예약] 서버 카드의 본문을 아직 받지 못해 건너뜀', draftId); } catch(eWarn){}
+    try { setAppToast('이 기기에 카드 본문이 아직 없어요. 새로고침 후 다시 해 주세요.', { duration: 5000, variant: 'err' }); } catch(eToast){}
+    return;
+  }
   if(!state.published[draftId]) state.published[draftId] = {};
   var pub = state.published[draftId];
   if(!pub.externalReserve) pub.externalReserve = {};

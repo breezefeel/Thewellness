@@ -21,6 +21,32 @@ assert(common.indexOf('침대') >= 0 && common.indexOf('매트') < 0, 'sessions 
 var bullets = P.ensureBulletBlankLines('• 하나\n• 둘\n\n• 셋');
 assert(bullets === '• 하나\n\n• 둘\n\n• 셋', 'blank line between bullets');
 
+// 인스타 글머리 묶음(• 한 줄 + 이유 줄) 사이에는 빈 줄
+var tightGroups = '질문으로 시작해요.\n\n• 하나\n이유 하나\n• 둘\n이유 둘\n• 셋\n이유 셋\n\n닫는 문장';
+var spacedGroups = P.ensureInstaBulletGroups(tightGroups);
+assert(spacedGroups === '질문으로 시작해요.\n\n• 하나\n이유 하나\n\n• 둘\n이유 둘\n\n• 셋\n이유 셋\n\n닫는 문장', 'blank line between bullet+reason bundles');
+assert(P.ensureInstaBulletGroups(spacedGroups) === spacedGroups, 'bundle spacing is idempotent');
+assert(P.ensureInstaBulletGroups('• 하나\n• 둘\n\n• 셋') === '• 하나\n\n• 둘\n\n• 셋', 'plain bullets also get blank lines');
+assert(P.ensureInstaBulletGroups('이렇게 해 보세요.\n• 하나\n이유\n• 둘') === '이렇게 해 보세요.\n• 하나\n이유\n\n• 둘', 'lead-in line stays attached to the first bullet');
+assert(P.ensureInstaBulletGroups('• 하나\n\n이유가 따로 있는 글\n\n• 둘') === '• 하나\n\n이유가 따로 있는 글\n\n• 둘', 'existing blank lines are never removed');
+assert(P.ensureInstaBulletGroups('• 하나\r\n이유\r\n• 둘') === '• 하나\n이유\n\n• 둘', 'CRLF is handled');
+assert(P.ensureInstaBulletGroups('글머리 없는 글\n둘째 줄') === '글머리 없는 글\n둘째 줄', 'text without bullets is unchanged');
+assert(P.ensureInstaBulletGroups('') === '' && P.ensureInstaBulletGroups(null) === '', 'empty input is safe');
+
+var igTight = {
+  hook: '훅',
+  caption: '의자에 앉아 보세요.\n\n• 서혜부 아래에 공을 댑니다.\n근막층이 풀려야 스트레칭이 닿습니다\n• 무릎을 바닥에 댑니다.\n숨을 내쉬면 긴장이 빠집니다\n• 한 시간마다 각도를 바꿉니다.\n같은 각도가 오래가면 굳습니다\n\n리얼무브먼트에서는 순서를 함께 잡습니다\n\n약수역 3분 · 작전역 2분 · 1:1 예약제',
+  hashtags: ['리얼무브먼트']
+};
+P.polishContent({ insta: igTight }, { catId: 1 });
+assert(/근막층이 풀려야 스트레칭이 닿습니다\n\n• 무릎/.test(igTight.caption), 'polishContent spaces insta bundles after generation');
+assert(/숨을 내쉬면 긴장이 빠집니다\n\n• 한 시간마다/.test(igTight.caption), 'polishContent spaces every bundle');
+assert(/• 서혜부 아래에 공을 댑니다\.\n근막층/.test(igTight.caption), 'bullet and its reason stay on adjacent lines');
+
+var igExpert = { hook: '훅', caption: '상황\n\n• 방법1\n동작\n• 방법2\n동작', hashtags: [] };
+P.polishContent({ insta: igExpert }, { catId: 5 });
+assert(igExpert.caption.indexOf('동작\n\n• 방법2') >= 0, 'expert insta captions are spaced too');
+
 var blog = {
   title: '흐름 제목',
   selfCare: '👉 1) 목만 당긴다\n팔이 저리면 병원 진료가 먼저입니다.',

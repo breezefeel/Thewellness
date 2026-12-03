@@ -14682,9 +14682,14 @@ function formatCarouselKeyPointsForCaption_(carousel){
     .filter(Boolean)
     .join('\n\n');
 }
+/** 글머리 묶음(• 한 줄 + 이유 줄) 사이에 빈 줄이 없으면 보여 줄 때·내보낼 때 채운다. 저장된 글은 바꾸지 않는다. */
+function spaceInstaBulletGroups_(text){
+  if(typeof PlannerDraftPolish === 'undefined' || !PlannerDraftPolish.ensureInstaBulletGroups) return String(text == null ? '' : text);
+  return PlannerDraftPolish.ensureInstaBulletGroups(text);
+}
 function getInstaCaptionBodyMerged_(ig){
   if(!ig) return '';
-  const cap = String(ig.caption || '').trim();
+  const cap = spaceInstaBulletGroups_(String(ig.caption || '').trim());
   const extra = formatCarouselKeyPointsForCaption_(ig.carousel);
   if(!extra) return cap;
   const firstLine = String((ig.carousel[0] && ig.carousel[0].title) || '').trim();
@@ -16215,14 +16220,19 @@ const DEFAULT_REAL_MOVEMENT_EXPERT_THREADS_PROMPT = buildExpertCourseThreadsProm
   programBlock: '[Re:Al] 강사와 회원 호칭. 독자는 움직임을 지도하는 사람 모두. 기능재활·PAR·Position은 참고 범위 안만.'
 });
 
-const CHANNEL_INSTA_FEWSHOT = `[인스타 본보기 — 존댓말. 모양만 따르고 주제의 사실만 바꾼다. 불릿 사이에 빈 줄. 닫는 블록 사이에도 빈 줄]
+/** 인스타 캡션 글머리 서식 — 생성 지침 네 곳(채널 형식·전체 생성·한 칸 재생성·블로그→인스타)이 같은 문장을 쓴다. 후처리는 PlannerDraftPolish.ensureInstaBulletGroups. */
+const INSTA_BULLET_GROUP_RULE = '• 3개. 항목마다 「• 동작」 한 줄 바로 아래 줄에 그 이유 한 줄을 붙여 쓴다(• 줄과 이유 줄 사이는 빈 줄 없음). 이 두 줄이 한 묶음이고, 묶음과 묶음 사이에는 반드시 빈 줄 한 줄. 이유를 • 줄 안에 넣었다면 • 줄끼리 사이에 빈 줄.';
+const CHANNEL_INSTA_FEWSHOT = `[인스타 본보기 — 존댓말. 모양만 따르고 주제의 사실만 바꾼다. • 한 줄과 바로 아래 이유 한 줄이 한 묶음. 묶음 사이에 빈 줄. 닫는 블록 사이에도 빈 줄]
 의자에 앉아 손을 엉덩이 아래에 넣어 보세요. 살만 느껴진다면 좌골이 앞으로 빠진 상태예요.
 
 • 두 발을 바닥에 두고 골반을 세워, 좌골이 의자 가운데 오게 합니다
+좌골이 가운데 놓여야 허리 근육이 버티는 일을 덜 수 있기 때문입니다
 
 • 숨을 6초 길게 내쉬면서 허리 근육 긴장을 이완하는게 중요합니다
+내쉬는 동안 힘이 빠져야 골반 위치가 다시 흐트러지지 않기 때문입니다
 
 • 정수리를 천장 쪽으로 보내 목이 어깨 위에 놓이게 합니다
+머리가 앞으로 나가 있으면 목과 어깨가 계속 당겨지기 때문입니다
 
 같은 의자에서 앉는 자세만 바꿨는데, 목과 어깨가 편해집니다
 
@@ -16239,7 +16249,7 @@ const CHANNEL_INSTA_FORMAT = `${VOICE_CORE_POINTER}
 [인스타 형식]
 존댓말. 캐러셀 없음.
 hook: 그 글의 주제·본문에서 만든 한 줄. 고정 틀 「테크닉 문제가 아닐 수 있습니다」는 쓰지 않는다.
-caption: 자가 점검으로 시작. • 3개(동작+이유). 불릿 사이에 빈 줄. 그 다음 빈 줄로 나눈 블록 — 느껴지는 변화 / 브랜드가 실제로 하는 코칭 / 하다가 불편하면 바로 멈추세요 / 「프로필 링크에서 온라인 문진으로 확인해 보세요.」 / 지점 줄.
+caption: 자가 점검으로 시작. ${INSTA_BULLET_GROUP_RULE} 그 다음 빈 줄로 나눈 블록 — 느껴지는 변화 / 브랜드가 실제로 하는 코칭 / 하다가 불편하면 바로 멈추세요 / 「프로필 링크에서 온라인 문진으로 확인해 보세요.」 / 지점 줄.
 끝 행동은 그 온라인 문진 한 줄. DM·톡톡으로 바꾸지 않는다.
 지점 줄: 리얼무브먼트·일반 글은 「약수역 3분 · 작전역 2분 · 1:1 예약제」. 리얼페이스는 「작전역 2분 · 1:1 예약제」만. 이 문장을 쉼표 문장으로 바꾸지 않는다.
 해시태그 정확히 9개. 리얼무브먼트는 약수역운동, 작전역운동. 리얼페이스는 작전역운동 등 인천. 약수역 태그 없음. 적신호·병원·진료 문장 없음. 도수 태그(도수치료·계양도수·약수역도수·자세교정) 없음.
@@ -43669,7 +43679,7 @@ function renderSheetContent(content, opts) {
         '<div class="sheet-insta-pending"><strong>인스타 캡션은 아직 없어요.</strong><br>블로그 탭에서 <strong>직접 올리기</strong>를 누르거나, 블로그 초안이 있으면 아래에서 만들 수 있어요.</div>' +
         '<button type="button" class="btn-gen-big" onclick="genContent(event)" style="width:100%;margin-top:12px;">인스타 캡션 만들기</button>';
     } else {
-      var instaCaption = String(ig.caption || '').trim() || getInstaCaptionBodyMerged_(ig);
+      var instaCaption = spaceInstaBulletGroups_(String(ig.caption || '').trim()) || getInstaCaptionBodyMerged_(ig);
       bodyHTML = composeSheetTabLayout_(tab,
         addSourceHtml + sheetFullCopyBar_() +
         sheetEditField_('첫 줄 후킹', 'sheet-insta-hook', ig.hook, { rows: 2, title: true, regen: 'insta.hook', copy: true }) +
@@ -45065,7 +45075,7 @@ var SHEET_FIELD_META_ = {
   'community.selfCare':    { block: 'community', label: '셀프 케어', step: true, instr: '집에서 따라 할 수 있는 셀프 케어를 단계별로. 각 단계는 새 줄에서 "👉"로 시작하고 동작·초/회/세트를 앞쪽에 명시하세요. 단계 사이에는 빈 줄을 넣으세요.' },
   'community.explanation': { block: 'community', label: '원리 설명', instr: '왜 그런지 원리를 쉬운 말로, 단정적인 인과 문장으로 설명하세요.' },
   'insta.hook':     { block: 'insta', label: '첫 줄 후킹', instr: '스크롤을 멈추게 하는 인스타 첫 줄 후킹 한 문장. **존댓말(해요체)**.' },
-  'insta.caption':  { block: 'insta', label: '캡션', instr: '자가 점검으로 시작. • 3개(동작+이유, 불릿 사이 빈 줄). 빈 줄로 나눈 블록: 느껴지는 변화 / 브랜드 코칭 / 하다가 불편하면 바로 멈추세요 / 「프로필 링크에서 온라인 문진으로 확인해 보세요.」 / 지점 줄. 리얼페이스 지점 줄은 작전역 2분 · 1:1 예약제만. 그 외는 약수역 3분 · 작전역 2분 · 1:1 예약제. 톡톡·DM·저장·공유·적신호 금지. 존댓말.' },
+  'insta.caption':  { block: 'insta', label: '캡션', instr: '자가 점검으로 시작. ' + INSTA_BULLET_GROUP_RULE + ' 빈 줄로 나눈 블록: 느껴지는 변화 / 브랜드 코칭 / 하다가 불편하면 바로 멈추세요 / 「프로필 링크에서 온라인 문진으로 확인해 보세요.」 / 지점 줄. 리얼페이스 지점 줄은 작전역 2분 · 1:1 예약제만. 그 외는 약수역 3분 · 작전역 2분 · 1:1 예약제. 톡톡·DM·저장·공유·적신호 금지. 존댓말.' },
   'insta.hashtags': { block: 'insta', label: '해시태그', array: true, instr: '해시태그 정확히 9개. 리얼무브먼트·도수는 약수역운동·작전역운동 포함. 리얼페이스는 작전역운동 등 인천. 약수 태그는 넣지 말 것.' },
   'threads.body':    { block: 'threads', label: '본문 (한 줄)', instr: '한 줄만. 「[상황] 시 회원이 [현상]하는 이유, 테크닉의 문제일까?」처럼 상황을 맨 앞에. 일반인 글은 자가 점검 질문으로 끝내 댓글을 유도. 해설·근거는 쓰지 마세요. **반말(구어체)**.' },
   'threads.comment': { block: 'threads', label: '댓글 (4개)', instr: '정확히 4개, 빈 줄로 나눈다. 각 1~2문장, 주어(강사/회원)를 밝힌다. 1 원리 2 방법1(동작→회원이 얻는 결과) 3 방법2(방법 이름 먼저→권유→동작) 4 자가 확인 3가지. 슬로건·CTA·링크 금지. 적신호·병원·시간 약속 댓글 금지. 반말.' },
@@ -47099,7 +47109,7 @@ async function generateInstaFromBlog_(catId, blog, topic, draft){
       : '\n- 전문가 과정: 블로그에 없는 내용을 **새로 추가하지 말고**, 블로그·참고·영상·사진 범위 안에서만 압축하세요. **원리 설명** 한 줄이 드러나게.\n')
     : '';
   var generalHint = isGeneralAudienceCategory(catId)
-    ? '\n- 일반인 글: 캡션은 [인스타 형식]. 불릿은 동작+이유. 닫는 블록은 빈 줄. 방향 추측·없는 약속·적신호 문장 없음.\n'
+    ? '\n- 일반인 글: 캡션은 [인스타 형식]. 불릿은 「• 동작」 한 줄 + 바로 아래 이유 한 줄이 한 묶음이고, 묶음 사이에 빈 줄. 닫는 블록은 빈 줄. 방향 추측·없는 약속·적신호 문장 없음.\n'
     : '';
   var expertHint = isExpertCourseCategory(catId)
     ? '\n- 전문가 글: **영상·사진 맥락 → 시연 포인트 → 원리** 흐름. 캡션은 시연 포인트 2~3개 + 원리 한두 문장.\n'
@@ -47118,7 +47128,7 @@ async function generateInstaFromBlog_(catId, blog, topic, draft){
     '요구사항:\n' +
     (isGeneralAudienceCategory(catId)
       ? '- hook: 블로그 주제·본문에서 만든 한 줄 (25자 내외). 고정 틀을 반복하지 마세요. 회원·세션 일화 금지\n' +
-        '- caption: 자가 점검으로 시작. • 3개(동작+이유, 불릿 사이 빈 줄). 빈 줄로 나눈 블록: 느껴지는 변화 / 브랜드가 실제로 하는 코칭 / 하다가 불편하면 바로 멈추세요 / DM 한 줄 / 지점 줄. ' +
+        '- caption: 자가 점검으로 시작. ' + INSTA_BULLET_GROUP_RULE + ' 빈 줄로 나눈 블록: 느껴지는 변화 / 브랜드가 실제로 하는 코칭 / 하다가 불편하면 바로 멈추세요 / DM 한 줄 / 지점 줄. ' +
         (parseInt(catId, 10) === 2
           ? '지점 줄은 「작전역 2분 · 1:1 예약제」만.'
           : '지점 줄은 「약수역 3분 · 작전역 2분 · 1:1 예약제」.') +

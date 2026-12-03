@@ -694,9 +694,11 @@ assert((plannerSrc.match(/syncTopic: true/g) || []).length === 1, 'only the comm
 assert(plannerSrc.indexOf('draftGenFlight_') >= 0, 'a second draft generation for the same card is ignored while the first is running');
 assert(plannerSrc.indexOf('reviewActionEventIsDeliberate_') >= 0 && plannerSrc.indexOf('shieldReviewActions_') >= 0, 'opening a card cannot also press 검토 완료');
 var footSrc = extractFn(plannerSrc, 'sheetFooterActionsHTML_');
-assert(footSrc.indexOf("stateName === 'review'") >= 0 && footSrc.indexOf('>검토 완료<') >= 0, 'footer offers 검토 완료 only while the card is in review');
+var reviewBtnSrc = extractFn(plannerSrc, 'sheetReviewButtonHTML_');
+assert(footSrc.indexOf('sheetReviewButtonHTML_()') >= 0 && reviewBtnSrc.indexOf('plannerFooterShowsReview') >= 0 && reviewBtnSrc.indexOf('>검토 완료<') >= 0, 'footer offers 검토 완료 while the card needs review or is being edited');
 assert(footSrc.indexOf('>직접 올리기<') >= 0 && footSrc.indexOf('onSheetDirectPublish_') >= 0, 'direct publish keeps the copy-and-open action');
-assert(footSrc.indexOf('예약하기') < 0 && footSrc.indexOf('>저장<') < 0 && footSrc.indexOf('>닫기<') < 0 && footSrc.indexOf('지금 올리기') < 0 && footSrc.indexOf('직접 올림') < 0, 'text-tab footer drops save, close, schedule, and the old labels');
+assert(footSrc.indexOf('sheetSaveButtonHTML_()') >= 0, 'text-tab footer keeps a save button');
+assert(footSrc.indexOf('예약하기') < 0 && footSrc.indexOf('>닫기<') < 0 && footSrc.indexOf('지금 올리기') < 0 && footSrc.indexOf('직접 올림') < 0 && reviewBtnSrc.indexOf('예약 완료<') < 0, 'text-tab footer drops close, schedule, 예약 완료, and the old labels');
 var useCtx = {};
 vm.createContext(useCtx);
 vm.runInContext(extractFn(plannerSrc, 'sheetUsesReviewFooter_'), useCtx);
@@ -747,7 +749,7 @@ assert(R.plannerResolveReviewState({ scheduled: true }) === 'scheduled', 'an exi
 assert(R.plannerResolveReviewState({ published: true, reviewStatus: 'reviewed' }) === 'published', 'published takes precedence');
 assert(R.plannerResolveReviewState({ reviewStatus: 'reviewed', scheduled: true }) === 'scheduled', 'a reservation shows 예약 완료 even when 검토 완료 is stored');
 assert(R.plannerResolveReviewState({ reviewStatus: 'reviewed', scheduled: false }) === 'reviewed', 'clearing the reservation returns to 검토 완료');
-assert(R.plannerResolveReviewState({ reviewStatus: 'review', scheduled: true }) === 'scheduled', 'a reservation still wins after review is reopened');
+assert(R.plannerResolveReviewState({ reviewStatus: 'review', scheduled: true }) === 'rereview', 'a reserved card whose review was reopened shows 재검토 필요');
 assert(R.plannerResolveReviewState({ reviewStatus: 'review', scheduled: false }) === 'review', 'reopened review without a reservation is 검토');
 assert(R.plannerResolveReviewState({ published: true, scheduled: true, reviewStatus: 'reviewed' }) === 'published', 'published still wins over a reservation');
 assert(R.plannerResolveReviewState({ reviewStatus: 'scheduled' }) === 'scheduled', 'explicit 예약 완료');

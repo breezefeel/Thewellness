@@ -552,7 +552,8 @@ var PlannerSyncRules = (function(){
     localStatus = plannerNormalizeReviewStatus(localStatus);
     serverStatus = plannerNormalizeReviewStatus(serverStatus);
     if(localStatus && serverStatus && localStatus !== serverStatus){
-      var reopened = (localStatus === 'review' && serverStatus === 'reviewed') || (localStatus === 'reviewed' && serverStatus === 'review');
+      var reopened = (localStatus === 'review' && (serverStatus === 'reviewed' || serverStatus === 'scheduled')) ||
+        ((localStatus === 'reviewed' || localStatus === 'scheduled') && serverStatus === 'review');
       if(reopened) return preferLocal ? localStatus : serverStatus;
     }
     return plannerPreferReviewStatus(localStatus, serverStatus);
@@ -564,6 +565,8 @@ var PlannerSyncRules = (function(){
     card = card || {};
     if(card.published) return 'published';
     var field = plannerNormalizeReviewStatus(card.reviewStatus);
+    // 예약이 잡힌 뒤 본문을 고쳐 검토 완료가 풀린 카드(저장값 review). 예약 완료보다 먼저 보여 준다.
+    if(card.scheduled && field === 'review') return 'rereview';
     if(card.scheduled || field === 'scheduled') return 'scheduled';
     if(field === 'reviewed') return 'reviewed';
     if(card.drafted || field === 'review') return 'review';
@@ -571,6 +574,7 @@ var PlannerSyncRules = (function(){
   }
   function plannerReviewStateLabel(state){
     if(state === 'review') return '검토';
+    if(state === 'rereview') return '재검토 필요';
     if(state === 'reviewed') return '검토 완료';
     if(state === 'scheduled') return '예약 완료';
     if(state === 'published') return '발행완료';
@@ -626,11 +630,22 @@ var PlannerSyncRules = (function(){
       return false;
     }
   }
-  // 검토 완료인 카드의 게시 본문이 바뀌면 검토로 되돌린다. 이전 본문을 모르거나 같으면 빈 문자열.
-  function plannerClearReviewOnBodyEdit(prevStatus, beforeContent, afterContent){
-    if(plannerNormalizeReviewStatus(prevStatus) !== 'reviewed') return '';
+  // 검토 완료·예약 완료인 카드(또는 예약이 잡힌 카드)의 게시 본문이 바뀌면 검토로 되돌린다.
+  // 이전 본문을 모르거나 같으면 빈 문자열. 예약 기록은 건드리지 않는다.
+  function plannerClearReviewOnBodyEdit(prevStatus, beforeContent, afterContent, opts){
+    var prev = plannerNormalizeReviewStatus(prevStatus);
+    var scheduled = !!(opts && opts.scheduled);
+    if(prev === 'review') return '';
+    if(prev !== 'reviewed' && prev !== 'scheduled' && !scheduled) return '';
     if(!plannerPublishBodyChanged(beforeContent, afterContent)) return '';
     return 'review';
+  }
+  // 카드 상세 하단에 검토 완료 버튼을 둘지. 검토·재검토 필요이거나, 검토 완료·예약 완료 카드를 고치는 중이면 보인다.
+  // 발행된 카드는 두지 않는다. 예약 완료 버튼은 어디에도 두지 않는다(발행이가 정한다).
+  function plannerFooterShowsReview(stateName, dirty){
+    if(stateName === 'review' || stateName === 'rereview') return true;
+    if(dirty && (stateName === 'reviewed' || stateName === 'scheduled')) return true;
+    return false;
   }
   // 2주 띠 표시용. 저장값은 바꾸지 않는다.
   // 상태가 비어 있고 날짜가 잡힌 글(예약 전·아직 안 올라감)은 검토로 보여 준다.
@@ -639,7 +654,7 @@ var PlannerSyncRules = (function(){
     if(card.deleted || card.done) return '';
     var state = plannerResolveReviewState(card);
     if(state === 'published') return '';
-    if(state === 'review' || state === 'reviewed' || state === 'scheduled') return state;
+    if(state === 'review' || state === 'rereview' || state === 'reviewed' || state === 'scheduled') return state;
     if(card.planned && !card.scheduled && !card.published) return 'review';
     return '';
   }
@@ -1759,6 +1774,7 @@ var PlannerSyncRules = (function(){
     plannerMergeReviewStatus: plannerMergeReviewStatus,
     plannerResolveReviewState: plannerResolveReviewState,
     plannerReviewStateLabel: plannerReviewStateLabel,
+    plannerFooterShowsReview: plannerFooterShowsReview,
     plannerReviewNotifyPlan: plannerReviewNotifyPlan,
     plannerPublishBodySnapshot: plannerPublishBodySnapshot,
     plannerPublishBodyChanged: plannerPublishBodyChanged,

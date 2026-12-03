@@ -14682,9 +14682,14 @@ function formatCarouselKeyPointsForCaption_(carousel){
     .filter(Boolean)
     .join('\n\n');
 }
+/** 글머리 묶음(• 한 줄 + 이유 줄) 사이에 빈 줄이 없으면 보여 줄 때·내보낼 때 채운다. 저장된 글은 바꾸지 않는다. */
+function spaceInstaBulletGroups_(text){
+  if(typeof PlannerDraftPolish === 'undefined' || !PlannerDraftPolish.ensureInstaBulletGroups) return String(text == null ? '' : text);
+  return PlannerDraftPolish.ensureInstaBulletGroups(text);
+}
 function getInstaCaptionBodyMerged_(ig){
   if(!ig) return '';
-  const cap = String(ig.caption || '').trim();
+  const cap = spaceInstaBulletGroups_(String(ig.caption || '').trim());
   const extra = formatCarouselKeyPointsForCaption_(ig.carousel);
   if(!extra) return cap;
   const firstLine = String((ig.carousel[0] && ig.carousel[0].title) || '').trim();
@@ -16215,14 +16220,19 @@ const DEFAULT_REAL_MOVEMENT_EXPERT_THREADS_PROMPT = buildExpertCourseThreadsProm
   programBlock: '[Re:Al] 강사와 회원 호칭. 독자는 움직임을 지도하는 사람 모두. 기능재활·PAR·Position은 참고 범위 안만.'
 });
 
-const CHANNEL_INSTA_FEWSHOT = `[인스타 본보기 — 존댓말. 모양만 따르고 주제의 사실만 바꾼다. 불릿 사이에 빈 줄. 닫는 블록 사이에도 빈 줄]
+/** 인스타 캡션 글머리 서식 — 생성 지침 네 곳(채널 형식·전체 생성·한 칸 재생성·블로그→인스타)이 같은 문장을 쓴다. 후처리는 PlannerDraftPolish.ensureInstaBulletGroups. */
+const INSTA_BULLET_GROUP_RULE = '• 3개. 항목마다 「• 동작」 한 줄 바로 아래 줄에 그 이유 한 줄을 붙여 쓴다(• 줄과 이유 줄 사이는 빈 줄 없음). 이 두 줄이 한 묶음이고, 묶음과 묶음 사이에는 반드시 빈 줄 한 줄. 이유를 • 줄 안에 넣었다면 • 줄끼리 사이에 빈 줄.';
+const CHANNEL_INSTA_FEWSHOT = `[인스타 본보기 — 존댓말. 모양만 따르고 주제의 사실만 바꾼다. • 한 줄과 바로 아래 이유 한 줄이 한 묶음. 묶음 사이에 빈 줄. 닫는 블록 사이에도 빈 줄]
 의자에 앉아 손을 엉덩이 아래에 넣어 보세요. 살만 느껴진다면 좌골이 앞으로 빠진 상태예요.
 
 • 두 발을 바닥에 두고 골반을 세워, 좌골이 의자 가운데 오게 합니다
+좌골이 가운데 놓여야 허리 근육이 버티는 일을 덜 수 있기 때문입니다
 
 • 숨을 6초 길게 내쉬면서 허리 근육 긴장을 이완하는게 중요합니다
+내쉬는 동안 힘이 빠져야 골반 위치가 다시 흐트러지지 않기 때문입니다
 
 • 정수리를 천장 쪽으로 보내 목이 어깨 위에 놓이게 합니다
+머리가 앞으로 나가 있으면 목과 어깨가 계속 당겨지기 때문입니다
 
 같은 의자에서 앉는 자세만 바꿨는데, 목과 어깨가 편해집니다
 
@@ -16239,7 +16249,7 @@ const CHANNEL_INSTA_FORMAT = `${VOICE_CORE_POINTER}
 [인스타 형식]
 존댓말. 캐러셀 없음.
 hook: 그 글의 주제·본문에서 만든 한 줄. 고정 틀 「테크닉 문제가 아닐 수 있습니다」는 쓰지 않는다.
-caption: 자가 점검으로 시작. • 3개(동작+이유). 불릿 사이에 빈 줄. 그 다음 빈 줄로 나눈 블록 — 느껴지는 변화 / 브랜드가 실제로 하는 코칭 / 하다가 불편하면 바로 멈추세요 / 「프로필 링크에서 온라인 문진으로 확인해 보세요.」 / 지점 줄.
+caption: 자가 점검으로 시작. ${INSTA_BULLET_GROUP_RULE} 그 다음 빈 줄로 나눈 블록 — 느껴지는 변화 / 브랜드가 실제로 하는 코칭 / 하다가 불편하면 바로 멈추세요 / 「프로필 링크에서 온라인 문진으로 확인해 보세요.」 / 지점 줄.
 끝 행동은 그 온라인 문진 한 줄. DM·톡톡으로 바꾸지 않는다.
 지점 줄: 리얼무브먼트·일반 글은 「약수역 3분 · 작전역 2분 · 1:1 예약제」. 리얼페이스는 「작전역 2분 · 1:1 예약제」만. 이 문장을 쉼표 문장으로 바꾸지 않는다.
 해시태그 정확히 9개. 리얼무브먼트는 약수역운동, 작전역운동. 리얼페이스는 작전역운동 등 인천. 약수역 태그 없음. 적신호·병원·진료 문장 없음. 도수 태그(도수치료·계양도수·약수역도수·자세교정) 없음.
@@ -19153,6 +19163,10 @@ function normalizeSyncOutbox_(raw, opts){
       return;
     }
     var key = String(item.key);
+    if(!item.deleted && publishedWouldBlankServer_(key, item.value)){
+      try { console.warn('[동기화] 본문 없는 카드 올리기를 대기열에서 뺌', key); } catch(eWarnBlank2){}
+      return;
+    }
     var previous = byKey[key];
     var normalized = {
       mutationId: String(item.mutationId || makePlannerMutationId_()),
@@ -19306,6 +19320,11 @@ function shapeSyncedContentValue_(key, localValue){
   try { console.info('[칸 저장]', key, '카드 전체', keyList); } catch(eLog){}
   return { value: localValue, fieldPatch: null };
 }
+/** 서버에 있는 published 카드를 본문 없는 값으로 덮어쓰는 올리기인지 (이 기기가 서버 카드를 못 받은 채 예약 정보만 올리는 사고 방지). */
+function publishedWouldBlankServer_(key, value){
+  if(typeof PlannerFieldSync === 'undefined' || !PlannerFieldSync.publishedWriteWouldBlankServer) return false;
+  return PlannerFieldSync.publishedWriteWouldBlankServer(key, value, (state.syncEntityRevisions || {})[key]);
+}
 function enqueueSyncOutboxChanges_(changedKeys, payload){
   if(!changedKeys || !changedKeys.length) return;
   var entities = collectSyncEntities_(payload || {}, { skipEnsureIds: true });
@@ -19317,6 +19336,11 @@ function enqueueSyncOutboxChanges_(changedKeys, payload){
     if(reviewHoldSkipsSyncKey_(key)) return;
     var hasValue = Object.prototype.hasOwnProperty.call(entities, key);
     if(isEmptyDefaultSyncEntity_(key, hasValue ? entities[key] : null)) return;
+    if(hasValue && publishedWouldBlankServer_(key, entities[key])){
+      state.syncOutbox = state.syncOutbox.filter(function(op){ return !(op && op.key === key && !op.deleted); });
+      try { console.warn('[동기화] 본문 없는 카드로 서버를 덮어쓰지 않도록 올리기를 막음', key); } catch(eWarnBlank){}
+      return;
+    }
     var shaped = hasValue ? shapeSyncedContentValue_(key, entities[key]) : { value: null, fieldPatch: null };
     var existing = state.syncOutbox.find(function(op){ return op && op.key === key; });
     if(shaped.unchanged && syncFieldBaseFromServer_(key)){
@@ -30884,8 +30908,21 @@ function getChannelPlan_(draftId, key){
   if(!plan || !plan.at) return null;
   return plan;
 }
+/** 서버에 이미 있는 published 카드를 이 기기가 본문 없이 가지고 있으면 true. 이때는 새로 만들거나 올리지 않는다. */
+function publishedLocalLacksServerContent_(draftId){
+  var rev = parseInt((state.syncEntityRevisions || {})['published:' + draftId], 10) || 0;
+  if(rev <= 0) return false;
+  var local = state.published && state.published[draftId];
+  if(typeof PlannerFieldSync === 'undefined' || !PlannerFieldSync.publishedValueLacksContent) return !local;
+  return PlannerFieldSync.publishedValueLacksContent(local);
+}
+/** @returns {boolean} 저장했으면 true. 이 기기에 서버 카드의 본문이 아직 없으면 false (빈 카드를 만들어 서버를 덮어쓰지 않는다). */
 function setChannelPlan_(draftId, catId, key, iso, postId){
-  if(!draftId || !key || !iso) return;
+  if(!draftId || !key || !iso) return false;
+  if(publishedLocalLacksServerContent_(draftId)){
+    try { console.warn('[예약 기록] 서버 카드의 본문을 아직 받지 못해 건너뜀', draftId); } catch(eWarn){}
+    return false;
+  }
   if(!state.published[draftId]) state.published[draftId] = {};
   var pub = state.published[draftId];
   if(!pub.channelPlan) pub.channelPlan = {};
@@ -30899,6 +30936,7 @@ function setChannelPlan_(draftId, catId, key, iso, postId){
   }
   save({ skipDriveUpload: true, skipGasPush: true });
   paintReviewSurfaces_(draftId);
+  return true;
 }
 function clearChannelPlanByPostId_(postId){
   if(!postId || !state.published) return;
@@ -30942,6 +30980,11 @@ function datetimeLocalValueToIso_(val){
 function setExternalReserveAt_(draftId, catId, channelKey, isoOrEmpty){
   if(!draftId || !channelKey) return;
   if(!state.published) state.published = {};
+  if(publishedLocalLacksServerContent_(draftId)){
+    try { console.warn('[외부 예약] 서버 카드의 본문을 아직 받지 못해 건너뜀', draftId); } catch(eWarn){}
+    try { setAppToast('이 기기에 카드 본문이 아직 없어요. 새로고침 후 다시 해 주세요.', { duration: 5000, variant: 'err' }); } catch(eToast){}
+    return;
+  }
   if(!state.published[draftId]) state.published[draftId] = {};
   var pub = state.published[draftId];
   if(!pub.externalReserve) pub.externalReserve = {};
@@ -40592,6 +40635,7 @@ function paintThumbMakerSavedBox_(){
   if(document.getElementById('thumb-saved-fallback')){
     try { renderThumbGalleryStrip_(); } catch(eGal){}
   }
+  try { paintImageTabReviewTop_(); } catch(eReview){}
 }
 function currentThumbCardState_(){
   var content = null;
@@ -42984,6 +43028,161 @@ window.downloadTopicPhoto_ = async function(){
   a.click();
   a.remove();
 };
+/**
+ * 이미지 탭 맨 위「검토 전 확인」.
+ * 완성된 썸네일과 릴스가 있는지 한눈에 본다. 저장 필드(thumbMakerSaved·dailyPhotos·reelFile)와
+ * 클라우드 목록은 읽기만 하고 아무것도 바꾸지 않는다.
+ * cloud: PlannerSocial.mediaState 값 { list } | { failed } | null(아직 안 불러옴)
+ */
+function imageTabReviewTopModel_(content, catId, cloud){
+  var images = (content && content.images && typeof content.images === 'object') ? content.images : {};
+  var social = isBlogInstaCategory(catId);
+  var model = {
+    social: social,
+    thumb: { card: null, cardCount: 0, cloud: null, cloudState: social ? 'loading' : 'na', has: false },
+    reel: { applicable: social, files: [], videos: [], has: false },
+    ready: false,
+    pending: false
+  };
+  function cardOf_(p){
+    var url = String((p && p.dataUrl) || '');
+    return {
+      src: /^data:image\//.test(url) ? url : '',
+      name: String((p && p.fileName) || ''),
+      savedAt: String((p && p.savedAt) || '')
+    };
+  }
+  var saved = images.thumbMakerSaved;
+  if(saved && typeof saved === 'object' && (saved.dataUrl || saved.fileName)) model.thumb.card = cardOf_(saved);
+  if(isDailyShareCategory(catId)){
+    var daily = (Array.isArray(images.dailyPhotos) ? images.dailyPhotos : []).filter(function(p){ return p && (p.dataUrl || p.fileName); });
+    model.thumb.cardCount = daily.length;
+    if(!model.thumb.card && daily.length) model.thumb.card = cardOf_(daily[0]);
+  }
+  if(social && cloud){
+    if(cloud.failed){
+      model.thumb.cloudState = 'error';
+    } else {
+      var list = Array.isArray(cloud.list) ? cloud.list : [];
+      var cover = list.filter(function(m){ return m && m.thumb && m.type !== 'VIDEO'; })[0];
+      model.thumb.cloudState = 'ok';
+      if(cover) model.thumb.cloud = { url: String(cover.url || ''), name: String(cover.name || '') };
+      model.reel.videos = list.filter(function(m){ return m && m.type === 'VIDEO'; })
+        .map(function(m){ return { url: String(m.url || ''), name: String(m.name || '') }; });
+    }
+  }
+  if(social){
+    model.reel.files = String((content && content.reelFile) || '').split(/\r?\n/)
+      .map(function(t){ return t.trim(); }).filter(Boolean);
+  }
+  model.thumb.has = !!(model.thumb.card || model.thumb.cloud);
+  model.reel.has = !!(model.reel.files.length || model.reel.videos.length);
+  model.ready = model.thumb.has || model.reel.has;
+  model.pending = !model.ready && model.thumb.cloudState === 'loading';
+  return model;
+}
+
+function imageTabReviewTimeLabel_(iso){
+  var t = iso ? new Date(iso) : null;
+  if(!t || isNaN(t.getTime())) return '';
+  function pad2_(n){ return (n < 10 ? '0' : '') + n; }
+  return pad2_(t.getMonth() + 1) + '/' + pad2_(t.getDate()) + ' ' + pad2_(t.getHours()) + ':' + pad2_(t.getMinutes());
+}
+
+function imageTabReviewTopInnerHTML_(model){
+  var state_ = model.ready ? 'ready' : (model.pending ? 'pending' : 'missing');
+  var badge = model.ready ? '준비됨' : (model.pending ? '확인 중…' : '없음 · 작업 필요');
+  var h = '<div class="img-review-head"><span class="img-review-title">검토 전 확인 · ' + (model.reel.applicable ? '썸네일 / 릴스' : '썸네일') + '</span>' +
+    '<span class="img-review-badge is-' + state_ + '">' + badge + '</span></div>';
+  if(!model.ready && !model.pending){
+    h += '<p class="img-review-warn">완성된 썸네일' + (model.reel.applicable ? '이나 릴스' : '') + '가 아직 없어요. 먼저 완성한 뒤에 검토를 요청하세요.</p>';
+  }
+  var t = model.thumb;
+  var thumbLabel = model.reel.applicable || !model.thumb.cardCount ? '썸네일' : '사진 ' + t.cardCount + '장';
+  var preview = (t.card && t.card.src) || (t.cloud && t.cloud.url) || '';
+  h += '<div class="img-review-row">';
+  h += '<div class="img-review-label">' + escapeHtml(thumbLabel) + '</div>';
+  h += '<div class="img-review-main">';
+  if(preview){
+    h += '<img class="img-review-thumb" src="' + escapeHtml(preview) + '" alt="완성된 썸네일 미리보기">';
+  }
+  h += '<div class="img-review-info">';
+  if(t.has){
+    h += '<span class="img-review-pill is-ok">있음</span>';
+    if(t.card){
+      var when = imageTabReviewTimeLabel_(t.card.savedAt);
+      h += '<div class="img-review-line">카드에 저장됨' + (when ? ' · ' + escapeHtml(when) : '') + '</div>';
+    } else {
+      h += '<div class="img-review-line">카드에는 저장된 썸네일이 없어요</div>';
+    }
+    if(model.social){
+      if(t.cloud){
+        h += '<div class="img-review-line">클라우드(인스타용) 올림 · <a href="' + escapeHtml(t.cloud.url) + '" target="_blank" rel="noopener">열기</a></div>';
+      } else if(t.cloudState === 'loading'){
+        h += '<div class="img-review-line is-muted">클라우드 확인 중…</div>';
+      } else if(t.cloudState === 'error'){
+        h += '<div class="img-review-line is-muted">클라우드는 확인하지 못했어요</div>';
+      } else {
+        h += '<div class="img-review-line is-warn">클라우드에는 아직 없어요 · 인스타 예약에 필요하면 「클라우드에도 저장」</div>';
+      }
+    }
+  } else if(t.cloudState === 'loading'){
+    h += '<span class="img-review-pill is-pending">확인 중…</span>';
+  } else {
+    h += '<span class="img-review-pill is-missing">없음 · 작업 필요</span>';
+    h += '<div class="img-review-line">아래 「썸네일 만들기」에서 만든 뒤 저장해 주세요.</div>';
+    h += '<button type="button" class="img-tool-copy-btn" onclick="scrollToThumbMaker_()">썸네일 만드는 곳으로</button>';
+  }
+  h += '</div></div></div>';
+  if(model.reel.applicable){
+    var r = model.reel;
+    h += '<div class="img-review-row">';
+    h += '<div class="img-review-label">릴스</div>';
+    h += '<div class="img-review-main"><div class="img-review-info">';
+    if(r.has){
+      h += '<span class="img-review-pill is-ok">있음</span>';
+      r.files.forEach(function(f){ h += '<div class="img-review-line">파일 · ' + escapeHtml(f) + '</div>'; });
+      r.videos.forEach(function(v){
+        h += '<div class="img-review-line">영상 · ' + escapeHtml(v.name) + ' · <a href="' + escapeHtml(v.url) + '" target="_blank" rel="noopener">열기</a></div>';
+      });
+      if(r.files.length && typeof PlannerSocial !== 'undefined'){
+        h += '<button type="button" class="img-tool-copy-btn" onclick="PlannerSocial.openReelFolder()">폴더 열기</button>';
+      }
+    } else if(model.thumb.cloudState === 'loading'){
+      h += '<span class="img-review-pill is-pending">확인 중…</span>';
+    } else {
+      h += '<span class="img-review-pill ' + (t.has ? 'is-warn' : 'is-missing') + '">' + (t.has ? '아직 없음' : '없음 · 작업 필요') + '</span>';
+      h += '<div class="img-review-line">릴스 파일 이름은 아래 「릴스 파일」 칸에 적어요.</div>';
+    }
+    h += '</div></div></div>';
+  }
+  return '<div class="img-review-state is-' + state_ + '" data-review-state="' + state_ + '">' + h + '</div>';
+}
+
+function imageTabReviewTopHTML_(content, catId){
+  var cloud = null;
+  try { cloud = (typeof PlannerSocial !== 'undefined' && PlannerSocial.mediaState) ? PlannerSocial.mediaState(state.selectedId) : null; } catch(eCloud){ cloud = null; }
+  return '<div class="img-tool-card img-review-top" id="img-review-top">' +
+    imageTabReviewTopInnerHTML_(imageTabReviewTopModel_(content, catId, cloud)) + '</div>';
+}
+
+/** 클라우드 목록이 오거나 썸네일·릴스 파일이 바뀌면 맨 위 블록만 다시 그린다. */
+function paintImageTabReviewTop_(){
+  var el = document.getElementById('img-review-top');
+  if(!el || state.activeTab !== 'images') return;
+  var catId = state.selectedCatId != null ? state.selectedCatId : getCatIdFromDraftId_(state.selectedId);
+  var content = null;
+  try { content = resolveThumbMakerContent_(); } catch(eRes){ content = null; }
+  var cloud = null;
+  try { cloud = (typeof PlannerSocial !== 'undefined' && PlannerSocial.mediaState) ? PlannerSocial.mediaState(state.selectedId) : null; } catch(eCloud){ cloud = null; }
+  el.innerHTML = imageTabReviewTopInnerHTML_(imageTabReviewTopModel_(content, catId, cloud));
+}
+
+window.scrollToThumbMaker_ = function(){
+  var el = document.getElementById('thumb-preview-canvas');
+  if(el && el.scrollIntoView) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+};
+
 function buildImageTabBody(content){
   const catId = state.selectedCatId;
   const isDaily = isDailyShareCategory(catId);
@@ -43614,7 +43813,7 @@ function renderSheetContent(content, opts) {
   if(tab==='images'){
     var colorBar = isDailyShareCategory(sheetCatId) ? '' : buildProgramColorPreviewBarHtml_(sheetCatId);
     var socialSlot = isBlogInstaCategory(sheetCatId) ? '<div class="img-tool-card" data-social-slot="images" style="margin-bottom:12px"></div>' : '';
-    bodyHTML = tabsHTML + socialSlot + colorBar + addSourceHtml + buildImageTabBody(content);
+    bodyHTML = tabsHTML + imageTabReviewTopHTML_(content, sheetCatId) + socialSlot + colorBar + addSourceHtml + buildImageTabBody(content);
   } else if(tab==='thread'){
     const th = normalizeThreadBlock(content.thread);
     if(!th || !th.summary){
@@ -43685,7 +43884,7 @@ function renderSheetContent(content, opts) {
         '<div class="sheet-insta-pending"><strong>인스타 캡션은 아직 없어요.</strong><br>블로그 탭에서 <strong>직접 올리기</strong>를 누르거나, 블로그 초안이 있으면 아래에서 만들 수 있어요.</div>' +
         '<button type="button" class="btn-gen-big" onclick="genContent(event)" style="width:100%;margin-top:12px;">인스타 캡션 만들기</button>';
     } else {
-      var instaCaption = String(ig.caption || '').trim() || getInstaCaptionBodyMerged_(ig);
+      var instaCaption = spaceInstaBulletGroups_(String(ig.caption || '').trim()) || getInstaCaptionBodyMerged_(ig);
       bodyHTML = composeSheetTabLayout_(tab,
         addSourceHtml + sheetFullCopyBar_() +
         sheetEditField_('첫 줄 후킹', 'sheet-insta-hook', ig.hook, { rows: 2, title: true, regen: 'insta.hook', copy: true }) +
@@ -45083,7 +45282,7 @@ var SHEET_FIELD_META_ = {
   'community.selfCare':    { block: 'community', label: '셀프 케어', step: true, instr: '집에서 따라 할 수 있는 셀프 케어를 단계별로. 각 단계는 새 줄에서 "👉"로 시작하고 동작·초/회/세트를 앞쪽에 명시하세요. 단계 사이에는 빈 줄을 넣으세요.' },
   'community.explanation': { block: 'community', label: '원리 설명', instr: '왜 그런지 원리를 쉬운 말로, 단정적인 인과 문장으로 설명하세요.' },
   'insta.hook':     { block: 'insta', label: '첫 줄 후킹', instr: '스크롤을 멈추게 하는 인스타 첫 줄 후킹 한 문장. **존댓말(해요체)**.' },
-  'insta.caption':  { block: 'insta', label: '캡션', instr: '자가 점검으로 시작. • 3개(동작+이유, 불릿 사이 빈 줄). 빈 줄로 나눈 블록: 느껴지는 변화 / 브랜드 코칭 / 하다가 불편하면 바로 멈추세요 / 「프로필 링크에서 온라인 문진으로 확인해 보세요.」 / 지점 줄. 리얼페이스 지점 줄은 작전역 2분 · 1:1 예약제만. 그 외는 약수역 3분 · 작전역 2분 · 1:1 예약제. 톡톡·DM·저장·공유·적신호 금지. 존댓말.' },
+  'insta.caption':  { block: 'insta', label: '캡션', instr: '자가 점검으로 시작. ' + INSTA_BULLET_GROUP_RULE + ' 빈 줄로 나눈 블록: 느껴지는 변화 / 브랜드 코칭 / 하다가 불편하면 바로 멈추세요 / 「프로필 링크에서 온라인 문진으로 확인해 보세요.」 / 지점 줄. 리얼페이스 지점 줄은 작전역 2분 · 1:1 예약제만. 그 외는 약수역 3분 · 작전역 2분 · 1:1 예약제. 톡톡·DM·저장·공유·적신호 금지. 존댓말.' },
   'insta.hashtags': { block: 'insta', label: '해시태그', array: true, instr: '해시태그 정확히 9개. 리얼무브먼트·도수는 약수역운동·작전역운동 포함. 리얼페이스는 작전역운동 등 인천. 약수 태그는 넣지 말 것.' },
   'threads.body':    { block: 'threads', label: '본문 (한 줄)', instr: '한 줄만. 「[상황] 시 회원이 [현상]하는 이유, 테크닉의 문제일까?」처럼 상황을 맨 앞에. 일반인 글은 자가 점검 질문으로 끝내 댓글을 유도. 해설·근거는 쓰지 마세요. **반말(구어체)**.' },
   'threads.comment': { block: 'threads', label: '댓글 (4개)', instr: '정확히 4개, 빈 줄로 나눈다. 각 1~2문장, 주어(강사/회원)를 밝힌다. 1 원리 2 방법1(동작→회원이 얻는 결과) 3 방법2(방법 이름 먼저→권유→동작) 4 자가 확인 3가지. 슬로건·CTA·링크 금지. 적신호·병원·시간 약속 댓글 금지. 반말.' },
@@ -47117,7 +47316,7 @@ async function generateInstaFromBlog_(catId, blog, topic, draft){
       : '\n- 전문가 과정: 블로그에 없는 내용을 **새로 추가하지 말고**, 블로그·참고·영상·사진 범위 안에서만 압축하세요. **원리 설명** 한 줄이 드러나게.\n')
     : '';
   var generalHint = isGeneralAudienceCategory(catId)
-    ? '\n- 일반인 글: 캡션은 [인스타 형식]. 불릿은 동작+이유. 닫는 블록은 빈 줄. 방향 추측·없는 약속·적신호 문장 없음.\n'
+    ? '\n- 일반인 글: 캡션은 [인스타 형식]. 불릿은 「• 동작」 한 줄 + 바로 아래 이유 한 줄이 한 묶음이고, 묶음 사이에 빈 줄. 닫는 블록은 빈 줄. 방향 추측·없는 약속·적신호 문장 없음.\n'
     : '';
   var expertHint = isExpertCourseCategory(catId)
     ? '\n- 전문가 글: **영상·사진 맥락 → 시연 포인트 → 원리** 흐름. 캡션은 시연 포인트 2~3개 + 원리 한두 문장.\n'
@@ -47136,7 +47335,7 @@ async function generateInstaFromBlog_(catId, blog, topic, draft){
     '요구사항:\n' +
     (isGeneralAudienceCategory(catId)
       ? '- hook: 블로그 주제·본문에서 만든 한 줄 (25자 내외). 고정 틀을 반복하지 마세요. 회원·세션 일화 금지\n' +
-        '- caption: 자가 점검으로 시작. • 3개(동작+이유, 불릿 사이 빈 줄). 빈 줄로 나눈 블록: 느껴지는 변화 / 브랜드가 실제로 하는 코칭 / 하다가 불편하면 바로 멈추세요 / DM 한 줄 / 지점 줄. ' +
+        '- caption: 자가 점검으로 시작. ' + INSTA_BULLET_GROUP_RULE + ' 빈 줄로 나눈 블록: 느껴지는 변화 / 브랜드가 실제로 하는 코칭 / 하다가 불편하면 바로 멈추세요 / DM 한 줄 / 지점 줄. ' +
         (parseInt(catId, 10) === 2
           ? '지점 줄은 「작전역 2분 · 1:1 예약제」만.'
           : '지점 줄은 「약수역 3분 · 작전역 2분 · 1:1 예약제」.') +

@@ -308,6 +308,18 @@ assert(Supa.fieldPatchSendDecision({ sessionConfirmed: false, storedDisplay: tru
 assert(Supa.fieldPatchSendDecision({ sessionConfirmed: true }) === 'patch', 'this session confirmation may send a patch');
 assert(supa.indexOf('p_rows: []') >= 0, 'each session probes with an empty save');
 
+
+// 빈 카드가 서버의 published 본문을 덮어쓰지 못한다 (2026-12-03 16:24 사고).
+var stub = { catId: 1, topic: '옛 제목', channelPlan: { threads: { at: '2026-12-04T10:30:00+00:00', postId: 'x' } } };
+assert(S.publishedValueLacksContent(stub), 'stub without content lacks content');
+assert(S.publishedValueLacksContent({ content: {} }), 'empty content lacks content');
+assert(S.publishedValueLacksContent({ content: { _prunedForBoot: true } }), 'pruned content lacks content');
+assert(S.publishedValueLacksContent(null), 'null lacks content');
+assert(!S.publishedValueLacksContent({ content: { threads: { body: 'a' } } }), 'real content is not empty');
+assert(S.publishedWriteWouldBlankServer('published:d1-x', stub, 24), 'stub over a server card is blocked');
+assert(!S.publishedWriteWouldBlankServer('published:d1-x', stub, 0), 'brand-new card (revision 0) may be created');
+assert(!S.publishedWriteWouldBlankServer('published:d1-x', { content: { threads: { body: 'a' } }, channelPlan: {} }, 24), 'card with content may be saved');
+assert(!S.publishedWriteWouldBlankServer('generated:d1-x', stub, 24), 'only published keys are guarded');
 if(failed){
   console.error(failed + ' failed');
   process.exit(1);

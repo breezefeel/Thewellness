@@ -1,0 +1,35 @@
+-- 제안만 있음. 적용하지 않았다. (2026-12-03 published 본문 덮어쓰기 사고 재발 방지)
+-- 적용하려면: 준규 OK → 최신 planner_apply_mutation 정의에서 아래 블록을
+-- "전체 값 쓰기" 분기( if found and ( row.revision = p_base_revision ... ) 바로 앞에 넣는다.
+-- 효과: 서버에 본문(content)이 있는 published:* 카드를 본문 없는 값으로 통째로 덮어쓰려 하면
+--       값을 바꾸지 않고 conflict 로 돌려준다. 클라이언트는 서버 값을 받아 쓴다.
+-- 삭제(p_deleted = true)와 _fieldPatch 분기는 영향 없음.
+--
+--   if found
+--     and p_key like 'published:%'
+--     and not coalesce(p_deleted, false)
+--     and not row.deleted
+--     and jsonb_typeof(p_value) = 'object'
+--     and (row.value ? 'content')
+--     and jsonb_typeof(row.value->'content') = 'object'
+--     and row.value->'content' <> '{}'::jsonb
+--     and (
+--       not (p_value ? 'content')
+--       or jsonb_typeof(p_value->'content') is distinct from 'object'
+--       or p_value->'content' = '{}'::jsonb
+--     )
+--   then
+--     return jsonb_build_object(
+--       'status', 'conflict',
+--       'key', p_key,
+--       'mutationId', p_mutation_id,
+--       'revision', row.revision,
+--       'value', row.value,
+--       'deleted', row.deleted,
+--       'updatedAt', row.updated_at
+--     );
+--   end if;
+--
+-- 확인 쿼리(읽기 전용): 본문 없는 published 카드가 있는지
+--   select key, revision, updated_at from planner_entities
+--   where key like 'published:%' and not deleted and not (value ? 'content');

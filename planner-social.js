@@ -10,6 +10,7 @@ var PlannerSocial = (function(){
   var cache = {};      // draftId → [{name, path, url, type, cover, thumb}]
   var postsCache = {}; // draftId → [social_posts rows]
   var layoutCache = {}; // draftId → { order: [name], cover: name } | null
+  var mediaLoaded = {}; // draftId → { list } | { failed: true }  (이미지 탭 맨 위 「검토 전 확인」이 읽는다)
 
   function client(){
     if(typeof PlannerSyncSupabase === 'undefined' || !PlannerSyncSupabase.configured()) return Promise.reject(new Error('Supabase 설정이 없어요.'));
@@ -239,6 +240,7 @@ var PlannerSocial = (function(){
     if(!draftId) return;
     if(!writeReelFile(draftId, value)) return;
     if(typeof saveFocusedDraftChange_ === 'function') saveFocusedDraftChange_(draftId);
+    repaintReviewTop();
   }
   function flushReelFile(){
     var el = document.getElementById('social-reel-file');
@@ -312,7 +314,7 @@ var PlannerSocial = (function(){
     listMedia(draftId).then(function(list){
       return loadPosts(draftId).then(function(rows){ paint(list, rows); });
     }).catch(function(err){
-      paint([], []);
+      paint([], [], true);
       document.querySelectorAll('[data-social-slot]').forEach(function(el){
         var note = document.createElement('div');
         note.style.cssText = 'font-size:12px;color:#b91c1c;margin-top:6px;line-height:1.5';
@@ -321,7 +323,9 @@ var PlannerSocial = (function(){
       });
     });
   }
-  function paint(list, rows){
+  function paint(list, rows, failed){
+    var shownDraft = curDraft();
+    if(shownDraft) mediaLoaded[shownDraft] = failed ? { failed: true } : { list: list || [] };
     document.querySelectorAll('[data-social-slot]').forEach(function(el){
       var kind = el.getAttribute('data-social-slot');
       var mine = (rows || []).filter(function(r){ return kind === 'images' || r.platform === (kind === 'insta' ? 'instagram' : 'threads'); });
@@ -341,6 +345,10 @@ var PlannerSocial = (function(){
           '<div style="font-size:11.5px;opacity:.7;margin-top:2px">댓글 박스의 빈 줄마다 본문 아래 이어지는 댓글로 하나씩 올립니다.</div>' + postsHTML(mine);
       }
     });
+    repaintReviewTop();
+  }
+  function repaintReviewTop(){
+    if(typeof paintImageTabReviewTop_ === 'function'){ try { paintImageTabReviewTop_(); } catch(e){} }
   }
   function loadPosts(draftId){
     return client().then(function(sb){
@@ -579,7 +587,8 @@ var PlannerSocial = (function(){
     });
     function saveSchedule(when, id){
       var finish = function(savedId){
-        if(typeof setChannelPlan_ === 'function') setChannelPlan_(curDraft(), curCat(), key, when.toISOString(), savedId || id || '');
+        var planSaved = typeof setChannelPlan_ === 'function' ? setChannelPlan_(curDraft(), curCat(), key, when.toISOString(), savedId || id || '') : true;
+        if(planSaved === false) toast('예약은 서버에 저장됐어요. 날짜 칩은 이 기기에서 카드를 다시 받은 뒤(새로고침) 표시돼요.', 'ok', 6000);
         var btn = document.querySelector('[data-social-schedule]');
         if(btn && typeof opsPlanChipLabel_ === 'function') btn.textContent = opsPlanChipLabel_(when.toISOString()) + ' 수정';
         toast(label + ' 예약: ' + when.toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) +
@@ -713,7 +722,8 @@ var PlannerSocial = (function(){
         if(pub && pub.tabPublished && pub.tabPublished[key]) return;
         var cur = pub && pub.channelPlan && pub.channelPlan[key];
         if(cur && cur.postId === r.id && cur.at && new Date(cur.at).getTime() === new Date(r.scheduled_at).getTime()) return;
-        setChannelPlan_(r.draft_id, r.cat_id, key, r.scheduled_at, r.id);
+        // 이 기기에 서버 카드의 본문이 없으면 false — 빈 카드를 만들어 서버 본문을 덮어쓰지 않는다. 다음 접속 때 다시 시도한다.
+        if(setChannelPlan_(r.draft_id, r.cat_id, key, r.scheduled_at, r.id) === false) return;
         if(r.topic && state.published[r.draft_id] && !state.published[r.draft_id].topic) state.published[r.draft_id].topic = r.topic;
         touched = true;
       });
@@ -724,6 +734,7 @@ var PlannerSocial = (function(){
 
   return { hydrate: hydrate, onPick: onPick, download: download, remove: remove, move: move, setCover: setCover, saveReelFile: saveReelFile, openReelFolder: openReelFolder, copyReelFolderPath: copyReelFolderPath,
     publishNow: publishNow, schedule: schedule, cancel: cancel, actionsHTML: actionsHTML, upload: upload,
-    saveThumb: saveThumb, syncPublished: syncPublished };
+    saveThumb: saveThumb, syncPublished: syncPublished,
+    mediaState: function(draftId){ return mediaLoaded[draftId] || null; } };
 })();
 window.PlannerSocial = PlannerSocial;

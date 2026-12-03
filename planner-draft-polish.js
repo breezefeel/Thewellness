@@ -122,6 +122,31 @@ var PlannerDraftPolish = (function(){
     });
     return out.join('\n');
   }
+  /**
+   * 인스타 캡션 전용. 글머리(•) 한 줄과 그 바로 아래 이유 줄을 한 묶음으로 보고, 묶음과 묶음 사이에 빈 줄을 넣는다.
+   * - 글머리와 이유 줄 사이는 건드리지 않는다(붙어 있으면 붙은 채로, 빈 줄이 있으면 그대로).
+   * - 글머리 앞이 빈 줄이면 이미 나뉜 것이므로 그대로 둔다. 목록 앞 안내 문장도 그대로 둔다.
+   * - 같은 글을 다시 넣어도 결과가 같다(멱등). 저장된 글은 바꾸지 않고, 보여 주거나 내보낼 때만 쓴다.
+   */
+  var INSTA_BULLET_RE = /^\s*[•●▪◦]\s*\S/;
+  function ensureInstaBulletGroups(text){
+    var src = String(text == null ? '' : text).replace(/\r\n/g, '\n');
+    if(!INSTA_BULLET_RE.test(src) && !/\n\s*[•●▪◦]\s*\S/.test(src)) return src;
+    var out = [];
+    var inBundle = false;
+    src.split('\n').forEach(function(line){
+      var blank = String(line).trim() === '';
+      var bullet = !blank && INSTA_BULLET_RE.test(line);
+      if(blank){
+        inBundle = false;
+      } else if(bullet){
+        if(inBundle && out.length && String(out[out.length - 1]).trim() !== '') out.push('');
+        inBundle = true;
+      }
+      out.push(line);
+    });
+    return out.join('\n');
+  }
   function polishExerciseBlocks(text){
     var src = String(text == null ? '' : text).replace(/\r\n/g, '\n');
     if(src.indexOf('【') < 0) return src;
@@ -345,6 +370,7 @@ var PlannerDraftPolish = (function(){
       } else {
         ig.caption = stripCtaLines(ig.caption);
       }
+      ig.caption = ensureInstaBulletGroups(ig.caption);
     }
     if(typeof ig.reelCaption === 'string') ig.reelCaption = rewriteRedFlag(applyCommonText(ig.reelCaption, opts), 'drop');
     if(Array.isArray(ig.hashtags)) ig.hashtags = cleanTags(ig.hashtags, id);
@@ -443,6 +469,7 @@ var PlannerDraftPolish = (function(){
     isPlaceholderFlow: isPlaceholderFlow,
     resolveDraftTitle: resolveDraftTitle,
     ensureBulletBlankLines: ensureBulletBlankLines,
+    ensureInstaBulletGroups: ensureInstaBulletGroups,
     fixBrandSpacing: fixBrandSpacing,
     applyCommonText: applyCommonText
   };

@@ -579,7 +579,8 @@ var PlannerSocial = (function(){
     });
     function saveSchedule(when, id){
       var finish = function(savedId){
-        if(typeof setChannelPlan_ === 'function') setChannelPlan_(curDraft(), curCat(), key, when.toISOString(), savedId || id || '');
+        var planSaved = typeof setChannelPlan_ === 'function' ? setChannelPlan_(curDraft(), curCat(), key, when.toISOString(), savedId || id || '') : true;
+        if(planSaved === false) toast('예약은 서버에 저장됐어요. 날짜 칩은 이 기기에서 카드를 다시 받은 뒤(새로고침) 표시돼요.', 'ok', 6000);
         var btn = document.querySelector('[data-social-schedule]');
         if(btn && typeof opsPlanChipLabel_ === 'function') btn.textContent = opsPlanChipLabel_(when.toISOString()) + ' 수정';
         toast(label + ' 예약: ' + when.toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) +
@@ -713,7 +714,8 @@ var PlannerSocial = (function(){
         if(pub && pub.tabPublished && pub.tabPublished[key]) return;
         var cur = pub && pub.channelPlan && pub.channelPlan[key];
         if(cur && cur.postId === r.id && cur.at && new Date(cur.at).getTime() === new Date(r.scheduled_at).getTime()) return;
-        setChannelPlan_(r.draft_id, r.cat_id, key, r.scheduled_at, r.id);
+        // 이 기기에 서버 카드의 본문이 없으면 false — 빈 카드를 만들어 서버 본문을 덮어쓰지 않는다. 다음 접속 때 다시 시도한다.
+        if(setChannelPlan_(r.draft_id, r.cat_id, key, r.scheduled_at, r.id) === false) return;
         if(r.topic && state.published[r.draft_id] && !state.published[r.draft_id].topic) state.published[r.draft_id].topic = r.topic;
         touched = true;
       });

@@ -11526,8 +11526,11 @@ function readPlannerIdbPayload_(){
     });
   }).catch(function(){ return ''; });
 }
-/** 동기화 시점 스냅샷 (이 기기 IndexedDB, 최근 5개) — GAS 서버 히스토리가 아님 */
+/** 동기화 기록 (이 기기, 최근 5개) — 시각·서버 번호·크기만 남긴다. 전체 데이터 사본은 두지 않는다.
+ *  예전 키(ht_sync_history_v1)는 전체 데이터를 5개까지 담아 아이폰 탭이 메모리 부족으로 종료됐다. */
 const PLANNER_SYNC_HISTORY_KEY = 'ht_sync_history_v1';
+const PLANNER_SYNC_HISTORY_META_KEY = 'ht_sync_history_meta_v2';
+const PLANNER_SYNC_HISTORY_LEGACY_DROPPED_KEY = 'ht_sync_history_v1_dropped';
 const PLANNER_SYNC_HISTORY_MAX = 5;
 let _syncHistoryMetaCache_ = null;
 function idbGetKv_(key){
@@ -11550,6 +11553,25 @@ function idbPutKv_(key, value){
     });
   });
 }
+/** 값을 읽지 않고 키만 지운다 (큰 값을 메모리에 올리지 않음). */
+function idbDeleteKv_(key){
+  return openPlannerIdb_().then(function(db){
+    return new Promise(function(resolve, reject){
+      var tx = db.transaction(PLANNER_IDB_STORE, 'readwrite');
+      tx.oncomplete = function(){ resolve(true); };
+      tx.onerror = function(){ reject(tx.error || new Error('idb delete failed')); };
+      tx.objectStore(PLANNER_IDB_STORE).delete(key);
+    });
+  });
+}
+/** 예전 전체 사본 기록을 한 번만 지운다. 읽거나 파싱하지 않는다. 안전 모드에서도 돌려도 된다(사용자 수정·대기열이 아님). */
+function dropLegacySyncHistoryOnce_(){
+  try { if(localStorage.getItem(PLANNER_SYNC_HISTORY_LEGACY_DROPPED_KEY) === '1') return Promise.resolve(false); } catch(eFlag){}
+  return idbDeleteKv_(PLANNER_SYNC_HISTORY_KEY).then(function(){
+    try { localStorage.setItem(PLANNER_SYNC_HISTORY_LEGACY_DROPPED_KEY, '1'); } catch(eSet){}
+    return true;
+  }).catch(function(){ return false; });
+}
 function syncHistoryEntryMeta_(entry){
   if(!entry) return null;
   return {
@@ -11558,40 +11580,50 @@ function syncHistoryEntryMeta_(entry){
     syncRevision: parseInt(entry.syncRevision, 10) || 0,
     reason: entry.reason || '',
     employeeId: entry.employeeId || '',
-    bytes: entry.bytes || (entry.payloadStr ? entry.payloadStr.length : 0)
+    bytes: parseInt(entry.bytes, 10) || 0
   };
 }
+/** 작은 기록만 읽는다. 안전 모드에서는 아무것도 읽지 않는다. */
 async function readSyncHistoryList_(){
+  if(state && state._plannerSafeMode) return [];
   try {
-    var row = await idbGetKv_(PLANNER_SYNC_HISTORY_KEY);
-    var list = (row && Array.isArray(row.entries)) ? row.entries : (Array.isArray(row) ? row : []);
-    return list.filter(function(e){ return e && e.id && e.payloadStr; });
+    var raw = localStorage.getItem(PLANNER_SYNC_HISTORY_META_KEY) || '';
+    if(!raw || raw.length > 20000) return [];
+    var row = JSON.parse(raw);
+    var list = (row && Array.isArray(row.entries)) ? row.entries : [];
+    return list.map(syncHistoryEntryMeta_).filter(function(e){ return e && e.id; }).slice(0, PLANNER_SYNC_HISTORY_MAX);
   } catch(e){
     return [];
   }
 }
 async function writeSyncHistoryList_(entries){
-  var trimmed = (entries || []).slice(0, PLANNER_SYNC_HISTORY_MAX);
-  await idbPutKv_(PLANNER_SYNC_HISTORY_KEY, { v: 1, updatedAt: new Date().toISOString(), entries: trimmed });
-  _syncHistoryMetaCache_ = trimmed.map(syncHistoryEntryMeta_);
+  var trimmed = (entries || []).map(syncHistoryEntryMeta_).filter(function(e){ return e && e.id; }).slice(0, PLANNER_SYNC_HISTORY_MAX);
+  try {
+    localStorage.setItem(PLANNER_SYNC_HISTORY_META_KEY, JSON.stringify({ v: 2, updatedAt: new Date().toISOString(), entries: trimmed }));
+  } catch(eWrite){}
+  _syncHistoryMetaCache_ = trimmed;
   return trimmed;
 }
+/** 지금 데이터 크기(글자 수) — 마지막 저장 문자열 길이만 본다. 새로 문자열을 만들지 않는다. */
+function syncHistoryPayloadBytes_(){
+  try {
+    if(typeof plannerLastDiskPayloadStr_ === 'string' && plannerLastDiskPayloadStr_) return plannerLastDiskPayloadStr_.length;
+  } catch(eLen){}
+  return 0;
+}
 /**
- * 동기화 직전·성공 시 이 기기 전체 페이로드를 히스토리에 남김 (최대 5개).
+ * 동기화 직전·성공 시점을 기록한다 (시각·서버 번호·크기, 최대 5개). 전체 데이터는 저장하지 않는다.
  * @param {string} reason
  * @param {object} [opts]
  */
 async function pushSyncHistorySnapshot_(reason, opts){
   opts = opts || {};
+  if(state && state._plannerSafeMode) return null;
   try {
-    var payload = opts.payload || getPersistPayload();
-    var payloadStr = '';
-    try { payloadStr = JSON.stringify(payload); } catch(eStr){ return null; }
-    if(!payloadStr || payloadStr.length < 40) return null;
-    var rev = parseInt(payload.syncRevision, 10) || parseInt(state.syncRevision, 10) || 0;
+    var rev = parseInt(state.syncRevision, 10) || 0;
     var list = await readSyncHistoryList_();
     var newest = list[0];
-    if(newest && newest.syncRevision === rev && newest.reason === String(reason || '') &&
+    if(newest && newest.syncRevision === rev && newest.reason === String(reason || '').slice(0, 40) &&
       Math.abs(parseIsoMs_(newest.savedAt) - Date.now()) < 90000){
       return newest;
     }
@@ -11601,8 +11633,7 @@ async function pushSyncHistorySnapshot_(reason, opts){
       syncRevision: rev,
       reason: String(reason || '동기화').slice(0, 40),
       employeeId: getPlannerEmployeeId_() || '',
-      bytes: payloadStr.length,
-      payloadStr: payloadStr
+      bytes: syncHistoryPayloadBytes_()
     };
     list.unshift(entry);
     await writeSyncHistoryList_(list);
@@ -11611,13 +11642,6 @@ async function pushSyncHistorySnapshot_(reason, opts){
     console.warn('[동기화 히스토리]', eHist);
     return null;
   }
-}
-async function getSyncHistoryEntryById_(id){
-  var list = await readSyncHistoryList_();
-  for(var i = 0; i < list.length; i++){
-    if(list[i] && list[i].id === id) return list[i];
-  }
-  return null;
 }
 function renderSyncHistoryListHtml_(metaList){
   metaList = metaList || _syncHistoryMetaCache_ || [];
@@ -11639,15 +11663,13 @@ function renderSyncHistoryListHtml_(metaList){
           (m.employeeId ? ' · ' + escapeHtml(m.employeeId) : '') +
           (kb ? ' · ' + kb : '') + '</span>' +
       '</div>' +
-      '<button type="button" class="modal-btn sync-settings-mini-btn" onclick="restoreSyncHistoryEntry_(\'' +
-        escapeHtml(m.id) + '\')">불러오기</button>' +
     '</div>';
   }).join('');
   return '<div class="sync-status-row" style="margin-top:6px;">' +
     '<div class="sync-status-row-head"><span class="sync-status-row-title">동기화 기록 (이 기기 · 최근 ' +
       PLANNER_SYNC_HISTORY_MAX + '개)</span>' +
     '<span class="sync-status-badge ok">' + metaList.length + '개</span></div>' +
-    '<div class="sync-status-row-meta">선택한 시점으로 이 기기를 되돌린 뒤, 서버에 반영하려면 「지금 동기화」가 필요합니다.</div>' +
+    '<div class="sync-status-row-meta">시각·서버 번호·크기만 남깁니다. 되돌리기가 필요하면 「로컬 백업 내보내기」 파일을 쓰세요.</div>' +
     '<div class="sync-history-list">' + items + '</div></div>';
 }
 window.refreshSyncHistoryInModal_ = async function(){
@@ -11664,32 +11686,8 @@ window.refreshSyncHistoryInModal_ = async function(){
   if(slot) slot.innerHTML = renderSyncHistoryListHtml_(_syncHistoryMetaCache_);
 };
 window.restoreSyncHistoryEntry_ = async function(id){
-  if(!id) return;
-  var entry = await getSyncHistoryEntryById_(id);
-  if(!entry || !entry.payloadStr){
-    if(typeof setAppToast === 'function') setAppToast('해당 동기화 기록을 찾지 못했어요.', { duration: 3500, variant: 'err' });
-    return;
-  }
-  var when = formatDriveTimeShort(entry.savedAt) || entry.savedAt || '';
-  if(!confirm('동기화 기록(' + when + ', rev ' + (entry.syncRevision || 0) + ')으로\n이 기기 데이터를 덮어쓸까요?\n\n· 현재 내용은 새 기록으로 한 번 더 남깁니다.\n· 서버에 올리려면 복원 후 「지금 동기화」를 눌러 주세요.')) return;
-  try {
-    await pushSyncHistorySnapshot_('복원 직전');
-    var data = JSON.parse(entry.payloadStr);
-    applyPersistPayload(data, { replaceDeletedDraftIds: true });
-    withDraftStepReassignAllowed_(function(){ repairAllSubGoalDraftAssignments_(); });
-    state.syncDirty = true;
-    state.syncNeedsSnapshot = true;
-    save({ skipGasPush: true });
-    renderTabs();
-    renderMain();
-    updateSyncStatusUI_();
-    refreshSyncHistoryInModal_();
-    if(typeof setAppToast === 'function'){
-      setAppToast('기록을 불러왔어요. 서버에 맞추려면 「지금 동기화」에서 이 기기를 올리세요.', { duration: 6500, variant: 'ok' });
-    }
-  } catch(eRest){
-    if(typeof setAppToast === 'function') setAppToast('불러오기 실패: ' + String(eRest.message || eRest), { duration: 5500, variant: 'err' });
-  }
+  // 동기화 기록에는 더 이상 전체 데이터 사본이 없다 (아이폰 메모리 부족 방지).
+  if(typeof setAppToast === 'function') setAppToast('동기화 기록에는 시각·크기만 남겨요. 되돌리기는 「로컬 백업 내보내기」 파일로 해 주세요.', { duration: 5000, variant: 'ok' });
 };
 function isPlannerLsIdbStubRaw_(raw){
   if(!raw || raw.length > 800) return false;
@@ -17963,10 +17961,16 @@ function stampChangedSyncEntities_(previousPayload, currentPayload){
   state.syncEntityUpdatedAt = times;
   return changed;
 }
+/** Supabase 동기화는 바뀐 항목만 받는다. 전체 저장본(스냅샷)은 보낼 수 없으니 대기 건으로 치지 않는다. */
+function plannerSnapshotUnsupported_(){
+  try {
+    return typeof PlannerSyncSupabase !== 'undefined' && !!PlannerSyncSupabase.configured && !!PlannerSyncSupabase.configured();
+  } catch(e){ return false; }
+}
 function hasPendingLocalSyncChanges_(){
   if((state.syncOutbox || []).length) return true;
   if(Object.keys(state.syncDirtyEntityKeys || {}).length) return true;
-  if(state.syncNeedsSnapshot) return true;
+  if(state.syncNeedsSnapshot && !plannerSnapshotUnsupported_()) return true;
   // syncDirty 단독은 미반영로 치지 않음 — 키·outbox·snapshot 없이 dirty만 남은 고착 방지
   return false;
 }
@@ -20434,6 +20438,15 @@ async function plannerGasPushNow_(){
       try { updateSyncStatusUI_(); } catch(eHeldUi){}
       return { ok: true, held: true, heldCount: countSnoozedHeldOps_(), message: heldMsg };
     }
+    // Supabase는 전체 저장본을 받지 않는다. 보낼 항목이 없으면 전체 묶음을 만들지 않고 끝낸다(남은 1건·메모리 급증 방지).
+    if(!mutations.length && plannerSnapshotUnsupported_()){
+      state.syncNeedsSnapshot = false;
+      clearPlannerGasRetry_();
+      _syncTransferStartedAt_ = 0;
+      try { save({ skipDriveUpload: true, skipGasPush: true, skipMarkDirty: true, skipEntityStamp: true }); } catch(eSnapDrop){}
+      try { updateSyncStatusUI_(); } catch(eSnapUi){}
+      return { ok: true, skipped: true, snapshotDropped: true };
+    }
     var requestDirtyGeneration = plannerDirtyGeneration_;
     var usePatch = mutations.length > 0 && state.syncProtocolVersion >= 2;
     if(usePatch) state.syncNeedsSnapshot = false;
@@ -20507,6 +20520,10 @@ async function plannerGasPushNow_(){
           payload: body,
           baseRevision: parseInt(state.syncRevision, 10) || 0
         };
+    if(!usePatch && plannerSnapshotUnsupported_()){
+      state.syncNeedsSnapshot = false;
+      return { ok: true, skipped: true, snapshotDropped: true };
+    }
     var requestBody = plannerGasRequestBody_(requestPayload);
     var pushTimeoutMs = plannerPushTimeoutMs_(requestBody.length, !usePatch);
     var data;
@@ -21346,6 +21363,10 @@ function countPendingSyncItems_(){
   try { dropEmptyDefaultSyncMutations_(); } catch(eDropCnt){}
   var n = countRealUnpushedMutations_();
   // 키·outbox 없이 snapshot만 남은 경우: 서버 rev와 이미 같으면 0건으로 치유
+  if(n < 1 && state.syncNeedsSnapshot && plannerSnapshotUnsupported_()){
+    state.syncNeedsSnapshot = false;
+    return 0;
+  }
   if(n < 1 && state.syncNeedsSnapshot){
     var localRevCnt = parseInt(state.syncRevision, 10) || 0;
     var serverStoredCnt = 0;
@@ -24435,7 +24456,7 @@ function savePreSyncBackup_(){
       deletedDraftIds: payload.deletedDraftIds || {}
     };
     localStorage.setItem(PLANNER_PRE_SYNC_BACKUP_KEY, JSON.stringify(slim));
-    pushSyncHistorySnapshot_('동기화 직전', { payload: payload }).catch(function(){});
+    pushSyncHistorySnapshot_('동기화 직전').catch(function(){});
     return true;
   } catch(eSave){
     console.warn('[동기화 직전 백업]', eSave);
@@ -25215,7 +25236,7 @@ function applyPersistPayload(s, opts){
   if(s._syncBaseEntityUpdatedAt) state.syncBaseEntityUpdatedAt = Object.assign({}, s._syncBaseEntityUpdatedAt);
   if(s._syncDirty != null) state.syncDirty = !!s._syncDirty;
   if(s._syncDirtyEntityKeys) state.syncDirtyEntityKeys = Object.assign({}, s._syncDirtyEntityKeys);
-  if(s._syncNeedsSnapshot != null) state.syncNeedsSnapshot = !!s._syncNeedsSnapshot;
+  if(s._syncNeedsSnapshot != null) state.syncNeedsSnapshot = !!s._syncNeedsSnapshot && !plannerSnapshotUnsupported_();
   if(Array.isArray(s._syncOutbox)){
     state.syncOutbox = normalizeSyncOutbox_(s._syncOutbox, { skipClone: fastBoot });
   }
@@ -27381,6 +27402,7 @@ function clearOpenDeepLinkHash_(){
 // ── Init ──
 window.onload = () => {
   armPlannerCrashGuard_();
+  setTimeout(function(){ try { dropLegacySyncHistoryOnce_(); } catch(eDropHist){} }, 3000);
   consumePlannerTeamInvite_();
   if(readCachedDriveToken_()) hideDriveOAuthBusy_();
   var oauthHashEarly = readDriveOAuthHash_();

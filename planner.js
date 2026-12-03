@@ -13587,6 +13587,16 @@ function maybeAutoloadDailyRefPhoto_(index){
   var idx = Math.max(0, Math.min(refs.length - 1, parseInt(index, 10) || 0));
   if(typeof window.useDraftRefPhotoForThumb_ === 'function') window.useDraftRefPhotoForThumb_(idx, { silent: true });
 }
+function maybeAutoloadThumbRefPhoto_(index){
+  if(isThumbPhotoOnlyMode_()) return;
+  var st = ensureThumbMakerState_();
+  if(st.bgDataUrl) return;
+  var refs = [];
+  try { refs = getCurrentDraftRefImagesForThumb_(); } catch(eRefs){ refs = []; }
+  if(!refs.length) return;
+  var idx = Math.max(0, Math.min(refs.length - 1, parseInt(index, 10) || 0));
+  if(typeof window.useDraftRefPhotoForThumb_ === 'function') window.useDraftRefPhotoForThumb_(idx, { silent: true });
+}
 function isOpsManualCategory(catId){ return catId === 8; }
 function isThreadCategory(catId){ return isDailyShareCategory(catId); }
 function isHeiljagyaeCategory(catId){ return catId === 7; }
@@ -13629,8 +13639,10 @@ function getContentRulesV2Text_(catId){
     '16. 세션은 침대입니다. 매트라고 쓰지 마세요.',
     '17. 적신호는 블로그에만 「이럴 땐 병원에 가 보세요」 한 줄. 「진료」는 어떤 채널에도 쓰지 마세요.',
     id === 0
-      ? '18. 도수치료 탭: 이 센터는 지금 도수치료를 하지 않습니다. 「도수치료에서는」「치료 방향」「교정」, 태그 도수치료·계양도수·약수역도수·자세교정을 쓰지 마세요. 일반 건강 정보로 쓰고, 다음 행동은 리얼무브먼트 평가 예약입니다.'
-      : '18. 끝 행동은 채널당 하나. 인스타는 DM, 네이버 소식은 톡톡, 당근은 채팅, 블로그는 예약 또는 과정 신청. 소식에는 URL이 없습니다.'
+      ? '18. 도수치료 탭: 이 센터는 지금 도수치료를 하지 않습니다. 「도수치료에서는」「치료 방향」「교정」, 태그 도수치료·계양도수·약수역도수·자세교정을 쓰지 마세요. 일반 건강 정보로 쓰고, 블로그 다음 행동은 리얼무브먼트 평가 예약입니다. 인스타와 소식은 「프로필 링크에서 온라인 문진으로 확인해 보세요.」 톡톡·채팅·DM으로 바꾸지 마세요.'
+      : ((id === 3 || id === 4 || id === 5)
+        ? '18. 끝 행동은 채널당 하나. 소식은 「과정 신청으로 이어가 주세요.」 인스타에는 문의 문구를 넣지 않습니다. 블로그는 과정 신청. URL은 없습니다.'
+        : '18. 끝 행동은 채널당 하나. 일반 인스타와 소식은 「프로필 링크에서 온라인 문진으로 확인해 보세요.」 톡톡·채팅·DM으로 바꾸지 마세요. 블로그는 예약. 소식에는 URL이 없습니다.')
   ];
   return lines.join('\n');
 }
@@ -14033,17 +14045,17 @@ function formatNewsChannelText_(item, ch){
 var DEFAULT_NEWS_CHANNELS_PROMPT = `목소리는 기본 지침의 [목소리와 원칙]을 따른다. 여기에는 이 채널의 형식과 본보기만 둔다.
 
 [소식 형식]
-같은 소재를 세 채널로. 존댓말. URL은 넣지 않는다. 끝 행동은 하나. 네이버·카카오는 「톡톡으로 문의해 주세요.」, 당근은 「채팅으로 문의해 주세요.」
+같은 소재를 세 채널로. 존댓말. URL은 넣지 않는다. 끝 행동은 하나. 일반 대상(리얼무브먼트·리얼페이스·도수 탭)의 세 채널 CTA는 모두 「프로필 링크에서 온라인 문진으로 확인해 보세요.」 톡톡·채팅으로 바꾸지 않는다. 교육(CMT·IFC·Re:Al)은 「과정 신청으로 이어가 주세요.」
 신규는 맞는 사람과 다음 행동. 기존은 다음 수업. 원데이는 날짜·가격·오는 길을 앞에. 정규·교육은 적합성을 앞에, 가격은 말미.
 1) naver: 제목 + 본문 4~7문장 + CTA
-2) kakao: 본문 3~5문장 + 톡톡 CTA
-3) karrot: 본문 3~6문장. 근처·이번. 판매 톤을 올리지 않음. CTA는 채팅
+2) kakao: 본문 3~5문장 + 같은 CTA
+3) karrot: 본문 3~6문장. 근처·이번. 판매 톤을 올리지 않음. CTA는 위와 같은 한 줄
 지점 줄은 본문에 그대로 「약수역 3분 · 작전역 2분 · 1:1 예약제」. 쉼표 문장으로 풀어 쓰지 않는다. 리얼페이스는 「작전역 2분 · 1:1 예약제」만. 일반인 셀프 케어는 「하다가 불편하면 바로 멈추세요」. 병원·진료 문장은 넣지 않는다.
 
 [소식 본보기]
 제목: 같은 의자인데 목이 편한 앉기
 본문: 살만 느껴지면 좌골이 앞으로 빠진 상태예요. 숨을 6초 길게 내쉬면서 허리 근육 긴장을 이완해 보세요.\n\n하다가 불편하면 바로 멈추세요\n\n약수역 3분 · 작전역 2분 · 1:1 예약제
-cta: 톡톡으로 문의해 주세요.`;
+cta: 프로필 링크에서 온라인 문진으로 확인해 보세요.`;
 
 /** 본문 삽입용 사진 슬롯 수 (일반·전문가 3장 / 힐자계 2장 / 일상 0) */
 function getImageSlotCount(catId){
@@ -15844,7 +15856,7 @@ const MANGO_SLIDE_VISUAL_COPY_RULE = `[이미지용 카피 — 소개란 본문 
 3. 대상 — 「이런 분」한 줄 + 짧은 신호 1~2개. 공감 장 문장 반복 금지.
 4. 따라하기 — **동작·초·회만** STEP. 원리 설명 넣지 말 것.
 5. 원리 — 「왜」만 쉬운 비유 1헤드+불릿. 동작 STEP 반복 금지.
-6. 주의 — 병원 신호·무리 금지. 안내·주의 카드 톤.
+6. 주의 — 무리 금지. 불릿은 「무리해서 늘리지 말고 병원에서 먼저 확인」. 「진료」는 쓰지 마세요.
 7. 다음 — FAQ 1개 또는 CTA 한 줄. 새 정보만.
 
 쉬운 말만. 표·3열 표·긴 산문 금지.
@@ -15958,7 +15970,7 @@ const VOICE_AND_PRINCIPLES = `${VOICE_CORE_MARKER}
 서비스: 브랜드 이름을 넣고, 실제로 하는 일만. 불편이 반복되지 않게 생활습관과 바른 자세를 같이 코칭한다. 「10분 순서를 남겨 드립니다」처럼 없는 약속, 메모에 없는 일화·회원·숫자·오늘 세션은 만들지 않는다. 포스터 틀의 예시 문장을 초안에 가져오지 않는다.
 단어: 도수·CMT가 아니면 통증·메디컬·재활·치료를 쓰지 않는다. 불편·뻐근함. 우리가 치료했다는 서술 금지. 도수·CMT만 임상 서술이 가능하다. 「완치」「처방」「수술 대신」 금지.
 의료법: 완치나 효과 보장, 비교·최상급, 환자 후기를 만들지 않는다.
-끝 행동: 하나. 저장·공유·팔로우 금지. 인스타는 DM. 네이버 소식은 톡톡, 당근은 채팅(소식에 URL 없음). 블로그는 네이버 예약(일반은 약수·인천, 리얼페이스는 인천만, 교육은 과정 신청). 블로그 말미 링크는 시스템이 붙인다. 「프로필 링크에서 온라인 문진」은 쓰지 않는다.
+끝 행동: 하나. 저장·공유·팔로우 금지. 일반 인스타와 소식은 「프로필 링크에서 온라인 문진으로 확인해 보세요.」(소식에 URL 없음). 교육 소식은 「과정 신청으로 이어가 주세요.」 교육 인스타에는 문의 문구를 넣지 않는다. 블로그는 네이버 예약(일반은 약수·인천, 리얼페이스는 인천만, 교육은 과정 신청). 블로그 말미 링크는 시스템이 붙인다.
 지점: 지점 줄은 그대로 「약수역 3분 · 작전역 2분 · 1:1 예약제」. 리얼페이스는 「작전역 2분 · 1:1 예약제」만. 쉼표 문장으로 풀어 쓰지 않는다.
 적신호: 블로그에만 「이럴 땐 병원에 가 보세요」. 「진료」는 쓰지 않는다. 인스타·쓰레드·릴스·소식에는 넣지 않는다.
 안전: 일반인 셀프 케어의 인스타·소식은 「하다가 불편하면 바로 멈추세요」, 쓰레드는 「멈춰」. 전문가·교육 글에는 넣지 않는다.
@@ -16199,7 +16211,7 @@ const CHANNEL_INSTA_FEWSHOT = `[인스타 본보기 — 존댓말. 모양만 따
 
 하다가 불편하면 바로 멈추세요
 
-DM으로 지금 상태를 알려 주세요.
+프로필 링크에서 온라인 문진으로 확인해 보세요.
 
 약수역 3분 · 작전역 2분 · 1:1 예약제`;
 
@@ -16208,8 +16220,8 @@ const CHANNEL_INSTA_FORMAT = `${VOICE_CORE_POINTER}
 [인스타 형식]
 존댓말. 캐러셀 없음.
 hook: 그 글의 주제·본문에서 만든 한 줄. 고정 틀 「테크닉 문제가 아닐 수 있습니다」는 쓰지 않는다.
-caption: 자가 점검으로 시작. • 3개(동작+이유). 불릿 사이에 빈 줄. 그 다음 빈 줄로 나눈 블록 — 느껴지는 변화 / 브랜드가 실제로 하는 코칭 / 하다가 불편하면 바로 멈추세요 / DM 한 줄 / 지점 줄.
-끝 행동은 DM 하나. 온라인 문진은 쓰지 않는다.
+caption: 자가 점검으로 시작. • 3개(동작+이유). 불릿 사이에 빈 줄. 그 다음 빈 줄로 나눈 블록 — 느껴지는 변화 / 브랜드가 실제로 하는 코칭 / 하다가 불편하면 바로 멈추세요 / 「프로필 링크에서 온라인 문진으로 확인해 보세요.」 / 지점 줄.
+끝 행동은 그 온라인 문진 한 줄. DM·톡톡으로 바꾸지 않는다.
 지점 줄: 리얼무브먼트·일반 글은 「약수역 3분 · 작전역 2분 · 1:1 예약제」. 리얼페이스는 「작전역 2분 · 1:1 예약제」만. 이 문장을 쉼표 문장으로 바꾸지 않는다.
 해시태그 정확히 9개. 리얼무브먼트는 약수역운동, 작전역운동. 리얼페이스는 작전역운동 등 인천. 약수역 태그 없음. 적신호·병원·진료 문장 없음. 도수 태그(도수치료·계양도수·약수역도수·자세교정) 없음.
 
@@ -16230,7 +16242,7 @@ ${BLOG_CONTENT_VOICE_RULE}
   categories: {
     0: { // 도수치료
       blog: `${DEFAULT_BLOG_TITLE_HOOK_RULE}\n${DEFAULT_GENERAL_AUDIENCE_BLOG_FLOW}\n\n[도수치료] 지금은 도수치료를 하지 않습니다. 일반 건강 정보로 쓰고 「도수치료에서는」「치료 방향」「교정」과 태그 도수치료·계양도수·약수역도수·자세교정은 쓰지 마세요. 끝은 일반 건강 정보로 맺고, 예약 링크는 붙이지 않는다.`,
-      insta: CHANNEL_INSTA_FORMAT + '\n\n[도수치료] 시술 안내가 아니라 일반 건강 정보. 지점 줄은 약수역 3분 · 작전역 2분 · 1:1 예약제. 끝 행동은 DM 하나. 해시태그에 도수치료·계양도수·약수역도수·자세교정을 넣지 마세요.',
+      insta: CHANNEL_INSTA_FORMAT + '\n\n[도수치료] 시술 안내가 아니라 일반 건강 정보. 지점 줄은 약수역 3분 · 작전역 2분 · 1:1 예약제. 끝 행동은 「프로필 링크에서 온라인 문진으로 확인해 보세요.」 해시태그에 도수치료·계양도수·약수역도수·자세교정을 넣지 마세요.',
       image: DEFAULT_BLOG_INSTA_IMAGE_PROMPT,
       threads: DEFAULT_THREADS_SNS_PROMPT
     },
@@ -16242,7 +16254,7 @@ ${BLOG_CONTENT_VOICE_RULE}
     },
     2: { // 리얼 페이스
       blog: `${DEFAULT_BLOG_TITLE_HOOK_RULE}\n${DEFAULT_GENERAL_AUDIENCE_BLOG_FLOW}\n\n[리얼페이스] 얼굴·목·자세를 같이 보는 가벼운 습관. 본문 표기는 「리얼페이스」(띄어 쓰지 않음). 효과 보장·작은얼굴 단정 금지. 셀프 케어는 ①자극 ②스트레칭 ③자세·생활습관 ④기능운동.\n[말미 링크] 인천 예약 URL 하나만 시스템이 붙인다. 약수 링크를 쓰지 않는다.`,
-      insta: CHANNEL_INSTA_FORMAT + '\n\n[리얼페이스] 본문 표기는 「리얼페이스」. 지점 줄은 「작전역 2분 · 1:1 예약제」만. 약수역 문장·태그 없음. 해시태그는 작전역운동 등 인천. 끝 행동은 DM 하나.',
+      insta: CHANNEL_INSTA_FORMAT + '\n\n[리얼페이스] 본문 표기는 「리얼페이스」. 지점 줄은 「작전역 2분 · 1:1 예약제」만. 약수역 문장·태그 없음. 해시태그는 작전역운동 등 인천. 끝 행동은 「프로필 링크에서 온라인 문진으로 확인해 보세요.」',
       image: DEFAULT_BLOG_INSTA_IMAGE_PROMPT,
       threads: DEFAULT_THREADS_SNS_PROMPT
     },
@@ -31261,6 +31273,9 @@ function setDraftReviewStatus_(draftId, status, ev){
     if(typeof setAppToast === 'function') setAppToast('상태를 바꾸지 못했습니다.', { duration: 2500, variant: 'err' });
     return;
   }
+  if(norm === 'reviewed' && thumbMakerEditsUnsavedForOpenDraft_(draftId)){
+    if(!confirmThumbUnsaved_('검토 완료를 계속할까요?')) return;
+  }
   var prev = readStoredReviewStatus_(draft);
   var notifyPlan = (typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerReviewNotifyPlan)
     ? PlannerSyncRules.plannerReviewNotifyPlan(prev, norm)
@@ -37450,10 +37465,22 @@ ${g ? '\n[카테고리 이미지 지침]\n' + g : ''}
 `;
 }
 
+var MANGO_CAUTION_OLD_LINE_ = '무리해서 늘리지 말고 병원 진료를 먼저';
+var MANGO_CAUTION_LINE_ = '무리해서 늘리지 말고 병원에서 먼저 확인';
+function replaceMangoCautionPhrase_(text){
+  return String(text == null ? '' : text).split(MANGO_CAUTION_OLD_LINE_).join(MANGO_CAUTION_LINE_);
+}
+function applyMangoCautionPhraseToBrief_(brief){
+  if(!brief || typeof brief !== 'object') return brief;
+  if(brief.intro) brief.intro = replaceMangoCautionPhrase_(brief.intro);
+  if(brief.mangoInputPaste) brief.mangoInputPaste = replaceMangoCautionPhrase_(brief.mangoInputPaste);
+  return brief;
+}
 function formatMangoBriefPaste_(brief, catId){
   if(!brief) return '';
   // 소개란 = intro/mangoInputPaste + 디자인 블록(망고보드가 색을 읽도록)
-  return ensureMangoIntroHasDesignBlock_(brief.intro || brief.mangoInputPaste || '', catId);
+  // 저장된 카드의 옛 주의 문구는 여기서만 바꾼다. 원본 JSON은 다시 쓰지 않는다.
+  return replaceMangoCautionPhrase_(ensureMangoIntroHasDesignBlock_(brief.intro || brief.mangoInputPaste || '', catId));
 }
 
 function formatMangoTitlePaste_(brief){
@@ -37833,7 +37860,7 @@ function buildMangoBriefFromBlog_(content, topic, catId){
 
   var cautionBullets = [
     '갑자기 아파지거나 저림·마비가 커지면 중단',
-    '무리해서 늘리지 말고 병원 진료를 먼저'
+    MANGO_CAUTION_LINE_
   ];
 
   var ctaClean = String(cta || '').replace(/https?:\/\/\S+/g, '').replace(/\?hub=\w+/g, '');
@@ -37883,7 +37910,7 @@ function buildMangoBriefFromBlog_(content, topic, catId){
     mangoFormatSlideBlock_(7, '다음', '다음에 할 일', nextBullets, 'CTA 한 줄, 여백 넉넉히')
   ];
 
-  var intro = ensureMangoIntroHasDesignBlock_(blocks.join('\n\n'), catId);
+  var intro = replaceMangoCautionPhrase_(ensureMangoIntroHasDesignBlock_(blocks.join('\n\n'), catId));
   return {
     productName: productName,
     intro: intro,
@@ -38314,8 +38341,145 @@ function serializeThumbWorkspace_(st){
   };
 }
 
+/**
+ * 카드에 싣는 썸네일 편집값.
+ * data URL(배경·완성 JPEG)은 넣지 않는다.
+ * 동기화는 data URL이 약 2.2MB(PLANNER_SYNC_BLOB_MAX_CHARS)를 넘으면 빠지고,
+ * iOS 패치는 약 12KB다. Safari는 큰 이미지를 IndexedDB에만 두는 편이 안전하다.
+ * 그래서 상태 JSON만 카드에 두고, 이미지는 기존 thumbMakerSaved JPEG를 유지한다.
+ */
+var THUMB_CARD_STATE_MAX_CHARS = 8000;
+
+function thumbStripBinaryText_(value){
+  var s = String(value == null ? '' : value);
+  if(s.indexOf('data:image') === 0 || s.indexOf('data:video') === 0) return '';
+  return s;
+}
+
+function thumbMakerFieldsSnapshot_(fields){
+  fields = fields || {};
+  var kw = Array.isArray(fields.keywords) ? fields.keywords : [];
+  return {
+    hero: thumbStripBinaryText_(fields.hero).slice(0, 500),
+    tagline: thumbStripBinaryText_(fields.tagline).slice(0, 200),
+    program: thumbStripBinaryText_(fields.program).slice(0, 160),
+    body: thumbStripBinaryText_(String(fields.body || '').replace(/^[:：]\s*/, '')).slice(0, 800),
+    keywords: kw.map(function(k){ return thumbStripBinaryText_(k).slice(0, 40); }).filter(Boolean).slice(0, 8),
+    brandProgram: thumbStripBinaryText_(fields.brandProgram).slice(0, 160),
+    accent: thumbStripBinaryText_(fields.accent).slice(0, 40)
+  };
+}
+
+function thumbEditCore_(src){
+  src = src || {};
+  var fields = thumbMakerFieldsSnapshot_(src.fields || src.lastCopy);
+  var zoom = Number(src.zoom);
+  if(!isFinite(zoom)) zoom = 1;
+  zoom = Math.max(0.55, Math.min(2.6, Math.round(zoom * 100) / 100));
+  var typeScale = Number(src.typeScale);
+  if(!isFinite(typeScale)) typeScale = 1;
+  typeScale = Math.max(0.5, Math.min(1.6, Math.round(typeScale * 100) / 100));
+  var focusX = Number(src.focusX);
+  if(!isFinite(focusX)) focusX = 0.5;
+  focusX = Math.max(0, Math.min(1, Math.round(focusX * 1000) / 1000));
+  var focusY = Number(src.focusY);
+  if(!isFinite(focusY)) focusY = 0.45;
+  focusY = Math.max(0, Math.min(1, Math.round(focusY * 1000) / 1000));
+  var mode = src.programMode;
+  if(mode !== 'brand' && mode !== 'photo' && mode !== 'topic') mode = 'topic';
+  var layout = src.layoutOverride;
+  if(layout !== 'template' && layout !== 'sianA') layout = 'auto';
+  return {
+    fields: fields,
+    layoutOverride: layout,
+    programMode: mode,
+    photoIndex: Math.max(0, parseInt(src.photoIndex, 10) || 0),
+    sizeKey: mode === 'photo' ? '4x5' : (src.sizeKey || '4x5'),
+    focusX: focusX,
+    focusY: focusY,
+    zoom: zoom,
+    typeScale: typeScale,
+    heroOneLine: !!src.heroOneLine,
+    outFocus: mode === 'photo' ? false : !!src.outFocus,
+    enhance: !!src.enhance,
+    fileName: thumbStripBinaryText_(src.fileName).slice(0, 180)
+  };
+}
+
+function thumbMakerEditFingerprint_(src){
+  return JSON.stringify(thumbEditCore_(src));
+}
+
+function thumbMakerCardStateFromEditor_(st, savedAtMs){
+  var core = thumbEditCore_(st);
+  var ms = Number(savedAtMs);
+  if(!isFinite(ms) || ms <= 0) ms = Date.now();
+  var state = { v: 1, savedAt: new Date(ms).toISOString(), savedAtMs: ms };
+  Object.keys(core).forEach(function(k){ state[k] = core[k]; });
+  var json = '';
+  try { json = JSON.stringify(state); } catch(eJson){ json = ''; }
+  if(json.length > THUMB_CARD_STATE_MAX_CHARS && state.fields){
+    state.fields = thumbMakerFieldsSnapshot_({
+      hero: String(state.fields.hero || '').slice(0, 120),
+      tagline: String(state.fields.tagline || '').slice(0, 80),
+      program: String(state.fields.program || '').slice(0, 80),
+      body: String(state.fields.body || '').slice(0, 160),
+      keywords: (state.fields.keywords || []).slice(0, 4),
+      brandProgram: String(state.fields.brandProgram || '').slice(0, 80),
+      accent: String(state.fields.accent || '').slice(0, 20)
+    });
+    state.fileName = String(state.fileName || '').slice(0, 60);
+  }
+  return state;
+}
+
+function thumbStateSavedAtMs_(row){
+  if(!row) return 0;
+  if(typeof row.savedAtMs === 'number' && isFinite(row.savedAtMs)) return row.savedAtMs;
+  if(typeof row.savedAt === 'number' && isFinite(row.savedAt)) return row.savedAt;
+  var parsed = Date.parse(row.savedAt || '');
+  return isNaN(parsed) ? 0 : parsed;
+}
+
+function thumbWorkspaceIsUsable_(row, catId){
+  if(!row || !row.fields || typeof row.fields !== 'object') return false;
+  if(row.v != null && (row.v < 1 || row.v > 2)) return false;
+  if(Number(catId) === 6 && row.programMode !== 'photo') return false;
+  return true;
+}
+
+function thumbCardStateIsUsable_(card, catId){
+  if(!card || card.v !== 1 || !card.fields || typeof card.fields !== 'object') return false;
+  if(Number(catId) === 6 && card.programMode !== 'photo') return false;
+  return true;
+}
+
+/** 로컬 작업공간이 카드보다 최신이면 local, 아니면 card, 둘 다 없으면 generated */
+function pickThumbRestoreSource_(localRow, cardState, catId){
+  var localOk = thumbWorkspaceIsUsable_(localRow, catId);
+  var cardOk = thumbCardStateIsUsable_(cardState, catId);
+  if(localOk && (!cardOk || thumbStateSavedAtMs_(localRow) > thumbStateSavedAtMs_(cardState))) return 'local';
+  if(cardOk) return 'card';
+  return 'generated';
+}
+
+function thumbMakerEditsUnsaved_(current, cardState, generatedFp, catId){
+  var now = thumbMakerEditFingerprint_(current);
+  if(thumbCardStateIsUsable_(cardState, catId)) return now !== thumbMakerEditFingerprint_(cardState);
+  if(!generatedFp) return false;
+  return now !== generatedFp;
+}
+
+function attachThumbMakerCardState_(images, editor, savedAtMs){
+  if(!images || typeof images !== 'object') return null;
+  var state = thumbMakerCardStateFromEditor_(editor, savedAtMs);
+  images.thumbMakerState = state;
+  return state;
+}
+
 function schedulePersistThumbWorkspace_(immediate){
   var st = ensureThumbMakerState_();
+  try { paintThumbMakerSaveStatus_(); } catch(eStatus){}
   if(!st.draftId) return;
   var draftIdSnap = st.draftId;
   function doSave_(){
@@ -38420,31 +38584,87 @@ function refreshThumbMakerDomFromState_(){
   updateThumbPhotoBadge_();
 }
 
+async function applyThumbCardState_(st, card){
+  if(!st || !card) return false;
+  var core = thumbEditCore_(card);
+  st.programMode = core.programMode;
+  if(isDailyShareCategory(st.catId) || core.programMode === 'photo'){
+    st.programMode = 'photo';
+    st.sizeKey = '4x5';
+    st.outFocus = false;
+  } else {
+    st.sizeKey = core.sizeKey || '4x5';
+    st.outFocus = !!core.outFocus;
+  }
+  st.photoIndex = core.photoIndex || 0;
+  st.focusX = core.focusX;
+  st.focusY = core.focusY;
+  st.zoom = core.zoom;
+  st.typeScale = clampThumbTypeScale_(core.typeScale);
+  st.heroOneLine = !!core.heroOneLine;
+  st.layoutOverride = core.layoutOverride;
+  st.enhance = !!core.enhance;
+  st.aiUpscaleOn = false;
+  st.bgDataUrlUpscaled = null;
+  st.bgDataUrlBeforeUpscale = null;
+  st.fields = {
+    hero: core.fields.hero,
+    tagline: core.fields.tagline,
+    program: core.fields.program,
+    body: core.fields.body,
+    keywords: core.fields.keywords || [],
+    brandProgram: core.fields.brandProgram || '',
+    accent: core.fields.accent || ''
+  };
+  st.lastCopy = st.fields;
+  st.fileName = core.fileName || '';
+  if(st.bgImg && typeof st.bgImg.close === 'function'){
+    try { st.bgImg.close(); } catch(eClose){}
+  }
+  st.bgImg = null;
+  st.bgDataUrl = null;
+  st.bgDataUrlOriginal = null;
+  return true;
+}
+
 function beginThumbWorkspaceRestore_(draftId, catId, content){
   var st = ensureThumbMakerState_();
   st._wsRestoreGen = (st._wsRestoreGen || 0) + 1;
   var gen = st._wsRestoreGen;
+  try { st._thumbGeneratedFp = thumbMakerEditFingerprint_(st); } catch(eFp){ st._thumbGeneratedFp = ''; }
+  var cardState = content && content.images && content.images.thumbMakerState;
   loadThumbWorkspace_(draftId).then(function(row){
     if(gen !== st._wsRestoreGen) return;
     if(st.draftId !== draftId) return;
-    var staleDailyWs = isDailyShareCategory(catId) && row && row.programMode !== 'photo';
-    if(row && row.fields && !staleDailyWs){
-      applyThumbWorkspaceRow_(st, row).then(function(){
-        if(gen !== st._wsRestoreGen || st.draftId !== draftId) return;
-        refreshThumbMakerDomFromState_();
-        paintThumbMakerPreview_();
-        renderThumbGalleryStrip_();
+    var source = 'generated';
+    try { source = pickThumbRestoreSource_(row, cardState, catId); } catch(ePick){ source = 'generated'; }
+    function finish_(){
+      if(gen !== st._wsRestoreGen || st.draftId !== draftId) return;
+      refreshThumbMakerDomFromState_();
+      paintThumbMakerPreview_();
+      renderThumbGalleryStrip_();
+      try { paintThumbMakerSaveStatus_(); } catch(eStatus){}
+      if(source === 'local'){
         fillTopicPhotoPreview_(st.fileName === '주제 사진.jpg' ? st.bgDataUrl : '');
         maybeAutoloadDailyRefPhoto_(st.photoIndex || 0);
-      });
+      } else if(source === 'card'){
+        fillTopicPhotoPreview_('');
+        maybeAutoloadDailyRefPhoto_(st.photoIndex || 0);
+        maybeAutoloadThumbRefPhoto_(st.photoIndex || 0);
+      } else {
+        maybeAutoloadDailyRefPhoto_(0);
+      }
+    }
+    if(source === 'local'){
+      applyThumbWorkspaceRow_(st, row).then(finish_);
+    } else if(source === 'card'){
+      applyThumbCardState_(st, cardState).then(finish_);
     } else {
       st.programMode = isDailyShareCategory(catId) ? 'photo' : 'topic';
       st.fields = isDailyShareCategory(catId) ? emptyThumbPhotoCopy_() : buildThumbMakerCopy_(content, catId, { programMode: 'topic' });
       st.lastCopy = st.fields;
-      refreshThumbMakerDomFromState_();
-      paintThumbMakerPreview_();
-      renderThumbGalleryStrip_();
-      maybeAutoloadDailyRefPhoto_(0);
+      try { st._thumbGeneratedFp = thumbMakerEditFingerprint_(st); } catch(eFp2){}
+      finish_();
     }
   });
 }
@@ -38723,6 +38943,84 @@ function clampThumbTypeScale_(s){
   return Math.max(0.5, Math.min(1.6, Math.round((Number(s) || 1) * 100) / 100));
 }
 
+function thumbBrandMinPx_(W){
+  W = Number(W) || 1080;
+  return Math.max(28, Math.round(W * 28 / 1080));
+}
+function thumbScrimBlackStops_(){
+  return [
+    { t: 0, a: 0 },
+    { t: 0.1, a: 0.8 },
+    { t: 0.24, a: 0.9 },
+    { t: 1, a: 0.96 }
+  ];
+}
+function thumbScrimBlackAlphaAt_(t){
+  var stops = thumbScrimBlackStops_();
+  var x = Number(t);
+  if(!isFinite(x)) x = 0;
+  if(x <= stops[0].t) return stops[0].a;
+  var i;
+  for(i = 1; i < stops.length; i++){
+    if(x <= stops[i].t){
+      var prev = stops[i - 1];
+      var next = stops[i];
+      var u = (x - prev.t) / (next.t - prev.t);
+      return prev.a + (next.a - prev.a) * u;
+    }
+  }
+  return stops[stops.length - 1].a;
+}
+function thumbSrgbChannel_(c){
+  c = Number(c) / 255;
+  if(c <= 0.04045) return c / 12.92;
+  return Math.pow((c + 0.055) / 1.055, 2.4);
+}
+function thumbRelativeLuminance_(r, g, b){
+  return 0.2126 * thumbSrgbChannel_(r) + 0.7152 * thumbSrgbChannel_(g) + 0.0722 * thumbSrgbChannel_(b);
+}
+function thumbContrastRatio_(l1, l2){
+  var hi = Math.max(l1, l2);
+  var lo = Math.min(l1, l2);
+  return (hi + 0.05) / (lo + 0.05);
+}
+function thumbHexRgb_(hex){
+  var h = String(hex || '').replace('#', '').trim();
+  if(h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+  var n = parseInt(h, 16);
+  if(isNaN(n) || h.length !== 6) return { r: 0, g: 0, b: 0 };
+  return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+}
+/** 흰 사진 위에 검은 스크림, 그 위에 프로그램 색 워시. 소제목이 앉는 위치의 대비. */
+function thumbScrimContrastOnWhite_(blackAlpha, tintHex, tintAlpha){
+  var tint = thumbHexRgb_(tintHex || '#000000');
+  var ba = Math.max(0, Math.min(1, Number(blackAlpha) || 0));
+  var ta = Math.max(0, Math.min(1, Number(tintAlpha) || 0));
+  function over(dst, src, a){
+    return dst * (1 - a) + src * a;
+  }
+  var r = over(255, 0, ba);
+  var g = over(255, 0, ba);
+  var b = over(255, 0, ba);
+  r = over(r, tint.r, ta);
+  g = over(g, tint.g, ta);
+  b = over(b, tint.b, ta);
+  return thumbContrastRatio_(1, thumbRelativeLuminance_(r, g, b));
+}
+function paintThumbBottomScrim_(ctx, W, H, scrimStart, tint, tint2){
+  var dark = ctx.createLinearGradient(0, scrimStart, 0, H);
+  thumbScrimBlackStops_().forEach(function(stop){
+    dark.addColorStop(stop.t, 'rgba(0,0,0,' + stop.a + ')');
+  });
+  ctx.fillStyle = dark;
+  ctx.fillRect(0, scrimStart, W, H - scrimStart);
+  var wash = ctx.createLinearGradient(0, scrimStart, 0, H);
+  wash.addColorStop(0, 'rgba(0,0,0,0)');
+  wash.addColorStop(0.35, hexToRgba_(tint, 0.22));
+  wash.addColorStop(1, hexToRgba_(tint2 || tint, 0.38));
+  ctx.fillStyle = wash;
+  ctx.fillRect(0, scrimStart, W, H - scrimStart);
+}
 function hexToRgba_(hex, alpha){
   var h = String(hex || '').replace('#', '').trim();
   if(h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
@@ -39133,7 +39431,7 @@ function layoutThumbSianAText_(ctx, W, H, copy, scale){
     '900', 3
   );
   var brandText = buildThumbSianBrandLine_(copy);
-  var brandFloor = Math.max(28, Math.round(W * 28 / 1080));
+  var brandFloor = thumbBrandMinPx_(W);
   var brandFit = brandText
     ? fitThumbTextBlock_(
       ctx, brandText, textMax,
@@ -39224,21 +39522,9 @@ function drawThumbSianAOnCanvas_(ctx, W, H, copy, layout, opts){
   var tint = palette.tint || '#1a1a1a';
   var tint2 = palette.tint2 || tint;
   var textTop = layout.y;
-  var scrimPad = Math.round(H * 0.06);
+  var scrimPad = Math.round(H * 0.11);
   var scrimStart = Math.max(0, textTop - scrimPad);
-  var dark = ctx.createLinearGradient(0, scrimStart, 0, H);
-  dark.addColorStop(0, 'rgba(0,0,0,0)');
-  dark.addColorStop(0.18, hexToRgba_(tint, 0.28));
-  dark.addColorStop(0.55, hexToRgba_(tint, 0.62));
-  dark.addColorStop(1, hexToRgba_(tint, 0.82));
-  ctx.fillStyle = dark;
-  ctx.fillRect(0, scrimStart, W, H - scrimStart);
-  var wash = ctx.createLinearGradient(0, scrimStart, 0, H);
-  wash.addColorStop(0, 'rgba(0,0,0,0)');
-  wash.addColorStop(0.45, hexToRgba_(tint2, 0.16));
-  wash.addColorStop(1, hexToRgba_(tint2, 0.34));
-  ctx.fillStyle = wash;
-  ctx.fillRect(0, scrimStart, W, H - scrimStart);
+  paintThumbBottomScrim_(ctx, W, H, scrimStart, tint, tint2);
 
   var amber = thumbAmberForBackdrop_(true);
   var barH = Math.max(0, layout.bottom - layout.y);
@@ -39387,7 +39673,7 @@ function layoutThumbPosterText_(ctx, W, H, copy, scale, variant){
   var progText = normalizeThumbBrandOneLine_(copy.program);
   var progIsBrand = isThumbBrandKeepOneLine_(progText) || isKnownThumbBrandHero_(progText);
   var progMaxLines = progIsBrand ? 1 : 2;
-  var brandFloor = Math.max(28, Math.round(W * 28 / 1080));
+  var brandFloor = thumbBrandMinPx_(W);
   var progFit = fitThumbTextBlock_(
     ctx, progText, textMax,
     Math.max(brandFloor, Math.round(W * (progIsBrand ? 0.056 : 0.04) * scale)),
@@ -39510,23 +39796,9 @@ function drawThumbPosterOnCanvas_(ctx, W, H, copy, bgImg, opts){
   var tint2 = thumbPalette.tint2;
   var glow = thumbPalette.glow || tint2;
   var textTop = layout.y;
-  var scrimPad = Math.round(H * 0.045);
+  var scrimPad = Math.round(H * 0.11);
   var scrimStart = Math.max(0, textTop - scrimPad);
-  var scrimDark = ctx.createLinearGradient(0, scrimStart, 0, H);
-  scrimDark.addColorStop(0, 'rgba(0,0,0,0)');
-  scrimDark.addColorStop(0.16, 'rgba(0,0,0,0.38)');
-  scrimDark.addColorStop(0.5, 'rgba(0,0,0,0.7)');
-  scrimDark.addColorStop(1, 'rgba(0,0,0,0.86)');
-  ctx.fillStyle = scrimDark;
-  ctx.fillRect(0, scrimStart, W, H - scrimStart);
-  var scrimTint = ctx.createLinearGradient(0, scrimStart, 0, H);
-  scrimTint.addColorStop(0, 'rgba(0,0,0,0)');
-  scrimTint.addColorStop(0.24, hexToRgba_(tint, 0.32));
-  scrimTint.addColorStop(0.55, hexToRgba_(glow, 0.58));
-  scrimTint.addColorStop(0.8, hexToRgba_(tint2, 0.72));
-  scrimTint.addColorStop(1, hexToRgba_(tint, 0.88));
-  ctx.fillStyle = scrimTint;
-  ctx.fillRect(0, scrimStart, W, H - scrimStart);
+  paintThumbBottomScrim_(ctx, W, H, scrimStart, tint, tint2);
   var side = ctx.createLinearGradient(0, 0, W * 0.55, 0);
   side.addColorStop(0, 'rgba(0,0,0,0.24)');
   side.addColorStop(1, 'rgba(0,0,0,0)');
@@ -40205,27 +40477,18 @@ function renderThumbMakerCard_(content){
   html += '<label for="thumb-body">핵심 문장</label>';
   html += '<textarea id="thumb-body" rows="3" oninput="onThumbMakerFieldChange_()" onfocus="onThumbMakerFieldFocus_(\'body\')" onblur="onThumbMakerFieldBlur_()">' + escapeHtml(copy.body) + '</textarea>';
   }
-  var savedThumb = content && content.images && content.images.thumbMakerSaved;
-  if(savedThumb && savedThumb.dataUrl && !(state && state._plannerSafeMode)){
-    html += '<div class="thumb-maker-saved-box">';
-    html += '<div class="thumb-maker-saved-hd">' + (photoOnly ? '초안에 저장된 4:5 JPEG' : '초안에 저장된 썸네일');
-    if(savedThumb.savedAt){
-      html += ' <span class="thumb-maker-saved-at">' + escapeHtml(String(savedThumb.savedAt).slice(0, 16).replace('T', ' ')) + '</span>';
-    }
-    html += '</div>';
-    html += '<img class="thumb-maker-saved-img" src="' + String(savedThumb.dataUrl).replace(/"/g, '') + '" alt="' + (photoOnly ? '저장된 4:5 미리보기' : '저장된 썸네일 미리보기') + '">';
-    html += '<button type="button" class="img-tool-copy-btn" onclick="downloadSavedThumbMaker_()">저장본 다시 받기</button>';
-    html += '</div>';
-  } else {
-    html += '<div id="thumb-saved-fallback"></div>';
-  }
+  html += '<div id="thumb-maker-save-status" class="thumb-maker-save-status" role="status"></div>';
+  html += '<div id="thumb-maker-saved-slot">' + thumbMakerSavedBoxHtml_(content) + '</div>';
   html += '<div class="img-tool-actions thumb-maker-actions">';
-  html += '<button type="button" class="img-tool-main-btn thumb" onclick="downloadThumbMakerPng_(this)" title="이 기기에 내려받고 갤러리에 보관합니다. 클라우드에는 올리지 않아요">저장하기</button>';
+  if(!addForm){
+    html += '<button type="button" class="img-tool-main-btn thumb-draft" onclick="saveThumbMakerToDraft_(this)" title="파일로 받지 않고 이 카드에 썸네일 JPEG와 편집값을 저장하고, 동기화 대기열에 올립니다">초안에 저장</button>';
+  }
+  html += '<button type="button" class="img-tool-main-btn thumb" onclick="downloadThumbMakerPng_(this)" title="이 기기에 내려받고, 카드(초안)에도 썸네일과 편집값을 저장합니다. 클라우드에는 올리지 않아요">저장하기</button>';
   html += '<div class="thumb-maker-actions-row">';
   if(isBlogInstaCategory(state.selectedCatId) && typeof PlannerSocial !== 'undefined'){
-    html += '<button type="button" class="img-tool-copy-btn" onclick="uploadThumbMakerToCloud_(this)" title="인스타 탭에서 쓰도록 이 썸네일을 클라우드(Supabase)에 올립니다">클라우드에도 저장</button>';
+    html += '<button type="button" class="img-tool-copy-btn" onclick="uploadThumbMakerToCloud_(this)" title="인스타 탭용으로 클라우드(Supabase)에만 올립니다. 카드에 저장된 썸네일은 바꾸지 않아요">클라우드에도 저장</button>';
   }
-  html += '<button type="button" class="img-tool-copy-btn" onclick="copyThumbMakerPng_(this)">클립보드 복사</button>';
+  html += '<button type="button" class="img-tool-copy-btn" onclick="copyThumbMakerPng_(this)" title="클립보드에 복사하고, 카드(초안)에도 썸네일과 편집값을 저장합니다">클립보드 복사</button>';
   if(photoOnly && refCount > 1){
     html += '<button type="button" class="img-tool-copy-btn" onclick="downloadAllDailyPhotos_(this)">모든 장 4:5 JPEG</button>';
   }
@@ -40249,8 +40512,81 @@ function scheduleThumbMakerInit_(){
     bindThumbMakerCanvasInteractions_();
     paintThumbMakerPreview_();
     renderThumbGalleryStrip_();
+    try { paintThumbMakerSaveStatus_(); } catch(eStatus){}
     bindThumbWorkspaceLifecycle_();
   }, 30);
+}
+function thumbMakerSavedBoxHtml_(content){
+  var savedThumb = content && content.images && content.images.thumbMakerSaved;
+  var photoOnly = false;
+  try { photoOnly = isThumbPhotoOnlyMode_(); } catch(ePhoto){ photoOnly = false; }
+  if(savedThumb && savedThumb.dataUrl && !(state && state._plannerSafeMode)){
+    var when = savedThumb.savedAt ? String(savedThumb.savedAt).slice(0, 16).replace('T', ' ') : '';
+    return '<div class="thumb-maker-saved-box">' +
+      '<div class="thumb-maker-saved-hd">' + (photoOnly ? '초안에 저장된 4:5 JPEG' : '초안에 저장된 썸네일') +
+      (when ? ' <span class="thumb-maker-saved-at">' + escapeHtml(when) + '</span>' : '') +
+      '</div>' +
+      '<img class="thumb-maker-saved-img" src="' + String(savedThumb.dataUrl).replace(/"/g, '') + '" alt="' + (photoOnly ? '저장된 4:5 미리보기' : '저장된 썸네일 미리보기') + '">' +
+      '<button type="button" class="img-tool-copy-btn" onclick="downloadSavedThumbMaker_()">저장본 다시 받기</button>' +
+      '</div>';
+  }
+  return '<div id="thumb-saved-fallback"></div>';
+}
+function paintThumbMakerSavedBox_(){
+  var slot = document.getElementById('thumb-maker-saved-slot');
+  if(!slot) return;
+  var content = null;
+  try { content = resolveThumbMakerContent_(); } catch(eContent){ content = null; }
+  slot.innerHTML = thumbMakerSavedBoxHtml_(content);
+  if(document.getElementById('thumb-saved-fallback')){
+    try { renderThumbGalleryStrip_(); } catch(eGal){}
+  }
+}
+function currentThumbCardState_(){
+  var content = null;
+  try { content = resolveThumbMakerContent_(); } catch(eContent){ content = null; }
+  return content && content.images && content.images.thumbMakerState || null;
+}
+function paintThumbMakerSaveStatus_(){
+  var el = document.getElementById('thumb-maker-save-status');
+  if(!el) return;
+  var st = ensureThumbMakerState_();
+  if(!st.draftId || st.draftId === '__add_form__' || (state && state.showAdd)){
+    el.textContent = '';
+    el.className = 'thumb-maker-save-status';
+    return;
+  }
+  var card = currentThumbCardState_();
+  var unsaved = false;
+  try { unsaved = thumbMakerEditsUnsaved_(st, card, st._thumbGeneratedFp, st.catId); } catch(eUn){ unsaved = false; }
+  if(!unsaved && thumbCardStateIsUsable_(card, st.catId)){
+    var when = card.savedAt ? String(card.savedAt).slice(0, 16).replace('T', ' ') : '';
+    el.textContent = '카드에 저장됨' + (when ? ' · ' + when : '');
+    el.className = 'thumb-maker-save-status is-saved';
+    return;
+  }
+  if(unsaved){
+    el.textContent = '편집 중(저장 안 됨)';
+    el.className = 'thumb-maker-save-status is-dirty';
+    return;
+  }
+  el.textContent = '카드에 저장 안 됨';
+  el.className = 'thumb-maker-save-status';
+}
+function thumbMakerEditsUnsavedForOpenDraft_(draftId){
+  try {
+    if(!draftId || !state || state.selectedId !== draftId) return false;
+    var st = ensureThumbMakerState_();
+    if(!st || st.draftId !== draftId || st.draftId === '__add_form__' || state.showAdd) return false;
+    return thumbMakerEditsUnsaved_(st, currentThumbCardState_(), st._thumbGeneratedFp, st.catId);
+  } catch(eUn){
+    return false;
+  }
+}
+function confirmThumbUnsaved_(nextLabel){
+  var msg = '썸네일 편집이 카드에 저장되지 않았어요.\n이 기기에는 남아 있지만, 다른 기기와 동기화에는 반영되지 않습니다.\n' + nextLabel;
+  if(typeof window === 'undefined' || typeof window.confirm !== 'function') return true;
+  return window.confirm(msg);
 }
 function syncStickyCatNavOffset_(){
   try {
@@ -41121,6 +41457,21 @@ async function persistThumbMakerToDraft_(copy){
   if(jpegUrl.length > 1.6 * 1024 * 1024){
     try { jpegUrl = canvas.toDataURL('image/jpeg', 0.72); } catch(e2){}
   }
+  var savedMs = Date.now();
+  var savedIso = new Date(savedMs).toISOString();
+  var editor = ensureThumbMakerState_();
+  if(copy){
+    editor.fields = {
+      hero: copy.hero || '',
+      tagline: copy.tagline || '',
+      program: copy.program || '',
+      body: String(copy.body || '').replace(/^[:：]\s*/, ''),
+      keywords: (editor.fields && editor.fields.keywords) || copy.keywords || [],
+      brandProgram: (editor.fields && editor.fields.brandProgram) || copy.brandProgram || '',
+      accent: copy.accent != null ? copy.accent : ((editor.fields && editor.fields.accent) || '')
+    };
+    editor.lastCopy = editor.fields;
+  }
   var fieldsSnap = {
     hero: (copy && copy.hero) || '',
     tagline: (copy && copy.tagline) || '',
@@ -41128,15 +41479,16 @@ async function persistThumbMakerToDraft_(copy){
     body: (copy && copy.body) || ''
   };
   var fileBase = thumbMakerExportFileName_(copy);
-  var pIdx = ensureThumbMakerState_().photoIndex || 0;
+  var pIdx = editor.photoIndex || 0;
   content.images.thumbMakerSaved = {
     dataUrl: jpegUrl,
     fileName: fileBase + '.jpg',
-    savedAt: new Date().toISOString(),
+    savedAt: savedIso,
     fields: fieldsSnap,
-    sizeKey: (ensureThumbMakerState_().sizeKey) || '4x5',
+    sizeKey: editor.sizeKey || '4x5',
     photoIndex: pIdx
   };
+  attachThumbMakerCardState_(content.images, editor, savedMs);
   if(isThumbPhotoOnlyMode_()){
     if(!Array.isArray(content.images.dailyPhotos)) content.images.dailyPhotos = [];
     content.images.dailyPhotos[pIdx] = {
@@ -41179,8 +41531,33 @@ async function persistThumbMakerToDraft_(copy){
   } catch(eGal){
     console.warn('[thumb gallery]', eGal);
   }
+  try { paintThumbMakerSavedBox_(); } catch(eBox){}
+  try { paintThumbMakerSaveStatus_(); } catch(eStatus){}
   return true;
 }
+window.saveThumbMakerToDraft_ = async function(btn){
+  if(state.showAdd || ensureThumbMakerState_().draftId === '__add_form__'){
+    setAppToast('카드를 연 뒤에 초안에 저장할 수 있어요.', { duration: 2400, variant: 'err' });
+    return;
+  }
+  var idle = '초안에 저장';
+  if(btn){ btn.disabled = true; btn.textContent = '저장 중…'; }
+  try {
+    var copy = persistThumbMakerFieldsFromDom_();
+    var ok = await persistThumbMakerToDraft_(copy);
+    if(!ok){
+      setAppToast('초안에 저장하지 못했어요. 미리보기를 연 뒤 다시 시도해 주세요.', { duration: 2800, variant: 'err' });
+      return;
+    }
+    try { paintThumbMakerSavedBox_(); } catch(eBox){}
+    try { paintThumbMakerSaveStatus_(); } catch(eStatus){}
+    setAppToast('초안에 저장했어요. 동기화 대기열에 올렸어요.', { duration: 2600, variant: 'ok' });
+    try { warnThumbChangedAfterReserve_(state.selectedId); } catch(eWarn){}
+  } catch(err){
+    setAppToast((err && err.message) || '초안에 저장하지 못했어요.', { duration: 2800, variant: 'err' });
+  }
+  if(btn){ btn.disabled = false; btn.textContent = idle; }
+};
 
 window.downloadSavedThumbMaker_ = async function(){
   var content = resolveThumbMakerContent_();
@@ -41212,12 +41589,14 @@ window.copyThumbMakerPng_ = async function(btn){
       itemPayload['image/png'] = typeof Promise !== 'undefined' ? Promise.resolve(blob) : blob;
       await navigator.clipboard.write([new ClipboardItem(itemPayload)]);
       await persistThumbMakerToDraft_(copy);
-      setAppToast('클립보드 복사 · 초안·최근 5개 갤러리에 보관했어요.', { duration: 2600, variant: 'ok' });
+      setAppToast('클립보드 복사 · 카드에도 저장 · 최근 5개 갤러리에 보관했어요.', { duration: 2600, variant: 'ok' });
+      try { warnThumbChangedAfterReserve_(state.selectedId); } catch(eWarnCopy){}
     } else {
       var result = await saveThumbMakerBlob_(blob, thumbMakerExportFileName_(copy) + thumbMakerExportExt_());
       await persistThumbMakerToDraft_(copy);
-      if(result === 'aborted') setAppToast('공유를 취소했어요.', { duration: 1800, variant: 'ok' });
-      else setAppToast('이미지 복사 미지원 → 파일 저장 · 갤러리에도 보관했어요.', { duration: 2800, variant: 'ok' });
+      if(result === 'aborted') setAppToast('공유를 취소했어요. 카드에는 저장했어요.', { duration: 2200, variant: 'ok' });
+      else setAppToast('이미지 복사 미지원 → 파일 저장 · 카드에도 저장했어요.', { duration: 2800, variant: 'ok' });
+      try { warnThumbChangedAfterReserve_(state.selectedId); } catch(eWarnCopy2){}
     }
   } catch(err){
     setAppToast((err && err.message) || '복사에 실패했어요.', { duration: 2500, variant: 'err' });
@@ -41232,7 +41611,7 @@ window.uploadThumbMakerToCloud_ = async function(btn){
     setAppToast('이 카드는 클라우드에 올릴 수 없어요.', { duration: 2500, variant: 'err' });
     return;
   }
-  if(!confirm('지금 화면의 썸네일을 클라우드에 올릴까요?\\n인스타 탭에서 첫 장으로 쓰입니다.')) return;
+  if(!confirm('지금 화면의 썸네일을 클라우드에 올릴까요?\n인스타 탭에서 첫 장으로 쓰입니다.\n카드에 저장된 썸네일은 바꾸지 않습니다.')) return;
   var label = btn ? btn.textContent : '';
   if(btn){ btn.disabled = true; btn.textContent = '클라우드 저장 중…'; }
   try {
@@ -41240,7 +41619,7 @@ window.uploadThumbMakerToCloud_ = async function(btn){
     var copy = persistThumbMakerFieldsFromDom_();
     var fileName = thumbMakerExportFileName_(copy) + thumbMakerExportExt_();
     await PlannerSocial.saveThumb(draftId, blob, fileName);
-    setAppToast('클라우드에 저장했어요. 인스타 첫 장으로 준비됐어요.', { duration: 2800, variant: 'ok' });
+    setAppToast('클라우드에 저장했어요. 인스타 첫 장으로 준비됐어요. 카드 썸네일은 바꾸지 않았어요.', { duration: 3400, variant: 'ok' });
   } catch(err){
     setAppToast('클라우드 저장 실패: ' + ((err && err.message) || err), { duration: 6000, variant: 'err' });
   }
@@ -41266,7 +41645,7 @@ window.downloadThumbMakerPng_ = async function(btn){
         cloudOk
           ? 'Supabase에 저장했어요. 공유 시트에서 이미지 저장을 선택하세요.'
           : (savedOk
-            ? '공유 시트에서 저장 · 초안·최근 5개 갤러리에 보관했어요.'
+            ? '공유 시트에서 저장 · 카드에도 저장 · 최근 5개 갤러리에 보관했어요.'
             : '공유 시트에서 「이미지 저장」을 선택하세요.'),
         { duration: 2800, variant: 'ok' }
       );
@@ -41275,10 +41654,13 @@ window.downloadThumbMakerPng_ = async function(btn){
         cloudOk
           ? 'Supabase에 저장 · 인스타 첫 장으로 준비됐어요'
           : (savedOk
-            ? ((jpegMode ? 'JPEG' : 'PNG') + ' 저장 · 초안·최근 5개 갤러리에 보관했어요.')
+            ? ((jpegMode ? 'JPEG' : 'PNG') + ' 저장 · 카드에도 저장 · 최근 5개 갤러리에 보관했어요.')
             : ((jpegMode ? 'JPEG' : 'PNG') + '를 저장했어요.')),
         { duration: 2400, variant: 'ok' }
       );
+    }
+    if(savedOk){
+      try { warnThumbChangedAfterReserve_(state.selectedId); } catch(eWarnDl){}
     }
   } catch(err){
     setAppToast((err && err.message) || '다운로드에 실패했어요.', { duration: 2500, variant: 'err' });
@@ -41306,7 +41688,8 @@ window.downloadAllDailyPhotos_ = async function(btn){
       await saveThumbMakerBlob_(blob, fileName);
       await persistThumbMakerToDraft_(copy);
     }
-    setAppToast('모든 장 4:5 JPEG를 저장했어요. 첫 장이 피드입니다.', { duration: 3200, variant: 'ok' });
+    setAppToast('모든 장 4:5 JPEG를 저장했어요. 카드에도 저장했고, 첫 장이 피드입니다.', { duration: 3200, variant: 'ok' });
+    try { warnThumbChangedAfterReserve_(state.selectedId); } catch(eWarnAll){}
   } catch(err){
     setAppToast((err && err.message) || '일괄 저장에 실패했어요.', { duration: 2800, variant: 'err' });
   }
@@ -44596,7 +44979,7 @@ var SHEET_FIELD_META_ = {
   'community.selfCare':    { block: 'community', label: '셀프 케어', step: true, instr: '집에서 따라 할 수 있는 셀프 케어를 단계별로. 각 단계는 새 줄에서 "👉"로 시작하고 동작·초/회/세트를 앞쪽에 명시하세요. 단계 사이에는 빈 줄을 넣으세요.' },
   'community.explanation': { block: 'community', label: '원리 설명', instr: '왜 그런지 원리를 쉬운 말로, 단정적인 인과 문장으로 설명하세요.' },
   'insta.hook':     { block: 'insta', label: '첫 줄 후킹', instr: '스크롤을 멈추게 하는 인스타 첫 줄 후킹 한 문장. **존댓말(해요체)**.' },
-  'insta.caption':  { block: 'insta', label: '캡션', instr: '자가 점검으로 시작. • 3개(동작+이유, 불릿 사이 빈 줄). 빈 줄로 나눈 블록: 느껴지는 변화 / 브랜드 코칭 / 하다가 불편하면 바로 멈추세요 / DM 한 줄 / 지점 줄. 리얼페이스 지점 줄은 작전역 2분 · 1:1 예약제만. 그 외는 약수역 3분 · 작전역 2분 · 1:1 예약제. 온라인 문진·저장·공유·적신호 금지. 존댓말.' },
+  'insta.caption':  { block: 'insta', label: '캡션', instr: '자가 점검으로 시작. • 3개(동작+이유, 불릿 사이 빈 줄). 빈 줄로 나눈 블록: 느껴지는 변화 / 브랜드 코칭 / 하다가 불편하면 바로 멈추세요 / 「프로필 링크에서 온라인 문진으로 확인해 보세요.」 / 지점 줄. 리얼페이스 지점 줄은 작전역 2분 · 1:1 예약제만. 그 외는 약수역 3분 · 작전역 2분 · 1:1 예약제. 톡톡·DM·저장·공유·적신호 금지. 존댓말.' },
   'insta.hashtags': { block: 'insta', label: '해시태그', array: true, instr: '해시태그 정확히 9개. 리얼무브먼트·도수는 약수역운동·작전역운동 포함. 리얼페이스는 작전역운동 등 인천. 약수 태그는 넣지 말 것.' },
   'threads.body':    { block: 'threads', label: '본문 (한 줄)', instr: '한 줄만. 「[상황] 시 회원이 [현상]하는 이유, 테크닉의 문제일까?」처럼 상황을 맨 앞에. 일반인 글은 자가 점검 질문으로 끝내 댓글을 유도. 해설·근거는 쓰지 마세요. **반말(구어체)**.' },
   'threads.comment': { block: 'threads', label: '댓글 (4개)', instr: '정확히 4개, 빈 줄로 나눈다. 각 1~2문장, 주어(강사/회원)를 밝힌다. 1 원리 2 방법1(동작→회원이 얻는 결과) 3 방법2(방법 이름 먼저→권유→동작) 4 자가 확인 3가지. 슬로건·CTA·링크 금지. 적신호·병원·시간 약속 댓글 금지. 반말.' },
@@ -44604,7 +44987,7 @@ var SHEET_FIELD_META_ = {
   'thread.summary':    { block: 'thread', label: '본문 (일상 나눔)', threadNorm: true, instr: '관찰 → 핵심 한 가지 → (선택) 짧은 감탄·철학 1문장. 담백·구어체. 과한 감성·설교 금지.' },
   'news.title': { block: 'news', label: '제목 · 첫 줄', instr: '소식용 제목 한 줄. 존댓말·질문형 권장. 과장 금지. 원데이면 일정 힌트, 정규면 적합성·변화 힌트.' },
   'news.body':  { block: 'news', label: '본문', instr: '현재 채널 톤. 신규=확신, 기존=이어짐. 원데이=일정·가격 먼저, 정규=가치·적합성 먼저. 네이버=정보·신뢰, 카카오=짧고 친근, 당근=동네·생활형. 존댓말.' },
-  'news.cta':   { block: 'news', label: 'CTA', instr: '끝 행동 하나. 네이버·카카오는 「톡톡으로 문의해 주세요.」, 당근은 「채팅으로 문의해 주세요.」 URL 없음. 지점 줄은 본문에 「약수역 3분 · 작전역 2분 · 1:1 예약제」(리얼페이스는 작전역 2분 · 1:1 예약제만). 존댓말.' }
+  'news.cta':   { block: 'news', label: 'CTA', instr: '끝 행동 하나. 일반 대상은 네이버·카카오·당근 모두 「프로필 링크에서 온라인 문진으로 확인해 보세요.」 톡톡·채팅으로 바꾸지 마세요. URL 없음. 지점 줄은 본문에 「약수역 3분 · 작전역 2분 · 1:1 예약제」(리얼페이스는 작전역 2분 · 1:1 예약제만). 존댓말.' }
 };
 function fieldValueToString_(meta, block){
   if(!block) return '';
@@ -46719,7 +47102,7 @@ async function generateMangoBriefFromBlog_(catId, blog, topic, draft){
     return buildMangoBriefFromBlog_({ blog: blog }, topic, catId);
   }
   if(brief.productName) brief.productName = shortenMangoProductName_(brief.productName);
-  brief.intro = ensureMangoIntroHasDesignBlock_(brief.intro || brief.mangoInputPaste || '', catId);
+  brief.intro = replaceMangoCautionPhrase_(ensureMangoIntroHasDesignBlock_(brief.intro || brief.mangoInputPaste || '', catId));
   brief.mangoInputPaste = brief.intro;
   brief.designTone = tone;
   var modelGuide = getMangoModelGuideForCat_(catId);
@@ -47317,13 +47700,44 @@ window.requestCloseSheet_ = function(opts){
   var ov = document.getElementById('detail-overlay');
   if(!(ov && ov.classList.contains('open'))) return;
   cancelSheetQuietSave_();
+  var thumbDirty = false;
+  try { thumbDirty = thumbMakerEditsUnsavedForOpenDraft_(state.selectedId); } catch(eThumbDirty){ thumbDirty = false; }
   if(!sheetHasUnsavedChanges_()){
+    if(thumbDirty && !confirmThumbUnsaved_('저장하지 않고 닫을까요?')){
+      if(opts.fromHash && state.selectedId != null && state.selectedCatId != null){
+        try { setOpenDetailHash_(state.selectedId, state.selectedCatId, state.activeTab); } catch(eHash){}
+      }
+      return;
+    }
     closeSheet({ force: true });
     return;
   }
   state._sheetCloseFromHash_ = !!opts.fromHash;
+  syncSheetLeaveThumbNote_(thumbDirty);
   showSheetLeaveDialog_();
 };
+function syncSheetLeaveThumbNote_(thumbDirty){
+  var msg = document.querySelector('#sheet-leave-overlay .plan-ws-leave-msg');
+  if(!msg) return;
+  var base = '저장할까요? 「저장 안 함」을 누르면 방금 고친 내용은 버려요.';
+  msg.textContent = thumbDirty
+    ? (base + ' 썸네일 편집은 카드에 저장되지 않았어요. 이 기기에는 남지만 다른 기기에는 반영되지 않습니다.')
+    : base;
+}
+function keepExplicitThumbSaveOnDiscard_(restored, live){
+  if(!restored || !live || !live.images) return restored;
+  var saved = live.images.thumbMakerSaved;
+  var thumbState = live.images.thumbMakerState;
+  var daily = live.images.dailyPhotos;
+  if(!saved && !thumbState && !daily) return restored;
+  if(!restored.images || typeof restored.images !== 'object'){
+    restored.images = { gptVisuals: [], mangoBrief: null };
+  }
+  if(saved) restored.images.thumbMakerSaved = saved;
+  if(thumbState) restored.images.thumbMakerState = thumbState;
+  if(daily) restored.images.dailyPhotos = daily;
+  return restored;
+}
 window.onDetailOverlayClick_ = function(ev){
   if(!ev || ev.target !== document.getElementById('detail-overlay')) return;
   requestCloseSheet_();
@@ -47341,7 +47755,9 @@ window.sheetLeaveDiscard_ = function(){
   var draftId = state.selectedId;
   if(draftId && state._sheetBaselineDraftId === draftId && state._sheetBaselineContent){
     try {
+      var liveContent = (state.published[draftId] && state.published[draftId].content) || state.generatedOnly[draftId] || null;
       var restored = JSON.parse(JSON.stringify(state._sheetBaselineContent));
+      keepExplicitThumbSaveOnDiscard_(restored, liveContent);
       if(!state.published[draftId]) state.published[draftId] = {};
       state.published[draftId].content = restored;
       state.generatedOnly[draftId] = restored;
@@ -49125,8 +49541,8 @@ window.genContent = async function(ev){
       isExpertCourseCategory(parseInt(catId, 10))
         ? '강사 교육 소식입니다. 안전 문구·지점 줄·온라인 문진을 쓰지 마세요. 끝 행동은 「과정 신청으로 이어가 주세요.」 한 줄(URL 없음).'
         : ((parseInt(catId, 10) === 2)
-          ? '리얼페이스 소식은 인천만. 지점 줄은 그대로 「작전역 2분 · 1:1 예약제」. 약수역 문장·태그를 넣지 마세요. 일반 셀프 케어면 「하다가 불편하면 바로 멈추세요」. 네이버·카카오 CTA는 톡톡, 당근 CTA는 채팅. URL 없음.'
-          : '지점 줄은 그대로 「약수역 3분 · 작전역 2분 · 1:1 예약제」. 쉼표 문장으로 바꾸지 마세요. 일반 셀프 케어면 「하다가 불편하면 바로 멈추세요」. 네이버·카카오 CTA는 톡톡, 당근 CTA는 채팅. URL 없음.'),
+          ? '리얼페이스 소식은 인천만. 지점 줄은 그대로 「작전역 2분 · 1:1 예약제」. 약수역 문장·태그를 넣지 마세요. 일반 셀프 케어면 「하다가 불편하면 바로 멈추세요」. 세 채널 CTA는 모두 「프로필 링크에서 온라인 문진으로 확인해 보세요.」 톡톡·채팅으로 바꾸지 마세요. URL 없음.'
+          : '지점 줄은 그대로 「약수역 3분 · 작전역 2분 · 1:1 예약제」. 쉼표 문장으로 바꾸지 마세요. 일반 셀프 케어면 「하다가 불편하면 바로 멈추세요」. 세 채널 CTA는 모두 「프로필 링크에서 온라인 문진으로 확인해 보세요.」 톡톡·채팅으로 바꾸지 마세요. URL 없음.'),
       '',
       getContentRulesV2Text_(catId),
       '네이버 태그는 특수문자를 제거합니다. 소식은 title 1줄 + body 3~5문장(문제 → 방법 두 가지 요약 → 과정 연결) + cta 1줄입니다.',

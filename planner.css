@@ -2363,6 +2363,26 @@ background: #FFFBEB; border-radius: 8px; border: 1px solid #FDE68A;
 .thumb-maker-saved-at {
   font-weight: 600; color: #9CA3AF; font-size: 10px;
 }
+.thumb-maker-save-status {
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.4;
+  color: #6B7280;
+}
+.thumb-maker-save-status.is-dirty { color: #B45309; }
+.thumb-maker-save-status.is-saved { color: #047857; }
+.img-tool-main-btn.thumb-draft { background: #111827; }
+.thumb-maker-actions .img-tool-main-btn.thumb-draft {
+  flex: none;
+  width: 100%;
+  min-width: 0;
+  padding: 14px 16px;
+  font-size: 15px;
+  font-weight: 900;
+  background: #111827;
+}
+.thumb-maker-actions .img-tool-main-btn.thumb-draft:hover { background: #000; }
 .thumb-maker-saved-img {
   display: block; width: 100%; max-width: 160px; border-radius: 8px;
   border: 1px solid #E5E7EB; margin: 0 0 8px; aspect-ratio: 4 / 5; object-fit: cover;

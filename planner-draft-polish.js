@@ -6,6 +6,7 @@ var PlannerDraftPolish = (function(){
   var BRANCH_BOTH = '약수역 3분 · 작전역 2분 · 1:1 예약제';
   var BRANCH_INCHEON = '작전역 2분 · 1:1 예약제';
   var CTA_DM = 'DM으로 지금 상태를 알려 주세요.';
+  var CTA_INTAKE = '프로필 링크에서 온라인 문진으로 확인해 보세요.';
   var CTA_TALKTALK = '톡톡으로 문의해 주세요.';
   var CTA_CHAT = '채팅으로 문의해 주세요.';
   var CTA_COURSE = '과정 신청은 글 끝의 신청 링크에서 이어집니다.';
@@ -41,6 +42,7 @@ var PlannerDraftPolish = (function(){
   }
   function newsCtaLine(catId, channel){
     if(isExpert(catId)) return CTA_COURSE_NEWS;
+    if(isGeneral(catId)) return CTA_INTAKE;
     if(channel === 'karrot') return CTA_CHAT;
     return CTA_TALKTALK;
   }
@@ -339,7 +341,7 @@ var PlannerDraftPolish = (function(){
         ig.caption = stripCtaLines(ig.caption);
         ig.caption = insertBeforeBranch(ig.caption, SAFETY);
         ig.caption = enforceBranchLine(ig.caption, id);
-        ig.caption = insertBeforeBranch(ig.caption, CTA_DM);
+        ig.caption = insertBeforeBranch(ig.caption, CTA_INTAKE);
       } else {
         ig.caption = stripCtaLines(ig.caption);
       }
@@ -434,6 +436,7 @@ var PlannerDraftPolish = (function(){
     BRANCH_BOTH: BRANCH_BOTH,
     BRANCH_INCHEON: BRANCH_INCHEON,
     CTA_DM: CTA_DM,
+    CTA_INTAKE: CTA_INTAKE,
     CTA_TALKTALK: CTA_TALKTALK,
     CTA_CHAT: CTA_CHAT,
     polishContent: polishContent,

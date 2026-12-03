@@ -26,7 +26,7 @@ function grab(name){
 // 1) 상태 규칙
 assert(R.plannerResolveReviewState({ reviewStatus: 'review', scheduled: true }) === 'rereview', '예약 뒤 검토가 풀리면 재검토 필요');
 assert(R.plannerResolveReviewState({ reviewStatus: 'reviewed', scheduled: true }) === 'scheduled', '검토 완료 + 예약이면 예약 완료 그대로');
-assert(R.plannerResolveReviewState({ reviewStatus: '', drafted: true, scheduled: true }) === 'scheduled', '저장값이 비어 있으면 재검토로 바꾸지 않는다');
+assert(R.plannerResolveReviewState({ reviewStatus: '', drafted: true, scheduled: true }) === 'rereview', '저장값이 비어 있어도 재확인이 필요하면 재검토 필요');
 assert(R.plannerResolveReviewState({ reviewStatus: 'review', scheduled: true, published: true }) === 'published', '발행된 글은 발행완료가 우선');
 assert(R.plannerResolveReviewState({ reviewStatus: 'review', scheduled: false }) === 'review', '예약이 없으면 그냥 검토');
 assert(R.plannerReviewStateLabel('rereview') === '재검토 필요', '재검토 필요 문구');
@@ -83,9 +83,14 @@ assert(/>저장</.test(clean) && />검토 완료 \(재확인\)</.test(clean) && 
 var confirmedCtx = footerCtx('scheduled', false, 'news');
 confirmedCtx.readStoredReviewStatus_ = function(){ return 'reviewed'; };
 assert(!/>검토 완료/.test(confirmedCtx.sheetActionsHTMLForTab_('news')), '이미 재확인한 예약 카드는 버튼이 다시 뜨지 않는다');
-assert(/readStoredReviewStatus_\(draft\) !== 'reviewed'/.test(grab('renderDraftReviewActionHTML_')) && /검토 완료 \(재확인\)/.test(grab('renderDraftReviewActionHTML_')), '카드 목록 자세히에도 재확인 버튼');
+assert(/plannerReviewActionLabel/.test(grab('renderDraftReviewActionHTML_')), '카드 목록 자세히 버튼 문구도 같은 재확인 규칙을 쓴다');
 assert(/plannerPickStoredReviewStatus/.test(grab('readStoredReviewStatus_')), '저장값을 고를 때 더 최근 값을 따른다');
-assert(/>검토 완료</.test(footerCtx('rereview', false, 'insta').sheetActionsHTMLForTab_('insta')), '재검토 필요 카드는 고치지 않아도 검토 완료');
+var rereviewBody = footerCtx('rereview', false, 'insta');
+rereviewBody.readStoredReviewStatus_ = function(){ return 'review'; };
+assert(/>검토 완료</.test(rereviewBody.sheetActionsHTMLForTab_('insta')) && !/재확인/.test(rereviewBody.sheetActionsHTMLForTab_('insta')), '본문이 바뀐 재검토 필요 카드는 고치지 않아도 검토 완료');
+var rereviewReconfirm = footerCtx('rereview', false, 'insta');
+rereviewReconfirm.readStoredReviewStatus_ = function(){ return 'scheduled'; };
+assert(/>검토 완료 \(재확인\)</.test(rereviewReconfirm.sheetActionsHTMLForTab_('insta')), '재확인이 필요한 예약 카드는 검토 완료(재확인)');
 
 // 3) 연결
 assert(/paintSheetFooter_\(\)/.test(grab('paintSheetReviewBar_')), '검토 상태를 다시 그릴 때 하단도 맞춘다');

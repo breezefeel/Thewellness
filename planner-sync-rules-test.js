@@ -747,7 +747,7 @@ assert(R.plannerMergeReviewStatus('scheduled', 'reviewed', true) === 'scheduled'
 assert(R.plannerMergeReviewStatus('scheduled', 'reviewed', false) === 'reviewed', 'a newer 검토 완료 재확인 is not undone by an older 예약 완료');
 assert(R.plannerMergeReviewStatus('reviewed', 'scheduled', true) === 'reviewed', 'a newer local 재확인 stays 검토 완료');
 assert(R.plannerResolveReviewState({ drafted: true }) === 'review', 'a saved draft without the field is 검토');
-assert(R.plannerResolveReviewState({ scheduled: true }) === 'scheduled', 'an existing schedule without the field is 예약 완료');
+assert(R.plannerResolveReviewState({ scheduled: true }) === 'rereview', 'an existing schedule without a 검토 완료 confirmation shows 재검토 필요');
 assert(R.plannerResolveReviewState({ published: true, reviewStatus: 'reviewed' }) === 'published', 'published takes precedence');
 assert(R.plannerResolveReviewState({ reviewStatus: 'reviewed', scheduled: true }) === 'scheduled', 'a reservation shows 예약 완료 even when 검토 완료 is stored');
 assert(R.plannerResolveReviewState({ reviewStatus: 'reviewed', scheduled: false }) === 'reviewed', 'clearing the reservation returns to 검토 완료');

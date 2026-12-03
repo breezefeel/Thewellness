@@ -1971,10 +1971,38 @@ background: #fff; box-shadow: 0 -4px 16px rgba(0,0,0,0.06);
 }
 .sheet-actions .btn-save-draft,
 .sheet-actions .btn-sheet-close-action,
+.sheet-actions .btn-sheet-review,
 .sheet-actions .btn-pub {
 flex: 1 1 0; min-width: 0; text-align: center;
-padding: 9px 6px; font-size: 13px;
+padding: 9px 6px; font-size: 13px; min-height: 44px;
 }
+.sheet-actions .btn-sheet-review {
+background: #1e3a6e; color: #fff; border: none; border-radius: 12px;
+font-weight: 800; cursor: pointer; font-family: inherit; min-height: 44px;
+-webkit-tap-highlight-color: transparent;
+}
+.sheet-intent-fold {
+  margin: 0 0 10px;
+  border: 1px solid #E5E7EB;
+  border-radius: 10px;
+  background: #F9FAFB;
+}
+.sheet-intent-fold > summary {
+  cursor: pointer;
+  list-style: none;
+  min-height: 44px;
+  padding: 10px 12px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #374151;
+  display: flex;
+  align-items: center;
+}
+.sheet-intent-fold > summary::-webkit-details-marker { display: none; }
+.sheet-intent-fold > summary::before { content: '▸'; color: #6B7280; margin-right: 6px; }
+.sheet-intent-fold[open] > summary::before { content: '▾'; }
+.sheet-intent-fold-body { padding: 0 10px 10px; }
+.sheet-gen-note { font-size: 13px; color: #4B5563; line-height: 1.6; }
 .btn-sheet-close-action {
 background: #F3F4F6; color: #374151; border: none; border-radius: 12px;
 font-weight: 700; cursor: pointer; font-family: inherit;

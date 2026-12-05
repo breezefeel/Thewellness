@@ -32341,7 +32341,10 @@ function enqueueOneSyncKey_(key, value){
 }
 function setOpsSingleNote_(noteId, note){
   noteId = String(noteId || '').trim();
-  if(!/^(handover-status|weekly-report-\d{8}|kw-pick-[a-z]+|ch-[a-z0-9-]{1,48})$/.test(noteId)) return;
+  if(!/^(handover-status|weekly-report-\d{8}|kw-pick-[a-z]+|ch-[a-z0-9_-]{1,48})$/.test(noteId)){
+    try { console.warn('[현황 메모] 저장하지 않은 이름', noteId); } catch(eWarnNote){}
+    return;
+  }
   var om = getOpsManualState_();
   note = String(note == null ? '' : note).replace(/^\s+|\s+$/g, '');
   if(note) om.notes[noteId] = note;

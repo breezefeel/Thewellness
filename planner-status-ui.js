@@ -80,7 +80,10 @@ function ensureOpsStatusStyles_(){
     '.ops-ch-detail{padding:8px 0 10px 18px;font-size:13px}',
     '.ops-task-group{margin:8px 0}',
     '.ops-manual-pub{margin:6px 0 8px;padding:8px;border:1px dashed rgba(15,23,42,.2);border-radius:10px}',
-    '.ops-manual-pub-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}',
+    '.ops-manual-pub-row{display:flex;flex-wrap:nowrap;gap:6px;align-items:center;margin:6px 0;min-height:32px}',
+    '.ops-manual-pub-row .ops-ch-name{flex:1 1 auto;min-width:0}',
+    '.ops-manual-pub-row .ops-kw-btn{flex:0 0 4.8em}',
+    '.ops-manual-pub-row .ops-ch-reason{flex:0 0 7.2em;min-height:1.2em;white-space:nowrap}',
     '@media (max-width:720px){.ops-measure-cards{grid-template-columns:1fr}}'
   ].join('');
   document.head.appendChild(style);
@@ -1018,24 +1021,32 @@ function markForDraft_(care, draftId){
   });
   return found;
 }
+function manualPublishRowInnerHTML_(ch, draft){
+  var id = String(draft.id).replace(/[^A-Za-z0-9_-]/g, '');
+  var care = readChannelCare_(ch.id);
+  var mark = markForDraft_(care, draft.id);
+  var when = mark ? formatManualMark_(mark.at) : '';
+  var button = mark
+    ? '<button type="button" class="ops-kw-btn" onclick="event.stopPropagation();undoManualChannelPublished_(\'' + ch.id + '\',\'' + id + '\')">되돌리기</button>'
+    : '<button type="button" class="ops-kw-btn" onclick="event.stopPropagation();markManualChannelPublished_(\'' + ch.id + '\',\'' + id + '\')">발행 완료</button>';
+  return '<span class="ops-ch-name">' + escapeHtml(ch.label) + '</span> ' +
+    button + ' <span class="ops-ch-reason">' + (when ? ('완료 ' + escapeHtml(when)) : '') + '</span>';
+}
+function manualPublishChannelOrder_(catId, draft){
+  return manualChannelsForCard_(catId, draft).map(function(ch){ return ch.id; });
+}
 function renderManualPublishBarHTML_(draft, catId){
   if(!draft || !draft.id) return '';
   var channels = manualChannelsForCard_(catId, draft);
   if(!channels.length) return '';
-  var id = String(draft.id).replace(/[^A-Za-z0-9_-]/g, '');
   var rows = channels.map(function(ch){
-    var care = readChannelCare_(ch.id);
-    var mark = markForDraft_(care, draft.id);
-    var when = mark ? formatManualMark_(mark.at) : '';
-    var button = mark
-      ? '<button type="button" class="ops-kw-btn" onclick="event.stopPropagation();undoManualChannelPublished_(\'' + ch.id + '\',\'' + id + '\')">되돌리기</button>'
-      : '<button type="button" class="ops-kw-btn" onclick="event.stopPropagation();markManualChannelPublished_(\'' + ch.id + '\',\'' + id + '\')">발행 완료</button>';
-    return '<div class="ops-manual-pub-row"><span class="ops-ch-name">' + escapeHtml(ch.label) + '</span> ' +
-      button + (when ? ' <span class="ops-ch-reason">완료 ' + escapeHtml(when) + '</span>' : '') + '</div>';
+    return '<div class="ops-manual-pub-row" data-channel-id="' + escapeHtml(ch.id) + '">' + manualPublishRowInnerHTML_(ch, draft) + '</div>';
   }).join('');
-  return '<div class="ops-manual-pub" onclick="event.stopPropagation()"><div class="ops-ch-reason">직접 게시 기록입니다. 버튼을 눌러도 채널에는 올라가지 않습니다.</div>' + rows + '</div>';
+  return '<div class="ops-manual-pub" onclick="event.stopPropagation()"><div class="ops-ch-guide">직접 게시 기록입니다. 버튼을 눌러도 채널에는 올라가지 않습니다.</div>' + rows + '</div>';
 }
 window.renderManualPublishBarHTML_ = renderManualPublishBarHTML_;
+window.manualPublishChannelOrder_ = manualPublishChannelOrder_;
+window.manualPublishRowInnerHTML_ = manualPublishRowInnerHTML_;
 function renderManualPublishSheetHTML_(draft, catId, opts){
   opts = opts || {};
   var inner = renderManualPublishBarHTML_(draft, catId);
@@ -1058,16 +1069,47 @@ function sheetManualPublishOpen_(){
   return !!(fold && fold.open);
 }
 window.sheetManualPublishOpen_ = sheetManualPublishOpen_;
+function manualPublishDoneCount_(draft, catId){
+  var channels = manualChannelsForCard_(catId, draft);
+  var done = 0;
+  channels.forEach(function(ch){
+    if(markForDraft_(readChannelCare_(ch.id), draft.id)) done += 1;
+  });
+  return { done: done, total: channels.length };
+}
+/** 칩 상태만 제자리에서 바꾸고, 목록 순서·스크롤은 유지한다. renderMain으로 전체를 다시 그리지 않는다. */
+function updateManualPublishBarsInPlace_(channelId, draftId){
+  var draft = typeof findDraftByIdAnywhere_ === 'function' ? findDraftByIdAnywhere_(draftId) : null;
+  var ch = findManualChannel_(channelId);
+  if(!draft || !ch){
+    refreshManualPublishBars_();
+    return;
+  }
+  var rows = document.querySelectorAll('.ops-manual-pub-row[data-channel-id="' + String(channelId).replace(/"/g, '') + '"]');
+  for(var i = 0; i < rows.length; i++){
+    rows[i].innerHTML = manualPublishRowInnerHTML_(ch, draft);
+  }
+  var catId = (typeof state !== 'undefined' ? state.selectedCatId : null);
+  if(catId == null && typeof getCatIdFromDraftId_ === 'function') catId = getCatIdFromDraftId_(draftId);
+  var count = manualPublishDoneCount_(draft, catId);
+  var summaries = document.querySelectorAll('.ops-manual-pub-summary');
+  for(var i = 0; i < summaries.length; i++){
+    summaries[i].textContent = '게시 기록 (' + count.done + '/' + count.total + ')';
+  }
+}
 function refreshManualPublishBars_(){
-  try { renderMain(); } catch(e){}
   var host = document.getElementById('sheet-manual-publish');
   if(!host || typeof state === 'undefined' || !state.selectedId) return;
   var draft = typeof findDraftByIdAnywhere_ === 'function' ? findDraftByIdAnywhere_(state.selectedId) : null;
   var open = sheetManualPublishOpen_();
+  var scroller = host.querySelector('.ops-manual-pub');
+  var scrollTop = scroller ? scroller.scrollTop : 0;
   var html = '';
   try { html = renderManualPublishSheetHTML_(draft, state.selectedCatId, { open: open }); } catch(eHtml){ html = ''; }
   host.innerHTML = html;
   host.hidden = !html;
+  var next = host.querySelector('.ops-manual-pub');
+  if(next) next.scrollTop = scrollTop;
 }
 function findManualChannel_(id){
   var board = (getOpsMarketingSeed_().channelBoard || {});
@@ -1093,12 +1135,12 @@ window.markManualChannelPublished_ = function(channelId, draftId){
   var light = PlannerStatusRules.channelLight(buildChannelInput_(ch, care, null), PlannerStatusRules.LIGHT_LIMITS);
   PlannerStatusRules.noteLightChange(care, light.color, now);
   writeChannelCare_(channelId, care);
-  refreshManualPublishBars_();
+  updateManualPublishBarsInPlace_(channelId, draft.id);
 };
 window.undoManualChannelPublished_ = function(channelId, draftId){
   if(typeof confirm === 'function' && !confirm('이 채널의 발행 완료 기록을 취소할까요?')) return;
   var care = readChannelCare_(channelId);
   care.marks = (care.marks || []).filter(function(mark){ return !mark || mark.draftId !== draftId; });
   writeChannelCare_(channelId, care);
-  refreshManualPublishBars_();
+  updateManualPublishBarsInPlace_(channelId, draftId);
 };

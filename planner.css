@@ -2625,6 +2625,10 @@ white-space: nowrap; min-height: 26px;
 .ops-manual-pub-summary::after { content: '▾'; margin-left: auto; color: #6B7280; }
 .ops-manual-pub-fold[open] > .ops-manual-pub-summary::after { content: '▴'; }
 .ops-manual-pub-fold .ops-manual-pub { max-height: min(180px, 24vh); overflow-y: auto; margin-top: 2px; }
+.ops-manual-pub-row { display: flex; flex-wrap: nowrap; gap: 6px; align-items: center; min-height: 32px; }
+.ops-manual-pub-row .ops-ch-name { flex: 1 1 auto; min-width: 0; }
+.ops-manual-pub-row .ops-kw-btn { flex: 0 0 4.8em; }
+.ops-manual-pub-row .ops-ch-reason { flex: 0 0 7.2em; min-height: 1.2em; white-space: nowrap; }
 .sheet-fullcopy-btn.sheet-fullcopy-html { background: #374151; }
 .blog-markup-preview {
   margin: 8px 0 0;

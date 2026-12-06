@@ -122,6 +122,83 @@ var PlannerSyncSupabase = (function(){
     throw err;
   }
 
+  function syncBlobBatchSize_(){
+    try {
+      if(typeof plannerIsMemoryTightDevice_ === 'function' && plannerIsMemoryTightDevice_()) return 1;
+    } catch(eTight){}
+    return 4;
+  }
+  // 참조된 blob:<hash>만 묶어서 읽는다. blob: 접두 전체를 읽지 않는다.
+  function blobKeyChunks(hashes, batchSize){
+    var seen = {};
+    var keys = [];
+    (hashes || []).forEach(function(hash){
+      hash = String(hash || '');
+      if(!hash || seen[hash]) return;
+      if(hash.indexOf('blob:') === 0) hash = hash.slice('blob:'.length);
+      if(!hash || seen[hash]) return;
+      seen[hash] = true;
+      keys.push('blob:' + hash);
+    });
+    var size = Math.max(1, parseInt(batchSize, 10) || 4);
+    var chunks = [];
+    for(var i = 0; i < keys.length; i += size) chunks.push(keys.slice(i, i + size));
+    return chunks;
+  }
+  var omittedBlobMiss_ = {};
+  function loadBlobRowsByKey_(client, hashes){
+    var chunks = blobKeyChunks(hashes, syncBlobBatchSize_());
+    var loaded = [];
+    var i = 0;
+    function nextChunk(){
+      if(i >= chunks.length) return Promise.resolve(loaded);
+      var batch = chunks[i++];
+      return client.from('planner_entities')
+        .select('key,value,revision,deleted,updated_at,change_seq')
+        .in('key', batch)
+        .then(function(res){
+          raiseIfSupabaseError(res.error, '사진을 읽지 못했습니다.');
+          var rows = res.data || [];
+          var got = {};
+          rows.forEach(function(row){
+            if(!row || row.deleted || typeof row.value !== 'string' || row.value.indexOf('data:') !== 0) return;
+            var key = String(row.key || '');
+            if(key.indexOf('blob:') === 0) got[key.slice('blob:'.length)] = true;
+          });
+          batch.forEach(function(key){
+            var hash = String(key).slice('blob:'.length);
+            if(hash && !got[hash]) omittedBlobMiss_[hash] = true;
+          });
+          loaded = loaded.concat(rows);
+          return nextChunk();
+        });
+    }
+    return nextChunk().then(function(){ return loaded; }, function(err){
+      if(err && typeof err === 'object') err.loadedBlobRows = loaded;
+      throw err;
+    });
+  }
+  function hydrateOmittedSyncBlobs_(client){
+    if(typeof state !== 'undefined' && state && state._plannerSafeMode) return Promise.resolve(false);
+    if(typeof collectOmittedBinaryHashes_ !== 'function' || typeof absorbSyncBlobRows_ !== 'function'){
+      return Promise.resolve(false);
+    }
+    var hashes = [];
+    try { hashes = collectOmittedBinaryHashes_() || []; } catch(eCol){ hashes = []; }
+    hashes = hashes.filter(function(hash){ return hash && !omittedBlobMiss_[hash]; });
+    if(!hashes.length) return Promise.resolve(false);
+    return loadBlobRowsByKey_(client, hashes).then(function(blobRows){
+      try { absorbSyncBlobRows_(blobRows || []); } catch(eAbs){}
+      return true;
+    }, function(err){
+      var partial = err && err.loadedBlobRows;
+      if(partial && partial.length){
+        try { absorbSyncBlobRows_(partial); } catch(eAbs){}
+      }
+      throw err;
+    });
+  }
+
   function pull(client){
     var replay = false;
     try { replay = localStorage.getItem(FULL_KEY) !== FULL_GEN; } catch(eFull){ replay = true; }
@@ -201,6 +278,7 @@ var PlannerSyncSupabase = (function(){
       return nextRows();
     }
     function loadSurfaceRows(){
+      // blob: 는 넣지 않는다. 카드에 남은 마커가 가리키는 행만 따로 읽는다.
       var prefixes = ['draft:', 'generated:', 'published:', 'plan:', 'prompt:', 'branding:', 'milestone:', 'pinned:', 'override:', 'deleted:', 'ops:'];
       var acc = [];
       var pi = 0;
@@ -292,7 +370,7 @@ var PlannerSyncSupabase = (function(){
           if(typeof renderMain === 'function') renderMain();
         } catch(eDropRender){}
       }
-      return {
+      var pulled = {
         result: 'success',
         supabaseApplied: true,
         emptyTable: emptyTable,
@@ -303,6 +381,7 @@ var PlannerSyncSupabase = (function(){
         conflicts: applied.conflicts || [],
         syncCapabilities: CAPS
       };
+      return hydrateOmittedSyncBlobs_(client).then(function(){ return pulled; }, function(){ return pulled; });
     }
     if(typeof state !== 'undefined' && state._topicGapForceKeys && state._topicGapReceiveKeys && state._topicGapReceiveKeys.length && !state._topicGapForceServer && !state._topicGapAdoptServer){
       var want = state._topicGapReceiveKeys.slice();
@@ -620,6 +699,7 @@ var PlannerSyncSupabase = (function(){
     abort: abortActive,
     signIn: signIn,
     importRows: importRows,
+    blobKeyChunks: blobKeyChunks,
     // 웹훅 주소·비밀키는 이 파일에 없다. 로그인한 세션으로 review-notify 함수만 호출한다.
     notifyReviewCompleted: notifyReviewCompleted
   };

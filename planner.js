@@ -12897,6 +12897,9 @@ function applySupabaseEntityRows_(rows){
       }
     } catch(eBlob2){}
   }
+  // 서버 마커와 이미 있는 data URL이 같은 사진이면 필드 기준도 data URL로 맞춘다.
+  // 기준이 마커로 남으면 다음 저장이 사진을 다시 올린다.
+  try { alignSyncFieldBaseBinaries_(); } catch(eAlign){}
   if(keepLocal.length) state._topicKeepLocalKeys = (state._topicKeepLocalKeys || []).concat(keepLocal);
   if(equalDiff.length) state._topicEqualDiffKeys = (state._topicEqualDiffKeys || []).concat(equalDiff);
   if(conflicts.length && !state._topicGapForceServer && !state._topicGapForceKeys && typeof openPlannerOutboxConflict_ === 'function'){
@@ -19671,7 +19674,8 @@ function queueSyncBlobMutations_(blobs){
     var key = 'blob:' + b.hash;
     var existing = state.syncOutbox.some(function(op){ return op && op.key === key; });
     if(existing) return;
-    if((state.syncEntityRevisions || {})[key]) return;
+    // 이미 받아 둔 blob 행은 다시 올리지 않는다. revision 0도 「서버에 있음」이다.
+    if(Object.prototype.hasOwnProperty.call(state.syncEntityRevisions || {}, key)) return;
     state.syncOutbox.push({
       mutationId: makePlannerMutationId_(),
       version: 1,
@@ -25134,17 +25138,22 @@ function ensureSyncedContentDraftCards_(){
   consider(state.generatedOnly, false);
   consider(state.published, true);
 }
-function rehydrateSyncBlobs_(blobs){
-  blobs = blobs || {};
-  var hashes = Object.keys(blobs);
-  if(!hashes.length) return false;
-  var used = false;
+var OMITTED_BINARY_MARK_ = '__OMITTED_BINARY__:';
+var SYNC_BINARY_UNAVAILABLE_MSG_ = '원본 사진을 불러오지 못했어요';
+var _syncBlobByHash_ = {};
+function rememberSyncBlobHash_(hash, data){
+  if(!hash || typeof data !== 'string' || data.indexOf('data:') !== 0) return;
+  _syncBlobByHash_[hash] = data;
+}
+function walkOmittedBinaryMarkers_(root, blobs, onReplace){
   function walk(v){
-    if(typeof v === 'string' && v.indexOf(OMITTED_BINARY_MARK_) === 0){
-      var hash = v.slice(OMITTED_BINARY_MARK_.length);
-      if(blobs[hash]){
-        used = true;
-        return blobs[hash];
+    if(typeof v === 'string'){
+      if(v.indexOf(OMITTED_BINARY_MARK_) === 0){
+        var hash = v.slice(OMITTED_BINARY_MARK_.length);
+        if(blobs && blobs[hash]){
+          if(onReplace) onReplace();
+          return blobs[hash];
+        }
       }
       return v;
     }
@@ -25154,11 +25163,152 @@ function rehydrateSyncBlobs_(blobs){
     }
     return v;
   }
-  Object.keys(state.generatedOnly || {}).forEach(function(id){ walk(state.generatedOnly[id]); });
-  Object.keys(state.published || {}).forEach(function(id){ walk(state.published[id]); });
+  return walk(root);
+}
+function omittedMarkerMatchesData_(marker, dataUrl){
+  if(typeof marker !== 'string' || marker.indexOf(OMITTED_BINARY_MARK_) !== 0) return false;
+  if(typeof dataUrl !== 'string' || dataUrl.indexOf('data:') !== 0) return false;
+  var hash = marker.slice(OMITTED_BINARY_MARK_.length);
+  if(!hash) return false;
+  var cached = _syncBlobByHash_[hash];
+  if(typeof cached === 'string' && cached === dataUrl) return true;
+  try { return syncStringHash_(dataUrl) === hash; } catch(eHash){ return false; }
+}
+function alignSyncFieldBaseBinaries_(){
+  if(!state || !state.syncFieldBase) return false;
+  var used = false;
+  function align(base, live){
+    if(typeof base === 'string'){
+      if(omittedMarkerMatchesData_(base, live)){
+        used = true;
+        rememberSyncBlobHash_(base.slice(OMITTED_BINARY_MARK_.length), live);
+        return live;
+      }
+      return base;
+    }
+    if(Array.isArray(base)){
+      var liveArr = Array.isArray(live) ? live : [];
+      for(var i = 0; i < base.length; i++) base[i] = align(base[i], liveArr[i]);
+      return base;
+    }
+    if(base && typeof base === 'object'){
+      var liveObj = (live && typeof live === 'object' && !Array.isArray(live)) ? live : {};
+      Object.keys(base).forEach(function(k){
+        base[k] = align(base[k], liveObj[k]);
+      });
+    }
+    return base;
+  }
+  Object.keys(state.syncFieldBase).forEach(function(key){
+    var id = key.indexOf(':') >= 0 ? key.slice(key.indexOf(':') + 1) : '';
+    var live = null;
+    if(key.indexOf('generated:') === 0) live = (state.generatedOnly || {})[id];
+    else if(key.indexOf('published:') === 0) live = (state.published || {})[id];
+    else return;
+    state.syncFieldBase[key] = align(state.syncFieldBase[key], live);
+  });
   return used;
 }
-var OMITTED_BINARY_MARK_ = '__OMITTED_BINARY__:';
+function rehydrateSyncBlobs_(blobs){
+  blobs = blobs || {};
+  var hashes = Object.keys(blobs);
+  if(!hashes.length) return false;
+  hashes.forEach(function(hash){ rememberSyncBlobHash_(hash, blobs[hash]); });
+  var used = false;
+  function mark(){ used = true; }
+  Object.keys(state.generatedOnly || {}).forEach(function(id){
+    walkOmittedBinaryMarkers_(state.generatedOnly[id], blobs, mark);
+  });
+  Object.keys(state.published || {}).forEach(function(id){
+    walkOmittedBinaryMarkers_(state.published[id], blobs, mark);
+  });
+  if(state.syncFieldBase){
+    Object.keys(state.syncFieldBase).forEach(function(key){
+      state.syncFieldBase[key] = walkOmittedBinaryMarkers_(state.syncFieldBase[key], blobs, null);
+    });
+  }
+  try { alignSyncFieldBaseBinaries_(); } catch(eAlign){}
+  return used;
+}
+function collectOmittedBinaryHashes_(){
+  var found = {};
+  function walk(v){
+    if(typeof v === 'string'){
+      if(v.indexOf(OMITTED_BINARY_MARK_) === 0){
+        var hash = v.slice(OMITTED_BINARY_MARK_.length);
+        if(hash) found[hash] = true;
+      }
+      return;
+    }
+    if(Array.isArray(v)){
+      for(var i = 0; i < v.length; i++) walk(v[i]);
+      return;
+    }
+    if(v && typeof v === 'object'){
+      var keys = Object.keys(v);
+      for(var k = 0; k < keys.length; k++) walk(v[keys[k]]);
+    }
+  }
+  if(typeof state === 'undefined' || !state) return [];
+  Object.keys(state.generatedOnly || {}).forEach(function(id){ walk(state.generatedOnly[id]); });
+  Object.keys(state.published || {}).forEach(function(id){ walk(state.published[id]); });
+  return Object.keys(found);
+}
+function absorbSyncBlobRows_(rows){
+  var blobs = {};
+  var noted = false;
+  if(!state.syncEntityRevisions) state.syncEntityRevisions = {};
+  (rows || []).forEach(function(row){
+    if(!row || row.deleted) return;
+    var key = String(row.key || '');
+    if(key.indexOf('blob:') !== 0) return;
+    if(typeof row.value !== 'string' || row.value.indexOf('data:') !== 0) return;
+    var rev = parseInt(row.revision, 10) || 0;
+    if(state.syncEntityRevisions[key] !== rev){
+      state.syncEntityRevisions[key] = rev;
+      noted = true;
+    }
+    blobs[key.slice('blob:'.length)] = row.value;
+  });
+  var used = false;
+  try { used = !!rehydrateSyncBlobs_(blobs); } catch(eHydrate){ used = false; }
+  if(!used){
+    try { alignSyncFieldBaseBinaries_(); } catch(eAlign){}
+  }
+  if(used || noted){
+    try {
+      save({ skipDriveUpload: true, skipGasPush: true, skipMarkDirty: true, skipEntityStamp: true });
+    } catch(eSave){}
+  }
+  if(used){
+    try { if(typeof renderTabs === 'function') renderTabs(); } catch(eTab){}
+    try { if(typeof renderMain === 'function') renderMain(); } catch(eMain){}
+  }
+  return used;
+}
+function resolveSyncDataUrl_(url){
+  url = typeof url === 'string' ? url : '';
+  if(!url) return '';
+  if(url.indexOf('data:') === 0) return url;
+  if(url.indexOf(OMITTED_BINARY_MARK_) === 0){
+    var hash = url.slice(OMITTED_BINARY_MARK_.length);
+    var hit = hash && _syncBlobByHash_[hash];
+    if(typeof hit === 'string' && hit.indexOf('data:') === 0) return hit;
+    return '';
+  }
+  if(/^(https?:)/i.test(url)) return url;
+  if(/^blob:(https?:|null\/)/i.test(url)) return url;
+  return '';
+}
+function syncDataUrlForRequest_(url){
+  var src = resolveSyncDataUrl_(url);
+  if(!src) return '';
+  if(src.indexOf('data:') === 0 || /^(https?:)/i.test(src) || /^blob:(https?:|null\/)/i.test(src)) return src;
+  return '';
+}
+function syncDataUrlUnresolved_(url){
+  return typeof url === 'string' && url.indexOf(OMITTED_BINARY_MARK_) === 0 && !syncDataUrlForRequest_(url);
+}
 function restoreOmittedBinaries_(remote, local){
   if(typeof remote === 'string' && remote.indexOf(OMITTED_BINARY_MARK_) === 0){
     if(typeof local === 'string' && local && local.indexOf(OMITTED_BINARY_MARK_) !== 0) return local;
@@ -38847,12 +38997,19 @@ function paintDraftSavedThumbFallback_(list){
     return;
   }
   var when = hit.savedAt ? String(hit.savedAt).slice(0, 16).replace('T', ' ') : '';
+  var src = syncDataUrlForRequest_(hit.previewUrl);
+  if(!src || src.indexOf('data:') !== 0){
+    box.innerHTML = syncDataUrlUnresolved_(hit.previewUrl)
+      ? '<div class="thumb-maker-saved-box"><p class="thumb-maker-saved-missing">' + SYNC_BINARY_UNAVAILABLE_MSG_ + '</p></div>'
+      : '';
+    return;
+  }
   box.innerHTML =
     '<div class="thumb-maker-saved-box">' +
       '<div class="thumb-maker-saved-hd">이 기기에 저장된 썸네일' +
         (when ? ' <span class="thumb-maker-saved-at">' + escapeHtml(when) + '</span>' : '') +
       '</div>' +
-      '<img class="thumb-maker-saved-img" src="' + String(hit.previewUrl).replace(/"/g, '') + '" alt="저장된 썸네일" loading="lazy" decoding="async">' +
+      '<img class="thumb-maker-saved-img" src="' + String(src).replace(/"/g, '') + '" alt="저장된 썸네일" loading="lazy" decoding="async">' +
       '<button type="button" class="img-tool-copy-btn" onclick="restoreThumbGalleryItem_(' + idx + ')">불러오기</button>' +
     '</div>';
 }
@@ -38880,9 +39037,11 @@ function renderThumbGalleryStrip_(){
     html += '<div class="thumb-gallery-row">';
     list.forEach(function(item, idx){
       var label = escapeHtml(String(item.label || item.program || (photoOnly ? '일상 4:5' : '썸네일')).slice(0, 22));
-      var src = String(item.previewUrl || '').replace(/"/g, '');
+      var src = String(syncDataUrlForRequest_(item.previewUrl) || '').replace(/"/g, '');
+      if(src && src.indexOf('data:') !== 0 && !/^(https?:)/i.test(src)) src = '';
       html += '<div class="thumb-gallery-item">';
       if(src) html += '<img src="' + src + '" alt="" loading="lazy" decoding="async">';
+      else if(syncDataUrlUnresolved_(item.previewUrl)) html += '<p class="thumb-maker-saved-missing">' + SYNC_BINARY_UNAVAILABLE_MSG_ + '</p>';
       html += '<div class="thumb-gallery-label">' + label + '</div>';
       html += '<div class="thumb-gallery-actions">';
       html += '<button type="button" class="img-tool-copy-btn" onclick="restoreThumbGalleryItem_(' + idx + ')">불러오기</button>';
@@ -38920,12 +39079,13 @@ window.restoreThumbGalleryItem_ = async function(index){
 window.downloadThumbGalleryItem_ = async function(index){
   var list = (ensureThumbMakerState_().galleryCache) || await loadThumbGallery_();
   var item = list[index];
-  if(!item || !item.previewUrl){
-    setAppToast('다운로드할 이미지가 없어요.', { duration: 1800, variant: 'err' });
+  var gallerySrc = syncDataUrlForRequest_(item && item.previewUrl);
+  if(!item || !gallerySrc){
+    setAppToast(syncDataUrlUnresolved_(item && item.previewUrl) ? SYNC_BINARY_UNAVAILABLE_MSG_ : '다운로드할 이미지가 없어요.', { duration: 1800, variant: 'err' });
     return;
   }
   try {
-    var res = await fetch(item.previewUrl);
+    var res = await fetch(gallerySrc);
     var blob = await res.blob();
     var name = (item.fileName || (item.label || 'thumbnail') + '-썸네일.jpg').replace(/[\\/:*?"<>|]+/g, '');
     var result = await saveThumbMakerBlob_(blob, name);
@@ -40300,7 +40460,10 @@ function renderThumbFolderPicksHTML_(picks, selectedIndex){
   picks.forEach(function(p, i){
     var on = i === (selectedIndex == null ? 0 : selectedIndex);
     html += '<button type="button" class="thumb-folder-pick' + (on ? ' on' : '') + '" onclick="selectAddFormThumbPick_(' + i + ')" title="' + escapeHtml(p.name || ('추천 ' + (i + 1))) + '">';
-    html += '<img src="' + String(p.dataUrl || '').replace(/"/g, '&quot;') + '" alt="">';
+    var pickSrc = String(syncDataUrlForRequest_(p && p.dataUrl) || '').replace(/"/g, '&quot;');
+    if(pickSrc && pickSrc.indexOf('data:') !== 0) pickSrc = '';
+    if(pickSrc) html += '<img src="' + pickSrc + '" alt="">';
+    else if(syncDataUrlUnresolved_(p && p.dataUrl)) html += '<span class="thumb-folder-pick-missing">' + SYNC_BINARY_UNAVAILABLE_MSG_ + '</span>';
     html += '<span class="thumb-folder-pick-rank">' + (i + 1) + '</span>';
     if(p.kind === 'video') html += '<span class="thumb-folder-pick-kind">영상</span>';
     html += '</button>';
@@ -40663,11 +40826,17 @@ function thumbMakerSavedBoxHtml_(content){
   try { photoOnly = isThumbPhotoOnlyMode_(); } catch(ePhoto){ photoOnly = false; }
   if(savedThumb && savedThumb.dataUrl && !(state && state._plannerSafeMode)){
     var when = savedThumb.savedAt ? String(savedThumb.savedAt).slice(0, 16).replace('T', ' ') : '';
-    return '<div class="thumb-maker-saved-box">' +
-      '<div class="thumb-maker-saved-hd">' + (photoOnly ? '초안에 저장된 4:5 JPEG' : '초안에 저장된 썸네일') +
+    var src = syncDataUrlForRequest_(savedThumb.dataUrl);
+    var head = '<div class="thumb-maker-saved-hd">' + (photoOnly ? '초안에 저장된 4:5 JPEG' : '초안에 저장된 썸네일') +
       (when ? ' <span class="thumb-maker-saved-at">' + escapeHtml(when) + '</span>' : '') +
-      '</div>' +
-      '<img class="thumb-maker-saved-img" src="' + String(savedThumb.dataUrl).replace(/"/g, '') + '" alt="' + (photoOnly ? '저장된 4:5 미리보기' : '저장된 썸네일 미리보기') + '">' +
+      '</div>';
+    if(!src || src.indexOf('data:') !== 0){
+      return '<div class="thumb-maker-saved-box">' + head +
+        '<p class="thumb-maker-saved-missing">' + SYNC_BINARY_UNAVAILABLE_MSG_ + '</p>' +
+        '</div>';
+    }
+    return '<div class="thumb-maker-saved-box">' + head +
+      '<img class="thumb-maker-saved-img" src="' + String(src).replace(/"/g, '') + '" alt="' + (photoOnly ? '저장된 4:5 미리보기' : '저장된 썸네일 미리보기') + '">' +
       '<button type="button" class="img-tool-copy-btn" onclick="downloadSavedThumbMaker_()">저장본 다시 받기</button>' +
       '</div>';
   }
@@ -41290,6 +41459,10 @@ async function loadBitmapForThumb_(source){
     if(bmp) return bmp;
   }
   if(typeof source === 'string'){
+    if(source.indexOf(OMITTED_BINARY_MARK_) === 0){
+      source = syncDataUrlForRequest_(source);
+      if(!source) return Promise.reject(new Error(SYNC_BINARY_UNAVAILABLE_MSG_));
+    }
     if(source.indexOf('data:') === 0){
       try {
         var res = await fetch(source);
@@ -41704,12 +41877,17 @@ window.saveThumbMakerToDraft_ = async function(btn){
 window.downloadSavedThumbMaker_ = async function(){
   var content = resolveThumbMakerContent_();
   var saved = content && content.images && content.images.thumbMakerSaved;
+  var savedSrc = syncDataUrlForRequest_(saved && saved.dataUrl);
   if(!saved || !saved.dataUrl){
     setAppToast('저장된 썸네일이 없어요.', { duration: 2000, variant: 'err' });
     return;
   }
+  if(!savedSrc || savedSrc.indexOf('data:') !== 0){
+    setAppToast(SYNC_BINARY_UNAVAILABLE_MSG_, { duration: 2500, variant: 'err' });
+    return;
+  }
   try {
-    var res = await fetch(saved.dataUrl);
+    var res = await fetch(savedSrc);
     var blob = await res.blob();
     var name = saved.fileName || 'thumbnail-saved.jpg';
     var result = await saveThumbMakerBlob_(blob, name);
@@ -42445,10 +42623,14 @@ function fillTopicPhotoPreview_(dataUrl){
     if(box) box.textContent = '반복 재시작을 감지해 사진은 열지 않습니다. 이 기기의 수정은 그대로 둡니다.';
     return;
   }
+  var rawUrl = dataUrl;
+  dataUrl = syncDataUrlForRequest_(dataUrl);
   if(dl) dl.disabled = !dataUrl;
   if(!box) return;
   if(!dataUrl){
-    box.innerHTML = '';
+    box.innerHTML = syncDataUrlUnresolved_(rawUrl)
+      ? '<p class="thumb-maker-saved-missing">' + SYNC_BINARY_UNAVAILABLE_MSG_ + '</p>'
+      : '';
     return;
   }
   var img = box.querySelector('img');
@@ -43058,13 +43240,14 @@ window.generateTopicPhoto_ = async function(btn){
 };
 window.downloadTopicPhoto_ = async function(){
   var st = ensureThumbMakerState_();
-  var url = (st && st.fileName === '주제 사진.jpg' && st.bgDataUrl) ? st.bgDataUrl : '';
-  if(!url){
+  var raw = (st && st.fileName === '주제 사진.jpg' && st.bgDataUrl) ? st.bgDataUrl : '';
+  if(!raw){
     var img = document.querySelector('#topic-photo-preview img');
-    url = img ? img.getAttribute('src') || '' : '';
+    raw = img ? img.getAttribute('src') || '' : '';
   }
+  var url = syncDataUrlForRequest_(raw);
   if(!url){
-    setAppToast('아직 만든 사진이 없어요.', { duration: 2200, variant: 'err' });
+    setAppToast(syncDataUrlUnresolved_(raw) ? SYNC_BINARY_UNAVAILABLE_MSG_ : '아직 만든 사진이 없어요.', { duration: 2200, variant: 'err' });
     return;
   }
   try { url = await cropDataUrlToFourFive_(url); } catch(eCrop){}
@@ -43092,9 +43275,11 @@ function imageTabReviewTopModel_(content, catId, cloud){
     pending: false
   };
   function cardOf_(p){
-    var url = String((p && p.dataUrl) || '');
+    var raw = String((p && p.dataUrl) || '');
+    var url = syncDataUrlForRequest_(raw);
     return {
       src: /^data:image\//.test(url) ? url : '',
+      unresolved: syncDataUrlUnresolved_(raw),
       name: String((p && p.fileName) || ''),
       savedAt: String((p && p.savedAt) || '')
     };
@@ -43152,6 +43337,8 @@ function imageTabReviewTopInnerHTML_(model){
   h += '<div class="img-review-main">';
   if(preview){
     h += '<img class="img-review-thumb" src="' + escapeHtml(preview) + '" alt="완성된 썸네일 미리보기">';
+  } else if(t.card && t.card.unresolved){
+    h += '<p class="img-review-line is-warn">' + SYNC_BINARY_UNAVAILABLE_MSG_ + '</p>';
   }
   h += '<div class="img-review-info">';
   if(t.has){

@@ -93,5 +93,13 @@ var before = JSON.stringify(c);
 model(c, 1, { list: list });
 assert(JSON.stringify(c) === before, '모델 계산은 content를 바꾸지 않음');
 
+// 9) 동기화 마커는 상대 주소로 요청하지 않고, 원본을 못 받았다는 안내를 보여 준다
+var MARK = '__OMITTED_BINARY__:abc:1200';
+m = model({ images: { thumbMakerSaved: { dataUrl: MARK, fileName: 'a.jpg', savedAt: '2026-12-03T01:50:00.000Z' } } }, 1, { list: [] });
+h = html(m);
+assert(m.thumb.card && m.thumb.card.missing && m.thumb.card.src === '', 'marker is not an image src');
+assert(h.indexOf('__OMITTED_BINARY__') < 0 && h.indexOf('<img class="img-review-thumb"') < 0, 'unresolved marker is not requested');
+assert(h.indexOf('원본 사진을 불러오지 못했어요') > 0, 'unresolved marker shows the fallback message');
+
 console.log(fail ? ('FAILED ' + fail) : 'ALL PASS');
 process.exit(fail ? 1 : 0);

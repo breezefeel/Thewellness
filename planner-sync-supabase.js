@@ -14,6 +14,8 @@ var PlannerSyncSupabase = (function(){
     tombstones: true,
     partialAck: true
   };
+  // 이번 세션에서 서버에 없던 blob 해시. 매 동기화마다 같은 결손을 다시 받지 않는다.
+  var blobMiss_ = {};
 
   function configured(){
     return !!(typeof PLANNER_SUPABASE_URL === 'string' && PLANNER_SUPABASE_URL &&
@@ -201,6 +203,7 @@ var PlannerSyncSupabase = (function(){
       return nextRows();
     }
     function loadSurfaceRows(){
+      // blob: 행은 접두로 전부 받지 않는다. 카드가 참조하는 해시만 hydrateReferencedBlobs_ 가 가져온다.
       var prefixes = ['draft:', 'generated:', 'published:', 'plan:', 'prompt:', 'branding:', 'milestone:', 'pinned:', 'override:', 'deleted:', 'ops:'];
       var acc = [];
       var pi = 0;
@@ -258,6 +261,89 @@ var PlannerSyncSupabase = (function(){
       }
       return nextKeys();
     }
+    function persistHydratedBlobs_(used){
+      if(!used) return Promise.resolve(false);
+      try {
+        if(typeof save === 'function'){
+          // 복원된 data URL은 로컬에만 둔다. dirty·푸시로 이어지면 마커와 사진이 다시 올라간다.
+          save({ skipDriveUpload: true, skipGasPush: true, skipMarkDirty: true, skipEntityStamp: true, forceWrite: true });
+        }
+      } catch(eSave){}
+      try {
+        if(typeof renderTabs === 'function') renderTabs();
+        if(typeof renderMain === 'function') renderMain();
+      } catch(eRender){}
+      return Promise.resolve(true);
+    }
+    function hydrateReferencedBlobs_(client){
+      var hashes = [];
+      try {
+        hashes = (typeof collectOmittedBinaryHashes_ === 'function') ? collectOmittedBinaryHashes_() : [];
+      } catch(eCollect){ hashes = []; }
+      hashes = (hashes || []).filter(function(h){ return h && !blobMiss_[h]; });
+      if(!hashes.length) return Promise.resolve(false);
+      var cached = {};
+      var need = [];
+      hashes.forEach(function(h){
+        var have = (typeof state !== 'undefined' && state && state._syncResolvedBlobs) ? state._syncResolvedBlobs[h] : '';
+        if(typeof have === 'string' && (have.indexOf('data:image') === 0 || have.indexOf('data:video') === 0)) cached[h] = have;
+        else need.push(h);
+      });
+      var used = false;
+      try {
+        if(Object.keys(cached).length && typeof rehydrateSyncBlobs_ === 'function' && rehydrateSyncBlobs_(cached)) used = true;
+      } catch(eCached){}
+      if(!need.length) return persistHydratedBlobs_(used);
+      var tight = false;
+      try { tight = typeof plannerIsMemoryTightDevice_ === 'function' && plannerIsMemoryTightDevice_(); } catch(eTight){ tight = false; }
+      var plan = (typeof planReferencedBlobFetch_ === 'function')
+        ? planReferencedBlobFetch_(need, { tight: tight })
+        : { batches: [], eagerPrefix: false };
+      if(!plan.batches || !plan.batches.length){
+        var size = tight ? 2 : 8;
+        var built = [];
+        for(var fi = 0; fi < need.length; fi += size){
+          built.push(need.slice(fi, fi + size).map(function(h){
+            h = String(h || '');
+            return h.indexOf('blob:') === 0 ? h : ('blob:' + h);
+          }));
+        }
+        plan = { batches: built, eagerPrefix: false };
+      }
+      var bi = 0;
+      function nextBatch(){
+        if(!plan.batches || bi >= plan.batches.length) return persistHydratedBlobs_(used);
+        var batch = plan.batches[bi++];
+        if(!batch || !batch.length) return nextBatch();
+        return client.from('planner_entities')
+          .select('key,value,revision,deleted,updated_at,change_seq')
+          .in('key', batch)
+          .then(function(res){
+            raiseIfSupabaseError(res.error, '사진을 읽지 못했습니다.');
+            var pack = (typeof noteSyncBlobRows_ === 'function')
+              ? noteSyncBlobRows_(res.data || [])
+              : { blobs: {}, found: {} };
+            batch.forEach(function(key){
+              var hash = String(key || '');
+              if(hash.indexOf('blob:') === 0) hash = hash.slice('blob:'.length);
+              if(!hash) return;
+              if(!pack.found[hash] || !pack.blobs[hash]) blobMiss_[hash] = true;
+            });
+            try {
+              if(pack.blobs && Object.keys(pack.blobs).length && typeof rehydrateSyncBlobs_ === 'function'){
+                rehydrateSyncBlobs_(pack.blobs);
+                used = true;
+              }
+            } catch(eRe){}
+            return nextBatch();
+          });
+      }
+      return nextBatch().then(function(done){
+        return done;
+      }, function(err){
+        return persistHydratedBlobs_(used).then(function(){ throw err; });
+      });
+    }
     function finishPull(index){
       var emptyTable = since === 0 && !rows.length && !(index && index.length);
       var applied = { conflicts: [] };
@@ -292,7 +378,7 @@ var PlannerSyncSupabase = (function(){
           if(typeof renderMain === 'function') renderMain();
         } catch(eDropRender){}
       }
-      return {
+      var result = {
         result: 'success',
         supabaseApplied: true,
         emptyTable: emptyTable,
@@ -303,6 +389,12 @@ var PlannerSyncSupabase = (function(){
         conflicts: applied.conflicts || [],
         syncCapabilities: CAPS
       };
+      return hydrateReferencedBlobs_(client).then(function(){
+        return result;
+      }, function(err){
+        try { console.warn('[sync blob]', (err && err.message) || err); } catch(eLog){}
+        return result;
+      });
     }
     if(typeof state !== 'undefined' && state._topicGapForceKeys && state._topicGapReceiveKeys && state._topicGapReceiveKeys.length && !state._topicGapForceServer && !state._topicGapAdoptServer){
       var want = state._topicGapReceiveKeys.slice();

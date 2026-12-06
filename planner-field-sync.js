@@ -51,6 +51,17 @@ var PlannerFieldSync = (function(){
   }
   function canonical(v){
     if(v == null || v === '') return null;
+    if(typeof v === 'string'){
+      // 복원된 data URL과 서버의 __OMITTED_BINARY__ 마커를 같은 값으로 본다.
+      // 아니면 사진이 안 바뀌어도 칸 패치에 다시 실려 업로드가 반복된다.
+      var tokenFn = null;
+      try { tokenFn = (typeof syncBinaryFingerprintToken_ === 'function') ? syncBinaryFingerprintToken_ : null; } catch(eTok){ tokenFn = null; }
+      if(tokenFn){
+        var token = tokenFn(v);
+        if(token != null) return token;
+      }
+      return v;
+    }
     if(Array.isArray(v)) return v.map(canonical);
     if(typeof v === 'object'){
       var out = {};

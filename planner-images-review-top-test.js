@@ -21,10 +21,13 @@ function grab(name){
   }
   throw new Error('unclosed ' + name);
 }
-var names = ['imageTabReviewTopModel_', 'imageTabReviewTimeLabel_', 'imageTabReviewTopInnerHTML_', 'imageTabReviewTopHTML_'];
+var names = ['resolveSyncDataUrl_', 'syncDataUrlForRequest_', 'syncDataUrlUnresolved_', 'imageTabReviewTopModel_', 'imageTabReviewTimeLabel_', 'imageTabReviewTopInnerHTML_', 'imageTabReviewTopHTML_'];
 var ctx = {
   console: console, Date: Date, isNaN: isNaN, Array: Array, String: String, Object: Object,
   state: { selectedId: 'd1' },
+  OMITTED_BINARY_MARK_: '__OMITTED_BINARY__:',
+  SYNC_BINARY_UNAVAILABLE_MSG_: '원본 사진을 불러오지 못했어요',
+  _syncBlobByHash_: {},
   isDailyShareCategory: function(c){ return c === 6; },
   isBlogInstaCategory: function(c){ return c !== 6 && c !== 7 && c !== 8; },
   escapeHtml: function(s){ return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); },
@@ -86,6 +89,17 @@ assert(!m.ready, 'content 없음도 안전');
 m = model({ images: { thumbMakerSaved: { dataUrl: 'javascript:alert(1)', fileName: '<b>x</b>.jpg' } }, reelFile: '<script>x</script>' }, 1, { list: [] });
 h = html(m);
 assert(m.thumb.card && m.thumb.card.src === '' && h.indexOf('javascript:') < 0 && h.indexOf('<script>') < 0, '비정상 값은 미리보기·HTML에 싣지 않음');
+var MARK = '__OMITTED_BINARY__:abc123';
+m = model({ images: { thumbMakerSaved: { dataUrl: MARK, fileName: 'a.jpg' } } }, 1, { list: [] });
+h = html(m);
+assert(m.thumb.card && m.thumb.card.src === '' && m.thumb.card.unresolved, '동기화 마커는 미리보기 주소가 아님');
+assert(h.indexOf('원본 사진을 불러오지 못했어요') > 0, '못 불러온 원본은 안내 문구');
+assert(h.indexOf('__OMITTED_BINARY__') < 0 && h.indexOf('<img') < 0, '마커를 이미지 주소로 요청하지 않음');
+ctx._syncBlobByHash_.abc123 = JPG;
+m = model({ images: { thumbMakerSaved: { dataUrl: MARK, fileName: 'a.jpg' } } }, 1, { list: [] });
+h = html(m);
+assert(m.thumb.card.src === JPG && h.indexOf('<img class="img-review-thumb" src="' + JPG) > 0, '받아 둔 blob은 미리보기로 돌아옴');
+delete ctx._syncBlobByHash_.abc123;
 
 // 8) 읽기 전용: 입력 content를 바꾸지 않는다
 var c = { reelFile: 'a.mp4', images: { thumbMakerSaved: { dataUrl: JPG, fileName: 'a.jpg' } } };

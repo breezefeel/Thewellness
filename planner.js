@@ -27355,7 +27355,7 @@ function setupPlannerServiceWorker_(){
   } catch(eOff){}
   // 첫 화면 이후에만 등록 — URL 이동 자체가 SW에 막히지 않게
   var registerLater_ = function(){
-    navigator.serviceWorker.register('planner-sw.js?v=436').then(function(reg){
+    navigator.serviceWorker.register('planner-sw.js?v=437').then(function(reg){
       try { reg.update(); } catch(eUp){}
       if(reg.waiting) suggestPlannerSwRefresh_('waiting');
       reg.addEventListener('updatefound', function(){
@@ -31382,14 +31382,48 @@ function paintDraftLintBadge_(draftId){
     if(html) meta.insertAdjacentHTML('beforeend', html);
   });
 }
+function readLatestCardRevision_(draftId){
+  if(!draftId) return null;
+  try {
+    var raw = localStorage.getItem(CARD_REVISIONS_LS_);
+    var parsed = raw ? JSON.parse(raw) : null;
+    var list = parsed && Array.isArray(parsed[draftId]) ? parsed[draftId] : null;
+    if(list && list[0]) return list[0];
+  } catch(eRevRead){}
+  var draft = typeof findDraftByIdAnywhere_ === 'function' ? findDraftByIdAnywhere_(draftId) : null;
+  if(draft && Array.isArray(draft.revisions) && draft.revisions[0]) return draft.revisions[0];
+  return null;
+}
+/** 예약 뒤 저장값이 검토로 풀렸어도, 마지막 본문 스냅샷과 글자가 같으면 true.
+ *  카드·서버에는 쓰지 않는다. 스냅샷이 없으면 저장값을 그대로 둔다. */
+function scheduledBodyCosmeticOnly_(draftId){
+  if(!draftId || typeof PlannerSyncRules === 'undefined') return false;
+  if(!PlannerSyncRules.plannerPublishBodyChanged || !PlannerSyncRules.plannerPublishBodyRawChanged) return false;
+  var content = null;
+  try { content = getDraftContent_(draftId); } catch(eContent){ return false; }
+  if(!content) return false;
+  var prior = readLatestCardRevision_(draftId);
+  if(!prior) return false;
+  var rawChanged = false;
+  var sameWords = false;
+  try { rawChanged = PlannerSyncRules.plannerPublishBodyRawChanged(prior, content); } catch(eRaw){ return false; }
+  try { sameWords = !PlannerSyncRules.plannerPublishBodyChanged(prior, content); } catch(eSame){ return false; }
+  return !!(rawChanged && sameWords);
+}
 function resolveDraftReviewState_(draft){
   if(!draft || typeof PlannerSyncRules === 'undefined' || !PlannerSyncRules.plannerResolveReviewState) return '';
   var stored = readStoredReviewStatus_(draft);
+  var scheduledNow = draftHasScheduleAt_(draft.id);
+  var bodyUnchanged = false;
+  if(stored === 'review' && scheduledNow){
+    try { bodyUnchanged = scheduledBodyCosmeticOnly_(draft.id); } catch(eSameBody){ bodyUnchanged = false; }
+  }
   return PlannerSyncRules.plannerResolveReviewState({
     reviewStatus: stored,
     published: typeof draftHasAnyPublish_ === 'function' ? draftHasAnyPublish_(draft.id) : false,
     scheduled: draftHasScheduleAt_(draft.id),
-    drafted: draftHasSavedBody_(draft) || !!stored
+    drafted: draftHasSavedBody_(draft) || !!stored,
+    bodyUnchanged: bodyUnchanged
   });
 }
 function reviewMarkMs_(draft, reviewState){
@@ -31703,7 +31737,9 @@ function paintSheetReviewBar_(){
         ? '예약한 뒤 본문이 바뀌었습니다. 확인하고 아래 검토 완료를 눌러 주세요. 예약은 그대로 있습니다.'
         : '예약이 끝났습니다. 본문을 다시 확인했다면 아래 검토 완료(재확인)를 눌러 주세요. 예약은 그대로 있습니다.')
       : (stateName === 'reviewed' ? '확인했습니다. 예약은 발행이가 합니다.'
-        : '예약이 끝났고 검토 완료로 확인했습니다. 예약은 그대로 있습니다.'));
+        : (stored === 'review'
+          ? '예약이 끝났습니다. 본문은 예약할 때와 같습니다.'
+          : '예약이 끝났고 검토 완료로 확인했습니다. 예약은 그대로 있습니다.')));
   bar.hidden = false;
   bar.setAttribute('data-review-status', stateName);
   bar.setAttribute('data-draft-id', draft.id);
@@ -31789,6 +31825,10 @@ function collectOpsPlanByDay_(){
       var plannedDay = /^\d{4}-\d{2}-\d{2}$/.test(String(draft.dateOverride || ''));
       var reviewState = '';
       if(typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerStripReviewState){
+        var bodyUnchanged = false;
+        if(storedReview === 'review' && scheduledNow){
+          try { bodyUnchanged = scheduledBodyCosmeticOnly_(draft.id); } catch(eSameStrip){ bodyUnchanged = false; }
+        }
         reviewState = PlannerSyncRules.plannerStripReviewState({
           reviewStatus: storedReview,
           published: publishedNow,
@@ -31796,7 +31836,8 @@ function collectOpsPlanByDay_(){
           drafted: draftHasSavedBody_(draft) || !!storedReview,
           planned: plannedDay,
           deleted: false,
-          done: false
+          done: false,
+          bodyUnchanged: bodyUnchanged
         });
       } else {
         reviewState = resolveDraftReviewState_(draft);

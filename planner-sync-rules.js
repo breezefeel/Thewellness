@@ -573,11 +573,16 @@ var PlannerSyncRules = (function(){
   // 재확인이 필요한 예약 카드는 예약 완료보다 재검토 필요를 먼저 보여 준다.
   // 예약 시각·예약 표시가 있고 검토 완료로 재확인한 카드는 예약 완료가 우선한다.
   // 예약을 지우면 저장된 검토 상태로 돌아간다.
+  // bodyUnchanged: 저장값은 검토로 풀려 있어도, 예약 때 본문과 실제로 같으면 배지만 예약 완료.
+  // 카드 필드나 서버에는 쓰지 않는다.
   function plannerResolveReviewState(card){
     card = card || {};
     if(card.published) return 'published';
     var field = plannerNormalizeReviewStatus(card.reviewStatus);
-    if(plannerNeedsRereview(card)) return 'rereview';
+    if(plannerNeedsRereview(card)){
+      if(card.bodyUnchanged && field === 'review') return 'scheduled';
+      return 'rereview';
+    }
     if(card.scheduled || field === 'scheduled') return 'scheduled';
     if(field === 'reviewed') return 'reviewed';
     if(card.drafted || field === 'review') return 'review';
@@ -633,10 +638,197 @@ var PlannerSyncRules = (function(){
       news: news
     };
   }
-  function plannerPublishBodyChanged(before, after){
+  function plannerPublishBodyRawChanged(before, after){
     if(!before) return false;
     try {
       return JSON.stringify(plannerPublishBodySnapshot(before)) !== JSON.stringify(plannerPublishBodySnapshot(after));
+    } catch(eRaw){
+      return false;
+    }
+  }
+  function plannerNormPublishNewlines(text){
+    return String(text == null ? '' : text).replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+  }
+  function plannerStripPublishIndents(text){
+    var t = plannerNormPublishNewlines(text);
+    if(!t.trim()) return '';
+    return t.split(/\n\s*\n/).map(function(para){
+      var lines = String(para || '').split('\n');
+      var first = lines[0] || '';
+      var trimmed = first.replace(/^[ \t\u00A0\u3000]+/, '');
+      if(!trimmed) return para;
+      if(/^👉/.test(trimmed)){
+        lines[0] = trimmed;
+        return lines.join('\n');
+      }
+      if(/^(?:[-•*]|\d+[.)])\s/.test(trimmed)) return para;
+      if(/^#/.test(trimmed)) return para;
+      lines[0] = trimmed;
+      return lines.join('\n');
+    }).join('\n\n');
+  }
+  function plannerSplitPublishSentences(text){
+    var t = String(text || '').trim();
+    if(!t) return [];
+    var parts = [];
+    var buf = '';
+    for(var i = 0; i < t.length; i++){
+      var ch = t.charAt(i);
+      buf += ch;
+      var end = /[.!?。？！]/.test(ch);
+      var next = t.charAt(i + 1);
+      if(end && (!next || /\s/.test(next))){
+        var s = buf.trim();
+        if(s) parts.push(s);
+        buf = '';
+        while(i + 1 < t.length && /\s/.test(t.charAt(i + 1))) i++;
+      }
+    }
+    var rest = buf.trim();
+    if(rest) parts.push(rest);
+    return parts.length ? parts : [t];
+  }
+  // 시트에 보여줄 때와 같은 줄바꿈. 한 줄로 이어진 글만 문장 사이에 빈 줄을 넣고, 이미 나뉜 글은 빈 줄 수만 맞춘다.
+  function plannerPublishProse(text){
+    var t = plannerNormPublishNewlines(text);
+    if(!t) return '';
+    if(t.indexOf('\n') >= 0) return plannerStripPublishIndents(t.replace(/\n{3,}/g, '\n\n')).replace(/^[ \t\n]+|[ \t\n]+$/g, '');
+    if(/\n[ \t]*\n/.test(t)) return plannerStripPublishIndents(t.replace(/\n{3,}/g, '\n\n')).replace(/^[ \t\n]+|[ \t\n]+$/g, '');
+    if(/(^|\n)\s*👉/.test(t)) return plannerStripPublishIndents(t.replace(/\n{3,}/g, '\n\n')).replace(/^[ \t\n]+|[ \t\n]+$/g, '');
+    if(/(^|\n)\s*(?:[-•*]|\d+[.)])\s/.test(t)) return plannerStripPublishIndents(t).replace(/^[ \t\n]+|[ \t\n]+$/g, '');
+    var sentences = plannerSplitPublishSentences(t.replace(/\n+/g, ' '));
+    if(sentences.length < 2) return plannerStripPublishIndents(sentences[0] || t).replace(/^[ \t\n]+|[ \t\n]+$/g, '');
+    var groups = [];
+    var i = 0;
+    while(i < sentences.length){
+      var cur = sentences[i];
+      var next = sentences[i + 1];
+      if(next && String(cur).length < 36){
+        groups.push(cur + ' ' + next);
+        i += 2;
+      } else {
+        groups.push(cur);
+        i += 1;
+      }
+    }
+    return plannerStripPublishIndents(groups.join('\n\n')).replace(/^[ \t\n]+|[ \t\n]+$/g, '');
+  }
+  // 인스타 캡션을 화면에 다시 넣을 때 글머리 묶음 사이에 빈 줄이 생긴다. 비교할 때만 같은 모양으로 맞춘다.
+  function plannerSpaceCaptionBullets(text){
+    var src = plannerNormPublishNewlines(text);
+    var bulletRe = /^\s*[•●▪◦]\s*\S/;
+    if(!bulletRe.test(src) && !/\n\s*[•●▪◦]\s*\S/.test(src)) return src;
+    var out = [];
+    var inBundle = false;
+    src.split('\n').forEach(function(line){
+      var blank = String(line).trim() === '';
+      var bullet = !blank && bulletRe.test(line);
+      if(blank) inBundle = false;
+      else if(bullet){
+        if(inBundle && out.length && String(out[out.length - 1]).trim() !== '') out.push('');
+        inBundle = true;
+      }
+      out.push(line);
+    });
+    return out.join('\n');
+  }
+  function plannerPublishPlain(text){
+    return plannerNormPublishNewlines(text).replace(/^[ \t\n]+|[ \t\n]+$/g, '');
+  }
+  function plannerPublishLines(text){
+    return plannerPublishPlain(text).split('\n').map(function(s){ return s.trim(); }).filter(Boolean);
+  }
+  var PUBLISH_PROSE_FIELDS = {
+    blog: { problem: 1, explanation: 1, hook: 1, draft: 1, cta: 1, closing: 1 },
+    insta: { caption: 1 },
+    threads: { body: 1, comment: 1, text: 1 },
+    thread: { summary: 1 },
+    community: { problem: 1, explanation: 1, empathy: 1, empathyLead: 1 },
+    news: { body: 1, cta: 1 }
+  };
+  function plannerCanonicalPublishText(channel, key, value){
+    if(typeof value !== 'string') return value;
+    if(channel === 'insta' && key === 'caption') return plannerPublishProse(plannerSpaceCaptionBullets(plannerPublishPlain(value)));
+    if(PUBLISH_PROSE_FIELDS[channel] && PUBLISH_PROSE_FIELDS[channel][key]) return plannerPublishProse(value);
+    return plannerPublishPlain(value);
+  }
+  function plannerCanonicalStringList(list){
+    if(!Array.isArray(list)) return [];
+    return list.map(function(item){ return plannerPublishPlain(item); }).filter(Boolean);
+  }
+  function plannerCanonicalOutlineLines(blog){
+    if(!blog) return [];
+    if(typeof blog.outlineText === 'string' && plannerPublishPlain(blog.outlineText)){
+      return plannerOutlineFromText(plannerNormPublishNewlines(blog.outlineText));
+    }
+    if(Array.isArray(blog.outline)){
+      return blog.outline.map(function(item){
+        return String(item == null ? '' : item).replace(/^\s*\d+\s*[.)]\s*/, '').trim();
+      }).filter(Boolean);
+    }
+    return [];
+  }
+  function plannerCanonicalChannel(channel, obj, keys){
+    var picked = plannerPublishBodyPick(obj, keys);
+    var out = {};
+    keys.forEach(function(key){
+      if(!Object.prototype.hasOwnProperty.call(picked, key)) return;
+      if(channel === 'blog' && (key === 'outline' || key === 'outlineText')) return;
+      var value = picked[key];
+      if(typeof value === 'string'){
+        value = plannerCanonicalPublishText(channel, key, value);
+        if(!value) return;
+        out[key] = value;
+        return;
+      }
+      if(Array.isArray(value)){
+        var items = plannerCanonicalStringList(value);
+        if(!items.length) return;
+        out[key] = items;
+        return;
+      }
+      if(value && typeof value === 'object'){
+        var nested = plannerCanonicalChannel(channel, value, Object.keys(value));
+        if(Object.keys(nested).length) out[key] = nested;
+      }
+    });
+    if(channel === 'blog'){
+      var lines = plannerCanonicalOutlineLines(picked);
+      if(lines.length) out.outline = lines;
+    }
+    if(channel === 'threads' && out.text && out.body && plannerPublishLines(out.text).join('\n') === plannerPublishLines(out.body).join('\n')){
+      delete out.text;
+    }
+    if(channel === 'threads' && out.text && !out.body){
+      out.body = out.text;
+      delete out.text;
+    }
+    return out;
+  }
+  function plannerCanonicalPublishBody(content){
+    content = content || {};
+    var newsIn = (content.news && typeof content.news === 'object') ? content.news : {};
+    var news = {};
+    ['naver', 'kakao', 'karrot'].forEach(function(ch){
+      news[ch] = plannerCanonicalChannel('news', newsIn[ch], ['title', 'body', 'cta']);
+    });
+    return {
+      blog: plannerCanonicalChannel('blog', content.blog, PUBLISH_BODY_FIELDS.blog),
+      insta: plannerCanonicalChannel('insta', content.insta, PUBLISH_BODY_FIELDS.insta),
+      threads: plannerCanonicalChannel('threads', content.threads, PUBLISH_BODY_FIELDS.threads),
+      thread: plannerCanonicalChannel('thread', content.thread, PUBLISH_BODY_FIELDS.thread),
+      community: plannerCanonicalChannel('community', content.community, PUBLISH_BODY_FIELDS.community),
+      news: news
+    };
+  }
+  function plannerCanonicalPublishJson(content){
+    return JSON.stringify(plannerCanonicalPublishBody(content));
+  }
+  // 글자가 실제로 바뀐 경우만 true. 줄바꿈·앞뒤 공백·필드 순서·캡션 묶음 빈 줄·목차 번호 재입력은 같은 본문이다.
+  function plannerPublishBodyChanged(before, after){
+    if(!before) return false;
+    try {
+      return plannerCanonicalPublishJson(before) !== plannerCanonicalPublishJson(after);
     } catch(eBody){
       return false;
     }
@@ -1815,7 +2007,9 @@ var PlannerSyncRules = (function(){
     plannerPickStoredReviewStatus: plannerPickStoredReviewStatus,
     plannerReviewNotifyPlan: plannerReviewNotifyPlan,
     plannerPublishBodySnapshot: plannerPublishBodySnapshot,
+    plannerPublishBodyRawChanged: plannerPublishBodyRawChanged,
     plannerPublishBodyChanged: plannerPublishBodyChanged,
+    plannerCanonicalPublishBody: plannerCanonicalPublishBody,
     plannerClearReviewOnBodyEdit: plannerClearReviewOnBodyEdit,
     plannerStripReviewState: plannerStripReviewState,
     plannerAutoTitleMayRenameCard: plannerAutoTitleMayRenameCard,

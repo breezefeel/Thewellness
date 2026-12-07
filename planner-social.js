@@ -172,7 +172,11 @@ var PlannerSocial = (function(){
     return '<div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">' + list.map(function(m, i){
       var thumb = m.type === 'VIDEO'
         ? '<video src="' + esc(m.url) + '#t=0.5" muted playsinline preload="metadata" style="width:100%;height:100%;object-fit:cover"></video><span style="position:absolute;left:4px;bottom:4px;font-size:10px;background:rgba(0,0,0,.6);color:#fff;border-radius:4px;padding:0 4px">릴스</span>'
-        : '<img src="' + esc(m.url) + '" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover">';
+        : (function(){
+            var img = '<img src="' + esc(m.url) + '" alt="' + (m.cover ? '릴스 커버' : '') + '" loading="lazy" style="width:100%;height:100%;object-fit:cover">';
+            if(!m.cover) return img;
+            return '<button type="button" class="img-review-zoom" aria-label="릴스 커버 크게 보기" style="display:block;width:100%;height:100%;padding:0;border:0;background:transparent;cursor:zoom-in">' + img + '</button>';
+          })();
       var badge = m.cover
         ? '<span style="position:absolute;left:4px;top:4px;font-size:10px;background:#0F766E;color:#fff;border-radius:4px;padding:0 4px">커버</span>'
         : (m.thumb ? '<span style="position:absolute;left:4px;top:4px;font-size:10px;background:#1e3a6e;color:#fff;border-radius:4px;padding:0 4px">썸네일</span>' : '');

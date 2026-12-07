@@ -298,6 +298,41 @@
     });
   }
 
+  function lookupByName(name){
+    var wanted = String(name || '').trim();
+    if(!wanted) return Promise.resolve(null);
+    if(typeof PlannerSyncSupabase === 'undefined' || !PlannerSyncSupabase.configured || !PlannerSyncSupabase.configured()){
+      return Promise.resolve(null);
+    }
+    return PlannerSyncSupabase.client().then(function(sb){
+      return sb.from('thumb_index').select('path,name').eq('name', wanted).limit(5).then(function(res){
+        if(res.error) return null;
+        var list = res.data || [];
+        var hit = null;
+        for(var i = 0; i < list.length; i++){
+          if(list[i] && list[i].path && list[i].name === wanted){ hit = list[i]; break; }
+        }
+        if(!hit && list[0] && list[0].path) hit = list[0];
+        if(!hit) return null;
+        return sb.storage.from(BUCKET).createSignedUrl(hit.path, SIGN_SECONDS).then(function(res2){
+          var url = res2 && res2.data && (res2.data.signedUrl || res2.data.signedURL);
+          if(!url) return null;
+          return fetch(url).then(function(r){
+            if(!r.ok) throw new Error('사진을 내려받지 못했어요.');
+            return r.blob();
+          }).then(function(blob){
+            return new Promise(function(resolve, reject){
+              var reader = new FileReader();
+              reader.onload = function(){ resolve({ dataUrl: String(reader.result || ''), name: hit.name || wanted }); };
+              reader.onerror = function(){ reject(new Error('사진을 읽지 못했어요.')); };
+              reader.readAsDataURL(blob);
+            });
+          });
+        });
+      });
+    }).catch(function(){ return null; });
+  }
+  window.lookupThumbLibraryByName_ = lookupByName;
   window.openMyThumbsPicker_ = openPicker;
   window.closeMyThumbsPicker_ = closePicker;
 })();

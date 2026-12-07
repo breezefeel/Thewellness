@@ -13614,7 +13614,9 @@ function maybeAutoloadThumbRefPhoto_(index){
   var refs = [];
   try { refs = getCurrentDraftRefImagesForThumb_(); } catch(eRefs){ refs = []; }
   if(!refs.length) return;
-  var idx = Math.max(0, Math.min(refs.length - 1, parseInt(index, 10) || 0));
+  var named = thumbRefIndexForFileName_(st.fileName);
+  if(st.fileName && named < 0) return;
+  var idx = named >= 0 ? named : Math.max(0, Math.min(refs.length - 1, parseInt(index, 10) || 0));
   if(typeof window.useDraftRefPhotoForThumb_ === 'function') window.useDraftRefPhotoForThumb_(idx, { silent: true });
 }
 function isOpsManualCategory(catId){ return catId === 8; }
@@ -14145,6 +14147,7 @@ function plannerOverlayIsOpen_(id){
 }
 /** Escape — z-index 높은 것부터 (누락 노드·순서 오류 방지) */
 function closeTopmostPlannerOverlay_(){
+  if(typeof closeImageReviewLightbox_ === 'function' && closeImageReviewLightbox_()) return true;
   // 내 사진 고르기는 시트보다 위 (z=3600)
   if(plannerOverlayIsOpen_('my-thumbs-overlay')){
     if(typeof closeMyThumbsPicker_ === 'function') closeMyThumbsPicker_();
@@ -27352,7 +27355,7 @@ function setupPlannerServiceWorker_(){
   } catch(eOff){}
   // 첫 화면 이후에만 등록 — URL 이동 자체가 SW에 막히지 않게
   var registerLater_ = function(){
-    navigator.serviceWorker.register('planner-sw.js?v=435').then(function(reg){
+    navigator.serviceWorker.register('planner-sw.js?v=436').then(function(reg){
       try { reg.update(); } catch(eUp){}
       if(reg.waiting) suggestPlannerSwRefresh_('waiting');
       reg.addEventListener('updatefound', function(){
@@ -38597,6 +38600,10 @@ function resetThumbMakerVisualState_(st){
   st.aiUpscaleOn = false;
   st.addFormPicks = null;
   st.addFormPickIndex = 0;
+  st._savedThumbPreview = '';
+  st._savedThumbImg = null;
+  st._savedThumbImgUrl = '';
+  st._showingSavedPreview = false;
 }
 
 function serializeThumbWorkspace_(st){
@@ -38918,10 +38925,90 @@ async function applyThumbCardState_(st, card){
   return true;
 }
 
+function thumbPhotoNamesMatch_(a, b){
+  function norm(s){
+    return String(s || '').replace(/\s·\sAI업스케일$/, '').replace(/\s+/g, '').toLowerCase();
+  }
+  var x = norm(a), y = norm(b);
+  if(!x || !y) return true;
+  return x === y;
+}
+function thumbSavedImageUrl_(content){
+  var saved = content && content.images && content.images.thumbMakerSaved;
+  var raw = String((saved && saved.dataUrl) || '');
+  var url = (typeof syncDataUrlForRequest_ === 'function') ? syncDataUrlForRequest_(raw) : raw;
+  return /^data:image\//.test(url) ? url : '';
+}
+function thumbRefIndexForFileName_(fileName){
+  if(!fileName) return -1;
+  var refs = [];
+  try { refs = getCurrentDraftRefImagesForThumb_(); } catch(eRefs){ refs = []; }
+  var want = String(fileName).replace(/\s·\sAI업스케일$/, '').replace(/\s+/g, '').toLowerCase();
+  if(!want) return -1;
+  for(var i = 0; i < refs.length; i++){
+    var name = String((refs[i] && (refs[i].name || refs[i].fileName)) || '').replace(/\s·\sAI업스케일$/, '').replace(/\s+/g, '').toLowerCase();
+    if(name && name === want) return i;
+  }
+  return -1;
+}
+async function adoptThumbBackgroundUrl_(dataUrl, fileName){
+  if(!dataUrl) return false;
+  var st = ensureThumbMakerState_();
+  var img = await loadBitmapForThumb_(dataUrl);
+  if(st.bgImg && st.bgImg !== img && typeof st.bgImg.close === 'function'){
+    try { st.bgImg.close(); } catch(eClose){}
+  }
+  st.bgDataUrl = dataUrl;
+  st.bgDataUrlOriginal = dataUrl;
+  st.bgImg = img;
+  if(fileName && !st.fileName) st.fileName = fileName;
+  st._showingSavedPreview = false;
+  return true;
+}
+function recoverThumbBackground_(gen, draftId, row){
+  var st = ensureThumbMakerState_();
+  if(gen !== st._wsRestoreGen || st.draftId !== draftId) return Promise.resolve(false);
+  if(st.bgDataUrl) return Promise.resolve(true);
+  var localBg = row && row.bgDataUrl && thumbPhotoNamesMatch_(st.fileName, row.fileName) ? row.bgDataUrl : '';
+  var chain = localBg
+    ? adoptThumbBackgroundUrl_(localBg, (row && row.fileName) || st.fileName).catch(function(){ return false; })
+    : Promise.resolve(false);
+  return chain.then(function(ok){
+    st = ensureThumbMakerState_();
+    if(gen !== st._wsRestoreGen || st.draftId !== draftId) return false;
+    if(ok || st.bgDataUrl) return true;
+    var refIdx = thumbRefIndexForFileName_(st.fileName);
+    if(refIdx >= 0 && typeof window.useDraftRefPhotoForThumb_ === 'function'){
+      return window.useDraftRefPhotoForThumb_(refIdx, { silent: true }).then(function(){
+        return !!ensureThumbMakerState_().bgDataUrl;
+      }).catch(function(){ return false; });
+    }
+    return false;
+  }).then(function(ok){
+    st = ensureThumbMakerState_();
+    if(gen !== st._wsRestoreGen || st.draftId !== draftId) return false;
+    if(ok || st.bgDataUrl || !st.fileName) return !!(ok || st.bgDataUrl);
+    if(typeof window.lookupThumbLibraryByName_ !== 'function') return false;
+    var wanted = st.fileName;
+    return window.lookupThumbLibraryByName_(wanted).then(function(found){
+      st = ensureThumbMakerState_();
+      if(gen !== st._wsRestoreGen || st.draftId !== draftId || st.bgDataUrl) return !!st.bgDataUrl;
+      if(!found || !found.dataUrl) return false;
+      if(found.name && !thumbPhotoNamesMatch_(wanted, found.name)) return false;
+      return adoptThumbBackgroundUrl_(found.dataUrl, wanted).then(function(adopted){
+        if(adopted){ try { schedulePersistThumbWorkspace_(true); } catch(ePers){} }
+        return !!adopted;
+      });
+    }).catch(function(){ return false; });
+  });
+}
 function beginThumbWorkspaceRestore_(draftId, catId, content){
   var st = ensureThumbMakerState_();
   st._wsRestoreGen = (st._wsRestoreGen || 0) + 1;
   var gen = st._wsRestoreGen;
+  st._savedThumbPreview = thumbSavedImageUrl_(content);
+  st._savedThumbImg = null;
+  st._savedThumbImgUrl = '';
   try { st._thumbGeneratedFp = thumbMakerEditFingerprint_(st); } catch(eFp){ st._thumbGeneratedFp = ''; }
   var cardState = content && content.images && content.images.thumbMakerState;
   loadThumbWorkspace_(draftId).then(function(row){
@@ -38931,20 +39018,29 @@ function beginThumbWorkspaceRestore_(draftId, catId, content){
     try { source = pickThumbRestoreSource_(row, cardState, catId); } catch(ePick){ source = 'generated'; }
     function finish_(){
       if(gen !== st._wsRestoreGen || st.draftId !== draftId) return;
-      refreshThumbMakerDomFromState_();
-      paintThumbMakerPreview_();
-      renderThumbGalleryStrip_();
-      try { paintThumbMakerSaveStatus_(); } catch(eStatus){}
-      if(source === 'local'){
-        fillTopicPhotoPreview_(st.fileName === '주제 사진.jpg' ? st.bgDataUrl : '');
-        maybeAutoloadDailyRefPhoto_(st.photoIndex || 0);
-      } else if(source === 'card'){
-        fillTopicPhotoPreview_('');
-        maybeAutoloadDailyRefPhoto_(st.photoIndex || 0);
-        maybeAutoloadThumbRefPhoto_(st.photoIndex || 0);
-      } else {
-        maybeAutoloadDailyRefPhoto_(0);
+      function paintRestored_(){
+        if(gen !== st._wsRestoreGen || st.draftId !== draftId) return;
+        refreshThumbMakerDomFromState_();
+        paintThumbMakerPreview_();
+        renderThumbGalleryStrip_();
+        try { paintThumbMakerSaveStatus_(); } catch(eStatus){}
+        try { paintImageTabReviewTop_(); } catch(eReview){}
       }
+      paintRestored_();
+      recoverThumbBackground_(gen, draftId, row).then(function(){
+        if(gen !== st._wsRestoreGen || st.draftId !== draftId) return;
+        paintRestored_();
+        if(source === 'local'){
+          fillTopicPhotoPreview_(st.fileName === '주제 사진.jpg' ? st.bgDataUrl : '');
+          maybeAutoloadDailyRefPhoto_(st.photoIndex || 0);
+        } else if(source === 'card'){
+          fillTopicPhotoPreview_('');
+          maybeAutoloadDailyRefPhoto_(st.photoIndex || 0);
+          maybeAutoloadThumbRefPhoto_(st.photoIndex || 0);
+        } else {
+          maybeAutoloadDailyRefPhoto_(0);
+        }
+      });
     }
     if(source === 'local'){
       applyThumbWorkspaceRow_(st, row).then(finish_);
@@ -40662,12 +40758,19 @@ function renderThumbMakerCard_(content){
   html += '<div class="thumb-maker-preview-col">';
   html += '<div class="thumb-maker-preview-wrap" id="thumb-preview-wrap">';
   html += '<canvas id="thumb-preview-canvas" width="1080" height="1350" aria-label="' + (photoOnly ? '일상 사진 4:5 미리보기' : '썸네일 미리보기') + '"></canvas>';
-  html += '<div class="thumb-maker-photo-badge" id="thumb-photo-badge"' + (st.bgDataUrl ? ' style="display:none"' : '') + '>' + (photoOnly ? '사진 필요' : '배경 사진 필요') + '</div>';
+  var savedThumbReady = !addForm && !!thumbSavedImageUrl_(content);
+  html += '<div class="thumb-maker-photo-badge" id="thumb-photo-badge"' + ((st.bgDataUrl || savedThumbReady) ? ' style="display:none"' : '') + '>' + (photoOnly ? '사진 필요' : '배경 사진 필요') + '</div>';
   html += '</div>';
   html += '<p class="thumb-maker-click-hint">사진을 <strong>드래그</strong>·핀치·휠로 확대·이동' +
     (photoOnly ? '.' : '. <strong>글자</strong>를 누르면 입력칸으로 이동합니다.') +
     (typeof isPhoneOrTablet === 'function' && isPhoneOrTablet() ? ' 모바일은 <strong>공유·저장</strong> → 이미지 저장.' : '') +
     '</p>';
+  if(!addForm){
+    try {
+      var reviewCat = st.catId != null ? st.catId : state.selectedCatId;
+      html += imageTabReviewTopHTML_(content, reviewCat);
+    } catch(eReviewTop){}
+  }
   html += '</div>';
   html += '<div class="thumb-maker-fields">';
   html += '<div class="thumb-maker-photo-row">';
@@ -41142,7 +41245,7 @@ window.onThumbMakerPointerUp_ = function(ev){
 function updateThumbPhotoBadge_(){
   var st = ensureThumbMakerState_();
   var badge = document.getElementById('thumb-photo-badge');
-  if(badge) badge.style.display = st.bgImg || st.bgDataUrl ? 'none' : '';
+  if(badge) badge.style.display = (st.bgImg || st.bgDataUrl || st._showingSavedPreview) ? 'none' : '';
   var nameEl = document.getElementById('thumb-photo-name');
   if(nameEl) nameEl.textContent = st.fileName || '배경 사진 올리기 (JPEG/PNG 권장 · HEIC는 변환 필요할 수 있어요)';
 }
@@ -41654,6 +41757,25 @@ window.refreshThumbMakerFromTopic_ = function(){
   );
 };
 
+function drawContainImage_(ctx, img, W, H){
+  var iw = img.width || img.naturalWidth || 1;
+  var ih = img.height || img.naturalHeight || 1;
+  var scale = Math.min(W / iw, H / ih);
+  var w = Math.max(1, iw * scale);
+  var h = Math.max(1, ih * scale);
+  ctx.fillStyle = '#111111';
+  ctx.fillRect(0, 0, W, H);
+  ctx.drawImage(img, (W - w) / 2, (H - h) / 2, w, h);
+}
+async function savedThumbPreviewImage_(st){
+  var url = st && st._savedThumbPreview || '';
+  if(!url) return null;
+  if(st._savedThumbImg && st._savedThumbImgUrl === url) return st._savedThumbImg;
+  var img = await loadBitmapForThumb_(url);
+  st._savedThumbImg = img;
+  st._savedThumbImgUrl = url;
+  return img;
+}
 async function paintThumbMakerPreview_(){
   if(state && state._plannerSafeMode) return;
   var canvas = document.getElementById('thumb-preview-canvas');
@@ -41679,6 +41801,19 @@ async function paintThumbMakerPreview_(){
   var wrap = document.getElementById('thumb-preview-wrap');
   if(wrap) wrap.style.aspectRatio = size.w + ' / ' + size.h;
   updateThumbPhotoBadge_();
+  if(!st.bgImg && st._savedThumbPreview){
+    var savedImg = null;
+    try { savedImg = await savedThumbPreviewImage_(st); } catch(eSaved){ savedImg = null; }
+    if(gen !== st.paintGen) return;
+    if(savedImg && !st.bgImg){
+      drawContainImage_(canvas.getContext('2d'), savedImg, size.w, size.h);
+      st._showingSavedPreview = true;
+      st.hitRegions = [];
+      updateThumbPhotoBadge_();
+      return;
+    }
+  }
+  st._showingSavedPreview = false;
   try { await ensureThumbFontsReady_(); } catch(e){}
   if(gen !== st.paintGen) return;
   var ctx = canvas.getContext('2d');
@@ -41728,7 +41863,7 @@ async function exportThumbMakerPngBlob_(opts){
   var canvas = document.getElementById('thumb-preview-canvas');
   if(!canvas) throw new Error('미리보기 캔버스가 없어요.');
   var st = ensureThumbMakerState_();
-  if(!st.bgImg && !st.bgDataUrl) throw new Error(isThumbPhotoOnlyMode_() ? '먼저 사진을 올려 주세요.' : '먼저 배경 사진을 올려 주세요.');
+  if(!st.bgImg && !st.bgDataUrl && !st._savedThumbPreview) throw new Error(isThumbPhotoOnlyMode_() ? '먼저 사진을 올려 주세요.' : '먼저 배경 사진을 올려 주세요.');
   var prevActive = st.activeField;
   st.activeField = null;
   try {
@@ -43258,10 +43393,60 @@ window.downloadTopicPhoto_ = async function(){
   a.click();
   a.remove();
 };
+/** 릴스 파일이 파일 이름뿐일 때 여는 확인 폴더. 전체 경로가 있으면 그 폴더를 쓴다. */
+function imageTabReviewCheckDir_(){
+  return 'N:\\개인\\00.사진+영상\\09. AI 릴스 작업\\0. 확인';
+}
+function imageTabReviewUploadedDir_(){
+  return 'N:\\개인\\00.사진+영상\\09. AI 릴스 작업\\4. 업로드 완료';
+}
+function imageTabReviewReelUploaded_(content){
+  var bits = [];
+  if(content && typeof content === 'object'){
+    bits.push(content.reelStatus, content.reelFolderStatus);
+    if(content.images && typeof content.images === 'object') bits.push(content.images.reelStatus);
+    String(content.reelFile || '').split(/\r?\n/).forEach(function(line){
+      var t = String(line || '').trim();
+      if(!t || /[\\/]/.test(t) || /\.(mp4|mov|m4v|webm|jpe?g|png|webp)$/i.test(t)) return;
+      bits.push(t);
+    });
+  }
+  return bits.some(function(s){
+    return String(s || '').replace(/\s+/g, '').indexOf('업로드완료') >= 0;
+  });
+}
+function imageTabReviewIsFullPath_(text){
+  var t = String(text || '').trim();
+  if(/^[A-Za-z]:[\\/]/.test(t)) return true;
+  if(/^\\\\/.test(t)) return true;
+  return /[\\/]/.test(t);
+}
+function imageTabReviewParentFolder_(text){
+  var t = String(text || '').trim().replace(/\//g, '\\').replace(/\\+$/, '');
+  var slash = t.lastIndexOf('\\');
+  if(slash < 0) return t;
+  var base = t.slice(slash + 1);
+  if(/\.[A-Za-z0-9]{1,8}$/.test(base)) return t.slice(0, slash);
+  return t;
+}
+/** 전체 경로면 그 파일이 있는 폴더. 파일 이름만이면 확인 폴더, 상태가 업로드 완료면 업로드 완료 폴더. */
+function imageTabReviewReelFolder_(entry, uploaded){
+  var text = String(entry || '').trim();
+  if(imageTabReviewIsFullPath_(text)) return imageTabReviewParentFolder_(text);
+  return uploaded ? imageTabReviewUploadedDir_() : imageTabReviewCheckDir_();
+}
+function imageTabReviewZoomableUrl_(url){
+  var u = String(url || '');
+  if(/^data:image\//.test(u)) return u;
+  if(/^https:\/\//i.test(u)) return u;
+  return '';
+}
+
 /**
- * 이미지 탭 맨 위「검토 전 확인」.
+ * 이미지 탭「검토 전 확인」.
  * 완성된 썸네일과 릴스가 있는지 한눈에 본다. 저장 필드(thumbMakerSaved·dailyPhotos·reelFile)와
  * 클라우드 목록은 읽기만 하고 아무것도 바꾸지 않는다.
+ * 썸네일 만들기 미리보기 바로 아래에 둔다.
  * cloud: PlannerSocial.mediaState 값 { list } | { failed } | null(아직 안 불러옴)
  */
 function imageTabReviewTopModel_(content, catId, cloud){
@@ -43270,7 +43455,7 @@ function imageTabReviewTopModel_(content, catId, cloud){
   var model = {
     social: social,
     thumb: { card: null, cardCount: 0, cloud: null, cloudState: social ? 'loading' : 'na', has: false },
-    reel: { applicable: social, files: [], videos: [], has: false },
+    reel: { applicable: social, files: [], videos: [], cover: null, has: false },
     ready: false,
     pending: false
   };
@@ -43299,6 +43484,10 @@ function imageTabReviewTopModel_(content, catId, cloud){
       var cover = list.filter(function(m){ return m && m.thumb && m.type !== 'VIDEO'; })[0];
       model.thumb.cloudState = 'ok';
       if(cover) model.thumb.cloud = { url: String(cover.url || ''), name: String(cover.name || '') };
+      var reelCover = list.filter(function(m){
+        return m && m.type !== 'VIDEO' && (m.cover || /cover|커버/i.test(String(m.name || '')));
+      })[0];
+      if(reelCover) model.reel.cover = { url: String(reelCover.url || ''), name: String(reelCover.name || '') };
       model.reel.videos = list.filter(function(m){ return m && m.type === 'VIDEO'; })
         .map(function(m){ return { url: String(m.url || ''), name: String(m.name || '') }; });
     }
@@ -43309,6 +43498,11 @@ function imageTabReviewTopModel_(content, catId, cloud){
   }
   model.thumb.has = !!(model.thumb.card || model.thumb.cloud);
   model.reel.has = !!(model.reel.files.length || model.reel.videos.length);
+  model.reel.uploaded = imageTabReviewReelUploaded_(content);
+  model.reel.emptyFolder = imageTabReviewCheckDir_();
+  model.reel.fileFolders = model.reel.files.map(function(f){
+    return { name: f, folder: imageTabReviewReelFolder_(f, model.reel.uploaded) };
+  });
   model.ready = model.thumb.has || model.reel.has;
   model.pending = !model.ready && model.thumb.cloudState === 'loading';
   return model;
@@ -43335,8 +43529,10 @@ function imageTabReviewTopInnerHTML_(model){
   h += '<div class="img-review-row">';
   h += '<div class="img-review-label">' + escapeHtml(thumbLabel) + '</div>';
   h += '<div class="img-review-main">';
-  if(preview){
+  if(preview && imageTabReviewZoomableUrl_(preview)){
+    h += '<button type="button" class="img-review-zoom" aria-label="썸네일 크게 보기">';
     h += '<img class="img-review-thumb" src="' + escapeHtml(preview) + '" alt="완성된 썸네일 미리보기">';
+    h += '</button>';
   } else if(t.card && t.card.unresolved){
     h += '<p class="img-review-line is-warn">' + SYNC_BINARY_UNAVAILABLE_MSG_ + '</p>';
   }
@@ -43370,17 +43566,30 @@ function imageTabReviewTopInnerHTML_(model){
   h += '</div></div></div>';
   if(model.reel.applicable){
     var r = model.reel;
-    h += '<div class="img-review-row">';
+    var folders = r.fileFolders || [];
+    var rowFolder = (r.has && folders[0] && folders[0].folder) ? folders[0].folder : (r.emptyFolder || imageTabReviewCheckDir_());
+    var reelPending = !r.has && model.thumb.cloudState === 'loading';
+    h += '<div class="img-review-row' + (reelPending ? '' : ' img-review-reel') + '"' +
+      (reelPending ? '' : ' data-reel-folder="' + escapeHtml(rowFolder) + '" title="누르면 폴더 경로를 복사해요"') + '>';
     h += '<div class="img-review-label">릴스</div>';
-    h += '<div class="img-review-main"><div class="img-review-info">';
+    h += '<div class="img-review-main">';
+    var coverUrl = r.cover && imageTabReviewZoomableUrl_(r.cover.url);
+    if(coverUrl && coverUrl !== preview){
+      h += '<button type="button" class="img-review-zoom" aria-label="릴스 커버 크게 보기">';
+      h += '<img class="img-review-thumb is-cover" src="' + escapeHtml(coverUrl) + '" alt="릴스 커버 미리보기">';
+      h += '</button>';
+    }
+    h += '<div class="img-review-info">';
     if(r.has){
       h += '<span class="img-review-pill is-ok">있음</span>';
-      r.files.forEach(function(f){ h += '<div class="img-review-line">파일 · ' + escapeHtml(f) + '</div>'; });
+      folders.forEach(function(item){
+        h += '<button type="button" class="img-review-line img-review-reel-hit" data-reel-folder="' + escapeHtml(item.folder) + '">파일 · ' + escapeHtml(item.name) + '</button>';
+      });
       r.videos.forEach(function(v){
         h += '<div class="img-review-line">영상 · ' + escapeHtml(v.name) + ' · <a href="' + escapeHtml(v.url) + '" target="_blank" rel="noopener">열기</a></div>';
       });
       if(r.files.length && typeof PlannerSocial !== 'undefined'){
-        h += '<button type="button" class="img-tool-copy-btn" onclick="PlannerSocial.openReelFolder()">폴더 열기</button>';
+        h += '<button type="button" class="img-tool-copy-btn" data-reel-skip="1" onclick="PlannerSocial.openReelFolder()">폴더 열기</button>';
       }
     } else if(model.thumb.cloudState === 'loading'){
       h += '<span class="img-review-pill is-pending">확인 중…</span>';
@@ -43417,6 +43626,123 @@ window.scrollToThumbMaker_ = function(){
   if(el && el.scrollIntoView) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
 };
 
+function ensureImageReviewLightbox_(){
+  var root = document.getElementById('img-review-lightbox');
+  if(root) return root;
+  root = document.createElement('div');
+  root.id = 'img-review-lightbox';
+  root.className = 'img-review-lightbox';
+  root.hidden = true;
+  root.setAttribute('role', 'dialog');
+  root.setAttribute('aria-modal', 'true');
+  root.setAttribute('aria-label', '이미지 크게 보기');
+  root.innerHTML =
+    '<button type="button" class="img-review-lightbox-back" aria-label="닫기"></button>' +
+    '<button type="button" class="img-review-lightbox-x" aria-label="닫기">×</button>' +
+    '<img class="img-review-lightbox-img" alt="">';
+  document.body.appendChild(root);
+  root.querySelector('.img-review-lightbox-back').addEventListener('click', function(){ closeImageReviewLightbox_(); });
+  root.querySelector('.img-review-lightbox-x').addEventListener('click', function(){ closeImageReviewLightbox_(); });
+  root.querySelector('.img-review-lightbox-img').addEventListener('click', function(ev){ ev.stopPropagation(); });
+  return root;
+}
+function closeImageReviewLightbox_(){
+  var root = document.getElementById('img-review-lightbox');
+  if(!root || !root.classList.contains('open')) return false;
+  root.classList.remove('open');
+  root.hidden = true;
+  var img = root.querySelector('.img-review-lightbox-img');
+  if(img) img.removeAttribute('src');
+  if(root._scrollLocked){
+    root._scrollLocked = false;
+    try { unlockBodyScroll_(); } catch(eUn){}
+  }
+  return true;
+}
+function openImageReviewLightbox_(src, alt){
+  var safe = imageTabReviewZoomableUrl_(src);
+  if(!safe || typeof document === 'undefined') return;
+  var root = ensureImageReviewLightbox_();
+  var img = root.querySelector('.img-review-lightbox-img');
+  if(img){
+    img.alt = alt || '크게 보기';
+    img.src = safe;
+  }
+  var wasOpen = root.classList.contains('open');
+  root.hidden = false;
+  root.classList.add('open');
+  if(!wasOpen){
+    try { lockBodyScroll_(); root._scrollLocked = true; } catch(eLock){ root._scrollLocked = false; }
+  }
+  var x = root.querySelector('.img-review-lightbox-x');
+  if(x && x.focus){ try { x.focus(); } catch(eFo){} }
+}
+function hideImageReviewPathFallback_(){
+  var box = document.getElementById('img-review-path-fallback');
+  if(box) box.hidden = true;
+}
+function showImageReviewPathFallback_(path){
+  var box = document.getElementById('img-review-path-fallback');
+  if(!box){
+    box = document.createElement('div');
+    box.id = 'img-review-path-fallback';
+    box.className = 'img-review-path-fallback';
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-label', '폴더 경로');
+    document.body.appendChild(box);
+  }
+  box.hidden = false;
+  box.innerHTML =
+    '<p>클립보드에 복사하지 못했어요. 아래 경로를 길게 눌러 복사하세요.</p>' +
+    '<textarea readonly rows="3"></textarea>';
+  var ta = box.querySelector('textarea');
+  ta.value = path;
+  try {
+    ta.focus();
+    ta.setSelectionRange(0, ta.value.length);
+  } catch(eSel){}
+  if(typeof setAppToast === 'function') setAppToast('경로를 선택해 복사해 주세요.', { duration: 4200, variant: 'err' });
+}
+function copyImageReviewFolder_(path){
+  var text = String(path || '');
+  if(!text) return;
+  var done = function(){
+    hideImageReviewPathFallback_();
+    if(typeof setAppToast === 'function'){
+      setAppToast('폴더 경로를 복사했어요. 탐색기 주소창에 붙여넣으세요', { duration: 3600, variant: 'ok' });
+    }
+  };
+  if(navigator.clipboard && navigator.clipboard.writeText && window.isSecureContext){
+    navigator.clipboard.writeText(text).then(done, function(){ showImageReviewPathFallback_(text); });
+    return;
+  }
+  showImageReviewPathFallback_(text);
+}
+function onImageReviewChromeClick_(ev){
+  var t = ev && ev.target;
+  if(!t || !t.closest) return;
+  var zoom = t.closest('.img-review-zoom');
+  if(zoom){
+    var img = zoom.querySelector('img');
+    var src = img ? (img.getAttribute('src') || '') : '';
+    if(src){
+      ev.preventDefault();
+      openImageReviewLightbox_(src, img.getAttribute('alt') || '');
+    }
+    return;
+  }
+  if(t.closest('a, [data-reel-skip]')) return;
+  var hit = t.closest('[data-reel-folder]');
+  if(!hit || !hit.closest('#img-review-top')) return;
+  ev.preventDefault();
+  copyImageReviewFolder_(hit.getAttribute('data-reel-folder'));
+}
+function bindImageReviewChrome_(){
+  if(typeof document === 'undefined' || window.__imgReviewChromeBound) return;
+  window.__imgReviewChromeBound = true;
+  document.addEventListener('click', onImageReviewChromeClick_);
+}
+
 function buildImageTabBody(content){
   const catId = state.selectedCatId;
   const isDaily = isDailyShareCategory(catId);
@@ -43424,20 +43750,17 @@ function buildImageTabBody(content){
   if(isDaily){
     if(content) ensureDailyShareImagePrompts_(content);
     if(!content){
-      return '<p class="empty-note" style="padding:0;line-height:1.55;">일상 공유 초안이 없어요. 일상 공유 탭에서 먼저 초안을 만들어 주세요. 사진은 초안에 올리면 여기 4:5로 맞춥니다.</p>' +
-        renderThumbMakerCard_(null);
+      return '<p class="empty-note" style="padding:0;line-height:1.55;">일상 공유 초안이 없어요. 일상 공유 탭에서 먼저 초안을 만들어 주세요. 사진은 초안에 올리면 여기 4:5로 맞춥니다.</p>';
     }
-    return renderThumbMakerCard_(content);
+    return '';
   }
 
-  if(!isDaily){
-    if(!content){
-      return '<p class="empty-note" style="padding:0;line-height:1.55;">초안이 없어요. 블로그 탭에서 먼저 초안을 만들어 주세요.</p>' +
-        renderTopicPhotoCard_(null) + renderThumbMakerCard_(null);
-    }
-    ensureTopicPhotoPrompt_(content, null, catId, false);
-    return renderTopicPhotoCard_(content) + renderThumbMakerCard_(content);
+  if(!content){
+    return '<p class="empty-note" style="padding:0;line-height:1.55;">초안이 없어요. 블로그 탭에서 먼저 초안을 만들어 주세요.</p>' +
+      renderTopicPhotoCard_(null);
   }
+  ensureTopicPhotoPrompt_(content, null, catId, false);
+  return renderTopicPhotoCard_(content);
 }
 
 window.updateMangoFieldCounts_ = function(){
@@ -44047,7 +44370,8 @@ function renderSheetContent(content, opts) {
   if(tab==='images'){
     var colorBar = isDailyShareCategory(sheetCatId) ? '' : buildProgramColorPreviewBarHtml_(sheetCatId);
     var socialSlot = isBlogInstaCategory(sheetCatId) ? '<div class="img-tool-card" data-social-slot="images" style="margin-bottom:12px"></div>' : '';
-    bodyHTML = tabsHTML + imageTabReviewTopHTML_(content, sheetCatId) + socialSlot + colorBar + addSourceHtml + buildImageTabBody(content);
+    bodyHTML = tabsHTML + renderThumbMakerCard_(content) + socialSlot + colorBar + addSourceHtml + buildImageTabBody(content);
+    try { bindImageReviewChrome_(); } catch(eReviewBind){}
   } else if(tab==='thread'){
     const th = normalizeThreadBlock(content.thread);
     if(!th || !th.summary){

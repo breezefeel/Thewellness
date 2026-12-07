@@ -21,7 +21,7 @@ function grab(name){
   }
   throw new Error('unclosed ' + name);
 }
-var names = ['resolveSyncDataUrl_', 'syncDataUrlForRequest_', 'syncDataUrlUnresolved_', 'imageTabReviewTopModel_', 'imageTabReviewTimeLabel_', 'imageTabReviewTopInnerHTML_', 'imageTabReviewTopHTML_'];
+var names = ['resolveSyncDataUrl_', 'syncDataUrlForRequest_', 'syncDataUrlUnresolved_', 'imageTabReviewCheckDir_', 'imageTabReviewUploadedDir_', 'imageTabReviewReelUploaded_', 'imageTabReviewIsFullPath_', 'imageTabReviewParentFolder_', 'imageTabReviewReelFolder_', 'imageTabReviewZoomableUrl_', 'imageTabReviewTopModel_', 'imageTabReviewTimeLabel_', 'imageTabReviewTopInnerHTML_', 'imageTabReviewTopHTML_', 'thumbPhotoNamesMatch_', 'thumbSavedImageUrl_'];
 var ctx = {
   console: console, Date: Date, isNaN: isNaN, Array: Array, String: String, Object: Object,
   state: { selectedId: 'd1' },
@@ -106,6 +106,37 @@ var c = { reelFile: 'a.mp4', images: { thumbMakerSaved: { dataUrl: JPG, fileName
 var before = JSON.stringify(c);
 model(c, 1, { list: list });
 assert(JSON.stringify(c) === before, '모델 계산은 content를 바꾸지 않음');
+
+// 9) 썸네일 클릭은 라이트박스 버튼. 릴스 파일 이름만이면 확인 폴더, 전체 경로면 그 폴더.
+var CHECK = 'N:\\개인\\00.사진+영상\\09. AI 릴스 작업\\0. 확인';
+var UPLOADED = 'N:\\개인\\00.사진+영상\\09. AI 릴스 작업\\4. 업로드 완료';
+m = model({ images: { thumbMakerSaved: { dataUrl: JPG, fileName: 'a.jpg' } }, reelFile: '리얼_릴스.mp4' }, 1, { list: [] });
+h = html(m);
+assert(h.indexOf('class="img-review-zoom"') > 0 && h.indexOf('<img class="img-review-thumb" src="' + JPG) > 0, '썸네일 미리보기는 크게 보기 버튼');
+assert(h.indexOf('data-reel-folder="' + CHECK + '"') > 0, '파일 이름만 있으면 확인 폴더');
+assert(m.reel.uploaded === false, '파일 이름만으로는 업로드 완료가 아님');
+m = model({ reelFile: 'N:\\개인\\00.사진+영상\\09. AI 릴스 작업\\맞춤\\컷.mp4', images: {} }, 1, { list: [] });
+h = html(m);
+assert(h.indexOf('data-reel-folder="N:\\개인\\00.사진+영상\\09. AI 릴스 작업\\맞춤"') > 0, '전체 경로면 그 파일이 있는 폴더');
+m = model({ reelFile: '릴스.mp4', reelStatus: '업로드 완료', images: {} }, 1, { list: [] });
+h = html(m);
+assert(m.reel.uploaded === true && h.indexOf('data-reel-folder="' + UPLOADED + '"') > 0, '업로드 완료면 그 폴더');
+assert(h.indexOf(CHECK) < 0, '업로드 완료 경로는 확인 폴더가 아님');
+m = model({ reelStatus: '업로드 완료', images: { thumbMakerSaved: { dataUrl: JPG } } }, 1, { list: [] });
+h = html(m);
+assert(h.indexOf('아직 없음') > 0 && h.indexOf('data-reel-folder="' + CHECK + '"') > 0, '아직 없음은 확인 폴더');
+assert(h.indexOf(UPLOADED) < 0, '아직 없음은 업로드 완료 폴더를 쓰지 않음');
+var coverList = [{ name: 'cover.jpg', url: 'https://x.test/cover.jpg', type: 'IMAGE', cover: true, thumb: false }];
+m = model({ images: {}, reelFile: '' }, 1, { list: coverList });
+h = html(m);
+assert(m.reel.cover && m.reel.cover.url === 'https://x.test/cover.jpg', '릴스 커버 이미지 인식');
+assert(h.indexOf('is-cover') > 0 && h.indexOf('릴스 커버 크게 보기') > 0, '릴스 커버도 크게 보기');
+assert(ctx.thumbSavedImageUrl_({ images: { thumbMakerSaved: { dataUrl: JPG } } }) === JPG, '저장된 썸네일 주소');
+assert(ctx.thumbSavedImageUrl_({ images: { thumbMakerSaved: { dataUrl: 'javascript:alert(1)' } } }) === '', '저장 썸네일의 비정상 주소는 버림');
+assert(ctx.thumbPhotoNamesMatch_('1213_ReAl_다리받치기허리_배경.jpg', '1213_ReAl_다리받치기허리_배경.jpg') === true, '같은 배경 파일명');
+assert(ctx.thumbPhotoNamesMatch_('a.jpg', 'b.jpg') === false, '다른 배경 파일명');
+var sheetAt = src.indexOf('bodyHTML = tabsHTML + renderThumbMakerCard_(content) + socialSlot');
+assert(sheetAt > 0, '썸네일 만들기가 이미지 탭 맨 앞');
 
 console.log(fail ? ('FAILED ' + fail) : 'ALL PASS');
 process.exit(fail ? 1 : 0);

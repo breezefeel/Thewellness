@@ -98,7 +98,7 @@ assert(/paintSheetFooter_\(\)/.test(src.slice(src.indexOf('window.onSheetFieldIn
 assert(/scheduled: scheduledNow/.test(grab('reopenReviewIfBodyChanged_')), '예약 카드도 본문 수정 시 검토로 되돌린다');
 assert(/sheetActionsHTMLForTab_\(tab\)/.test(src), '시트를 그릴 때 같은 하단 함수를 쓴다');
 assert(/rows\('rereview'/.test(grab('renderOpsReviewQueueHTML_')), '현황 목록에 재검토 필요 묶음');
-assert(/'rereview', 'review', 'reviewed', 'scheduled'/.test(grab('renderOpsPlanStripHTML_')), '날짜 칩 배지에 재검토 필요가 먼저');
+assert(/'rereview', 'prep', 'review', 'reviewed', 'scheduled'/.test(grab('renderOpsPlanStripHTML_')), '날짜 칩 배지에 재검토 필요가 먼저이고 준비 중이 검토보다 앞');
 assert(/\.ops-review-badge\.is-rereview/.test(css), '재검토 필요 배지 색');
 assert(!/한 번에|끝내기|페이스리프트|펴는|완치|진료|더웰니스|경락/.test(grab('sheetReviewButtonHTML_') + grab('paintSheetReviewBar_') + grab('renderOpsReviewQueueHTML_')), '새 문구에 금지어 없음');
 process.exit(fail ? 1 : 0);

@@ -778,9 +778,10 @@ assert(R.plannerClearReviewOnBodyEdit('reviewed', { threads: { body: '가' } }, 
 assert(R.plannerClearReviewOnBodyEdit('reviewed', { news: { naver: { body: '가' } } }, { news: { naver: { body: '나' } } }) === 'review', 'news edit clears 검토 완료');
 assert(R.plannerClearReviewOnBodyEdit('review', approved, { insta: { caption: '고친 캡션' } }) === '', 'a card already in 검토 is left alone');
 assert(R.plannerClearReviewOnBodyEdit('reviewed', null, { insta: { caption: '고친 캡션' } }) === '', 'unknown previous body does not clear');
-assert(R.plannerStripReviewState({ planned: true }) === 'review', 'a planned card with an empty status shows 검토');
-assert(R.plannerStripReviewState({ planned: true, drafted: true }) === 'review', 'a saved body with no stored status shows 검토');
-assert(R.plannerStripReviewState({ planned: true, reviewStatus: 'review' }) === 'review', 'reopened review uses the same badge');
+assert(R.plannerStripReviewState({ planned: true }) === 'prep', 'a planned card that is not ready shows 준비 중');
+assert(R.plannerStripReviewState({ planned: true, drafted: true }) === 'prep', 'a saved body without a thumbnail and 검수 shows 준비 중');
+assert(R.plannerStripReviewState({ planned: true, reviewStatus: 'review' }) === 'prep', 'stored 검토 without thumbnail and 검수 shows 준비 중');
+assert(R.plannerStripReviewState({ planned: true, drafted: true, hasVisual: true, inspectDone: true }) === 'review', 'thumbnail and 검수 완료 show 검토');
 assert(R.plannerStripReviewState({ planned: true, scheduled: true, reviewStatus: 'reviewed' }) === 'scheduled', 'a reserved card stays 예약 완료 on the strip');
 assert(R.plannerStripReviewState({ planned: true, published: true }) === '', 'a published card is not a review badge');
 assert(R.plannerStripReviewState({ planned: true, done: true, reviewStatus: 'review' }) === '', 'a done card is excluded');

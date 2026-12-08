@@ -990,6 +990,7 @@ margin-left: 4px;
   padding: 2px 5px; border-radius: 999px; font-size: 10px; font-weight: 800;
   line-height: 1.35; letter-spacing: -0.03em; white-space: nowrap;
 }
+.ops-review-badge.is-prep { background: #E5E7EB; color: #4B5563; }
 .ops-review-badge.is-review { background: #FEF3C7; color: #92400E; }
 .ops-review-badge.is-reviewed { background: #DBEAFE; color: #1E3A8A; }
 .ops-review-badge.is-scheduled { background: #D1FAE5; color: #065F46; }
@@ -1019,7 +1020,14 @@ margin-left: 4px;
 }
 .card-review-row.is-badge-only { pointer-events: none; }
 .card-review-actions { margin: 0 0 8px; }
-body.review-actions-shielded [data-review-action] { pointer-events: none; }
+body.review-actions-shielded [data-review-action],
+body.review-actions-shielded [data-inspect-action] { pointer-events: none; }
+.sheet-review-actions .ops-review-act.is-inspect {
+  background: #F3F4F6; color: #374151; border: 1px solid #D1D5DB;
+}
+.sheet-review-actions .ops-review-act.is-inspect.is-done {
+  background: #E5E7EB; color: #6B7280;
+}
 .sheet-review-bar {
   display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px;
   padding: 6px 14px; background: #f8fafc; border-bottom: 1px solid #e5e7eb;

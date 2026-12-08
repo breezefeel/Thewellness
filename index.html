@@ -71,8 +71,8 @@
 })();
 </script>
 <!-- CSS는 비차단 로드 — 렌더 막지 않음 -->
-<link rel="stylesheet" href="planner.css?v=438" media="print" onload="this.media='all'">
-  <noscript><link rel="stylesheet" href="planner.css?v=438"></noscript>
+<link rel="stylesheet" href="planner.css?v=439" media="print" onload="this.media='all'">
+  <noscript><link rel="stylesheet" href="planner.css?v=439"></noscript>
 <!-- 서비스워커는 head에서 등록하지 않음 — 문서 이동이 SW 대기(수십 초)에 걸리지 않게 함 -->
 </head>
 <body>
@@ -362,93 +362,6 @@
   </div>
 </div>
 
-<!-- Links modal (external site shortcuts; header 버튼은 예약 현황으로 대체) -->
-
-<div class="modal-overlay" id="links-modal-overlay" onclick="closeLinksModal_(event)">
-  <div class="modal-box links-modal-box" onclick="event.stopPropagation()">
-    <div class="modal-header" style="margin-bottom:8px;">
-      <div class="modal-title" style="margin:0;">링크 모음</div>
-      <button type="button" class="prompt-modal-close" onclick="closeLinksModal_()" aria-label="닫기">×</button>
-    </div>
-    <div class="modal-desc" style="font-size:12px;margin-bottom:16px;">자주 쓰는 사이트를 새 탭으로 엽니다.</div>
-
-    <div class="links-group">
-      <div class="links-group-title">AI · 제작 · 개발</div>
-      <div class="links-grid">
-        <a class="link-card" href="https://chatgpt.com" target="_blank" rel="noopener noreferrer"><span class="link-card-ico">🤖</span><span class="link-card-txt"><span class="link-card-name">ChatGPT</span><span class="link-card-sub">chatgpt.com</span></span></a>
-        <a class="link-card" href="https://gemini.google.com" target="_blank" rel="noopener noreferrer"><span class="link-card-ico">✨</span><span class="link-card-txt"><span class="link-card-name">Gemini</span><span class="link-card-sub">gemini.google.com</span></span></a>
-        <a class="link-card" href="https://claude.ai" target="_blank" rel="noopener noreferrer"><span class="link-card-ico">🧠</span><span class="link-card-txt"><span class="link-card-name">Claude</span><span class="link-card-sub">claude.ai</span></span></a>
-        <a class="link-card" href="https://github.com" target="_blank" rel="noopener noreferrer"><span class="link-card-ico">💻</span><span class="link-card-txt"><span class="link-card-name">GitHub</span><span class="link-card-sub">github.com</span></span></a>
-      </div>
-    </div>
-
-    <div class="links-group">
-      <div class="links-group-title">콘텐츠 · 마케팅 채널</div>
-      <div class="links-grid">
-        <a class="link-card" href="https://blog.naver.com/allenjoy" target="_blank" rel="noopener noreferrer"><span class="link-card-ico">📝</span><span class="link-card-txt"><span class="link-card-name">네이버 블로그</span><span class="link-card-sub">blog.naver.com/allenjoy</span></span></a>
-        <a class="link-card" href="https://www.instagram.com/dr.park_dc.pt/" target="_blank" rel="noopener noreferrer"><span class="link-card-ico">📷</span><span class="link-card-txt"><span class="link-card-name">인스타그램</span><span class="link-card-sub">@dr.park_dc.pt</span></span></a>
-        <a class="link-card" href="https://www.threads.net/@dr.park_dc.pt" target="_blank" rel="noopener noreferrer"><span class="link-card-ico">🧵</span><span class="link-card-txt"><span class="link-card-name">쓰레드</span><span class="link-card-sub">@dr.park_dc.pt</span></span></a>
-        <a class="link-card" href="https://www.youtube.com/" target="_blank" rel="noopener noreferrer"><span class="link-card-ico">▶️</span><span class="link-card-txt"><span class="link-card-name">유튜브</span><span class="link-card-sub">youtube.com</span></span></a>
-        <a class="link-card" href="https://www.apartner.co.kr/" target="_blank" rel="noopener noreferrer"><span class="link-card-ico">🏢</span><span class="link-card-txt"><span class="link-card-name">아파트너</span><span class="link-card-sub">힐자계 입주민 홍보 · 앱</span></span></a>
-        <a class="link-card" href="https://breezefeel.github.io/drpark/" target="_blank" rel="noopener noreferrer"><span class="link-card-ico">🏠</span><span class="link-card-txt"><span class="link-card-name">프로필</span><span class="link-card-sub">고객용 허브 · 증상 가이드</span></span></a>
-        <a class="link-card" href="https://breezefeel.github.io/apply/self.html" target="_blank" rel="noopener noreferrer"><span class="link-card-ico">🧘</span><span class="link-card-txt"><span class="link-card-name">셀프 소도구 가이드</span><span class="link-card-sub">폼롤러 · 마사지볼</span></span></a>
-      </div>
-    </div>
-
-    <div class="links-group">
-      <div class="links-group-title">네이버 카페</div>
-      <div class="links-grid">
-        <a class="link-card" href="https://cafe.naver.com/ifc" target="_blank" rel="noopener noreferrer"><span class="link-card-ico">☕</span><span class="link-card-txt"><span class="link-card-name">IFC</span><span class="link-card-sub">cafe.naver.com/ifc</span></span></a>
-        <a class="link-card" href="https://cafe.naver.com/ksnim" target="_blank" rel="noopener noreferrer"><span class="link-card-ico">☕</span><span class="link-card-txt"><span class="link-card-name">CMT 근막카이로</span><span class="link-card-sub">cafe.naver.com/ksnim</span></span></a>
-        <a class="link-card" href="https://cafe.naver.com/koreaposture" target="_blank" rel="noopener noreferrer"><span class="link-card-ico">☕</span><span class="link-card-txt"><span class="link-card-name">Real Movement</span><span class="link-card-sub">cafe.naver.com/koreaposture</span></span></a>
-        <a class="link-card" href="https://cafe.naver.com/psjpt" target="_blank" rel="noopener noreferrer"><span class="link-card-ico">☕</span><span class="link-card-txt"><span class="link-card-name">물리치료사 카페</span><span class="link-card-sub">PT HBDE</span></span></a>
-      </div>
-    </div>
-
-    <div class="links-group">
-      <div class="links-group-title">약수점</div>
-      <div class="links-grid">
-        <a class="link-card" href="https://talk.naver.com/profile/c/real_movement_y" target="_blank" rel="noopener noreferrer"><span class="link-card-ico">🟢</span><span class="link-card-txt"><span class="link-card-name">네이버 톡톡</span><span class="link-card-sub">상담 · 예약</span></span></a>
-        <a class="link-card" href="https://blog.naver.com/allenjoy/224307689748" target="_blank" rel="noopener noreferrer"><span class="link-card-ico">🗺️</span><span class="link-card-txt"><span class="link-card-name">오시는 길</span><span class="link-card-sub">약수역 5·6·7번 · 블로그</span></span></a>
-        <a class="link-card" href="https://naver.me/x2YstInq" target="_blank" rel="noopener noreferrer"><span class="link-card-ico">📍</span><span class="link-card-txt"><span class="link-card-name">스마트플레이스</span><span class="link-card-sub">정보 · 지도 · 예약</span></span></a>
-        <a class="link-card" href="https://breezefeel.github.io/apply/%EC%98%81%EC%88%98%EC%A6%9D.html?branch=%EC%95%BD%EC%88%98" target="_blank" rel="noopener noreferrer"><span class="link-card-ico">📄</span><span class="link-card-txt"><span class="link-card-name">브로셔</span><span class="link-card-sub">상담앱에서 다운</span></span></a>
-        <a class="link-card" href="https://breezefeel.github.io/apply/%EA%B0%80%EA%B2%A9%ED%91%9C%20%20%EB%A6%AC%EC%96%BC%EB%AC%B4%EB%B8%8C%EB%A8%BC%ED%8A%B8%20%EC%95%BD%EC%88%98.jpg" target="_blank" rel="noopener noreferrer" download="가격표-약수.jpg"><span class="link-card-ico">💴</span><span class="link-card-txt"><span class="link-card-name">가격표</span><span class="link-card-sub">다운로드</span></span></a>
-        <a class="link-card" href="tel:0507-1359-4596"><span class="link-card-ico">📞</span><span class="link-card-txt"><span class="link-card-name">전화</span><span class="link-card-sub">0507-1359-4596</span></span></a>
-      </div>
-    </div>
-
-    <div class="links-group">
-      <div class="links-group-title">인천점</div>
-      <div class="links-grid">
-        <a class="link-card" href="https://talk.naver.com/profile/c/real_movement_i" target="_blank" rel="noopener noreferrer"><span class="link-card-ico">🟢</span><span class="link-card-txt"><span class="link-card-name">네이버 톡톡</span><span class="link-card-sub">상담 · 예약</span></span></a>
-        <a class="link-card" href="https://blog.naver.com/allenjoy/224122998739" target="_blank" rel="noopener noreferrer"><span class="link-card-ico">🗺️</span><span class="link-card-txt"><span class="link-card-name">오시는 길</span><span class="link-card-sub">작전역 7번 · 블로그</span></span></a>
-        <a class="link-card" href="https://naver.me/xYNbHrY9" target="_blank" rel="noopener noreferrer"><span class="link-card-ico">📍</span><span class="link-card-txt"><span class="link-card-name">스마트플레이스</span><span class="link-card-sub">정보 · 지도 · 예약</span></span></a>
-        <a class="link-card" href="https://breezefeel.github.io/apply/%EC%98%81%EC%88%98%EC%A6%9D.html?branch=%EC%9D%B8%EC%B2%9C" target="_blank" rel="noopener noreferrer"><span class="link-card-ico">📄</span><span class="link-card-txt"><span class="link-card-name">브로셔</span><span class="link-card-sub">상담앱에서 다운</span></span></a>
-        <a class="link-card" href="https://breezefeel.github.io/apply/%EA%B0%80%EA%B2%A9%ED%91%9C%20%20%EB%A6%AC%EC%96%BC%EB%AC%B4%EB%B8%8C%EB%A8%BC%ED%8A%B8%20%EC%9D%B8%EC%B2%9C.jpg" target="_blank" rel="noopener noreferrer" download="가격표-인천.jpg"><span class="link-card-ico">💴</span><span class="link-card-txt"><span class="link-card-name">가격표</span><span class="link-card-sub">다운로드</span></span></a>
-        <a class="link-card" href="tel:0507-1312-4596"><span class="link-card-ico">📞</span><span class="link-card-txt"><span class="link-card-name">전화</span><span class="link-card-sub">0507-1312-4596</span></span></a>
-      </div>
-    </div>
-
-    <div class="links-group">
-      <div class="links-group-title">회원 · 업무 운영</div>
-      <div class="links-grid">
-        <a class="link-card" href="https://breezefeel.github.io/apply" target="_blank" rel="noopener noreferrer"><span class="link-card-ico">🧑‍🏫</span><span class="link-card-txt"><span class="link-card-name">리얼무브먼트 강사앱</span><span class="link-card-sub">회원 관리 · 상담 매뉴얼</span></span></a>
-        <a class="link-card" href="https://docs.google.com/spreadsheets/d/1I8zIUUaP-eIGpB2y4dMgZbDRiBBzjpAGEWU0RD3yk8g/edit" target="_blank" rel="noopener noreferrer"><span class="link-card-ico">📊</span><span class="link-card-txt"><span class="link-card-name">구글 시트</span><span class="link-card-sub">운영 데이터</span></span></a>
-        <a class="link-card" href="https://console.solapi.com" target="_blank" rel="noopener noreferrer"><span class="link-card-ico">💬</span><span class="link-card-txt"><span class="link-card-name">솔라피</span><span class="link-card-sub">문자 · 알림톡</span></span></a>
-        <a class="link-card" href="https://pf.kakao.com/_nVSxdn/chat" target="_blank" rel="noopener noreferrer"><span class="link-card-ico">💬</span><span class="link-card-txt"><span class="link-card-name">카카오채널 채팅</span><span class="link-card-sub">고객 채팅창 열기</span></span></a>
-        <a class="link-card" href="https://business.kakao.com/_nVSxdn/chats" target="_blank" rel="noopener noreferrer"><span class="link-card-ico">💛</span><span class="link-card-txt"><span class="link-card-name">카카오채널 관리</span><span class="link-card-sub">비즈니스 · 상담 관리</span></span></a>
-        <a class="link-card" href="https://new.smartplace.naver.com/" target="_blank" rel="noopener noreferrer"><span class="link-card-ico">📍</span><span class="link-card-txt"><span class="link-card-name">스마트플레이스 관리</span><span class="link-card-sub">업체 · 리뷰 수정</span></span></a>
-        <a class="link-card" href="https://map.kakao.com" target="_blank" rel="noopener noreferrer"><span class="link-card-ico">📌</span><span class="link-card-txt"><span class="link-card-name">카카오맵 매장관리</span><span class="link-card-sub">map.kakao.com</span></span></a>
-        <a class="link-card" href="https://business.google.com/" target="_blank" rel="noopener noreferrer"><span class="link-card-ico">🔵</span><span class="link-card-txt"><span class="link-card-name">구글 비즈니스</span><span class="link-card-sub">프로필 관리</span></span></a>
-      </div>
-    </div>
-
-    <div class="sync-status-actions" style="margin-top:18px;">
-      <button type="button" class="modal-btn" style="background:#F3F4F6;color:#374151;" onclick="closeLinksModal_()">닫기</button>
-    </div>
-  </div>
-</div>
-
 <div class="modal-overlay" id="draft-import-overlay" role="dialog" aria-modal="true" aria-labelledby="draft-import-title" onclick="closeDraftImport_(event)">
   <div class="modal-box draft-import-box" onclick="event.stopPropagation()">
     <div class="modal-header" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
@@ -511,9 +424,8 @@
 <script src="ops-naver-kw-seed.js?v=162"></script>
 <script src="ops-naver-ad-assets.js?v=5"></script>
 <script src="ops-google-ads-seed.js?v=7"></script>
-<script src="ops-marketing-seed.js?v=17"></script>
+<script src="ops-marketing-seed.js?v=18"></script>
 <script src="planner-status-rules.js?v=6"></script>
-<script src="ops-channel-review-seed.js?v=2"></script>
 <script src="planner-reel.js?v=27"></script>
 <script src="planner-sync-config.js?v=1"></script>
 <script src="planner-banned-words.js?v=2"></script>
@@ -523,25 +435,11 @@
 <script src="planner-sync-supabase.js?v=402"></script>
 <script src="planner-field-sync.js?v=12"></script>
 <script src="planner-draft-polish.js?v=4"></script>
-<script src="planner.js?v=477" defer></script>
-<script src="planner-status-ui.js?v=6" defer></script>
+<script src="planner.js?v=478" defer></script>
+<script src="planner-status-ui.js?v=7" defer></script>
 <script src="planner-thumbs.js?v=400" defer></script>
 <script src="planner-social.js?v=14" defer></script>
 <script>
-function openLinksModal_(){
-  var o = document.getElementById('links-modal-overlay');
-  if(!o) return;
-  var alreadyOpen = o.classList.contains('open');
-  o.classList.add('open');
-  if(!alreadyOpen && typeof lockBodyScroll_ === 'function') lockBodyScroll_();
-}
-function closeLinksModal_(e){
-  if(e && e.target && e.target.id !== 'links-modal-overlay') return;
-  var o = document.getElementById('links-modal-overlay');
-  if(!o || !o.classList.contains('open')) return;
-  o.classList.remove('open');
-  if(typeof unlockBodyScroll_ === 'function') unlockBodyScroll_();
-}
 function openPublishScheduleModal_(){
   var o = document.getElementById('schedule-modal-overlay');
   if(!o) return;
@@ -559,10 +457,9 @@ function closePublishScheduleModal_(e){
 }
 document.addEventListener('keydown', function(e){
   if(e.key !== 'Escape') return;
-  // planner.js 로드 후에는 오버레이 스택이 처리. 그 전에는 예약·링크 모달만 닫기.
+  // planner.js 로드 후에는 오버레이 스택이 처리. 그 전에는 예약 모달만 닫기.
   if(typeof closeTopmostPlannerOverlay_ === 'function') return;
   closePublishScheduleModal_();
-  closeLinksModal_();
 });
 </script>
 

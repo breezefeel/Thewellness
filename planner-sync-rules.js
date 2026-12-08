@@ -589,12 +589,52 @@ var PlannerSyncRules = (function(){
     return '';
   }
   function plannerReviewStateLabel(state){
+    if(state === 'prep') return '준비 중';
     if(state === 'review') return '검토';
     if(state === 'rereview') return '재검토 필요';
     if(state === 'reviewed') return '검토 완료';
     if(state === 'scheduled') return '예약 완료';
     if(state === 'published') return '발행완료';
     return '';
+  }
+  // 검수이 검수 완료. true·검수 완료·done 만 완료. 없는 값은 완료가 아니다.
+  function plannerNormalizeInspectDone(value){
+    if(value === true || value === 1) return true;
+    if(value === false || value === 0 || value == null || value === '') return false;
+    var s = String(value).replace(/\s+/g, '').toLowerCase();
+    if(s === 'true' || s === 'done' || s === 'yes' || s === '검수완료' || s === '완료') return true;
+    return false;
+  }
+  // 더 최근 쪽에 칸이 있으면 그 값. 최근 쪽에 칸이 없으면 다른 쪽을 지워 없애지 않는다.
+  // 둘 다 없으면 undefined. 카드에 칸을 새로 만들지 않는다.
+  function plannerMergeInspectDone(localValue, serverValue, localHas, serverHas, preferLocal){
+    if(preferLocal && localHas) return plannerNormalizeInspectDone(localValue);
+    if(!preferLocal && serverHas) return plannerNormalizeInspectDone(serverValue);
+    if(localHas) return plannerNormalizeInspectDone(localValue);
+    if(serverHas) return plannerNormalizeInspectDone(serverValue);
+    return undefined;
+  }
+  // 카드에 썸네일 또는 릴스 커버가 있는지. 릴스 파일 이름만으로는 커버가 아니다.
+  function plannerHasReviewVisual(card){
+    card = card || {};
+    if(card.hasVisual === true) return true;
+    var images = card.images;
+    if((!images || typeof images !== 'object') && card.content && card.content.images) images = card.content.images;
+    images = images || {};
+    var saved = images.thumbMakerSaved;
+    if(saved && typeof saved === 'object' && (saved.dataUrl || saved.fileName)) return true;
+    var daily = images.dailyPhotos;
+    if(Array.isArray(daily) && daily.some(function(p){ return !!(p && (p.dataUrl || p.fileName)); })) return true;
+    var ig = card.insta;
+    if((!ig || typeof ig !== 'object') && card.content && card.content.insta) ig = card.content.insta;
+    ig = ig || {};
+    if(String(ig.reelCoverFilename || '').trim()) return true;
+    if(String(ig.coverFilename || '').trim()) return true;
+    return false;
+  }
+  // 준규 검토 준비: 썸네일·릴스 커버가 있고 검수 완료가 켜져 있다.
+  function plannerReviewReady(card){
+    return !!(plannerHasReviewVisual(card) && plannerNormalizeInspectDone(card && card.inspectDone));
   }
   // 검토 완료로 처음 바뀐 한 번만 발행 알림을 보낸다. 예약 완료·같은 상태 재클릭은 보내지 않는다.
   function plannerReviewNotifyPlan(prevStatus, nextStatus){
@@ -848,7 +888,7 @@ var PlannerSyncRules = (function(){
   // 예약 완료 카드는 고치지 않아도 준규 님이 검토 완료를 다시 눌러 재확인할 수 있다(저장값이 이미 검토 완료면 제외).
   // 재확인이 필요한 예약 카드는 plannerResolveReviewState가 rereview를 돌려 주므로 첫 줄에서 버튼이 보인다.
   function plannerFooterShowsReview(stateName, dirty, storedStatus){
-    if(stateName === 'review' || stateName === 'rereview') return true;
+    if(stateName === 'review' || stateName === 'rereview' || stateName === 'prep') return true;
     if(dirty && (stateName === 'reviewed' || stateName === 'scheduled')) return true;
     if(stateName === 'scheduled' && plannerNormalizeReviewStatus(storedStatus) !== 'reviewed') return true;
     return false;
@@ -875,14 +915,16 @@ var PlannerSyncRules = (function(){
     return plannerPreferReviewStatus(d, o);
   }
   // 2주 띠 표시용. 저장값은 바꾸지 않는다.
-  // 상태가 비어 있고 날짜가 잡힌 글(예약 전·아직 안 올라감)은 검토로 보여 준다.
+  // 준규 검토(검토)인데 썸네일·릴스 커버와 검수 완료가 없으면 준비 중.
+  // 검토 완료·예약 완료·재검토 필요는 이 기준으로 바꾸지 않는다.
   function plannerStripReviewState(card){
     card = card || {};
     if(card.deleted || card.done) return '';
     var state = plannerResolveReviewState(card);
     if(state === 'published') return '';
-    if(state === 'review' || state === 'rereview' || state === 'reviewed' || state === 'scheduled') return state;
-    if(card.planned && !card.scheduled && !card.published) return 'review';
+    if(state === 'review' && !plannerReviewReady(card)) state = 'prep';
+    if(state === 'review' || state === 'prep' || state === 'rereview' || state === 'reviewed' || state === 'scheduled') return state;
+    if(card.planned && !card.scheduled && !card.published) return plannerReviewReady(card) ? 'review' : 'prep';
     return '';
   }
 
@@ -897,6 +939,9 @@ var PlannerSyncRules = (function(){
       var status = plannerNormalizeReviewStatus(incoming.reviewStatus);
       if(status) target.reviewStatus = status;
       else delete target.reviewStatus;
+    }
+    if(Object.prototype.hasOwnProperty.call(incoming, 'inspectDone')){
+      target.inspectDone = plannerNormalizeInspectDone(incoming.inspectDone);
     }
     return target;
   }
@@ -1977,6 +2022,10 @@ var PlannerSyncRules = (function(){
     plannerNoteDraftActivity: plannerNoteDraftActivity,
     plannerKeepDraftCardMeta: plannerKeepDraftCardMeta,
     plannerNormalizeReviewStatus: plannerNormalizeReviewStatus,
+    plannerNormalizeInspectDone: plannerNormalizeInspectDone,
+    plannerMergeInspectDone: plannerMergeInspectDone,
+    plannerHasReviewVisual: plannerHasReviewVisual,
+    plannerReviewReady: plannerReviewReady,
     plannerPreferReviewStatus: plannerPreferReviewStatus,
     plannerMergeReviewStatus: plannerMergeReviewStatus,
     plannerNeedsRereview: plannerNeedsRereview,

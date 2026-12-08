@@ -12706,8 +12706,16 @@ function mergeIncomingDraftEntity_(localEnt, serverVal){
       ? PlannerSyncRules.plannerPreferReviewStatus(localStatus, serverStatus)
       : (localStatus || serverStatus));
   var sameStatus = nextStatus === serverStatus;
+  var localHasInspect = Object.prototype.hasOwnProperty.call(localRow, 'inspectDone');
+  var serverHasInspect = Object.prototype.hasOwnProperty.call(serverRow, 'inspectDone');
+  var nextInspect = (typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerMergeInspectDone)
+    ? PlannerSyncRules.plannerMergeInspectDone(localRow.inspectDone, serverRow.inspectDone, localHasInspect, serverHasInspect, preferLocalMeta)
+    : (localHasInspect || serverHasInspect ? !!(preferLocalMeta ? (localHasInspect ? localRow.inspectDone : serverRow.inspectDone) : (serverHasInspect ? serverRow.inspectDone : localRow.inspectDone)) : undefined);
+  var serverInspectNorm = !serverHasInspect ? undefined : ((typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerNormalizeInspectDone)
+    ? PlannerSyncRules.plannerNormalizeInspectDone(serverRow.inspectDone) : !!serverRow.inspectDone);
+  var sameInspect = nextInspect === serverInspectNorm;
   if(activity === (serverRow.activityAt || '') && created === (serverRow.createdAt || '') &&
-     channels.length === serverChannels.length && sameOv && sameLock && sameStatus) return serverVal;
+     channels.length === serverChannels.length && sameOv && sameLock && sameStatus && sameInspect) return serverVal;
   var row = Object.assign({}, serverRow);
   if(activity) row.activityAt = activity;
   if(created) row.createdAt = created;
@@ -12724,6 +12732,9 @@ function mergeIncomingDraftEntity_(localEnt, serverVal){
     if(nextLocked) row.topicLocked = true; else delete row.topicLocked;
     if(nextStatus) row.reviewStatus = nextStatus; else delete row.reviewStatus;
   }
+  if(nextInspect === true) row.inspectDone = true;
+  else if(nextInspect === false) row.inspectDone = false;
+  else delete row.inspectDone;
   if(!wrapped) return row;
   var copy = Object.assign({}, serverVal);
   copy.value = row;
@@ -17777,13 +17788,19 @@ function setSyncEntity_(payload, key, wrapped){
 function normalizeDraftRowForSync_(draft){
   if(!draft || typeof draft !== 'object') return draft;
   var row = {};
-  ['id','topic','angle','series','step','pillar','rationale','writingBrief','roadmapStepId','reviewHold','reviewStatus','programCatId',
+  ['id','topic','angle','series','step','pillar','rationale','writingBrief','roadmapStepId','reviewHold','reviewStatus','inspectDone','programCatId',
     'shareMonth','createdAt','dateOverride','topicLocked','sourceNote','collab','youtubeAnalysis','updatedAt','activityAt','publishedChannels','dailyShareKind',
     'dailyThought','dailyWho','dailyWhat','dailyBody','articleKind','previousRoadmapStepId',
     'previousSeries','miscLocked','importDrawerSettled','drawerUserPlaced','articleFlow','evidenceList','evidenceCandidates'].forEach(function(k){
     var v = draft[k];
     if(k === 'reviewStatus' && typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerNormalizeReviewStatus){
       v = PlannerSyncRules.plannerNormalizeReviewStatus(v);
+    }
+    if(k === 'inspectDone'){
+      if(draft.inspectDone == null || draft.inspectDone === '') return;
+      if(typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerNormalizeInspectDone){
+        v = PlannerSyncRules.plannerNormalizeInspectDone(draft.inspectDone);
+      }
     }
     if(v == null || v === '') return;
     if(Array.isArray(v) && !v.length) return;
@@ -25010,6 +25027,7 @@ function collectExtraDrafts(){
         publishedChannels: d.publishedChannels || [],
         sourceNote: d.sourceNote,
         reviewStatus: d.reviewStatus,
+        inspectDone: Object.prototype.hasOwnProperty.call(d, 'inspectDone') ? !!d.inspectDone : undefined,
         collab: d.collab,
         importDrawerSettled: d.importDrawerSettled,
         drawerUserPlaced: d.drawerUserPlaced,
@@ -27365,7 +27383,7 @@ function setupPlannerServiceWorker_(){
   } catch(eOff){}
   // 첫 화면 이후에만 등록 — URL 이동 자체가 SW에 막히지 않게
   var registerLater_ = function(){
-    navigator.serviceWorker.register('planner-sw.js?v=440').then(function(reg){
+    navigator.serviceWorker.register('planner-sw.js?v=441').then(function(reg){
       try { reg.update(); } catch(eUp){}
       if(reg.waiting) suggestPlannerSwRefresh_('waiting');
       reg.addEventListener('updatefound', function(){
@@ -31255,6 +31273,32 @@ function readStoredReviewStatus_(draft){
   }
   return PlannerSyncRules.plannerPreferReviewStatus(fromDraft, fromOv);
 }
+function draftInspectDone_(draft){
+  if(!draft || typeof PlannerSyncRules === 'undefined' || !PlannerSyncRules.plannerMergeInspectDone) return false;
+  var ov = state.draftBrandOverrides && state.draftBrandOverrides[draft.id];
+  var draftHas = Object.prototype.hasOwnProperty.call(draft, 'inspectDone');
+  var ovHas = !!(ov && Object.prototype.hasOwnProperty.call(ov, 'inspectDone'));
+  var draftMs = Date.parse(draft.activityAt || draft.updatedAt || '') || 0;
+  var ovMs = Date.parse((ov && ov.updatedAt) || '') || 0;
+  var preferDraft = !ovMs || draftMs >= ovMs;
+  return PlannerSyncRules.plannerMergeInspectDone(draft.inspectDone, ov && ov.inspectDone, draftHas, ovHas, preferDraft) === true;
+}
+function draftHasReviewVisual_(draft){
+  if(!draft || typeof PlannerSyncRules === 'undefined' || !PlannerSyncRules.plannerHasReviewVisual) return false;
+  var content = null;
+  try { content = typeof getDraftContent_ === 'function' ? getDraftContent_(draft.id) : null; } catch(eVis){ content = null; }
+  return PlannerSyncRules.plannerHasReviewVisual({
+    images: content && content.images,
+    insta: content && content.insta
+  });
+}
+function draftReviewReady_(draft){
+  if(!draft || typeof PlannerSyncRules === 'undefined' || !PlannerSyncRules.plannerReviewReady) return false;
+  return PlannerSyncRules.plannerReviewReady({
+    hasVisual: draftHasReviewVisual_(draft),
+    inspectDone: draftInspectDone_(draft)
+  });
+}
 function draftHasSavedBody_(draft){
   if(!draft || !draft.id || typeof getDraftContent_ !== 'function') return false;
   var content = getDraftContent_(draft.id);
@@ -31428,13 +31472,22 @@ function resolveDraftReviewState_(draft){
   if(stored === 'review' && scheduledNow){
     try { bodyUnchanged = scheduledBodyCosmeticOnly_(draft.id); } catch(eSameBody){ bodyUnchanged = false; }
   }
-  return PlannerSyncRules.plannerResolveReviewState({
+  var stateName = PlannerSyncRules.plannerResolveReviewState({
     reviewStatus: stored,
     published: typeof draftHasAnyPublish_ === 'function' ? draftHasAnyPublish_(draft.id) : false,
     scheduled: draftHasScheduleAt_(draft.id),
     drafted: draftHasSavedBody_(draft) || !!stored,
     bodyUnchanged: bodyUnchanged
   });
+  var ready = false;
+  try { ready = draftReviewReady_(draft); } catch(eReady){ ready = false; }
+  if(stateName === 'review' && !ready) return 'prep';
+  if(!stateName){
+    var plannedDay = /^\d{4}-\d{2}-\d{2}$/.test(String(draft.dateOverride || ''));
+    var publishedNow = typeof draftHasAnyPublish_ === 'function' ? draftHasAnyPublish_(draft.id) : false;
+    if(plannedDay && !scheduledNow && !publishedNow) return ready ? 'review' : 'prep';
+  }
+  return stateName;
 }
 function reviewMarkMs_(draft, reviewState){
   if(reviewState === 'scheduled' || reviewState === 'rereview'){
@@ -31627,7 +31680,7 @@ function paintDraftReviewChrome_(draftId){
   var html = renderDraftReviewBadgeHTML_(draft);
   var action = renderDraftReviewActionHTML_(draft);
   document.querySelectorAll('.draft-card[data-draft-id="' + draftId + '"]').forEach(function(card){
-    if(stateName === 'review' || stateName === 'rereview' || stateName === 'reviewed' || stateName === 'scheduled') card.setAttribute('data-review-status', stateName);
+    if(stateName === 'review' || stateName === 'prep' || stateName === 'rereview' || stateName === 'reviewed' || stateName === 'scheduled') card.setAttribute('data-review-status', stateName);
     else card.removeAttribute('data-review-status');
     var row = card.querySelector('.card-review-row');
     if(row){
@@ -31676,7 +31729,7 @@ function renderDraftReviewBadgeHTML_(draft){
   if(!draft) return '';
   var stateName = '';
   try { stateName = resolveDraftReviewState_(draft); } catch(eSt){ stateName = ''; }
-  if(stateName !== 'review' && stateName !== 'rereview' && stateName !== 'reviewed' && stateName !== 'scheduled') return '';
+  if(stateName !== 'review' && stateName !== 'prep' && stateName !== 'rereview' && stateName !== 'reviewed' && stateName !== 'scheduled') return '';
   var label = PlannerSyncRules.plannerReviewStateLabel(stateName);
   return '<div class="card-review-row is-badge-only" data-review-status="' + stateName + '" data-draft-id="' + escapeHtml(draft.id) + '">' +
     '<span class="ops-review-badge is-' + stateName + '">' + escapeHtml(label) + '</span></div>';
@@ -31690,7 +31743,7 @@ function renderDraftReviewActionHTML_(draft){
   var label = '';
   var stored = '';
   try { stored = readStoredReviewStatus_(draft); } catch(eStored){ stored = ''; }
-  if(stateName !== 'review' && stateName !== 'rereview') return '';
+  if(stateName !== 'review' && stateName !== 'prep' && stateName !== 'rereview') return '';
   status = 'reviewed';
   action = 'mark-reviewed';
   label = (typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerReviewActionLabel)
@@ -31713,6 +31766,39 @@ function blogPublishConfirmButtonHTML_(){
   return '<button type="button" class="card-review-act" data-blog-confirm onclick="onBlogPublishConfirm_()">' +
     (passed ? '확인 필요' : '발행 확인') + '</button>';
 }
+function inspectDoneButtonHTML_(draft){
+  if(!draft || !draft.id) return '';
+  var done = false;
+  try { done = draftInspectDone_(draft); } catch(eDone){ done = false; }
+  var next = done ? 'false' : 'true';
+  var label = done ? '검수 완료됨' : '검수 완료';
+  var title = done ? '검수 완료를 해제합니다' : '검수이가 디자인·품질 검수를 마치면 누릅니다';
+  return '<button type="button" class="ops-review-act is-inspect' + (done ? ' is-done' : '') + '" data-inspect-action="' + (done ? 'clear' : 'mark') + '" data-draft-id="' + escapeHtml(draft.id) + '" title="' + escapeHtml(title) + '" onclick="setDraftInspectDone_(\'' + jsAttrString_(draft.id) + '\',' + next + ', event)">' + label + '</button>';
+}
+/** 카드 필드 inspectDone. 검수이가 카드 창에서 누른다. reviewStatus 는 바꾸지 않는다. */
+function setDraftInspectDone_(draftId, done, ev){
+  if(ev){
+    try { ev.preventDefault(); ev.stopPropagation(); } catch(eEv){}
+  }
+  var draft = typeof findDraftByIdAnywhere_ === 'function' ? findDraftByIdAnywhere_(draftId) : null;
+  if(!draft){
+    if(typeof setAppToast === 'function') setAppToast('카드를 찾지 못했습니다.', { duration: 2500, variant: 'err' });
+    return;
+  }
+  var next = done === true || done === 'true';
+  draft.inspectDone = next;
+  try { stampDraftActivity_(draft); } catch(eAct){}
+  try { stampDraftBrandOverride_(draftId, { inspectDone: next }); } catch(eOv){}
+  state._reviewLockSync = true;
+  try { saveFocusedDraftChange_(draftId); }
+  finally { state._reviewLockSync = false; }
+  try { paintSheetReviewBar_(); } catch(eBar){}
+  try { renderMain(); } catch(eRender){}
+  if(typeof setAppToast === 'function'){
+    setAppToast(next ? '검수 완료로 표시했습니다.' : '검수 완료를 해제했습니다.', { duration: 2800, variant: 'ok' });
+  }
+}
+window.setDraftInspectDone_ = setDraftInspectDone_;
 function paintSheetReviewBar_(){
   var bar = document.getElementById('sheet-review-bar');
   if(!bar) return;
@@ -31722,13 +31808,16 @@ function paintSheetReviewBar_(){
   var stateName = draft && open ? resolveDraftReviewState_(draft) : '';
   var confirmHtml = '';
   try { if(open) confirmHtml = blogPublishConfirmButtonHTML_(); } catch(eConfirmBtn){ confirmHtml = ''; }
+  var inspectHtml = '';
+  try { if(draft && open) inspectHtml = inspectDoneButtonHTML_(draft); } catch(eInspect){ inspectHtml = ''; }
+  var actions = inspectHtml + (confirmHtml || '');
   try { paintSheetFooter_(); } catch(eFoot){}
-  if(!draft || !open || (stateName !== 'review' && stateName !== 'rereview' && stateName !== 'reviewed' && stateName !== 'scheduled')){
-    if(confirmHtml){
+  if(!draft || !open || (stateName !== 'review' && stateName !== 'prep' && stateName !== 'rereview' && stateName !== 'reviewed' && stateName !== 'scheduled')){
+    if(actions){
       bar.hidden = false;
       bar.removeAttribute('data-review-status');
       bar.setAttribute('data-draft-id', draft && draft.id ? draft.id : '');
-      bar.innerHTML = '<span class="sheet-review-actions">' + confirmHtml + '</span>';
+      bar.innerHTML = '<span class="sheet-review-actions">' + actions + '</span>';
       return;
     }
     bar.hidden = true;
@@ -31740,7 +31829,9 @@ function paintSheetReviewBar_(){
   var label = PlannerSyncRules.plannerReviewStateLabel(stateName);
   var stored = '';
   try { stored = readStoredReviewStatus_(draft); } catch(eStored){ stored = ''; }
-  var hint = stateName === 'review'
+  var hint = stateName === 'prep'
+    ? '썸네일과 검수가 끝나면 검토로 바뀝니다. 검토 완료는 아래 버튼으로 누를 수 있습니다.'
+    : (stateName === 'review'
     ? '확인이 필요한 글입니다. 아래 검토 완료를 누르면 상태가 바뀝니다.'
     : (stateName === 'rereview'
       ? (stored === 'review'
@@ -31749,13 +31840,13 @@ function paintSheetReviewBar_(){
       : (stateName === 'reviewed' ? '확인했습니다. 예약은 발행이가 합니다.'
         : (stored === 'review'
           ? '예약이 끝났습니다. 본문은 예약할 때와 같습니다.'
-          : '예약이 끝났고 검토 완료로 확인했습니다. 예약은 그대로 있습니다.')));
+          : '예약이 끝났고 검토 완료로 확인했습니다. 예약은 그대로 있습니다.'))));
   bar.hidden = false;
   bar.setAttribute('data-review-status', stateName);
   bar.setAttribute('data-draft-id', draft.id);
   bar.innerHTML = '<span class="ops-review-badge is-' + stateName + '">' + escapeHtml(label) + '</span>' +
     '<span class="sheet-review-hint">' + escapeHtml(hint) + '</span>' +
-    (confirmHtml ? '<span class="sheet-review-actions">' + confirmHtml + '</span>' : '');
+    (actions ? '<span class="sheet-review-actions">' + actions + '</span>' : '');
 }
 window.paintSheetReviewBar_ = paintSheetReviewBar_;
 function renderOpsReviewQueueHTML_(days){
@@ -31847,12 +31938,14 @@ function collectOpsPlanByDay_(){
           planned: plannedDay,
           deleted: false,
           done: false,
-          bodyUnchanged: bodyUnchanged
+          bodyUnchanged: bodyUnchanged,
+          hasVisual: draftHasReviewVisual_(draft),
+          inspectDone: draftInspectDone_(draft)
         });
       } else {
         reviewState = resolveDraftReviewState_(draft);
       }
-      if(reviewState !== 'review' && reviewState !== 'rereview' && reviewState !== 'reviewed' && reviewState !== 'scheduled') return;
+      if(reviewState !== 'review' && reviewState !== 'prep' && reviewState !== 'rereview' && reviewState !== 'reviewed' && reviewState !== 'scheduled') return;
       var ms = reviewMarkMs_(draft, reviewState);
       if(!ms) return;
       var channels = draftSavedChannelKeys_(draft);
@@ -31893,7 +31986,7 @@ function renderOpsPlanStripHTML_(){
       return '<i class="card-ch-dot ch-dot-' + it.key + (it.kind === 'plan' ? ' is-plan' : '') + '" title="' +
         escapeHtml(getPublishChannelBadgeLabel_(it.key) + (it.kind === 'plan' ? ' 예약' : ' 완료')) + '"></i>';
     }).join('');
-    var reviewCounts = { rereview: 0, review: 0, reviewed: 0, scheduled: 0 };
+    var reviewCounts = { rereview: 0, prep: 0, review: 0, reviewed: 0, scheduled: 0 };
     var seenReview = {};
     items.forEach(function(it){
       if(!it || it.kind !== 'review' || !Object.prototype.hasOwnProperty.call(reviewCounts, it.reviewState)) return;
@@ -31901,7 +31994,7 @@ function renderOpsPlanStripHTML_(){
       seenReview[it.draftId] = true;
       reviewCounts[it.reviewState] += 1;
     });
-    var badges = ['rereview', 'review', 'reviewed', 'scheduled'].map(function(name){
+    var badges = ['rereview', 'prep', 'review', 'reviewed', 'scheduled'].map(function(name){
       return reviewCounts[name] ? opsReviewBadgeHTML_(name, reviewCounts[name]) : '';
     }).join('');
     chips += '<button type="button" class="ops-plan-day' + (ymd === today ? ' is-today' : '') + (badges ? ' has-review' : '') + '" onclick="openOpsPlanDay_(\'' + ymd + '\')">' +
@@ -31915,7 +32008,7 @@ function renderOpsPlanStripHTML_(){
       '<span class="ops-plan-legend"><i class="card-ch-dot ch-dot-blog"></i>블로그 <i class="card-ch-dot ch-dot-insta"></i>인스타 <i class="card-ch-dot ch-dot-threads"></i>쓰레드</span>' +
       '<button type="button" class="ops-upload-sched-btn" onclick="openUploadScheduleModal_()">업로드 스케줄</button></div>' +
     '<div class="ops-plan-row">' + chips + '</div>' +
-    '<p class="ops-kw-chip-hint">색이 찬 점은 그 날 올린 글, 테두리만 있는 점은 예약입니다. 재검토 필요·검토·검토 완료·예약 완료는 그 날 확인할 글입니다. 재검토 필요는 예약 뒤 본문이 바뀐 글, 또는 예약 뒤 검토 완료(재확인)를 아직 누르지 않은 글입니다. 날짜를 누르면 그 글이 열립니다.</p>' +
+    '<p class="ops-kw-chip-hint">색이 찬 점은 그 날 올린 글, 테두리만 있는 점은 예약입니다. 재검토 필요·검토·검토 완료·예약 완료는 그 날 확인할 글입니다. 재검토 필요는 예약 뒤 본문이 바뀐 글, 또는 예약 뒤 검토 완료(재확인)를 아직 누르지 않은 글입니다. 준비 중은 썸네일·검수가 아직 안 끝난 글입니다. 날짜를 누르면 그 글이 열립니다.</p>' +
     renderOpsReviewQueueHTML_(days) + '</div>';
 }
 function paintOpsPlanStrip_(){
@@ -31964,7 +32057,7 @@ function openOpsPlanDay_(ymd){
       var status = it.reviewState && typeof PlannerSyncRules !== 'undefined' ? PlannerSyncRules.plannerReviewStateLabel(it.reviewState) : '';
       var ch = it.keys.map(getPublishChannelBadgeLabel_).filter(Boolean).join(' · ');
       var action = '';
-      if(it.reviewState === 'review' || it.reviewState === 'rereview'){
+      if(it.reviewState === 'review' || it.reviewState === 'rereview' || it.reviewState === 'prep'){
         action = '<button type="button" class="ops-review-act" data-act="' + i + '" data-review-action="mark-reviewed" data-draft-id="' + escapeHtml(it.draftId) + '">검토 완료</button>';
       }
       return '<div class="ops-plan-pick-row" data-review-status="' + escapeHtml(it.reviewState || '') + '" data-draft-id="' + escapeHtml(it.draftId) + '">' +
@@ -31981,7 +32074,7 @@ function openOpsPlanDay_(ymd){
   box.querySelectorAll('[data-act]').forEach(function(btn){
     btn.onclick = function(ev){
       var it = list[Number(btn.getAttribute('data-act'))];
-      var next = (it.reviewState === 'review' || it.reviewState === 'rereview') ? 'reviewed' : 'scheduled';
+      var next = (it.reviewState === 'review' || it.reviewState === 'rereview' || it.reviewState === 'prep') ? 'reviewed' : 'scheduled';
       box.remove();
       setDraftReviewStatus_(it.draftId, next, ev);
     };
@@ -33286,7 +33379,7 @@ function draftCardHTML(d, cat, isRec, draftIndex, compactInSeries, cardOpts) {
   var reviewAction = '';
   try {
     var reviewStateName = resolveDraftReviewState_(d);
-    if(reviewStateName === 'review' || reviewStateName === 'rereview' || reviewStateName === 'reviewed' || reviewStateName === 'scheduled'){
+    if(reviewStateName === 'review' || reviewStateName === 'prep' || reviewStateName === 'rereview' || reviewStateName === 'reviewed' || reviewStateName === 'scheduled'){
       reviewStateAttr = ' data-review-status="' + reviewStateName + '"';
     }
     reviewControls = renderDraftReviewBadgeHTML_(d);

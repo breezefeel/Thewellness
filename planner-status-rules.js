@@ -136,8 +136,11 @@ var PlannerStatusRules = (function(){
   function blankNum_(v){
     return v == null ? '' : String(v);
   }
+  function bothBookingLines_(yaksu, incheon){
+    return ['👇리얼무브먼트 약수점', yaksu, '', '👇리얼무브먼트 인천점', incheon];
+  }
   /**
-   * 리얼무브먼트(1)는 라벨 하나. 리얼페이스(2)는 인천.
+   * 리얼무브먼트(1)는 약수·인천 링크를 함께. 리얼페이스(2)는 인천.
    * 도수(0)는 예약 꼬리말을 붙이지 않는다. includeManual 을 켠 경우에만 예전 두 링크.
    */
   function pickBlogBookingFooter(catId, branchLabel, urls, opts){
@@ -146,21 +149,14 @@ var PlannerStatusRules = (function(){
     var id = Number(catId);
     var yaksu = String(urls.yaksu || '');
     var incheon = String(urls.incheon || '');
-    var label = String(branchLabel || '').trim();
     if(id === 2){
       return { kind: 'incheon', lines: ['👇리얼무브먼트 인천점', incheon].filter(Boolean), hint: '' };
     }
     if(id === 1){
-      if(label === '약수') return { kind: 'yaksu', lines: ['👇리얼무브먼트 약수점', yaksu].filter(Boolean), hint: '' };
-      if(label === '인천') return { kind: 'incheon', lines: ['👇리얼무브먼트 인천점', incheon].filter(Boolean), hint: '' };
-      return { kind: 'need-label', lines: [], hint: '지점 라벨을 고르세요' };
+      return { kind: 'both', lines: bothBookingLines_(yaksu, incheon), hint: '' };
     }
     if(id === 0 && opts.includeManual === true){
-      return {
-        kind: 'both',
-        lines: ['👇리얼무브먼트 약수점', yaksu, '', '👇리얼무브먼트 인천점', incheon],
-        hint: ''
-      };
+      return { kind: 'both', lines: bothBookingLines_(yaksu, incheon), hint: '' };
     }
     return { kind: 'none', lines: [], hint: '' };
   }

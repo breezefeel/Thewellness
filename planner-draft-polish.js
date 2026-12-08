@@ -4,6 +4,7 @@ var PlannerDraftPolish = (function(){
   var SAFETY = '하다가 불편하면 바로 멈추세요';
   var THREAD_STOP = '멈춰';
   var BRANCH_BOTH = '약수역 3분 · 작전역 2분 · 1:1 예약제';
+  var BRANCH_YAKSU = '약수역 3분 · 1:1 예약제';
   var BRANCH_INCHEON = '작전역 2분 · 1:1 예약제';
   var CTA_DM = 'DM으로 지금 상태를 알려 주세요.';
   var CTA_INTAKE = '프로필 링크에서 온라인 문진으로 확인해 보세요.';
@@ -13,7 +14,6 @@ var PlannerDraftPolish = (function(){
   var CTA_COURSE_NEWS = '과정 신청으로 이어가 주세요.';
   var CTA_BOOK_BOTH = '네이버 예약에서 약수점·인천점 시간을 잡아 보세요.';
   var CTA_BOOK_INCHEON = '네이버 예약에서 인천점 시간을 잡아 보세요.';
-  var CTA_BOOK_DOSU = '리얼무브먼트 평가가 필요하면 네이버 예약에서 약수점·인천점 시간을 잡아 보세요.';
   var PLACEHOLDER_BITS = [
     '카테고리·참고 자료 기반 흐름',
     '입력에 적힌 순서',
@@ -29,6 +29,8 @@ var PlannerDraftPolish = (function(){
   function isExpert(id){ return id === 3 || id === 4 || id === 5; }
   function isGeneral(id){ return id === 0 || id === 1 || id === 2; }
   function isMovementFace(id){ return id === 1 || id === 2; }
+  /** 안전 문구·온라인 문진은 리얼무브먼트 셀프케어에만. 도수·날씨·그 밖에는 넣지 않는다. */
+  function usesMovementSafety(id){ return id === 1; }
 
   function branchLine(catId){
     return catId === 2 ? BRANCH_INCHEON : BRANCH_BOTH;
@@ -36,13 +38,14 @@ var PlannerDraftPolish = (function(){
   function blogCtaLine(catId){
     if(isExpert(catId)) return CTA_COURSE;
     if(catId === 2) return CTA_BOOK_INCHEON;
-    if(catId === 0) return CTA_BOOK_DOSU;
+    if(catId === 0) return '';
     if(catId === 1) return CTA_BOOK_BOTH;
     return '';
   }
   function newsCtaLine(catId, channel){
     if(isExpert(catId)) return CTA_COURSE_NEWS;
-    if(isGeneral(catId)) return CTA_INTAKE;
+    if(catId === 1) return CTA_INTAKE;
+    if(catId === 0) return '';
     if(channel === 'karrot') return CTA_CHAT;
     return CTA_TALKTALK;
   }
@@ -262,23 +265,38 @@ var PlannerDraftPolish = (function(){
     }
     return (t ? t + '\n\n' : '') + line;
   }
+  function hasYaksuWalk_(line){ return /약수역/.test(line) && /3\s*분/.test(line); }
+  function hasIncheonWalk_(line){ return /작전역/.test(line) && /2\s*분/.test(line); }
+  function hasReserveMark_(line){ return /예약제|1\s*:\s*1/.test(line); }
+  /** 한 줄의 지점 정보를 한 번만 남긴다. 이미 맞는 두 지점 줄을 다시 펼치면 「약수역 3분 · 약수역 3분」이 된다. */
+  function normalizeBranchLine_(line, catId){
+    var yaksu = hasYaksuWalk_(line);
+    var incheon = hasIncheonWalk_(line);
+    if(!yaksu && !incheon) return line;
+    if(catId === 2) return BRANCH_INCHEON;
+    if(yaksu && incheon) return BRANCH_BOTH;
+    if(yaksu && hasReserveMark_(line)) return BRANCH_YAKSU;
+    if(incheon && hasReserveMark_(line)) return BRANCH_INCHEON;
+    return line;
+  }
   function enforceBranchLine(text, catId){
     var exact = branchLine(catId);
-    var t = String(text || '');
-    t = t.replace(/약수역(?:에서)?\s*3분[\s\S]{0,40}?작전역(?:에서)?\s*2분[^\n]*/g, exact);
-    t = t.replace(/작전역(?:에서)?\s*2분\s*[,，·]\s*1\s*:\s*1\s*예약제[^\n]*/g, catId === 2 ? BRANCH_INCHEON : BRANCH_BOTH);
-    if(catId === 2){
-      t = t.replace(/약수역\s*3분\s*·\s*작전역\s*2분\s*·\s*1:1\s*예약제/g, BRANCH_INCHEON);
-      t = dropLines(t, /약수역/);
-    }
-    if(t.indexOf(exact) < 0) t = (t.trim() ? t.trim() + '\n\n' : '') + exact;
-    var seen = false;
-    t = t.split('\n').filter(function(line){
-      if(line.trim() !== exact) return true;
-      if(seen) return false;
-      seen = true;
+    var t = String(text || '').replace(/\r\n/g, '\n');
+    t = t.replace(/약수역(?:에서)?\s*3분[\s\S]{0,40}?작전역(?:에서)?\s*2분[^\n]*/g, catId === 2 ? BRANCH_INCHEON : BRANCH_BOTH);
+    var seen = {};
+    var lines = t.split('\n').map(function(line){
+      return normalizeBranchLine_(line, catId);
+    }).filter(function(line){
+      if(catId === 2 && /약수역/.test(line)) return false;
+      var key = line.trim();
+      if(key !== BRANCH_BOTH && key !== BRANCH_YAKSU && key !== BRANCH_INCHEON) return true;
+      if(seen[key]) return false;
+      seen[key] = true;
       return true;
-    }).join('\n');
+    });
+    t = lines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+    var keptSingle = catId !== 2 && (t.indexOf(BRANCH_YAKSU) >= 0 || (t.indexOf(BRANCH_INCHEON) >= 0 && t.indexOf(BRANCH_BOTH) < 0));
+    if(t.indexOf(exact) < 0 && !keptSingle) t = (t ? t + '\n\n' : '') + exact;
     return t.replace(/\n{3,}/g, '\n\n').trim();
   }
   function cleanTag(tag, catId){
@@ -315,8 +333,9 @@ var PlannerDraftPolish = (function(){
     var t = String(text || '').trim();
     if(!line || t.indexOf(line) >= 0) return t;
     var bothAt = t.indexOf(BRANCH_BOTH);
+    var yaksuAt = t.indexOf(BRANCH_YAKSU);
     var inchAt = t.indexOf(BRANCH_INCHEON);
-    var at = bothAt >= 0 ? bothAt : inchAt;
+    var at = bothAt >= 0 ? bothAt : (yaksuAt >= 0 ? yaksuAt : inchAt);
     if(at >= 0) return (t.slice(0, at).trim() + '\n\n' + line + '\n\n' + t.slice(at).trim()).replace(/\n{3,}/g, '\n\n');
     return t + '\n\n' + line;
   }
@@ -343,7 +362,9 @@ var PlannerDraftPolish = (function(){
       });
     }
     var ctaLine = blogCtaLine(id);
-    if(ctaLine && typeof blog.cta === 'string'){
+    if(id === 0 && typeof blog.cta === 'string'){
+      blog.cta = dropMatchingSentences(stripUrls(blog.cta), /네이버 예약|온라인\s*문진|프로필\s*링크|리얼무브먼트 평가/);
+    } else if(ctaLine && typeof blog.cta === 'string' && String(blog.cta).trim()){
       blog.cta = dropMatchingSentences(stripUrls(blog.cta), /네이버 예약|온라인\s*문진|프로필\s*링크/);
       blog.cta = ensureOneLine(blog.cta, ctaLine);
     }
@@ -362,13 +383,11 @@ var PlannerDraftPolish = (function(){
       ig.caption = applyCommonText(ig.caption, opts);
       ig.caption = rewriteRedFlag(ig.caption, 'drop');
       ig.caption = stripUrls(ig.caption);
-      if(isGeneral(id)){
-        ig.caption = stripCtaLines(ig.caption);
+      ig.caption = stripCtaLines(ig.caption);
+      if(isGeneral(id)) ig.caption = enforceBranchLine(ig.caption, id);
+      if(usesMovementSafety(id)){
         ig.caption = insertBeforeBranch(ig.caption, SAFETY);
-        ig.caption = enforceBranchLine(ig.caption, id);
         ig.caption = insertBeforeBranch(ig.caption, CTA_INTAKE);
-      } else {
-        ig.caption = stripCtaLines(ig.caption);
       }
       ig.caption = ensureInstaBulletGroups(ig.caption);
     }
@@ -380,7 +399,7 @@ var PlannerDraftPolish = (function(){
     var id = catIdOf(opts);
     if(typeof th.body === 'string') th.body = rewriteRedFlag(stripUrls(applyCommonText(th.body, opts)), 'drop');
     if(typeof th.comment === 'string') th.comment = rewriteRedFlag(stripUrls(applyCommonText(th.comment, opts)), 'drop');
-    if(isGeneral(id)){
+    if(usesMovementSafety(id)){
       var blob = (th.body || '') + '\n' + (th.comment || '');
       if(blob.indexOf(THREAD_STOP) < 0){
         th.comment = ensureEndingLine(th.comment || '', THREAD_STOP);
@@ -399,11 +418,13 @@ var PlannerDraftPolish = (function(){
       item.title = stripUrls(rewriteRedFlag(item.title || '', 'drop'));
       item.body = stripUrls(rewriteRedFlag(item.body || '', 'drop'));
       item.body = stripCtaLines(item.body);
-      if(isGeneral(id)){
-        item.body = insertBeforeBranch(item.body, SAFETY);
-        item.body = enforceBranchLine(item.body, id);
+      if(isGeneral(id)) item.body = enforceBranchLine(item.body, id);
+      if(usesMovementSafety(id)) item.body = insertBeforeBranch(item.body, SAFETY);
+      if(id === 0) item.cta = stripCtaLines(stripUrls(item.cta || ''));
+      else {
+        var newsLine = newsCtaLine(id, ch);
+        if(newsLine) item.cta = newsLine;
       }
-      item.cta = newsCtaLine(id, ch);
     });
     return news;
   }
@@ -460,6 +481,7 @@ var PlannerDraftPolish = (function(){
     RED_FLAG: RED_FLAG,
     SAFETY: SAFETY,
     BRANCH_BOTH: BRANCH_BOTH,
+    BRANCH_YAKSU: BRANCH_YAKSU,
     BRANCH_INCHEON: BRANCH_INCHEON,
     CTA_DM: CTA_DM,
     CTA_INTAKE: CTA_INTAKE,

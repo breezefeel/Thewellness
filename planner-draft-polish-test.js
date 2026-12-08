@@ -66,7 +66,7 @@ assert(blog.selfCare.indexOf('👉') < 0, 'blog self-care drops point emoji');
 assert(blog.selfCare.indexOf(P.RED_FLAG) >= 0 && blog.selfCare.indexOf('진료') < 0, 'red flag replaces 진료');
 assert(blog.problem.indexOf('도수치료에서는') < 0 && blog.problem.indexOf('치료 방향') < 0, '도수 clinic phrases are removed');
 assert(blog.explanation.indexOf('짚는다') < 0, 'flow directive is not body text');
-assert(blog.cta.indexOf('온라인 문진') < 0 && blog.cta.indexOf('약수점') >= 0, '도수 blog CTA is the evaluation booking');
+assert(blog.cta.indexOf('온라인 문진') < 0 && blog.cta.indexOf('약수점') < 0 && blog.cta.indexOf('예약') < 0, '도수 blog does not get a booking or intake CTA');
 
 var noted = { cta: '대기 신청을 중심으로 과정을 안내합니다. 네이버 예약에서 시간을 잡으세요.', problem: '장면', selfCare: '동작', explanation: '이유' };
 P.polishContent({ blog: noted }, { catId: 1 });
@@ -97,7 +97,15 @@ P.polishContent({ insta: pub }, { catId: 1 });
 assert(pub.caption.indexOf(P.SAFETY) >= 0, 'public instagram gets the safety line');
 assert(pub.caption.indexOf(P.CTA_INTAKE) >= 0 && pub.caption.indexOf('DM으로') < 0, 'general instagram CTA is the online intake line');
 assert(pub.caption.indexOf(P.BRANCH_BOTH) >= 0, 'instagram branch line is exact');
+assert(pub.caption.indexOf('약수역 3분 · 약수역 3분') < 0, 'instagram branch line is not doubled');
 assert(pub.caption.indexOf('• 하나\n\n• 둘') >= 0, 'instagram bullets have a blank line');
+
+var dosuIg = { hook: '건강 정보', caption: '목과 어깨를 같이 봐요.', hashtags: [] };
+P.polishContent({ insta: dosuIg }, { catId: 0 });
+assert(dosuIg.caption.indexOf(P.SAFETY) < 0 && dosuIg.caption.indexOf(P.CTA_INTAKE) < 0, '도수 instagram does not get the safety line or intake CTA');
+var emptyCta = { problem: '장면', selfCare: '동작', explanation: '이유', cta: '' };
+P.polishContent({ blog: emptyCta }, { catId: 1 });
+assert(emptyCta.cta === '', 'an emptied blog CTA stays empty');
 
 var threads = { body: '좌골이 닿아?', comment: '앞으로 빠진 거야.\n\n밑에서부터야.' };
 P.polishContent({ threads: threads }, { catId: 1 });
@@ -117,7 +125,19 @@ var expertNews = { naver: { title: '강의', body: '원리', cta: '톡톡으로 
 P.polishContent({ news: expertNews }, { catId: 3 });
 assert(expertNews.naver.cta === '과정 신청으로 이어가 주세요.' && expertNews.karrot.cta === '과정 신청으로 이어가 주세요.', 'expert news CTA stays the course line');
 assert(news.naver.body.indexOf(P.SAFETY) >= 0, 'news includes the safety line');
+assert(news.naver.body.indexOf('약수역 3분 · 약수역 3분') < 0, 'news branch line is not doubled');
 assert(news.karrot.body.indexOf('진료') < 0, 'news drops 진료');
+var doubled = { naver: { title: '앉기', body: '살만 느껴지면 좌골이 앞으로 빠져요.\n\n약수역 3분 · 작전역 2분 · 1:1 예약제', cta: '' }, kakao: { title: '', body: '', cta: '' }, karrot: { title: '', body: '', cta: '' } };
+P.polishContent({ news: doubled }, { catId: 1 });
+assert(doubled.naver.body.indexOf(P.BRANCH_BOTH) >= 0 && doubled.naver.body.indexOf('약수역 3분 · 약수역 3분') < 0, 'an exact branch line stays once');
+assert((doubled.naver.body.match(/약수역 3분/g) || []).length === 1, '약수역 3분 appears once');
+var oneBranch = { naver: { title: '약수', body: '가까운 곳만 안내합니다.\n\n약수역 3분 · 1:1 예약제', cta: '' }, kakao: { title: '', body: '', cta: '' }, karrot: { title: '', body: '', cta: '' } };
+P.polishContent({ news: oneBranch }, { catId: 1 });
+assert(oneBranch.naver.body.indexOf(P.BRANCH_YAKSU) >= 0 && oneBranch.naver.body.indexOf('작전역 2분') < 0, 'a single-branch line is kept once');
+assert((oneBranch.naver.body.match(/약수역 3분/g) || []).length === 1, 'custom yaksu line is not repeated');
+var dosuNews = { naver: { title: '건강', body: '목은 어깨와 같이 움직여요.', cta: '프로필 링크에서 온라인 문진으로 확인해 보세요.' }, kakao: { title: '', body: '', cta: '' }, karrot: { title: '', body: '', cta: '' } };
+P.polishContent({ news: dosuNews }, { catId: 0 });
+assert(dosuNews.naver.body.indexOf(P.SAFETY) < 0 && dosuNews.naver.cta.indexOf('온라인 문진') < 0, '도수 news does not get the safety line or intake CTA');
 
 assert(P.isPlaceholderFlow({ title: '제목', angle: '카테고리·참고 자료 기반 흐름', steps: ['입력에 적힌 순서', '빠진 칸은 만들지 않음'] }), 'placeholder flow is detected');
 assert(!P.isPlaceholderFlow({ title: '턱이 당길 때', angle: '목과 같이 보기', steps: ['장면', '숨 고르기', '이유'] }), 'a real flow is kept');

@@ -1808,8 +1808,9 @@ var PlannerSyncRules = (function(){
       if(fieldVisible('insta', 'hashtags')){
         var tags = Array.isArray(ig.hashtags) ? ig.hashtags.filter(Boolean) : [];
         var inline = (String(ig.caption || '').match(/#[^\s#]+/g) || []);
-        if(!tags.length && !inline.length) add('insta', 'hashtags', 'hashtag', '해시태그(#)가 없어요');
-        else if(Math.max(tags.length, inline.length) < 9) add('insta', 'hashtags', 'hashtag', '해시태그가 9개여야 해요(지금 ' + Math.max(tags.length, inline.length) + '개)');
+        var tagCount = Math.max(tags.length, inline.length);
+        if(!tagCount) add('insta', 'hashtags', 'hashtag', '해시태그(#)가 없어요');
+        else if(tagCount < 6 || tagCount > 8) add('insta', 'hashtags', 'hashtag', '해시태그는 6~8개예요(지금 ' + tagCount + '개)');
       }
     }
     var th = input.threads;
@@ -1862,16 +1863,7 @@ var PlannerSyncRules = (function(){
       if(bodyLen > 0){
         var lenState = plannerBlogLengthState(bodyLen, false);
         if(lenState.state === 'short' || lenState.state === 'long'){
-          add('blog', structured ? 'explanation' : 'draft', 'length', '블로그 본문이 ' + lenState.min.toLocaleString() + '~' + lenState.max.toLocaleString() + '자 범위 밖이에요(지금 ' + bodyLen.toLocaleString() + '자)');
-        }
-        if(programCat != null && PLANNER_LINT.GENERAL.indexOf(programCat) >= 0){
-          var joined = bodyParts.map(function(part){ return String(part || ''); }).join('\n');
-          if(!plannerLintHasPhrase(joined, PLANNER_LINT.SAFETY)){
-            add('blog', 'selfCare', 'safety', '일반 대상 글에 「' + PLANNER_LINT.SAFETY + '」가 없어요');
-          }
-          if(fieldVisible('blog', 'cta') && String(b.cta || '').indexOf(PLANNER_LINT.CTA) < 0){
-            add('blog', 'cta', 'cta', '일반 대상 글의 마무리에 「' + PLANNER_LINT.CTA + '」가 없어요');
-          }
+          add('blog', structured ? 'explanation' : 'draft', 'info', '참고: 블로그 본문이 ' + lenState.min.toLocaleString() + '~' + lenState.max.toLocaleString() + '자 밖이에요(지금 ' + bodyLen.toLocaleString() + '자). 경고는 아니에요');
         }
         var refsInView = !visible || !visible.blog || visible.blog.indexOf('references') >= 0;
         if(refsInView && (typeof b.references === 'string' || (visible && visible.blog && visible.blog.indexOf('references') >= 0))){
@@ -1882,9 +1874,6 @@ var PlannerSyncRules = (function(){
       }
     }
     if(programCat != null && PLANNER_LINT.GENERAL.indexOf(programCat) >= 0){
-      if(ig && fieldVisible('insta', 'caption') && String(ig.caption || '').trim() && !plannerLintHasPhrase(ig.caption, PLANNER_LINT.SAFETY)){
-        add('insta', 'caption', 'safety', '일반 대상 캡션에 「' + PLANNER_LINT.SAFETY + '」가 없어요');
-      }
       if(th){
         var threadText = String(th.body || '') + '\n' + String(th.comment || '');
         var threadHas = (fieldVisible('threads', 'body') && String(th.body || '').trim()) || (fieldVisible('threads', 'comment') && String(th.comment || '').trim());
@@ -1892,15 +1881,6 @@ var PlannerSyncRules = (function(){
         if(threadHas && plannerLintHasPhrase(threadText, PLANNER_LINT.SAFETY)){
           add('threads', 'body', 'safety', '쓰레드 안전 문구는 「' + PLANNER_LINT.SAFETY_THREADS + '」로 써요');
         }
-      }
-      if(news && typeof news === 'object'){
-        ['naver', 'kakao', 'karrot'].forEach(function(ch){
-          var item = news[ch];
-          if(!item || !fieldVisible('news', ch + '.body')) return;
-          if(String(item.body || '').trim() && !plannerLintHasPhrase(item.body, PLANNER_LINT.SAFETY)){
-            add('news', ch + '.body', 'safety', '일반 대상 소식에 「' + PLANNER_LINT.SAFETY + '」가 없어요');
-          }
-        });
       }
     }
     var hasWritten = bodyLen > 0

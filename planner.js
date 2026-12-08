@@ -13630,7 +13630,7 @@ function getBlogCallToActionRuleText_(catId){
     return '- 끝 행동은 과정 신청 하나. CTA는 「과정 신청은 글 끝의 신청 링크에서 이어집니다.」 신청 링크는 앱이 글 끝에 붙입니다. URL·온라인 문진·프로필 링크·지점 예약 문구는 쓰지 마세요.';
   }
   if(id === 2) return '- 끝 행동은 네이버 예약 하나. CTA는 「네이버 예약에서 인천점 시간을 잡아 보세요.」 약수 링크·온라인 문진·프로필 링크는 쓰지 마세요. URL은 앱이 붙입니다.';
-  if(id === 0) return '- 끝 행동은 리얼무브먼트 평가 예약 하나. CTA는 「리얼무브먼트 평가가 필요하면 네이버 예약에서 약수점·인천점 시간을 잡아 보세요.」 온라인 문진·프로필 링크·도수 시술 안내는 쓰지 마세요. URL은 앱이 붙입니다.';
+  if(id === 0) return '- 끝 행동은 두지 않습니다. 건강 정보로 끝내세요. 치료·예약·온라인 문진·프로필 링크·평가 예약 문구는 쓰지 마세요.';
   if(id === 1) return '- 끝 행동은 네이버 예약 하나. CTA는 「네이버 예약에서 약수점·인천점 시간을 잡아 보세요.」 온라인 문진·프로필 링크는 쓰지 마세요. URL은 앱이 붙입니다.';
   return '- CTA는 하나. URL·온라인 문진은 쓰지 마세요.';
 }
@@ -13648,7 +13648,9 @@ function getContentRulesV2Text_(catId){
     '5. 호칭: ' + (clinical ? '이 카테고리는 임상(CMT·도수치료)이므로 「환자」를 씁니다. 「회원」은 쓰지 마세요.' : '이 카테고리는 「회원」을 씁니다. 「환자」는 쓰지 마세요.') + ' 호칭을 바꿀 때는 조사까지 맞춥니다(회원이/환자가, 회원을/환자를, 회원과/환자와).',
     instructorPost
       ? '6. 강사 대상 글에는 안전 문구(「불편하면 멈추세요」 등)와 부가 효익(허리 부담 감소 등)을 넣지 않습니다.'
-      : '6. 일반인 셀프 케어는 인스타·소식에 「하다가 불편하면 바로 멈추세요」, 쓰레드에 「멈춰」를 둡니다. 블로그 적신호는 「이럴 땐 병원에 가 보세요」 한 줄입니다.',
+      : (id === 1
+        ? '6. 리얼무브먼트 셀프 케어는 인스타·소식에 「하다가 불편하면 바로 멈추세요」, 쓰레드에 「멈춰」를 둡니다. 블로그 적신호는 「이럴 땐 병원에 가 보세요」 한 줄입니다.'
+        : '6. 「하다가 불편하면 바로 멈추세요」와 「온라인 문진」은 넣지 않습니다. 블로그 적신호가 필요할 때만 「이럴 땐 병원에 가 보세요」 한 줄입니다.'),
     '7. 본문·캡션에 URL을 넣지 않습니다. 링크는 말미 링크 칸에만 있습니다.',
     '8. **, ---, > 금지. 이모지는 인스타 훅 끝 1개만 허용하고 그 밖에는 쓰지 않습니다.',
     '9. 덜어내기: 「현장에서 자주 봅니다」류 반복, 과정 홍보 문장 반복(본문 1회까지)을 쓰지 않습니다.',
@@ -13661,10 +13663,12 @@ function getContentRulesV2Text_(catId){
     '16. 세션은 침대입니다. 매트라고 쓰지 마세요.',
     '17. 적신호는 블로그에만 「이럴 땐 병원에 가 보세요」 한 줄. 「진료」는 어떤 채널에도 쓰지 마세요.',
     id === 0
-      ? '18. 도수치료 탭: 이 센터는 지금 도수치료를 하지 않습니다. 「도수치료에서는」「치료 방향」「교정」, 태그 도수치료·계양도수·약수역도수·자세교정을 쓰지 마세요. 일반 건강 정보로 쓰고, 블로그 다음 행동은 리얼무브먼트 평가 예약입니다. 인스타와 소식은 「프로필 링크에서 온라인 문진으로 확인해 보세요.」 톡톡·채팅·DM으로 바꾸지 마세요.'
+      ? '18. 도수치료 탭: 이 센터는 지금 도수치료를 하지 않습니다. 「도수치료에서는」「치료 방향」「교정」, 태그 도수치료·계양도수·약수역도수·자세교정을 쓰지 마세요. 일반 건강 정보로 끝내세요. 치료·예약·온라인 문진·프로필 링크 CTA는 넣지 마세요.'
       : ((id === 3 || id === 4 || id === 5)
         ? '18. 끝 행동은 채널당 하나. 소식은 「과정 신청으로 이어가 주세요.」 인스타에는 문의 문구를 넣지 않습니다. 블로그는 과정 신청. URL은 없습니다.'
-        : '18. 끝 행동은 채널당 하나. 일반 인스타와 소식은 「프로필 링크에서 온라인 문진으로 확인해 보세요.」 톡톡·채팅·DM으로 바꾸지 마세요. 블로그는 예약. 소식에는 URL이 없습니다.')
+        : (id === 1
+          ? '18. 끝 행동은 채널당 하나. 리얼무브먼트 인스타와 소식은 「프로필 링크에서 온라인 문진으로 확인해 보세요.」 톡톡·채팅·DM으로 바꾸지 마세요. 블로그는 예약. 소식에는 URL이 없습니다.'
+          : '18. 끝 행동은 채널당 하나. 「온라인 문진」은 넣지 마세요. 블로그는 예약. 소식에는 URL이 없습니다.'))
   ];
   return lines.join('\n');
 }
@@ -13676,7 +13680,8 @@ function getBlogStructureRulesText_(catId){
     lines.push('- 셀프 케어(따라하기) 순서는 항상 ' + BLOG_SELFCARE_ORDER_TEXT_ + '. 3~4단계면 앞에서부터 이 순서대로 고르고, 순서를 바꾸거나 다른 종류를 앞에 두지 마세요. 「자세→숨→목·머리→등」 순서는 쓰지 않습니다.');
     lines.push('- 셀프 케어 다음에는 충분히 긴 원리 설명을 둡니다(짧게 끝내지 말고 여러 문단). 원리 설명에는 네 가지가 모두 들어가야 합니다: ① 왜 아픈지(불편한지) ② 서로 연결된 구조 ③ 왜 이 순서(' + BLOG_SELFCARE_ORDER_TEXT_ + ')로 하는지 ④ 생활 속 원인. 원리 설명이 끝난 뒤에 CTA를 둡니다. CTA 뒤에 새 설명을 붙이지 마세요.');
     lines.push('- 분량: 본문(문제 제기·셀프 케어·원리 설명·CTA) 합쳐 공백 포함 **1,900자 안팎**(1,700~2,100자). 제목·태그·참고 문헌·끝 링크는 세지 않습니다.');
-    lines.push('- 안전 문구 「하다가 불편하면 바로 멈추세요」는 인스타·소식에 두고, 쓰레드는 「멈춰」만 둡니다. 블로그 셀프 케어 맨 끝은 「이럴 땐 병원에 가 보세요」 한 줄입니다. 「진료」는 쓰지 마세요.');
+    if(id === 1) lines.push('- 안전 문구 「하다가 불편하면 바로 멈추세요」는 인스타·소식에 두고, 쓰레드는 「멈춰」만 둡니다.');
+    lines.push('- 블로그 셀프 케어 맨 끝은 「이럴 땐 병원에 가 보세요」 한 줄입니다. 「진료」는 쓰지 마세요. 도수·날씨처럼 셀프 케어가 아닌 글에는 안전 문구와 온라인 문진을 넣지 마세요.');
     if(id === 1 || id === 2){
       lines.push('- 셀프 케어는 4단계만 씁니다: ①자극 ②스트레칭 ③자세·생활습관 ④기능운동. 각 동작은 【부위 — 동작명】, 다음 줄 설명, 빈 줄, ⏱ 유지·횟수, 바로 다음 줄에 팁. 【동작】 블록 사이는 빈 줄. 👉 는 쓰지 마세요.');
     }
@@ -14067,12 +14072,12 @@ function formatNewsChannelText_(item, ch){
 var DEFAULT_NEWS_CHANNELS_PROMPT = `목소리는 기본 지침의 [목소리와 원칙]을 따른다. 여기에는 이 채널의 형식과 본보기만 둔다.
 
 [소식 형식]
-같은 소재를 세 채널로. 존댓말. URL은 넣지 않는다. 끝 행동은 하나. 일반 대상(리얼무브먼트·리얼페이스·도수 탭)의 세 채널 CTA는 모두 「프로필 링크에서 온라인 문진으로 확인해 보세요.」 톡톡·채팅으로 바꾸지 않는다. 교육(CMT·IFC·Re:Al)은 「과정 신청으로 이어가 주세요.」
+같은 소재를 세 채널로. 존댓말. URL은 넣지 않는다. 끝 행동은 하나. 「프로필 링크에서 온라인 문진으로 확인해 보세요.」와 「하다가 불편하면 바로 멈추세요」는 리얼무브먼트 셀프 케어에만 쓴다. 도수·날씨·그 밖에는 넣지 않는다. 교육(CMT·IFC·Re:Al)은 「과정 신청으로 이어가 주세요.」
 신규는 맞는 사람과 다음 행동. 기존은 다음 수업. 원데이는 날짜·가격·오는 길을 앞에. 정규·교육은 적합성을 앞에, 가격은 말미.
 1) naver: 제목 + 본문 4~7문장 + CTA
 2) kakao: 본문 3~5문장 + 같은 CTA
 3) karrot: 본문 3~6문장. 근처·이번. 판매 톤을 올리지 않음. CTA는 위와 같은 한 줄
-지점 줄은 본문에 그대로 「약수역 3분 · 작전역 2분 · 1:1 예약제」. 쉼표 문장으로 풀어 쓰지 않는다. 리얼페이스는 「작전역 2분 · 1:1 예약제」만. 일반인 셀프 케어는 「하다가 불편하면 바로 멈추세요」. 병원·진료 문장은 넣지 않는다.
+지점 줄은 본문에 그대로 「약수역 3분 · 작전역 2분 · 1:1 예약제」를 한 번만. 같은 지점을 두 번 잇지 않는다. 쉼표 문장으로 풀어 쓰지 않는다. 리얼페이스는 「작전역 2분 · 1:1 예약제」만. 한 지점만 안내할 때는 그 지점 정보를 한 번만. 리얼무브먼트 셀프 케어만 「하다가 불편하면 바로 멈추세요」. 병원·진료 문장은 넣지 않는다.
 
 [소식 본보기]
 제목: 같은 의자인데 목이 편한 앉기
@@ -14424,7 +14429,7 @@ function stripTrailingBranchFooter_(body){
   if(cut < 0) return text.trim();
   return text.slice(0, cut).trim();
 }
-/** 리얼무브먼트는 카드 지점 하나, 리얼페이스는 인천 하나. 일반인 도수(0)는 예약 꼬리말 없음 */
+/** 리얼무브먼트는 약수·인천 링크를 함께, 리얼페이스는 인천 하나. 일반인 도수(0)는 예약 꼬리말 없음 */
 function isBranchBookingBlogCategory_(catId){
   var id = Number(catId);
   return id === 1 || id === 2;
@@ -14455,7 +14460,8 @@ function withRealMovementBlogFooter_(text, catId, branchLabel){
 }
 function getExpertCourseBlogFooterText_(catId){
   var id = parseInt(catId, 10);
-  if(id === 3) return 'CMT 임상 도수치료 과정\nhttps://breezefeel.github.io/academy#cmt';
+  // CMT 신청 링크는 보류. 카드 본문에 직접 적은 경우만 남기고 자동으로 붙이지 않는다.
+  if(id === 3) return '';
   if(id === 4) return 'IFC 얼굴교정 과정\nhttps://breezefeel.github.io/academy#ifc';
   if(id === 5) return 'Re:Al 움직임 과정\nhttps://breezefeel.github.io/academy#real';
   return '';
@@ -16123,7 +16129,7 @@ const DEFAULT_GENERAL_AUDIENCE_BLOG_FLOW = `${VOICE_CORE_POINTER}
 2. selfCare: 리얼무브먼트·리얼페이스는 ①자극 ②스트레칭 ③자세·생활습관 ④기능운동. 각 동작은 【부위 — 동작명】, 설명, 빈 줄, ⏱ 유지·횟수, 바로 다음 줄 팁. 【동작】 사이는 빈 줄. 👉 금지. 맨 끝은 「이럴 땐 병원에 가 보세요」. 「진료」 금지.
 3. explanation: 충분히 길게(여러 문단). 왜 불편한지 · 연결된 구조 · 이 순서로 하는 이유 · 생활 속 원인. 맨 앞 1~2문장이 핵심. 병원·자가 점검 반복 없음. 흐름 지시문(짚는다·정리한다)을 문단으로 쓰지 않음.
 4. cta: 원리 설명 뒤에 행동 하나. URL 없음(끝 링크는 앱이 붙인다). 온라인 문진·병원 문구 없음.
-5. title: 궁금증 한 줄, 35자 내외. hashtags 정확히 9개.
+5. title: 궁금증 한 줄, 35자 내외. hashtags 6~8개.
 
 ${CHANNEL_BLOG_FEWSHOT}`;
 
@@ -16152,7 +16158,7 @@ function buildExpertCourseBlogPrompt_(opts){
     '- draft: 순서 고정 — 현장 장면 → 원리(문헌 근거, 완화 어미) → 방법 1·방법 2(각각 구체 장면: 자세·발 위치·호흡 박자) → 손대기 전 자가 확인 3가지 → 과정 단계(Passive→Assisted Active→Resistive) 연결 1단락. outline을 다시 풀지 말 것\n' +
     '- cta(마무리): 행동 하나. 「과정 신청은 글 끝의 신청 링크에서 이어집니다.」 슬로건은 그 앞에 한 줄까지. 온라인 문진·지점 예약·URL 금지. 흐름 단계 문장(짚는다·정리한다)을 본문에 쓰지 마세요.\n' +
     '- references: 마무리 다음. 「저자 (연도). 제목. 저널.」 형식, 링크·DOI 금지. **검증된 근거 목록에 있는 논문만**, 본문에 실제 쓴 것만. 목록이 비면 빈 문자열. 없는 논문을 만들지 말 것\n' +
-    '- hashtags: 정확히 9개. 네이버용이므로 특수문자 제거(Re:Al→ReAl). 브랜드·주제·대상 위주' +
+    '- hashtags: 6~8개. 네이버용이므로 특수문자 제거(Re:Al→ReAl). 브랜드·주제·대상 위주' +
     (programBlock ? '\n\n' + programBlock : '');
 }
 
@@ -16169,7 +16175,7 @@ function buildExpertCourseInstaPrompt_(opts){
     '[형식]\n' +
     '- hook: 블로그 주제와 본문에서 이번 글만의 한 줄을 만듭니다. 「테크닉 문제가 아닐 수 있습니다」 같은 고정 틀은 쓰지 마세요. 끝에 이모지 1개. 「기술」 대신 「테크닉」\n' +
     '- caption: hook 제외 500~750자, 빈 줄로 나눈 블록. 1) 질문형 상황 1문장 2) 원리 3문장(강사가 긴장한 채로 회원에게 접촉하면 그 긴장이 회원 근육에 전달) 3) 방법 두 가지: • 불릿 2개, 각 불릿 = 방법 이름 → 구체 동작 2문장 → 회원이 얻는 결과 1문장. 불릿 사이 빈 줄 4) 손을 대기 전 확인할 것 셋 5) 원리로 닫는 1문장. 슬로건·CTA·프로필 링크 문구 없음\n' +
-    '- hashtags: # 붙여 정확히 9개. 브랜드 → 주제 → 대상·분야 → 원리 → 과정 순. 강사 교육 글은 지역 태그와 온라인 문진·지점 문구를 쓰지 않습니다\n' +
+    '- hashtags: # 붙여 6~8개. 브랜드 → 주제 → 대상·분야 → 원리 → 과정 순. 강사 교육 글은 지역 태그와 온라인 문진·지점 문구를 쓰지 않습니다\n' +
     '- postTime: 추천 게시 시각 1개(KST)' +
     (programBlock ? '\n\n' + programBlock : '');
 }
@@ -16260,7 +16266,7 @@ hook: 그 글의 주제·본문에서 만든 한 줄. 고정 틀 「테크닉 �
 caption: 자가 점검으로 시작. ${INSTA_BULLET_GROUP_RULE} 그 다음 빈 줄로 나눈 블록 — 느껴지는 변화 / 브랜드가 실제로 하는 코칭 / 하다가 불편하면 바로 멈추세요 / 「프로필 링크에서 온라인 문진으로 확인해 보세요.」 / 지점 줄.
 끝 행동은 그 온라인 문진 한 줄. DM·톡톡으로 바꾸지 않는다.
 지점 줄: 리얼무브먼트·일반 글은 「약수역 3분 · 작전역 2분 · 1:1 예약제」. 리얼페이스는 「작전역 2분 · 1:1 예약제」만. 이 문장을 쉼표 문장으로 바꾸지 않는다.
-해시태그 정확히 9개. 리얼무브먼트는 약수역운동, 작전역운동. 리얼페이스는 작전역운동 등 인천. 약수역 태그 없음. 적신호·병원·진료 문장 없음. 도수 태그(도수치료·계양도수·약수역도수·자세교정) 없음.
+해시태그 6~8개. 리얼무브먼트는 약수역운동, 작전역운동. 리얼페이스는 작전역운동 등 인천. 약수역 태그 없음. 적신호·병원·진료 문장 없음. 도수 태그(도수치료·계양도수·약수역도수·자세교정) 없음.
 
 ${CHANNEL_INSTA_FEWSHOT}`;
 
@@ -16279,19 +16285,19 @@ ${BLOG_CONTENT_VOICE_RULE}
   categories: {
     0: { // 도수치료
       blog: `${DEFAULT_BLOG_TITLE_HOOK_RULE}\n${DEFAULT_GENERAL_AUDIENCE_BLOG_FLOW}\n\n[도수치료] 지금은 도수치료를 하지 않습니다. 일반 건강 정보로 쓰고 「도수치료에서는」「치료 방향」「교정」과 태그 도수치료·계양도수·약수역도수·자세교정은 쓰지 마세요. 끝은 일반 건강 정보로 맺고, 예약 링크는 붙이지 않는다.`,
-      insta: CHANNEL_INSTA_FORMAT + '\n\n[도수치료] 시술 안내가 아니라 일반 건강 정보. 지점 줄은 약수역 3분 · 작전역 2분 · 1:1 예약제. 끝 행동은 「프로필 링크에서 온라인 문진으로 확인해 보세요.」 해시태그에 도수치료·계양도수·약수역도수·자세교정을 넣지 마세요.',
+      insta: CHANNEL_INSTA_FORMAT + '\n\n[도수치료] 시술 안내가 아니라 일반 건강 정보. 지점 줄은 약수역 3분 · 작전역 2분 · 1:1 예약제 한 번만. 「하다가 불편하면 바로 멈추세요」와 「온라인 문진」은 넣지 마세요. 해시태그에 도수치료·계양도수·약수역도수·자세교정을 넣지 마세요.',
       image: DEFAULT_BLOG_INSTA_IMAGE_PROMPT,
       threads: DEFAULT_THREADS_SNS_PROMPT
     },
     1: { // 리얼무브먼트
-      blog: `${DEFAULT_BLOG_TITLE_HOOK_RULE}\n${DEFAULT_GENERAL_AUDIENCE_BLOG_FLOW}\n\n[리얼무브먼트] 바닥→앉기→서기 순서를 쉬운 말로. 표기 「리얼무브먼트」. 주어는 「우리」「리얼무브먼트」.\n[말미 링크] 카드 지점 라벨이 약수면 약수 예약 URL 하나, 인천이면 인천 예약 URL 하나만 시스템이 붙인다. 라벨이 없으면 붙이지 않는다. cta에 URL을 넣지 않는다.`,
+      blog: `${DEFAULT_BLOG_TITLE_HOOK_RULE}\n${DEFAULT_GENERAL_AUDIENCE_BLOG_FLOW}\n\n[리얼무브먼트] 바닥→앉기→서기 순서를 쉬운 말로. 표기 「리얼무브먼트」. 주어는 「우리」「리얼무브먼트」.\n[말미 링크] 약수점·인천점 예약 URL 둘을 시스템이 함께 붙인다. 지점 라벨이 하나여도 둘 다 붙인다. cta에 URL을 넣지 않는다.`,
       insta: CHANNEL_INSTA_FORMAT + '\n\n[리얼무브먼트] 지점 줄은 약수역 3분 · 작전역 2분 · 1:1 예약제. 해시태그에 약수역운동, 작전역운동.',
       image: DEFAULT_BLOG_INSTA_IMAGE_PROMPT,
       threads: DEFAULT_THREADS_SNS_PROMPT
     },
     2: { // 리얼 페이스
       blog: `${DEFAULT_BLOG_TITLE_HOOK_RULE}\n${DEFAULT_GENERAL_AUDIENCE_BLOG_FLOW}\n\n[리얼페이스] 얼굴·목·자세를 같이 보는 가벼운 습관. 본문 표기는 「리얼페이스」(띄어 쓰지 않음). 효과 보장·작은얼굴 단정 금지. 셀프 케어는 ①자극 ②스트레칭 ③자세·생활습관 ④기능운동.\n[말미 링크] 인천 예약 URL 하나만 시스템이 붙인다. 약수 링크를 쓰지 않는다.`,
-      insta: CHANNEL_INSTA_FORMAT + '\n\n[리얼페이스] 본문 표기는 「리얼페이스」. 지점 줄은 「작전역 2분 · 1:1 예약제」만. 약수역 문장·태그 없음. 해시태그는 작전역운동 등 인천. 끝 행동은 「프로필 링크에서 온라인 문진으로 확인해 보세요.」',
+      insta: CHANNEL_INSTA_FORMAT + '\n\n[리얼페이스] 본문 표기는 「리얼페이스」. 지점 줄은 「작전역 2분 · 1:1 예약제」만. 약수역 문장·태그 없음. 해시태그는 작전역운동 등 인천. 「하다가 불편하면 바로 멈추세요」와 「온라인 문진」은 넣지 마세요.',
       image: DEFAULT_BLOG_INSTA_IMAGE_PROMPT,
       threads: DEFAULT_THREADS_SNS_PROMPT
     },
@@ -16691,8 +16697,8 @@ function migrateDraftShapePrompts_(){
         '- 끝 행동은 하나. 저장·공유·팔로우 유도 금지. 일반 신규는 프로필 링크 문진.\n' +
         (id === 1 ? '- 마지막 줄: 약수역 3분 · 작전역 2분 · 1:1 예약제.\n' : '') +
         (id === 2
-          ? '- 해시태그 정확히 9개. 지역 태그는 작전역운동 등 인천. 약수역 태그는 넣지 마세요.\n'
-          : '- 해시태그 정확히 9개. 약수역운동, 작전역운동을 포함하세요.\n') +
+          ? '- 해시태그 6~8개. 지역 태그는 작전역운동 등 인천. 약수역 태그는 넣지 마세요.\n'
+          : '- 해시태그 6~8개. 약수역운동, 작전역운동을 포함하세요.\n') +
         '- 비유는 1개 이내. 메커니즘 문장 우선.\n' +
         '- 이 블록이 「저장·팔로우 유도」 이전 문장보다 우선합니다.';
       if(String(cat.insta).indexOf(ban) < 0 && id !== 0) instaAdd += '\n' + banBody;
@@ -27359,7 +27365,7 @@ function setupPlannerServiceWorker_(){
   } catch(eOff){}
   // 첫 화면 이후에만 등록 — URL 이동 자체가 SW에 막히지 않게
   var registerLater_ = function(){
-    navigator.serviceWorker.register('planner-sw.js?v=438').then(function(reg){
+    navigator.serviceWorker.register('planner-sw.js?v=439').then(function(reg){
       try { reg.update(); } catch(eUp){}
       if(reg.waiting) suggestPlannerSwRefresh_('waiting');
       reg.addEventListener('updatefound', function(){
@@ -37747,6 +37753,14 @@ function distributeBlogSections_(blog, opts){
   ['title', 'problem', 'selfCare', 'explanation', 'cta'].forEach(function(key){
     if(!parts[key]) return;
     var current = String(blog[key] || '').trim();
+    if(key === 'cta' && !current){
+      var othersSettled = ['problem', 'selfCare', 'explanation', 'hook', 'draft'].some(function(k){
+        if(k === sourceKey) return false;
+        var text = String(blog[k] || '').trim();
+        return text && blogSectionHeadingCount_(blog[k]) < 2;
+      });
+      if(othersSettled) return;
+    }
     var replace = key === sourceKey || !current || blogSectionHeadingCount_(blog[key]) >= 2;
     if(!replace) return;
     if(String(blog[key] || '') !== parts[key]) changed = true;
@@ -44677,7 +44691,7 @@ function renderSheetContent(content, opts) {
         addSourceHtml + sheetFullCopyBar_() +
         sheetEditField_('첫 줄 후킹', 'sheet-insta-hook', ig.hook, { rows: 2, title: true, regen: 'insta.hook', copy: true }) +
         sheetEditField_('캡션 (짧은 본문)', 'sheet-insta-caption', instaCaption, { rows: 10, regen: 'insta.caption', copy: true, paragraphs: true }) +
-        sheetEditField_('해시태그', 'sheet-insta-hashtags', (ig.hashtags || []).join(' '), { rows: 2, help: '띄어쓰기로 구분 · 넣은 #은 그대로 둬요 · 9개', regen: 'insta.hashtags', copy: true, copyHashtags: true }) +
+        sheetEditField_('해시태그', 'sheet-insta-hashtags', (ig.hashtags || []).join(' '), { rows: 2, help: '띄어쓰기로 구분 · 넣은 #은 그대로 둬요 · 6~8개', regen: 'insta.hashtags', copy: true, copyHashtags: true }) +
         instaExtraFieldsHTML_(ig) +
         externalReserveSheetBlock_('insta') +
         '<div id="content-lint-box" class="content-lint-box">' + contentLintHTML_(content) + '</div>' +
@@ -45937,7 +45951,7 @@ function sheetBlogHelpHtml_(catId){
     '문제 제기: 공감 질문 다음에, 일상에서 바로 해볼 수 있다는 한 줄.',
     '셀프 케어: 먼저 확인 한 줄, 3~4단계(초·회), 자주 하는 실수.',
     '참고 문헌: 저자·연도·제목·학술지. 링크는 넣지 않습니다.',
-    '해시태그: 띄어쓰기 · 9개.',
+    '해시태그: 띄어쓰기 · 6~8개.',
     '직접 올리기는 글을 복사하고 글쓰기로 이동합니다. 예약은 발행이가 합니다.'
   ];
   return '<details class="sheet-blog-help"><summary>설정 · 도움말</summary><div class="sheet-blog-help-body">' +
@@ -46050,8 +46064,8 @@ var SHEET_FIELD_META_ = {
   'blog.problem':     { block: 'blog', label: '문제 제기', instr: '맨 앞 두 문장은 짧게, 문장 사이 빈 줄. 이어서 구체 장면 하나만. 번호·불릿 금지. 원리 설명과 같은 결론을 반복하지 말 것. 존댓말(해요체). 강조는 **이렇게**, 인용은 줄 앞 "> ", 구분선은 한 줄에 --- 만.' },
   'blog.selfCare':    { block: 'blog', label: '셀프 케어', step: true, instr: '👉 먼저 확인 한 문장. 👉 1.~4. 3~4단계. 순서는 자극(도수·셀프 자극)→스트레칭→자세·생활습관→기능운동. 각 단계는 동작과 이유를 한 절에, 초·회 포함. 단계 사이만 빈 줄. 시원하다에서 멈추기. 실수 2~3개. 맨 끝 한 줄만 적신호면 병원. 방향 추측 금지. 존댓말.' },
   'blog.explanation': { block: 'blog', label: '원리 설명', instr: '충분히 길게 쓰고 왜 아픈지·연결된 구조·이 순서로 하는 이유·생활 속 원인을 모두 담기. 문제 제기의 장면을 다시 쓰지 말 것. 맨 앞 1~2문장만 핵심, 그 뒤는 새 이유. 마침표마다 빈 줄. 아주 짧은 문장은 다음 문장과 한 단락 가능. 존댓말(해요체). 강조는 **이렇게**, 인용은 줄 앞 "> ", 구분선은 한 줄에 --- 만.' },
-  'blog.cta':         { block: 'blog', label: '마무리 CTA', instr: '끝 행동은 하나. 일반 글은 「네이버 예약에서 약수점·인천점 시간을 잡아 보세요.」 리얼페이스는 인천점만. 도수는 리얼무브먼트 평가 예약. 교육 글은 「과정 신청은 글 끝의 신청 링크에서 이어집니다.」 온라인 문진·URL·저장·공유 금지. 존댓말.' },
-  'blog.hashtags':    { block: 'blog', label: '해시태그', array: true, instr: '증상·지역·브랜드와 관련된 해시태그 정확히 9개.' },
+  'blog.cta':         { block: 'blog', label: '마무리 CTA', instr: '끝 행동은 하나. 리얼무브먼트는 「네이버 예약에서 약수점·인천점 시간을 잡아 보세요.」 리얼페이스는 인천점만. 도수는 건강 정보로 끝내고 치료·예약·온라인 문진을 쓰지 마세요. 칸이 비어 있으면 비운 채로 두세요. 교육 글은 「과정 신청은 글 끝의 신청 링크에서 이어집니다.」 URL·저장·공유 금지. 존댓말.' },
+  'blog.hashtags':    { block: 'blog', label: '해시태그', array: true, instr: '증상·지역·브랜드와 관련된 해시태그 6~8개.' },
   'blog.hook':        { block: 'blog', label: '영상·사진 맥락', instr: '인용으로 쓸 두 문장. 문장 사이 빈 줄. 본문에서 같은 말을 길게 다시 풀지 말 것. 전문어는 처음 한 번 괄호로 풀기. 존댓말. 강조는 **이렇게**, 인용은 줄 앞 "> ", 구분선은 한 줄에 --- 만.' },
   'blog.outline':     { block: 'blog', label: '시연·핵심 포인트', arrayLines: true, instr: '본문 장면 다음에 둘 짧은 줄. 한 줄에 완전한 문장 하나. 본문과 같은 설명을 반복하지 말 것. 존댓말.' },
   'blog.draft':       { block: 'blog', label: '원리 설명(본문)', instr: '구체 장면 하나가 본문. 포인트를 다시 풀어 쓰지 말 것. 마침표마다 빈 줄. 아주 짧은 문장은 다음 문장과 한 단락 가능. 존댓말(해요체). 강조는 **이렇게**, 인용은 줄 앞 "> ", 구분선은 한 줄에 --- 만.' },
@@ -46060,15 +46074,15 @@ var SHEET_FIELD_META_ = {
   'community.selfCare':    { block: 'community', label: '셀프 케어', step: true, instr: '집에서 따라 할 수 있는 셀프 케어를 단계별로. 각 단계는 새 줄에서 "👉"로 시작하고 동작·초/회/세트를 앞쪽에 명시하세요. 단계 사이에는 빈 줄을 넣으세요.' },
   'community.explanation': { block: 'community', label: '원리 설명', instr: '왜 그런지 원리를 쉬운 말로, 단정적인 인과 문장으로 설명하세요.' },
   'insta.hook':     { block: 'insta', label: '첫 줄 후킹', instr: '스크롤을 멈추게 하는 인스타 첫 줄 후킹 한 문장. **존댓말(해요체)**.' },
-  'insta.caption':  { block: 'insta', label: '캡션', instr: '자가 점검으로 시작. ' + INSTA_BULLET_GROUP_RULE + ' 빈 줄로 나눈 블록: 느껴지는 변화 / 브랜드 코칭 / 하다가 불편하면 바로 멈추세요 / 「프로필 링크에서 온라인 문진으로 확인해 보세요.」 / 지점 줄. 리얼페이스 지점 줄은 작전역 2분 · 1:1 예약제만. 그 외는 약수역 3분 · 작전역 2분 · 1:1 예약제. 톡톡·DM·저장·공유·적신호 금지. 존댓말.' },
-  'insta.hashtags': { block: 'insta', label: '해시태그', array: true, instr: '해시태그 정확히 9개. 리얼무브먼트·도수는 약수역운동·작전역운동 포함. 리얼페이스는 작전역운동 등 인천. 약수 태그는 넣지 말 것.' },
+  'insta.caption':  { block: 'insta', label: '캡션', instr: '자가 점검으로 시작. ' + INSTA_BULLET_GROUP_RULE + ' 빈 줄로 나눈 블록: 느껴지는 변화 / 브랜드 코칭 / 지점 줄. 「하다가 불편하면 바로 멈추세요」와 「프로필 링크에서 온라인 문진으로 확인해 보세요.」는 리얼무브먼트 셀프 케어에만. 도수·날씨에는 넣지 마세요. 리얼페이스 지점 줄은 작전역 2분 · 1:1 예약제만. 그 외는 약수역 3분 · 작전역 2분 · 1:1 예약제를 한 번만. 톡톡·DM·저장·공유·적신호 금지. 존댓말.' },
+  'insta.hashtags': { block: 'insta', label: '해시태그', array: true, instr: '해시태그 6~8개. 리얼무브먼트·도수는 약수역운동·작전역운동 포함. 리얼페이스는 작전역운동 등 인천. 약수 태그는 넣지 말 것.' },
   'threads.body':    { block: 'threads', label: '본문 (한 줄)', instr: '한 줄만. 「[상황] 시 회원이 [현상]하는 이유, 테크닉의 문제일까?」처럼 상황을 맨 앞에. 일반인 글은 자가 점검 질문으로 끝내 댓글을 유도. 해설·근거는 쓰지 마세요. **반말(구어체)**.' },
   'threads.comment': { block: 'threads', label: '댓글 (4개)', instr: '정확히 4개, 빈 줄로 나눈다. 각 1~2문장, 주어(강사/회원)를 밝힌다. 1 원리 2 방법1(동작→회원이 얻는 결과) 3 방법2(방법 이름 먼저→권유→동작) 4 자가 확인 3가지. 슬로건·CTA·링크 금지. 적신호·병원·시간 약속 댓글 금지. 반말.' },
   'thread.topicTitle': { block: 'thread', label: '오늘의 한 줄', threadNorm: true, instr: '담백한 관찰·장면 한 줄. 짧은 감탄 가능. 따뜻한 위로·과한 감성 금지.' },
   'thread.summary':    { block: 'thread', label: '본문 (일상 나눔)', threadNorm: true, instr: '관찰 → 핵심 한 가지 → (선택) 짧은 감탄·철학 1문장. 담백·구어체. 과한 감성·설교 금지.' },
   'news.title': { block: 'news', label: '제목 · 첫 줄', instr: '소식용 제목 한 줄. 존댓말·질문형 권장. 과장 금지. 원데이면 일정 힌트, 정규면 적합성·변화 힌트.' },
   'news.body':  { block: 'news', label: '본문', instr: '현재 채널 톤. 신규=확신, 기존=이어짐. 원데이=일정·가격 먼저, 정규=가치·적합성 먼저. 네이버=정보·신뢰, 카카오=짧고 친근, 당근=동네·생활형. 존댓말.' },
-  'news.cta':   { block: 'news', label: 'CTA', instr: '끝 행동 하나. 일반 대상은 네이버·카카오·당근 모두 「프로필 링크에서 온라인 문진으로 확인해 보세요.」 톡톡·채팅으로 바꾸지 마세요. URL 없음. 지점 줄은 본문에 「약수역 3분 · 작전역 2분 · 1:1 예약제」(리얼페이스는 작전역 2분 · 1:1 예약제만). 존댓말.' }
+  'news.cta':   { block: 'news', label: 'CTA', instr: '끝 행동 하나. 리얼무브먼트 셀프 케어만 「프로필 링크에서 온라인 문진으로 확인해 보세요.」 도수·날씨는 CTA를 넣지 마세요. URL 없음. 지점 줄은 본문에 「약수역 3분 · 작전역 2분 · 1:1 예약제」를 한 번만(리얼페이스는 작전역 2분 · 1:1 예약제만). 존댓말.' }
 };
 function fieldValueToString_(meta, block){
   if(!block) return '';
@@ -47392,9 +47406,11 @@ function applySheetBlogEdits_(content){
   if(!edits) return content;
   var prevTitle = String(content.blog.title || '').trim();
   var backup = rememberSectionBlob_(content.blog);
+  var ctaCleared = Object.prototype.hasOwnProperty.call(edits, 'cta') && !String(edits.cta || '').trim();
   Object.assign(content.blog, edits);
   if(backup && !String(content.blog.draft || '').trim()) content.blog.draft = backup;
   if(distributeBlogSections_(content.blog)) sheetSectionLayoutChanged_ = true;
+  if(ctaCleared) content.blog.cta = '';
   var nextTitle = String(content.blog.title || '').trim();
   if(nextTitle && nextTitle !== prevTitle){
     var catId = state.selectedCatId != null ? state.selectedCatId : getCatIdFromDraftId_(state.selectedId);
@@ -48056,7 +48072,7 @@ function fieldInstrForCat_(meta, catId){
     return '강사 교육 글. hook 제외 500~750자, 빈 줄로 나눈 블록: 질문형 상황 1문장 → 원리 3문장 → 방법 두 가지(• 불릿, 방법 이름→동작→회원이 얻는 결과) → 손대기 전 확인 3가지 → 원리로 닫는 1문장. 슬로건·CTA·온라인 문진·지점 줄 금지. 존댓말.';
   }
   if(key === 'insta.hashtags'){
-    return '해시태그 정확히 9개. 브랜드(리얼무브먼트, ReAl) → 주제 → 대상·분야 → 원리 → 과정 순. 지역 태그 금지.';
+    return '해시태그 6~8개. 브랜드(리얼무브먼트, ReAl) → 주제 → 대상·분야 → 원리 → 과정 순. 지역 태그 금지.';
   }
   if(key === 'insta.hook'){
     return '블로그 주제·본문에서 이번 글만의 첫 줄을 만드세요. 「테크닉 문제가 아닐 수 있습니다」 고정 틀은 쓰지 마세요. 끝에 이모지 1개. 「기술」 대신 「테크닉」. 존댓말.';
@@ -48077,7 +48093,7 @@ function getSnsV2SpecificRules_(catId, channel){
     lines.push('- 훅: 블로그 주제·본문에서 이번 글만의 한 줄. 「테크닉 문제가 아닐 수 있습니다」 고정 틀은 쓰지 않습니다. 이모지는 훅 끝에 하나만.');
     lines.push('- 캡션 블록 순서(빈 줄로 구분): 1) 질문형 상황 1문장(주어는 「회원이」, 「긴장」) 2) 원리 3문장(강사가 긴장한 채로 회원에게 접촉하면 → 그 긴장이 회원 근육에 저항 신호로 → 근방추 → 회원이 의도적으로 버티는 게 아니라 강사의 긴장 상태에 회원 몸이 먼저 반응) 3) 「강사가 힘을 빼는 방법은 두 가지입니다.」 + • 불릿 2개(방법 이름 → 구체 동작 2문장 → 회원이 얻는 결과 1문장, 불릿 사이 빈 줄) 4) 「손을 대기 전에 확인할 것은 셋입니다.」 3가지 + 해당 시 행동 1문장 5) 원리로 닫는 1문장.');
     lines.push('- 원인 단어는 끝까지 「긴장/긴장 상태」. 슬로건·CTA·프로필 링크 문구를 넣지 않습니다(슬로건은 블로그에만).');
-    lines.push('- 해시태그 정확히 9개: 브랜드(리얼무브먼트, ReAl) → 주제(패시브스트레칭) → 대상·분야(움직임지도, 강사교육, 움직임전문가) → 원리(스트레칭원리, 근방추) → 과정(움직임과정).');
+    lines.push('- 해시태그 6~8개: 브랜드(리얼무브먼트, ReAl) → 주제(패시브스트레칭) → 대상·분야(움직임지도, 강사교육, 움직임전문가) → 원리(스트레칭원리, 근방추) → 과정(움직임과정).');
   }
   if(id === 5 && channel === 'threads'){
     lines.push('[쓰레드 구조 — Re:Al, 반말]');
@@ -48131,9 +48147,9 @@ async function generateInstaFromBlog_(catId, blog, topic, draft){
     '- carousel: 반드시 빈 배열 []\n' +
     (isGeneralAudienceCategory(catId)
       ? (parseInt(catId, 10) === 2
-        ? '- hashtags: 정확히 9개 (# 없이). 지역 태그는 작전역운동 등 인천. 약수역 태그는 넣지 마세요.\n\n'
-        : '- hashtags: 정확히 9개 (# 없이). 지역 태그 약수역운동, 작전역운동을 포함하세요.\n\n')
-      : '- hashtags: **정확히 9개** (JSON에는 # 없이, 화면에서 #이 붙습니다). 브랜드 → 주제 → 대상·분야 → 원리 → 과정 순. 지역 태그는 넣지 않습니다\n- postTime: 추천 게시 시각 1개(KST, 예: 평일 19:30)\n\n') +
+        ? '- hashtags: 6~8개 (# 없이). 지역 태그는 작전역운동 등 인천. 약수역 태그는 넣지 마세요.\n\n'
+        : '- hashtags: 6~8개 (# 없이). 지역 태그 약수역운동, 작전역운동을 포함하세요.\n\n')
+      : '- hashtags: **6~8개** (JSON에는 # 없이, 화면에서 #이 붙습니다). 브랜드 → 주제 → 대상·분야 → 원리 → 과정 순. 지역 태그는 넣지 않습니다\n- postTime: 추천 게시 시각 1개(KST, 예: 평일 19:30)\n\n') +
     getContentRulesV2Text_(catId) + '\n' + getSnsV2SpecificRules_(catId, 'insta') + '\n\n' +
     'JSON만:\n{"insta":{"hook":"...","caption":"...","carousel":[],"hashtags":["t1","t2"],"postTime":"..."}}\n\n' +
     '[블로그 원문]\n' + buildBlogSourceText_(blog, catId) +
@@ -48143,7 +48159,7 @@ async function generateInstaFromBlog_(catId, blog, topic, draft){
   var text = await callClaudePlanner_(prompt, { maxTokens: 2200, timeoutMs: INSTA_BG_TIMEOUT_MS });
   var parsed = parsePlannerAiJsonObject_(text);
   var ig = scrubNonManualPainWordInValue_(normalizeInstaBlock_(parsed.insta || parsed), catId);
-  var shell = { insta: ig, blog: blog || null };
+  var shell = { insta: ig };
   polishGeneratedContent_(shell, catId, { topic: topic || '', articleFlow: null }, {
     forceTitle: false,
     hookSource: (blog && (blog.title || blog.hook || blog.problem)) || topic || ''
@@ -48317,8 +48333,16 @@ function persistOpenSheetEdits_(){
     var userTouched = !!(brandChanged || state._sheetUserEdited || state._sheetDomDirty || sheetPendingTitleChanged_());
     if(!userTouched) return { ok: true, saved: false };
     if(isDailyShareCategory(state.selectedCatId)) persistSheetDailyFactsToDraft_();
+    var beforeOpenSave = null;
+    try {
+      var priorOpen = getDraftContent_(draftId);
+      beforeOpenSave = priorOpen ? JSON.parse(JSON.stringify(priorOpen)) : null;
+    } catch(eBeforeOpen){ beforeOpenSave = null; }
     var content = tab === 'blog' ? ensureSheetBlogOnContent_(draftId) : getDraftContent_(draftId);
     if(content) applySheetEditsForTab_(content, tab);
+    if(beforeOpenSave && content && typeof PlannerFieldSync !== 'undefined'){
+      noteClearedPaths_(draftId, PlannerFieldSync.clearedPathsBetween(beforeOpenSave, content));
+    }
     if(!content){
       if(brandChanged){
         save({ driveImmediate: true });
@@ -48388,12 +48412,20 @@ window.onSheetDraftSave_ = function(){
     return;
   }
   tab = state.activeTab;
+  var beforeSave = null;
+  try {
+    var priorSave = getDraftContent_(draftId);
+    beforeSave = priorSave ? JSON.parse(JSON.stringify(priorSave)) : null;
+  } catch(eBeforeSave){ beforeSave = null; }
   content = tab === 'blog' ? ensureSheetBlogOnContent_(draftId) : getDraftContent_(draftId);
   if(!content){
     setAppToast('저장할 초안이 없어요. 먼저 초안을 생성해 주세요.', { duration: 4000, variant: 'err' });
     return;
   }
   applySheetEditsForTab_(content, tab);
+  if(beforeSave && typeof PlannerFieldSync !== 'undefined'){
+    noteClearedPaths_(draftId, PlannerFieldSync.clearedPathsBetween(beforeSave, content));
+  }
   sectionChanged = sheetSectionLayoutChanged_;
   photoFromBlog = tab === 'blog' && refreshTopicPhotoPromptFromBlog_(content, draftId, state.selectedCatId);
   if(isDailyShareCategory(state.selectedCatId)) persistSheetDailyFactsToDraft_();
@@ -50759,9 +50791,13 @@ window.genContent = async function(ev){
       blogSrc ? ('[참고 블로그 초안 — 같은 소재를 소식용으로 압축·변형]\n' + blogSrc + '\n') : '',
       isExpertCourseCategory(parseInt(catId, 10))
         ? '강사 교육 소식입니다. 안전 문구·지점 줄·온라인 문진을 쓰지 마세요. 끝 행동은 「과정 신청으로 이어가 주세요.」 한 줄(URL 없음).'
-        : ((parseInt(catId, 10) === 2)
-          ? '리얼페이스 소식은 인천만. 지점 줄은 그대로 「작전역 2분 · 1:1 예약제」. 약수역 문장·태그를 넣지 마세요. 일반 셀프 케어면 「하다가 불편하면 바로 멈추세요」. 세 채널 CTA는 모두 「프로필 링크에서 온라인 문진으로 확인해 보세요.」 톡톡·채팅으로 바꾸지 마세요. URL 없음.'
-          : '지점 줄은 그대로 「약수역 3분 · 작전역 2분 · 1:1 예약제」. 쉼표 문장으로 바꾸지 마세요. 일반 셀프 케어면 「하다가 불편하면 바로 멈추세요」. 세 채널 CTA는 모두 「프로필 링크에서 온라인 문진으로 확인해 보세요.」 톡톡·채팅으로 바꾸지 마세요. URL 없음.'),
+        : ((parseInt(catId, 10) === 0)
+          ? '도수 소식은 건강 정보로 끝냅니다. 「하다가 불편하면 바로 멈추세요」와 온라인 문진·치료·예약 CTA를 넣지 마세요. 지점 줄이 필요하면 「약수역 3분 · 작전역 2분 · 1:1 예약제」를 한 번만 쓰세요.'
+          : ((parseInt(catId, 10) === 2)
+          ? '리얼페이스 소식은 인천만. 지점 줄은 그대로 「작전역 2분 · 1:1 예약제」 한 번만. 약수역 문장·태그를 넣지 마세요. 안전 문구와 온라인 문진은 넣지 마세요. URL 없음.'
+          : ((parseInt(catId, 10) === 1)
+          ? '리얼무브먼트 셀프 케어입니다. 지점 줄은 그대로 「약수역 3분 · 작전역 2분 · 1:1 예약제」를 한 번만. 같은 지점을 반복하지 마세요. 본문에 「하다가 불편하면 바로 멈추세요」. 세 채널 CTA는 「프로필 링크에서 온라인 문진으로 확인해 보세요.」 URL 없음.'
+          : '안전 문구와 온라인 문진은 넣지 마세요. 지점 줄은 「약수역 3분 · 작전역 2분 · 1:1 예약제」를 한 번만. URL 없음.'))),
       '',
       getContentRulesV2Text_(catId),
       '네이버 태그는 특수문자를 제거합니다. 소식은 title 1줄 + body 3~5문장(문제 → 방법 두 가지 요약 → 과정 연결) + cta 1줄입니다.',
@@ -50790,7 +50826,9 @@ window.genContent = async function(ev){
           cta: String(it.cta || '').trim()
         }, catId);
       });
-      polishGeneratedContent_(newsContent, catId, draftN, { forceTitle: false });
+      var newsShell = { news: newsContent.news };
+      polishGeneratedContent_(newsShell, catId, draftN, { forceTitle: false });
+      newsContent.news = newsShell.news;
       persistDraftContent_(draftId, newsContent);
       renderSheetContent(newsContent);
       setAppToast('네이버·카카오·당근 소식을 만들었어요. 칩으로 채널을 바꿔 확인하세요.', { duration: 4500, variant: 'ok' });

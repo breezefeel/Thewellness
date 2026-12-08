@@ -18,12 +18,11 @@ var urls = {
   incheon: 'https://booking.naver.com/booking/6/bizes/1668922/search'
 };
 var yaksu = R.pickBlogBookingFooter(1, '약수', urls);
-assert(yaksu.kind === 'yaksu' && yaksu.lines.join('\n').indexOf(urls.yaksu) >= 0, '약수 라벨은 약수 링크');
-assert(yaksu.lines.join('\n').indexOf(urls.incheon) < 0, '약수 라벨에 인천 링크 없음');
+assert(yaksu.kind === 'both' && yaksu.lines.join('\n').indexOf(urls.yaksu) >= 0 && yaksu.lines.join('\n').indexOf(urls.incheon) >= 0, '약수 라벨이어도 약수·인천 링크를 함께');
 var incheon = R.pickBlogBookingFooter(1, '인천', urls);
-assert(incheon.lines.join('\n').indexOf(urls.incheon) >= 0 && incheon.lines.join('\n').indexOf(urls.yaksu) < 0, '인천 라벨은 인천 링크만');
+assert(incheon.kind === 'both' && incheon.lines.join('\n').indexOf(urls.incheon) >= 0 && incheon.lines.join('\n').indexOf(urls.yaksu) >= 0, '인천 라벨이어도 두 지점 링크');
 var missing = R.pickBlogBookingFooter(1, '', urls);
-assert(!missing.lines.length && missing.hint === '지점 라벨을 고르세요', '라벨이 없으면 링크를 붙이지 않음');
+assert(missing.kind === 'both' && missing.lines.indexOf(urls.yaksu) >= 0 && missing.lines.indexOf(urls.incheon) >= 0 && !missing.hint, '라벨이 없어도 두 지점 링크');
 var face = R.pickBlogBookingFooter(2, '약수', urls);
 assert(face.lines.join('\n').indexOf(urls.incheon) >= 0 && face.lines.join('\n').indexOf(urls.yaksu) < 0, '리얼페이스는 인천 하나');
 var manual = R.pickBlogBookingFooter(0, '약수', urls);

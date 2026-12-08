@@ -184,7 +184,7 @@ ctx.onSheetMarkReviewed_(ev()).then(function(){
   return ctx.onSheetMarkReviewed_(ev());
 }).then(function(){
   assert(ctx.calls.indexOf('thumb:true') >= 0 && ctx.calls.indexOf('review:d1:reviewed') < 0, '초안 저장이 거절되면 검토 완료로 바꾸지 않는다');
-  assert(ctx.toasts.length === 1 && ctx.toasts[0].indexOf('저장하지 못해서 검토 완료로 바꾸지 않았어요.') === 0, '저장 실패 알림은 기존 검토 완료 문구를 쓴다');
+  assert(ctx.toasts.length === 1 && ctx.toasts[0].indexOf('저장하지 못해서 검수 완료로 바꾸지 않았어요.') === 0, '저장 실패 알림은 검수 완료 문구를 쓴다');
 
   boot();
   ctx.st = moved;
@@ -242,7 +242,7 @@ ctx.onSheetMarkReviewed_(ev()).then(function(){
   assert(reviewFn.indexOf('setDraftReviewStatus_') > reviewFn.indexOf('await saveOpenThumbToDraftIfNeeded_'), '검토 완료 표시는 썸네일 저장 뒤다');
   assert(src.indexOf('persistThumbMakerToDraft_(copy, { allowOffscreen: true })') >= 0, '다른 탭에서도 초안에 저장과 같은 기록 함수를 쓴다');
   var sw = fs.readFileSync(path.join(dir, 'planner-sw.js'), 'utf8');
-  assert(sw.indexOf("var PLANNER_CACHE = 'planner-static-v460'") >= 0, '정적 캐시 키를 올렸다');
+  assert(sw.indexOf("var PLANNER_CACHE = 'planner-static-v461'") >= 0, '정적 캐시 키를 올렸다');
 
   if(fail){
     console.log(fail + ' failed');

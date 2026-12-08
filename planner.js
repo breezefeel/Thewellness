@@ -14190,6 +14190,10 @@ function closeTopmostPlannerOverlay_(){
     closeDraftImport_();
     return true;
   }
+  if(plannerOverlayIsOpen_('upload-schedule-overlay')){
+    closeUploadScheduleModal_();
+    return true;
+  }
   if(plannerOverlayIsOpen_('schedule-modal-overlay')){
     if(typeof closePublishScheduleModal_ === 'function') closePublishScheduleModal_();
     else {
@@ -27355,7 +27359,7 @@ function setupPlannerServiceWorker_(){
   } catch(eOff){}
   // 첫 화면 이후에만 등록 — URL 이동 자체가 SW에 막히지 않게
   var registerLater_ = function(){
-    navigator.serviceWorker.register('planner-sw.js?v=437').then(function(reg){
+    navigator.serviceWorker.register('planner-sw.js?v=438').then(function(reg){
       try { reg.update(); } catch(eUp){}
       if(reg.waiting) suggestPlannerSwRefresh_('waiting');
       reg.addEventListener('updatefound', function(){
@@ -31902,7 +31906,8 @@ function renderOpsPlanStripHTML_(){
   }
   return '<div id="ops-plan-strip" class="ops-plan-strip-wrap">' +
     '<div class="ops-plan-strip-head"><strong>올라갈 글 · 2주</strong>' +
-      '<span class="ops-plan-legend"><i class="card-ch-dot ch-dot-blog"></i>블로그 <i class="card-ch-dot ch-dot-insta"></i>인스타 <i class="card-ch-dot ch-dot-threads"></i>쓰레드</span></div>' +
+      '<span class="ops-plan-legend"><i class="card-ch-dot ch-dot-blog"></i>블로그 <i class="card-ch-dot ch-dot-insta"></i>인스타 <i class="card-ch-dot ch-dot-threads"></i>쓰레드</span>' +
+      '<button type="button" class="ops-upload-sched-btn" onclick="openUploadScheduleModal_()">업로드 스케줄</button></div>' +
     '<div class="ops-plan-row">' + chips + '</div>' +
     '<p class="ops-kw-chip-hint">색이 찬 점은 그 날 올린 글, 테두리만 있는 점은 예약입니다. 재검토 필요·검토·검토 완료·예약 완료는 그 날 확인할 글입니다. 재검토 필요는 예약 뒤 본문이 바뀐 글, 또는 예약 뒤 검토 완료(재확인)를 아직 누르지 않은 글입니다. 날짜를 누르면 그 글이 열립니다.</p>' +
     renderOpsReviewQueueHTML_(days) + '</div>';
@@ -31977,6 +31982,190 @@ function openOpsPlanDay_(ymd){
   });
 }
 window.openOpsPlanDay_ = openOpsPlanDay_;
+
+/**
+ * 업로드 일정. 문구를 고칠 때는 이 상수만 수정한다.
+ * cycleStart 는 1주차 월요일. 이후 weeks 길이(2주)마다 반복한다.
+ * days 는 월→일. catId 는 THUMB_PROGRAM_COLORS.byCat 키.
+ */
+var UPLOAD_SCHEDULE_ = {
+  cycleStart: '2026-12-14',
+  beforeNote: '12/14부터 적용',
+  cycleTitle: '2주 순환 콘텐츠',
+  pairNote: '일반인 글 다음 날 같은 계열 전문가 글이 이어집니다(도수→CMT, 리얼무브먼트→Re:Al, 리얼페이스→IFC).',
+  eduTitle: '교육 공고·카페',
+  edu: [
+    { when: '수요일 아침', text: '물작메 CMT + 아파트너 리얼무브먼트' },
+    { when: '금요일 아침', text: '물작메 Re:Al' }
+  ],
+  newsTitle: '소식(네이버 플레이스)',
+  newsNote: '카드 날짜에 맞춰 게시.',
+  dows: ['월', '화', '수', '목', '금', '토', '일'],
+  weeks: [
+    {
+      title: '1주차',
+      days: [
+        { catId: 0, name: '도수', detail: '근골격계 건강상식' },
+        { catId: 3, name: 'CMT', reel: true },
+        { catId: 1, name: '리얼무브먼트', detail: '셀프케어 정보' },
+        { catId: 5, name: 'Re:Al' },
+        { catId: 2, name: '리얼페이스' },
+        { catId: 4, name: 'IFC', reel: true },
+        { catId: 1, name: '리얼무브먼트', detail: '회원 변화·일상' }
+      ]
+    },
+    {
+      title: '2주차',
+      days: [
+        { catId: 0, name: '도수' },
+        { catId: 3, name: 'CMT' },
+        { catId: 1, name: '리얼무브먼트' },
+        { catId: 5, name: 'Re:Al', reel: true },
+        { catId: 2, name: '리얼페이스', reel: true },
+        { catId: 4, name: 'IFC' },
+        { catId: 1, name: '리얼무브먼트' }
+      ]
+    }
+  ]
+};
+function uploadScheduleLocalDay_(value){
+  var dt = value instanceof Date ? value : new Date(value);
+  if(isNaN(dt.getTime())) dt = new Date();
+  return new Date(dt.getFullYear(), dt.getMonth(), dt.getDate());
+}
+function uploadScheduleParseYmd_(ymd){
+  var parts = String(ymd || '').split('-');
+  if(parts.length !== 3 || parts[0].length !== 4 || parts[1].length !== 2 || parts[2].length !== 2) return null;
+  if(!/^\d+$/.test(parts[0] + parts[1] + parts[2])) return null;
+  var y = Number(parts[0]), mo = Number(parts[1]), da = Number(parts[2]);
+  var dt = new Date(y, mo - 1, da);
+  if(dt.getFullYear() !== y || dt.getMonth() !== mo - 1 || dt.getDate() !== da) return null;
+  return dt;
+}
+function uploadScheduleMonday_(day){
+  var d = new Date(day.getFullYear(), day.getMonth(), day.getDate());
+  var wd = d.getDay();
+  var delta = wd === 0 ? -6 : 1 - wd;
+  d.setDate(d.getDate() + delta);
+  return d;
+}
+/** 오늘이 순환의 몇 주차인지. 시작일 전이면 before 이고 weekIndex 는 -1. */
+function uploadScheduleWeekState_(date){
+  var spec = UPLOAD_SCHEDULE_;
+  var today = uploadScheduleLocalDay_(date || new Date());
+  var start = uploadScheduleParseYmd_(spec.cycleStart);
+  var before = !start || today.getTime() < start.getTime();
+  var monday = uploadScheduleMonday_(today);
+  var diffDays = start ? Math.round((monday.getTime() - start.getTime()) / 86400000) : 0;
+  var count = (spec.weeks && spec.weeks.length) || 1;
+  var weekIndex = -1;
+  if(!before){
+    var n = Math.floor(diffDays / 7);
+    weekIndex = ((n % count) + count) % count;
+  }
+  var dayIndex = today.getDay() === 0 ? 6 : today.getDay() - 1;
+  return {
+    before: before,
+    weekIndex: weekIndex,
+    dayIndex: dayIndex,
+    dowLabel: spec.dows[dayIndex] || '',
+    beforeNote: before ? spec.beforeNote : ''
+  };
+}
+function uploadScheduleProgramColor_(catId){
+  var table = (typeof THUMB_PROGRAM_COLORS !== 'undefined' && THUMB_PROGRAM_COLORS && THUMB_PROGRAM_COLORS.byCat) ? THUMB_PROGRAM_COLORS.byCat : null;
+  var row = table ? table[catId] : null;
+  var hex = row && row.base ? String(row.base) : '';
+  return /^#[0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F]$/.test(hex) ? hex : '#64748b';
+}
+function uploadScheduleRelL_(hex){
+  var h = String(hex || '').replace('#', '');
+  if(h.length !== 6) return 0;
+  function ch(i){
+    var c = parseInt(h.substr(i, 2), 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+  }
+  return 0.2126 * ch(0) + 0.7152 * ch(2) + 0.0722 * ch(4);
+}
+function uploadScheduleInk_(hex){
+  var L = uploadScheduleRelL_(hex);
+  var whiteC = 1.05 / (L + 0.05);
+  var darkL = uploadScheduleRelL_('#1f2937');
+  var darkC = (Math.max(L, darkL) + 0.05) / (Math.min(L, darkL) + 0.05);
+  return whiteC >= darkC ? '#ffffff' : '#1f2937';
+}
+function renderUploadScheduleModalHTML_(date){
+  var spec = UPLOAD_SCHEDULE_;
+  var info = uploadScheduleWeekState_(date || new Date());
+  var weeks = (spec.weeks || []).map(function(week, wi){
+    var current = !info.before && info.weekIndex === wi;
+    var days = (week.days || []).map(function(day, di){
+      var color = uploadScheduleProgramColor_(day.catId);
+      var ink = uploadScheduleInk_(color);
+      var today = current && info.dayIndex === di;
+      var light = ink !== '#ffffff';
+      var reel = day.reel ? '<span class="upload-sched-reel">릴스</span>' : '';
+      var detail = day.detail ? '<span class="upload-sched-detail">' + escapeHtml(day.detail) + '</span>' : '';
+      var mark = today ? '<span class="upload-sched-today-mark">오늘</span>' : '';
+      return '<div class="upload-sched-day' + (today ? ' is-today' : '') + (light ? ' is-light' : '') + '" style="background:' + color + ';color:' + ink + '">' +
+        '<span class="upload-sched-dow">' + escapeHtml(spec.dows[di] || '') + mark + '</span>' +
+        '<span class="upload-sched-body"><span class="upload-sched-name">' + escapeHtml(day.name || '') + '</span>' + detail + '</span>' +
+        reel + '</div>';
+    }).join('');
+    var cap = current ? '<span class="upload-sched-week-now">이번 주 · 오늘 ' + escapeHtml(info.dowLabel) + '요일</span>' : '';
+    return '<section class="upload-sched-week' + (current ? ' is-current' : '') + '">' +
+      '<div class="upload-sched-week-label"><span>' + escapeHtml(week.title || '') + '</span>' + cap + '</div>' +
+      '<div class="upload-sched-days">' + days + '</div></section>';
+  }).join('');
+  var banner = info.before
+    ? '<p class="upload-sched-before">오늘은 ' + escapeHtml(info.dowLabel) + '요일 · ' + escapeHtml(spec.beforeNote) + '</p>'
+    : '';
+  var edu = (spec.edu || []).map(function(row){
+    return '<li><strong>' + escapeHtml(row.when || '') + '</strong> ' + escapeHtml(row.text || '') + '</li>';
+  }).join('');
+  return '<div class="modal-box upload-sched-box" role="dialog" aria-modal="true" aria-labelledby="upload-sched-title" onclick="event.stopPropagation()">' +
+    '<div class="modal-header">' +
+      '<div class="modal-title" id="upload-sched-title">업로드 스케줄</div>' +
+      '<button type="button" class="prompt-modal-close" data-upload-sched-close onclick="closeUploadScheduleModal_()" aria-label="닫기">×</button>' +
+    '</div>' +
+    banner +
+    '<section class="upload-sched-section"><h3>' + escapeHtml(spec.cycleTitle) + '</h3>' + weeks +
+      '<p class="upload-sched-note">' + escapeHtml(spec.pairNote) + '</p></section>' +
+    '<section class="upload-sched-section"><h3>' + escapeHtml(spec.eduTitle) + '</h3><ul class="upload-sched-edu">' + edu + '</ul></section>' +
+    '<section class="upload-sched-section"><h3>' + escapeHtml(spec.newsTitle) + '</h3><p class="upload-sched-note">' + escapeHtml(spec.newsNote) + '</p></section>' +
+    '<button type="button" class="modal-btn-ghost" onclick="closeUploadScheduleModal_()">닫기</button>' +
+  '</div>';
+}
+function openUploadScheduleModal_(){
+  var overlay = document.getElementById('upload-schedule-overlay');
+  if(overlay){
+    overlay.classList.add('open');
+    return;
+  }
+  overlay = document.createElement('div');
+  overlay.id = 'upload-schedule-overlay';
+  overlay.className = 'modal-overlay open';
+  overlay.setAttribute('role', 'presentation');
+  overlay.innerHTML = renderUploadScheduleModalHTML_(new Date());
+  overlay.addEventListener('click', function(ev){
+    if(ev.target === overlay) closeUploadScheduleModal_();
+  });
+  document.body.appendChild(overlay);
+  if(typeof lockBodyScroll_ === 'function') lockBodyScroll_();
+  var btn = overlay.querySelector('[data-upload-sched-close]');
+  if(btn && btn.focus){
+    try { btn.focus(); } catch(eFocus){}
+  }
+}
+function closeUploadScheduleModal_(){
+  var overlay = document.getElementById('upload-schedule-overlay');
+  if(!overlay) return false;
+  overlay.remove();
+  if(typeof unlockBodyScroll_ === 'function') unlockBodyScroll_();
+  return true;
+}
+window.openUploadScheduleModal_ = openUploadScheduleModal_;
+window.closeUploadScheduleModal_ = closeUploadScheduleModal_;
 
 var scheduleFilterCatId_ = null; // null = 전체
 var scheduleFilterChannel_ = ''; // '' = 전체, blog|insta|threads|news

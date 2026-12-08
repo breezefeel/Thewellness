@@ -879,10 +879,97 @@ margin-left: 4px;
 .ch-dot-community { background: #B45309; }
 .ch-dot-thread { background: #0F766E; }
 .ops-plan-strip-wrap { margin: 0 0 12px; }
-.ops-plan-strip-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
-.ops-plan-strip-head strong { font-size: 14px; }
-.ops-plan-legend { font-size: 11px; opacity: .75; display: flex; gap: 8px; align-items: center; }
+.ops-plan-strip-head {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px;
+}
+.ops-plan-strip-head strong { font-size: 14px; flex: 1 1 auto; min-width: 0; }
+.ops-upload-sched-btn {
+  appearance: none; -webkit-appearance: none;
+  order: 2; flex: 0 0 auto;
+  border: 1px solid rgba(30, 58, 110, .22); background: transparent; color: #64748b;
+  font: inherit; font-size: 11px; font-weight: 700; line-height: 1.2;
+  padding: 4px 8px; border-radius: 999px; cursor: pointer; white-space: nowrap;
+}
+.ops-upload-sched-btn:hover { color: #1e3a6e; border-color: rgba(30, 58, 110, .4); }
+.ops-upload-sched-btn:focus-visible { outline: 2px solid #1e3a6e; outline-offset: 2px; }
+.ops-plan-legend {
+  order: 3; flex: 1 0 100%;
+  font-size: 11px; opacity: .75; display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+}
 .ops-plan-legend i { width: 8px; height: 8px; }
+@media (min-width: 720px) {
+  .ops-plan-strip-head strong { flex: 0 0 auto; margin-right: auto; }
+  .ops-plan-legend { order: 1; flex: 0 1 auto; }
+}
+#upload-schedule-overlay { z-index: 330; }
+#upload-schedule-overlay.open {
+  align-items: flex-start; justify-content: center;
+  padding: 0 12px calc(12px + env(safe-area-inset-bottom, 0px));
+  overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+}
+.upload-sched-box {
+  width: min(760px, 100%); margin: calc(12px + env(safe-area-inset-top, 0px)) auto 0;
+  padding: 0 16px 14px; box-sizing: border-box;
+}
+.upload-sched-box .modal-header {
+  position: sticky; top: 0; z-index: 1; background: #fff;
+  margin: 0 -16px 8px; padding: 14px 16px 8px;
+  border-radius: 20px 20px 0 0;
+}
+.upload-sched-before {
+  margin: 0 0 10px; padding: 8px 10px; border-radius: 8px;
+  background: #f1f5f9; color: #1e3a6e; font-size: 12px; font-weight: 700; line-height: 1.45;
+}
+.upload-sched-section { margin-top: 14px; }
+.upload-sched-section h3 { margin: 0 0 8px; font-size: 13px; font-weight: 800; color: #1e3a6e; }
+.upload-sched-note { margin: 8px 0 0; font-size: 12px; line-height: 1.55; color: #475569; }
+.upload-sched-week {
+  margin-top: 8px; padding: 8px; border-radius: 12px; border: 1px solid #e5e7eb; background: #fff;
+}
+.upload-sched-week.is-current { border-color: #1e3a6e; box-shadow: inset 0 0 0 1px #1e3a6e; background: #f8fafc; }
+.upload-sched-week-label {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+  margin-bottom: 6px; font-size: 12px; font-weight: 800; color: #1e3a6e;
+}
+.upload-sched-week-now { font-size: 11px; font-weight: 700; color: #1e3a6e; }
+.upload-sched-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.upload-sched-day {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 2px; min-width: 0; min-height: 64px; padding: 6px 3px; border-radius: 8px; text-align: center;
+  overflow: hidden;
+}
+.upload-sched-day.is-today { box-shadow: inset 0 0 0 2px rgba(255,255,255,.92), 0 0 0 2px #111827; }
+.upload-sched-dow { font-size: 10px; font-weight: 800; line-height: 1.2; opacity: .92; }
+.upload-sched-body { width: 100%; min-width: 0; }
+.upload-sched-name, .upload-sched-detail {
+  display: block; max-width: 100%; overflow-wrap: anywhere; word-break: break-word;
+}
+.upload-sched-name { font-size: 11px; font-weight: 800; line-height: 1.25; }
+.upload-sched-detail { margin-top: 2px; font-size: 9px; font-weight: 600; line-height: 1.3; opacity: .92; }
+.upload-sched-today-mark {
+  display: inline-block; margin-left: 3px; padding: 0 4px; border-radius: 999px;
+  background: #111827; color: #fff; font-size: 9px; font-weight: 800; line-height: 1.45;
+}
+.upload-sched-reel {
+  display: inline-block; margin-top: 2px; padding: 0 5px; border-radius: 999px;
+  background: rgba(255,255,255,.28); font-size: 9px; font-weight: 800; line-height: 1.5; letter-spacing: -0.02em;
+}
+.upload-sched-day.is-light .upload-sched-reel { background: rgba(15, 23, 42, .1); }
+.upload-sched-edu { list-style: none; margin: 0; padding: 0; }
+.upload-sched-edu li { font-size: 13px; line-height: 1.5; color: #1f2937; padding: 4px 0; }
+.upload-sched-edu strong { color: #1e3a6e; margin-right: 4px; }
+@media (max-width: 640px) {
+  .upload-sched-days { grid-template-columns: 1fr; }
+  .upload-sched-day {
+    flex-direction: row; align-items: center; text-align: left; gap: 8px;
+    min-height: 0; padding: 8px 10px;
+  }
+  .upload-sched-dow { flex: 0 0 42px; font-size: 12px; }
+  .upload-sched-body { flex: 1 1 auto; }
+  .upload-sched-name { font-size: 13px; }
+  .upload-sched-detail { font-size: 11px; }
+  .upload-sched-reel { margin-top: 0; margin-left: auto; flex: 0 0 auto; }
+}
 .ops-plan-row { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; -webkit-overflow-scrolling: touch; }
 .ops-plan-day {
   flex: 0 0 54px; appearance: none; border: 1px solid rgba(30,58,110,.18); background: #fff; color: #1e3a6e;
@@ -2906,6 +2993,10 @@ backdrop-filter: blur(6px);
 .modal-box {
 background: #fff; border-radius: 20px; padding: 32px 28px;
 max-width: 400px; width: 90%; box-shadow: 0 20px 60px rgba(0,0,0,.2);
+}
+.modal-box.upload-sched-box {
+  max-width: 760px; width: min(760px, 100%);
+  padding: 0 16px 14px;
 }
 /* 설정 모달: 내용이 길어도 창 안에서 스크롤되게 */
 #api-modal.open {

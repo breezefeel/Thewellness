@@ -184,7 +184,7 @@ ctx.onSheetMarkReviewed_(ev()).then(function(){
   return ctx.onSheetMarkReviewed_(ev());
 }).then(function(){
   assert(ctx.calls.indexOf('thumb:true') >= 0 && ctx.calls.indexOf('review:d1:reviewed') < 0, '초안 저장이 거절되면 검토 완료로 바꾸지 않는다');
-  assert(ctx.toasts.length === 1 && ctx.toasts[0].indexOf('저장하지 못해서 검토 완료로 바꾸지 않았어요.') === 0, '저장 실패 알림은 기존 검토 완료 문구를 쓴다');
+  assert(ctx.toasts.length === 1 && ctx.toasts[0].indexOf('저장하지 못해서 검수 완료로 바꾸지 않았어요.') === 0, '저장 실패 알림은 검수 완료 문구를 쓴다');
 
   boot();
   ctx.st = moved;

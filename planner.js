@@ -31548,7 +31548,7 @@ function notifyReviewCompletedAfterSave_(draftId, payload){
     delete state._reviewNotifySent[draftId];
     try { console.warn('[검토 알림]', err && err.message ? err.message : err); } catch(eLog){}
     if(typeof setAppToast === 'function'){
-      setAppToast('검토 완료는 저장됐습니다. 발행 알림은 보내지 못했어요.', { duration: 4200, variant: 'err' });
+      setAppToast('검수 완료는 저장됐습니다. 발행 알림은 보내지 못했어요.', { duration: 4200, variant: 'err' });
     }
   });
 }
@@ -31601,7 +31601,7 @@ function setDraftReviewStatus_(draftId, status, ev){
     return;
   }
   if(norm === 'reviewed' && thumbMakerEditsUnsavedForOpenDraft_(draftId)){
-    if(!confirmThumbUnsaved_('검토 완료를 계속할까요?')) return;
+    if(!confirmThumbUnsaved_('검수 완료를 계속할까요?')) return;
   }
   var prev = readStoredReviewStatus_(draft);
   var notifyPlan = (typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerReviewNotifyPlan)
@@ -31619,7 +31619,7 @@ function setDraftReviewStatus_(draftId, status, ev){
   if(typeof setAppToast === 'function'){
     var keepsBooking = false;
     try { keepsBooking = norm === 'reviewed' && draftHasScheduleAt_(draftId); } catch(eKeep){ keepsBooking = false; }
-    setAppToast(norm === 'reviewed' ? (keepsBooking ? '검토 완료로 표시했습니다. 예약은 그대로 있어요.' : '검토 완료로 표시했습니다.') : '예약 완료로 표시했습니다.', { duration: 2800, variant: 'ok' });
+    setAppToast(norm === 'reviewed' ? (keepsBooking ? '검수 완료로 표시했습니다. 예약은 그대로 있어요.' : '검수 완료로 표시했습니다.') : '예약 완료로 표시했습니다.', { duration: 2800, variant: 'ok' });
   }
   if(norm === 'reviewed'){
     try { rememberPublishBodyBaseline_(draftId, typeof getDraftContent_ === 'function' ? getDraftContent_(draftId) : null); } catch(eBase){}
@@ -31678,7 +31678,7 @@ function rememberPublishBodyBaseline_(draftId, content){
   state._publishBodyBaseline[draftId] = snap;
 }
 function armReviewReopenedNotice_(){
-  state._reviewReopenedNotice = '본문을 수정해서 검토 완료를 해제했습니다.';
+  state._reviewReopenedNotice = '본문을 수정해서 검수 완료를 해제했습니다.';
   setTimeout(function(){
     if(!state._reviewReopenedNotice || typeof setAppToast !== 'function') return;
     setAppToast('', { duration: 4200, variant: 'ok' });
@@ -31720,7 +31720,7 @@ function renderDraftReviewActionHTML_(draft){
   action = 'mark-reviewed';
   label = (typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerReviewActionLabel)
     ? PlannerSyncRules.plannerReviewActionLabel(stateName, false, stored)
-    : '검토 완료';
+    : '검수 완료';
   return '<div class="card-review-actions" onclick="event.stopPropagation()">' +
     '<button type="button" class="card-review-act" data-review-action="' + action + '" data-draft-id="' + escapeHtml(draft.id) + '" onclick="setDraftReviewStatus_(\'' + jsAttrString_(draft.id) + '\',\'' + status + '\', event)">' + label + '</button></div>';
 }
@@ -31743,8 +31743,8 @@ function inspectDoneButtonHTML_(draft){
   var done = false;
   try { done = draftInspectDone_(draft); } catch(eDone){ done = false; }
   var next = done ? 'false' : 'true';
-  var label = done ? '검수 완료됨' : '검수 완료';
-  var title = done ? '검수 완료를 해제합니다' : '검수이가 디자인·품질 검수를 마치면 누릅니다';
+  var label = done ? '검수 요청됨' : '검수 요청';
+  var title = done ? '검수 요청을 해제합니다' : '검수이가 디자인·품질 검수를 마치면 누릅니다';
   return '<button type="button" class="ops-review-act is-inspect' + (done ? ' is-done' : '') + '" data-inspect-action="' + (done ? 'clear' : 'mark') + '" data-draft-id="' + escapeHtml(draft.id) + '" title="' + escapeHtml(title) + '" onclick="setDraftInspectDone_(\'' + jsAttrString_(draft.id) + '\',' + next + ', event)">' + label + '</button>';
 }
 /** 카드 필드 inspectDone. 검수이가 카드 창에서 누른다. reviewStatus 는 바꾸지 않는다. */
@@ -31767,7 +31767,7 @@ function setDraftInspectDone_(draftId, done, ev){
   try { paintSheetReviewBar_(); } catch(eBar){}
   try { renderMain(); } catch(eRender){}
   if(typeof setAppToast === 'function'){
-    setAppToast(next ? '검수 완료로 표시했습니다.' : '검수 완료를 해제했습니다.', { duration: 2800, variant: 'ok' });
+    setAppToast(next ? '검수 요청으로 표시했습니다.' : '검수 요청을 해제했습니다.', { duration: 2800, variant: 'ok' });
   }
 }
 window.setDraftInspectDone_ = setDraftInspectDone_;
@@ -31802,17 +31802,17 @@ function paintSheetReviewBar_(){
   var stored = '';
   try { stored = readStoredReviewStatus_(draft); } catch(eStored){ stored = ''; }
   var hint = stateName === 'prep'
-    ? '썸네일과 검수가 끝나면 검토로 바뀝니다. 검토 완료는 아래 버튼으로 누를 수 있습니다.'
+    ? '썸네일과 검수이 검수가 끝나면 검수 요청으로 바뀝니다. 검수 완료는 아래 버튼으로 누를 수 있습니다.'
     : (stateName === 'review'
-    ? '확인이 필요한 글입니다. 아래 검토 완료를 누르면 상태가 바뀝니다.'
+    ? '확인이 필요한 글입니다. 아래 검수 완료를 누르면 상태가 바뀝니다.'
     : (stateName === 'rereview'
       ? (stored === 'review'
-        ? '예약한 뒤 본문이 바뀌었습니다. 확인하고 아래 검토 완료를 눌러 주세요. 예약은 그대로 있습니다.'
-        : '예약이 끝났습니다. 본문을 다시 확인했다면 아래 검토 완료(재확인)를 눌러 주세요. 예약은 그대로 있습니다.')
+        ? '예약한 뒤 본문이 바뀌었습니다. 확인하고 아래 검수 완료를 눌러 주세요. 예약은 그대로 있습니다.'
+        : '예약이 끝났습니다. 본문을 다시 확인했다면 아래 검수 완료(재확인)를 눌러 주세요. 예약은 그대로 있습니다.')
       : (stateName === 'reviewed' ? '확인했습니다. 예약은 발행이가 합니다.'
         : (stored === 'review'
           ? '예약이 끝났습니다. 본문은 예약할 때와 같습니다.'
-          : '예약이 끝났고 검토 완료로 확인했습니다. 예약은 그대로 있습니다.'))));
+          : '예약이 끝났고 검수 완료로 확인했습니다. 예약은 그대로 있습니다.'))));
   bar.hidden = false;
   bar.setAttribute('data-review-status', stateName);
   bar.setAttribute('data-draft-id', draft.id);
@@ -31850,9 +31850,9 @@ function renderOpsReviewQueueHTML_(days){
       '<div class="ops-review-queue-title">' + escapeHtml(title) + '</div>' +
       '<ul class="ops-review-queue-list">' + lis + '</ul></div>';
   }
-  return rows('rereview', '재검토 필요 · 다시 확인해 주세요', 'mark-reviewed', 'reviewed', '검토 완료', 'ops-review-reopened') +
-    rows('review', '검토할 글', 'mark-reviewed', 'reviewed', '검토 완료', 'ops-review-queue') +
-    rows('reviewed', '검토 완료 · 예약 대기', '', '', '', 'ops-review-approved');
+  return rows('rereview', '재검수 필요 · 다시 확인해 주세요', 'mark-reviewed', 'reviewed', '검수 완료', 'ops-review-reopened') +
+    rows('review', '검수 요청', 'mark-reviewed', 'reviewed', '검수 완료', 'ops-review-queue') +
+    rows('reviewed', '검수 완료 · 예약 대기', '', '', '', 'ops-review-approved');
 }
 function collectOpsPlanByDay_(){
   var days = {};
@@ -31980,7 +31980,7 @@ function renderOpsPlanStripHTML_(){
       '<span class="ops-plan-legend"><i class="card-ch-dot ch-dot-blog"></i>블로그 <i class="card-ch-dot ch-dot-insta"></i>인스타 <i class="card-ch-dot ch-dot-threads"></i>쓰레드</span>' +
       '<button type="button" class="ops-upload-sched-btn" onclick="openUploadScheduleModal_()">업로드 스케줄</button></div>' +
     '<div class="ops-plan-row">' + chips + '</div>' +
-    '<p class="ops-kw-chip-hint">색이 찬 점은 그 날 올린 글, 테두리만 있는 점은 예약입니다. 재검토 필요·검토·검토 완료·예약 완료는 그 날 확인할 글입니다. 재검토 필요는 예약 뒤 본문이 바뀐 글, 또는 예약 뒤 검토 완료(재확인)를 아직 누르지 않은 글입니다. 준비 중은 썸네일·검수가 아직 안 끝난 글입니다. 날짜를 누르면 그 글이 열립니다.</p>' +
+    '<p class="ops-kw-chip-hint">색이 찬 점은 그 날 올린 글, 테두리만 있는 점은 예약입니다. 준비 중은 썸네일·검수이 검수가 아직 안 끝난 글, 검수 요청은 준규 님 확인을 기다리는 글, 검수 완료는 예약을 기다리는 글, 예약 완료는 그 날 확인할 글입니다. 재검수 필요는 예약 뒤 본문이 바뀐 글, 또는 예약 뒤 검수 완료(재확인)를 아직 누르지 않은 글입니다. 날짜를 누르면 그 글이 열립니다.</p>' +
     renderOpsReviewQueueHTML_(days) + '</div>';
 }
 function paintOpsPlanStrip_(){
@@ -32030,7 +32030,7 @@ function openOpsPlanDay_(ymd){
       var ch = it.keys.map(getPublishChannelBadgeLabel_).filter(Boolean).join(' · ');
       var action = '';
       if(it.reviewState === 'review' || it.reviewState === 'rereview' || it.reviewState === 'prep'){
-        action = '<button type="button" class="ops-review-act" data-act="' + i + '" data-review-action="mark-reviewed" data-draft-id="' + escapeHtml(it.draftId) + '">검토 완료</button>';
+        action = '<button type="button" class="ops-review-act" data-act="' + i + '" data-review-action="mark-reviewed" data-draft-id="' + escapeHtml(it.draftId) + '">검수 완료</button>';
       }
       return '<div class="ops-plan-pick-row" data-review-status="' + escapeHtml(it.reviewState || '') + '" data-draft-id="' + escapeHtml(it.draftId) + '">' +
         '<button type="button" class="ops-review-open" data-i="' + i + '">' +
@@ -48406,7 +48406,7 @@ function sheetReviewButtonHTML_(){
   if(!show) return '';
   var label = (typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerReviewActionLabel)
     ? PlannerSyncRules.plannerReviewActionLabel(stateName, dirty, stored)
-    : '검토 완료';
+    : '검수 완료';
   return '<button type="button" class="btn-sheet-review" data-review-action="mark-reviewed" data-draft-id="' +
     escapeHtml(draft.id) + '" onclick="onSheetMarkReviewed_(event)">' + label + '</button>';
 }
@@ -48540,7 +48540,7 @@ async function onSheetMarkReviewed_(ev){
   var saved = persistOpenSheetEdits_();
   if(!saved.ok){
     if(ev){ try { ev.preventDefault(); ev.stopPropagation(); } catch(eEv){} }
-    setAppToast('저장하지 못해서 검토 완료로 바꾸지 않았어요. ' + (saved.message || ''), { duration: 4200, variant: 'err' });
+    setAppToast('저장하지 못해서 검수 완료로 바꾸지 않았어요. ' + (saved.message || ''), { duration: 4200, variant: 'err' });
     return;
   }
   if(!reviewActionEventIsDeliberate_(ev, state.selectedId, 'reviewed')) return;
@@ -48548,7 +48548,7 @@ async function onSheetMarkReviewed_(ev){
   var thumb = await saveOpenThumbToDraftIfNeeded_();
   if(!thumb.ok){
     if(ev){ try { ev.preventDefault(); ev.stopPropagation(); } catch(eEv2){} }
-    setAppToast('저장하지 못해서 검토 완료로 바꾸지 않았어요. ' + (thumb.message || ''), { duration: 4200, variant: 'err' });
+    setAppToast('저장하지 못해서 검수 완료로 바꾸지 않았어요. ' + (thumb.message || ''), { duration: 4200, variant: 'err' });
     return;
   }
   reviewActionPointerKey_ = pointerKey;

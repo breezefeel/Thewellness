@@ -56,7 +56,7 @@ assert(R.plannerStripReviewState({ planned: true, published: true, hasVisual: tr
 assert(R.plannerResolveReviewState({ drafted: true, hasVisual: false }) === 'review', '저장 상태 값은 검토로 남고 화면만 준비 중');
 
 assert(R.plannerFooterShowsReview('prep', false, '') === true, '준비 중에도 검토 완료 버튼');
-assert(R.plannerReviewActionLabel('prep', false, '') === '검토 완료', '준비 중 버튼 문구는 검토 완료');
+assert(R.plannerReviewActionLabel('prep', false, '') === '검수 완료', '준비 중 버튼 문구는 검수 완료');
 assert(R.plannerFooterShowsReview('reviewed', false) === false, '검토 완료 카드의 버튼 조건은 그대로');
 
 assert(R.plannerMergeInspectDone(true, undefined, true, false, false) === true, '서버에 칸이 없으면 이 기기 검수 완료를 지우지 않음');
@@ -105,8 +105,8 @@ vm.createContext(foot);
   vm.runInContext(grab(n), foot);
 });
 var footHtml = foot.sheetFooterActionsHTML_('');
-assert(/data-review-action="mark-reviewed"/.test(footHtml) && />검토 완료</.test(footHtml), '준비 중 카드 하단에 검토 완료 버튼');
-assert(!/검수 완료/.test(footHtml), '검토 완료 버튼이 검수 버튼으로 바뀌지 않음');
+assert(/data-review-action="mark-reviewed"/.test(footHtml) && />검수 완료</.test(footHtml), '준비 중 카드 하단에 검수 완료 버튼');
+assert(!/검수 요청/.test(footHtml), '준규 버튼은 검수이 검수 요청 버튼이 아님');
 
 var savedId = '';
 var inspectCtx = {
@@ -127,7 +127,7 @@ inspectCtx.setDraftInspectDone_('d9', true, { preventDefault: function(){}, stop
 assert(inspectCtx.draft.inspectDone === true, '검수 완료 버튼을 누르면 inspectDone');
 assert(inspectCtx.draft.reviewStatus === 'reviewed' && inspectCtx.draft.topic === '그대로' && inspectCtx.draft.dateOverride === '2026-12-16', '검수 완료는 기존 카드 값을 바꾸지 않음');
 assert(savedId === 'd9' && inspectCtx.ov.patch.inspectDone === true, '검수 완료는 기존 카드 저장으로 시트에 감');
-assert(inspectCtx.toast === '검수 완료로 표시했습니다.', '검수 완료 안내');
+assert(inspectCtx.toast === '검수 요청으로 표시했습니다.', '검수 요청 안내');
 inspectCtx.setDraftInspectDone_('d9', false, null);
 assert(inspectCtx.draft.inspectDone === false && inspectCtx.draft.reviewStatus === 'reviewed', '해제도 검토 상태는 그대로');
 
@@ -162,7 +162,7 @@ barCtx.paintSheetReviewBar_();
 assert(bar.attrs['data-review-status'] === 'prep', '카드 창 배지 상태가 준비 중');
 assert(bar.innerHTML.indexOf('준비 중') >= 0 && bar.innerHTML.indexOf('is-prep') >= 0, '카드 창에 준비 중 배지');
 assert(bar.innerHTML.indexOf('data-inspect-action="mark"') >= 0, '카드 창에 검수 완료 버튼');
-assert(bar.innerHTML.indexOf('썸네일과 검수가 끝나면 검토로 바뀝니다') >= 0, '카드 창 안내');
+assert(bar.innerHTML.indexOf('썸네일과 검수이 검수가 끝나면 검수 요청으로 바뀝니다') >= 0, '카드 창 안내');
 assert(barCtx.footer === true, '카드 창을 다시 그릴 때 하단 검토 완료도 맞춘다');
 
 var round = {
@@ -193,14 +193,14 @@ var back5 = round.CATEGORIES[5].drafts[0];
 assert(back1 && back1.reviewStatus === 'reviewed' && back1.inspectDone !== true && back1.topic === '그대로', '다시 열어도 검수 없는 카드는 그대로');
 assert(back5 && back5.inspectDone === true && back5.reviewStatus === 'review' && back5.topic === '검수', '다시 열어도 검수 완료와 검토 상태가 남음');
 
-assert(/준비 중은 썸네일·검수가 아직 안 끝난 글입니다\./.test(grab('renderOpsPlanStripHTML_')), '날짜 줄 아래에 준비 중 설명');
+assert(/준비 중은 썸네일·검수이 검수가 아직 안 끝난 글/.test(grab('renderOpsPlanStripHTML_')), '날짜 줄 아래에 준비 중 설명');
 assert(/hasVisual: draftHasReviewVisual_\(draft\)/.test(grab('collectOpsPlanByDay_')) && /inspectDone: draftInspectDone_\(draft\)/.test(grab('collectOpsPlanByDay_')), '날짜 줄이 썸네일과 검수 완료를 본다');
 assert(grab('setDraftInspectDone_').indexOf('reviewStatus') < 0 && grab('setDraftInspectDone_').indexOf('saveFocusedDraftChange_') >= 0, '검수 버튼은 검토 상태를 쓰지 않고 카드 저장을 탄다');
 assert(/data-inspect-action/.test(grab('inspectDoneButtonHTML_')), '검수 완료는 카드 창 버튼');
 assert(/'inspectDone'/.test(grab('normalizeDraftRowForSync_')), '검수 완료는 카드 행 필드');
 assert(css.indexOf('.ops-review-badge.is-prep') >= 0, '준비 중 배지는 회색');
-assert(index.indexOf('planner.js?v=479') >= 0, 'planner.js 버전');
-assert(index.indexOf('planner-sync-rules.js?v=434') >= 0, '상태 규칙 스크립트 버전');
+assert(index.indexOf('planner.js?v=480') >= 0, 'planner.js 버전');
+assert(index.indexOf('planner-sync-rules.js?v=435') >= 0, '상태 규칙 스크립트 버전');
 assert(index.indexOf('planner.css?v=440') >= 0, '스타일 버전');
 assert(sw.indexOf("var PLANNER_CACHE = 'planner-static-v461'") >= 0, '정적 캐시 버전');
 assert(src.indexOf("planner-sw.js?v=442") >= 0, '서비스워커 스크립트 버전');

@@ -524,7 +524,8 @@ var PlannerSyncRules = (function(){
     return { label: label, edited: edited, ms: ms || 0 };
   }
 
-  // 카드 검토 상태. 저장 값은 review | reviewed | scheduled. 화면 문구는 검토 · 검토 완료 · 예약 완료.
+  // 카드 검토 상태. 저장 값은 review | reviewed | scheduled. 옛 화면 문구도 같은 코드로 읽는다.
+  // 화면 이름은 준비 중 · 검수 요청 · 재검수 필요 · 검수 완료 · 예약 완료. 이 함수는 그 이름을 저장하지 않는다.
   function plannerNormalizeReviewStatus(value){
     var s = String(value == null ? '' : value).trim();
     if(!s) return '';
@@ -590,9 +591,9 @@ var PlannerSyncRules = (function(){
   }
   function plannerReviewStateLabel(state){
     if(state === 'prep') return '준비 중';
-    if(state === 'review') return '검토';
-    if(state === 'rereview') return '재검토 필요';
-    if(state === 'reviewed') return '검토 완료';
+    if(state === 'review') return '검수 요청';
+    if(state === 'rereview') return '재검수 필요';
+    if(state === 'reviewed') return '검수 완료';
     if(state === 'scheduled') return '예약 완료';
     if(state === 'published') return '발행완료';
     return '';
@@ -893,14 +894,14 @@ var PlannerSyncRules = (function(){
     if(stateName === 'scheduled' && plannerNormalizeReviewStatus(storedStatus) !== 'reviewed') return true;
     return false;
   }
-  // 하단·자세히 버튼 문구. 예약 뒤 본문이 바뀐 카드(저장값 review)는 '검토 완료'.
-  // 예약만 되고 재확인 전인 카드는 '검토 완료 (재확인)'.
+  // 하단·자세히 버튼 문구. 예약 뒤 본문이 바뀐 카드(저장값 review)는 '검수 완료'.
+  // 예약만 되고 재확인 전인 카드는 '검수 완료 (재확인)'. 저장값은 바꾸지 않는다.
   function plannerReviewActionLabel(stateName, dirty, storedStatus){
     var stored = plannerNormalizeReviewStatus(storedStatus);
     if(!dirty && (stateName === 'scheduled' || stateName === 'rereview') && stored !== 'reviewed' && stored !== 'review'){
-      return '검토 완료 (재확인)';
+      return '검수 완료 (재확인)';
     }
-    return '검토 완료';
+    return '검수 완료';
   }
   // 저장값 검토 상태를 고른다. 카드 행과 override가 '검토 ↔ 검토 완료·예약 완료'로 갈리면 더 최근에 쓴 쪽을 따른다.
   // (카드 행만 review로 풀렸는데 override가 옛 reviewed로 남아 재검토 필요가 안 보이던 경우)

@@ -542,17 +542,21 @@ function renderNotesSectionHtml_(){
   return opsFoldHtml_('notes', '메모', body);
 }
 
+function renderOpsOperatingLinesHTML_(){
+  return '<div class="ops-review-group ops-kw-group">' +
+    '<p style="margin:0 0 8px;font-size:13px;line-height:1.55"><strong>인스타 공동 게시</strong> @dr.park_dc.pt가 모든 글을 올리고, Re:Al은 @re.al_movement_official, CMT는 @cmt_academy, IFC·리얼페이스는 @dr.face_ifc에 함께 겁니다.</p>' +
+    '<p style="margin:0 0 8px;font-size:13px;line-height:1.55"><strong>전문가 과정</strong> CMT 2027-03-07 개강(일요일 6회, 리얼무브먼트 약수점, 정원 8명). IFC는 매년 4월·10월, Re:Al PAR 정규반은 5월·11월에 개강합니다.</p>' +
+    '<p style="margin:0;font-size:12px;line-height:1.5"><a href="share.html">다른 지점 원장에게 보여 주는 페이지</a></p>' +
+  '</div>';
+}
 function renderOpsStatusExtrasHTML_(tab){
   ensureOpsStatusStyles_();
   bindOpsStatusFold_();
-  var html = '';
-  if(tab === 'mikadoc'){
-    html += opsFoldHtml_('handover', '업무 현황(인수인계)', '<div id="ops-handover-body">불러오는 중…</div>');
-  }
-  html += opsFoldHtml_('measure-' + tab, '마케팅 측정', renderMeasureSectionHtml_(tab));
-  html += renderFactSheetHtml_(tab);
-  html += renderKeywordSectionHtml_(tab);
-  if(tab === 'mikadoc') html += renderNotesSectionHtml_();
+  if(tab !== 'mikadoc') return '';
+  var html = renderOpsOperatingLinesHTML_() +
+    opsFoldHtml_('handover', '업무 현황(인수인계)', '<div id="ops-handover-body">불러오는 중…</div>') +
+    renderFactSheetHtml_(tab) +
+    renderKeywordSectionHtml_(tab);
   setTimeout(loadOpsHandoverDoc_, 0);
   return html;
 }
@@ -674,8 +678,11 @@ function channelRecentCopies_(care){
 }
 function channelProfileIssue_(ch){
   if(!ch || !ch.statId || typeof getOpsChannelReviewSeed_ !== 'function') return false;
+  var seed = getOpsChannelReviewSeed_();
+  // 2026-12-05 이전 점검(현재 자료는 2026-10-21)은 할 일 기준으로 쓰지 않는다.
+  if(String(seed.checkedAt || '') < '2026-12-05') return false;
   var done = typeof getOpsChannelReviewDone_ === 'function' ? getOpsChannelReviewDone_() : {};
-  var items = getOpsChannelReviewSeed_().items || [];
+  var items = seed.items || [];
   for(var i = 0; i < items.length; i++){
     var it = items[i];
     if(!it || done[it.id] || it.level === 'low' || it.channel !== ch.statId) continue;
@@ -976,7 +983,7 @@ function renderChannelTasks_(built, today){
   ];
   var yellow = built.filter(function(row){ return row.light.color === 'yellow'; }).length;
   var red = built.filter(function(row){ return row.light.color === 'red'; }).length;
-  var head = (new Date().getDay() === 1 ? '월요일 9시 보고 · ' : '이번 주 신호 · ') + '노랑 ' + yellow + ' · 빨강 ' + red;
+  var head = (new Date().getDay() === 1 ? '월요일 9시 보고 · ' : '이번 주 신호 · ') + '노랑 ' + yellow + ' · 빨강 ' + red + ' · 12/5 이전 프로필 검토는 빼 둠';
   var html = '<div class="ops-review-group ops-kw-group"><div class="ops-review-group-title"><strong>할 일</strong> <span class="ops-review-group-hint">' + escapeHtml(head) + '</span></div>';
   groups.forEach(function(group){
     var list = tasks.filter(function(task){ return task.priority === group.id; });

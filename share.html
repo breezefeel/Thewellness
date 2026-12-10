@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>리얼무브먼트 콘텐츠 운영 · 약수 · 인천</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+  :root {
+    --bg: #F7F5F0;
+    --ink: #1f1f1f;
+    --muted: #4b5563;
+    --line: rgba(15, 23, 42, .12);
+    --card: #fff;
+    --accent: #b06d1a;
+    --dose: #3A5080;
+    --cmt: #1E3A5F;
+    --face: #9ca98a;
+    --ifc: #7c8a6c;
+    --move: #1f1f1f;
+    --real: #8B1E3D;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); }
+  body {
+    font-family: Pretendard, "Noto Sans KR", "Apple SD Gothic Neo", sans-serif;
+    line-height: 1.55;
+    min-height: 100vh;
+  }
+  a { color: var(--dose); }
+  .wrap { width: min(980px, calc(100% - 32px)); margin: 0 auto; padding: 28px 0 64px; }
+  header.top { display: flex; justify-content: space-between; gap: 16px; align-items: flex-end; margin-bottom: 18px; }
+  .kicker { margin: 0 0 6px; color: var(--accent); font-size: 12px; font-weight: 800; letter-spacing: .04em; }
+  h1 { margin: 0; font-size: 32px; line-height: 1.2; letter-spacing: -0.03em; }
+  .updated { margin: 8px 0 0; color: var(--muted); font-size: 13px; }
+  .lead { margin: 0 0 18px; color: #374151; font-size: 15px; }
+  .tabs { display: flex; gap: 6px; padding: 4px; margin: 0 0 18px; border-radius: 14px; background: rgba(30, 58, 95, .08); position: sticky; top: 8px; z-index: 2; }
+  .tabs button {
+    flex: 1; appearance: none; border: 0; border-radius: 11px; padding: 11px 10px;
+    font: inherit; font-size: 14px; font-weight: 800; cursor: pointer; color: var(--cmt); background: transparent;
+  }
+  .tabs button[aria-selected="true"] { background: var(--cmt); color: #fff; }
+  .tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  section.block { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px 16px 14px; margin: 0 0 12px; }
+  h2 { margin: 0 0 8px; font-size: 18px; letter-spacing: -0.02em; }
+  h3 { margin: 14px 0 8px; font-size: 14px; color: var(--cmt); }
+  p { margin: 0 0 8px; }
+  .note { color: var(--muted); font-size: 13px; }
+  .week { margin: 0 0 12px; }
+  .week-label { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; font-size: 13px; font-weight: 800; color: var(--cmt); }
+  .days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+  .day { border-radius: 10px; padding: 8px 6px; min-height: 92px; display: flex; flex-direction: column; gap: 3px; }
+  .day .dow { font-size: 11px; font-weight: 800; opacity: .9; }
+  .day .time { font-size: 11px; font-weight: 700; }
+  .day .name { font-size: 13px; font-weight: 800; letter-spacing: -0.02em; }
+  .day .detail { font-size: 11px; font-weight: 600; line-height: 1.35; }
+  .reel { display: inline-block; margin-top: auto; align-self: flex-start; padding: 0 6px; border-radius: 999px; background: rgba(255,255,255,.28); font-size: 10px; font-weight: 800; }
+  .day.is-light .reel { background: rgba(15, 23, 42, .1); }
+  .flow { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+  .flow li { background: #f3f4f6; border-radius: 999px; padding: 6px 10px; font-size: 13px; font-weight: 700; }
+  .flow li span { color: var(--accent); margin-right: 4px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; vertical-align: top; padding: 8px 8px; border-bottom: 1px solid var(--line); }
+  th { font-size: 12px; color: var(--muted); font-weight: 700; }
+  .facts { margin: 0; }
+  .facts div { display: grid; grid-template-columns: 92px 1fr; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .facts dt { font-size: 13px; font-weight: 800; color: var(--cmt); }
+  .facts dd { margin: 0; font-size: 14px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { border: 1px solid var(--line); border-radius: 999px; padding: 5px 10px; font-size: 13px; background: #fff; }
+  .chip b { font-weight: 800; }
+  .chip i { font-style: normal; color: var(--muted); margin-left: 4px; font-size: 12px; }
+  .news-line { font-size: 16px; font-weight: 800; letter-spacing: -0.02em; margin: 0; }
+  .course { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .course strong { flex: 0 0 auto; min-width: 6.5em; color: var(--real); }
+  .course:last-child { border-bottom: 0; }
+  footer.foot { margin-top: 8px; color: var(--muted); font-size: 12px; }
+  @media (max-width: 720px) {
+    .wrap { width: min(100% - 20px, 980px); padding-top: 18px; }
+    h1 { font-size: 26px; }
+    header.top { align-items: flex-start; }
+    .days { grid-template-columns: 1fr; }
+    .day { min-height: 0; flex-direction: row; align-items: center; gap: 8px; padding: 10px 12px; }
+    .day .dow { flex: 0 0 18px; }
+    .day .time { flex: 0 0 48px; }
+    .day .name { font-size: 15px; }
+    .reel { margin-top: 0; margin-left: auto; }
+    .facts div { grid-template-columns: 1fr; gap: 2px; }
+    .course strong { min-width: 0; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <p class="kicker" id="kicker"></p>
+      <h1 id="title"></h1>
+      <p class="updated" id="updated"></p>
+    </div>
+  </header>
+  <p class="lead" id="lead"></p>
+  <div class="tabs" role="tablist" aria-label="운영 보기">
+    <button type="button" role="tab" id="tab-common" aria-selected="true" aria-controls="panel">공통 운영</button>
+    <button type="button" role="tab" id="tab-yaksu" aria-selected="false" aria-controls="panel">약수점</button>
+    <button type="button" role="tab" id="tab-jakjeon" aria-selected="false" aria-controls="panel">인천점</button>
+  </div>
+  <div id="panel" role="tabpanel"></div>
+  <footer class="foot" id="foot"></footer>
+</div>
+<script src="share-data.js"></script>
+<script>
+(function(){
+  var data = window.SHARE_PUBLIC;
+  if(!data){
+    document.getElementById('panel').textContent = '운영 정보를 불러오지 못했습니다.';
+    return;
+  }
+  function esc(s){
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function ink(hex){
+    var h = String(hex || '').replace('#', '');
+    if(h.length !== 6) return '#fff';
+    function ch(i){
+      var c = parseInt(h.substr(i, 2), 16) / 255;
+      return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+    }
+    var L = 0.2126 * ch(0) + 0.7152 * ch(2) + 0.0722 * ch(4);
+    return (1.05 / (L + 0.05)) >= 4.5 ? '#ffffff' : '#1f2937';
+  }
+  document.getElementById('kicker').textContent = data.kicker || '';
+  document.getElementById('title').textContent = data.title || '';
+  document.getElementById('updated').textContent = (data.updated || '') + ' 기준 · 보기 전용';
+  document.getElementById('lead').textContent = data.lead || '';
+  document.getElementById('foot').textContent = '가격·전화·회원 정보는 이 페이지에 적지 않습니다.';
+
+  function scheduleHtml(){
+    var s = data.schedule;
+    var weeks = (s.weeks || []).map(function(week){
+      var days = (week.days || []).map(function(day, i){
+        var color = data.colors[day.catId] || '#64748b';
+        var colorInk = ink(color);
+        var light = colorInk !== '#ffffff' ? ' is-light' : '';
+        var reel = day.detail === '릴스';
+        var detail = !reel && day.detail ? '<div class="detail">' + esc(day.detail) + '</div>' : '';
+        var badge = reel ? '<span class="reel">릴스</span>' : '';
+        return '<div class="day' + light + '" style="background:' + color + ';color:' + colorInk + '">' +
+          '<div class="dow">' + esc(s.dows[i] || '') + '</div>' +
+          '<div class="time">' + esc(s.times[i] || '') + '</div>' +
+          '<div class="name">' + esc(day.name || '') + '</div>' +
+          detail + badge + '</div>';
+      }).join('');
+      return '<div class="week"><div class="week-label"><span>' + esc(week.title) + '</span></div><div class="days">' + days + '</div></div>';
+    }).join('');
+    return '<section class="block"><h2>' + esc(s.cycleTitle) + '</h2>' +
+      '<p class="note">' + esc(s.beforeNote) + '</p>' + weeks +
+      '<p class="note">' + esc(s.timeNote) + '</p>' +
+      '<p class="note">' + esc(s.pairNote) + '</p></section>';
+  }
+  function commonHtml(){
+    var cafe = (data.cafe || []).map(function(row){
+      return '<div class="course"><strong>' + esc(row.when) + '</strong><span>' + esc(row.text) + '</span></div>';
+    }).join('');
+    var flow = (data.flow || []).map(function(step, i){
+      return '<li><span>' + (i + 1) + '</span>' + esc(step) + '</li>';
+    }).join('');
+    var courses = (data.courses || []).map(function(row){
+      return '<div class="course"><strong>' + esc(row.name) + '</strong><span>' + esc(row.text) + '</span></div>';
+    }).join('');
+    var rows = (data.channels || []).map(function(ch){
+      return '<tr><td>' + esc(ch.name) + '</td><td>' + esc(ch.goal) + '</td><td>' + esc(ch.note || '') + '</td></tr>';
+    }).join('');
+    return scheduleHtml() +
+      '<section class="block"><h2>인스타 공동 게시</h2><p>' + esc(data.instagram) + '</p></section>' +
+      '<section class="block"><h2>물작메 카페</h2>' + cafe + '</section>' +
+      '<section class="block"><h2>콘텐츠 제작 흐름</h2><ol class="flow">' + flow + '</ol></section>' +
+      '<section class="block"><h2>전문가 과정</h2><p class="note">개강 일정만 적습니다.</p>' + courses + '</section>' +
+      '<section class="block"><h2>채널과 주간 목표</h2><div style="overflow-x:auto"><table><thead><tr><th>채널</th><th>목표</th><th>어떻게 올리나</th></tr></thead><tbody>' + rows + '</tbody></table></div></section>' +
+      '<section class="block"><h2>소식 끝 줄</h2><p class="news-line">' + esc(data.news.movement) + '</p><p class="note">' + esc(data.news.note) + ' 리얼페이스는 「' + esc(data.news.face) + '」만 씁니다.</p></section>';
+  }
+  function chips(list){
+    return '<div class="chips">' + (list || []).map(function(row){
+      var vol = row.vol == null ? '' : '<i>월 ' + Number(row.vol).toLocaleString('ko-KR') + '</i>';
+      return '<span class="chip"><b>' + esc(row.kw) + '</b>' + vol + '</span>';
+    }).join('') + '</div>';
+  }
+  function branchHtml(branch){
+    var facts = '<dl class="facts">' + (branch.facts || []).map(function(row){
+      return '<div><dt>' + esc(row.label) + '</dt><dd>' + esc(row.value) + '</dd></div>';
+    }).join('') + '</dl>';
+    var news = '<p class="news-line">' + esc(data.news.movement) + '</p>';
+    if(branch.news === 'both'){
+      news += '<p class="note">리얼페이스 소식은 이 한 줄만 씁니다.</p><p class="news-line">' + esc(data.news.face) + '</p>';
+    }
+    var face = branch.faceKeywords && branch.faceKeywords.length
+      ? '<h3>리얼페이스 키워드</h3>' + chips(branch.faceKeywords) : '';
+    return '<section class="block"><h2>' + esc(branch.label) + '</h2><p>' + esc(branch.summary) + '</p>' + facts + '</section>' +
+      '<section class="block"><h2>메인 키워드</h2><p class="note">2026-12-01 월 검색수입니다.</p>' + chips(branch.keywords) + face + '</section>' +
+      '<section class="block"><h2>소식 끝 줄</h2>' + news + '</section>';
+  }
+  var tabs = { common: commonHtml, yaksu: function(){ return branchHtml(data.branches[0]); }, jakjeon: function(){ return branchHtml(data.branches[1]); } };
+  function show(id){
+    Object.keys(tabs).forEach(function(key){
+      var btn = document.getElementById('tab-' + key);
+      var on = key === id;
+      btn.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    document.getElementById('panel').innerHTML = tabs[id]();
+    try { history.replaceState(null, '', '#' + id); } catch(e){}
+  }
+  Object.keys(tabs).forEach(function(key){
+    document.getElementById('tab-' + key).addEventListener('click', function(){ show(key); });
+  });
+  var start = (location.hash || '').replace('#', '');
+  show(tabs[start] ? start : 'common');
+})();
+</script>
+</body>
+</html>

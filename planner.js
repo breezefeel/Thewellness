@@ -124,7 +124,7 @@ function resolveLifeHealthAddCat_(){
   return LIFE_HEALTH_HOST_CAT;
 }
 const CAT_GROUP_EXPERT = [3, 5, 4];
-/** 블랜딩 상단 드롭다운 — opsManual.activeBranch 와 연동 */
+/** 브랜딩 상단 드롭다운 — opsManual.activeBranch 와 연동 */
 const CAT_GROUP_OPS = [
   { branch: 'promo', label: '현황' },
   { branch: 'yaksu', label: '약수점' },
@@ -1094,7 +1094,7 @@ function buildOpsDeployFiles_(){
 }
 function buildOpsDeploySmokeTest_(){
   return '1) 프로필 홈 + 허브 5개 (?hub=back 등) 열림\n' +
-    '2) 플래너 블랜딩 탭 로드\n' +
+    '2) 플래너 브랜딩 탭 로드\n' +
     '3) 강사용 출석·회원 화면(해당 시)';
 }
 function buildOpsPlaceExtraForm_(branchKey){
@@ -1597,7 +1597,7 @@ function buildOpsProposalItemsForId_(byId, item, branchId){
     return [
       { id:'clone', title:'체크리스트 복제·4주 점검',
         brief: opsPurposeIntent_('기존 지점 체크리스트를 복제합니다.', '오픈 후 4주 점검까지 이어지게 합니다.'),
-        text: opsProposalWithReason_('약수·인천 블랜딩 체크리스트를 복제한 뒤 일정에 맞게 조정하세요.\n오픈 4주 후 점검: 약수 ops-y-14 · 인천 ops-j-14 항목 참고\n스마트플레이스는 ops-n-6 → ops-n-15 순(약수·인천과 동일 1~15단계).', '런칭 후 누락 채널을 잡습니다.') }
+        text: opsProposalWithReason_('약수·인천 브랜딩 체크리스트를 복제한 뒤 일정에 맞게 조정하세요.\n오픈 4주 후 점검: 약수 ops-y-14 · 인천 ops-j-14 항목 참고\n스마트플레이스는 ops-n-6 → ops-n-15 순(약수·인천과 동일 1~15단계).', '런칭 후 누락 채널을 잡습니다.') }
     ];
   }
   if(byId === 'ops-y-10' || byId === 'ops-j-10'){
@@ -14218,14 +14218,6 @@ function closeTopmostPlannerOverlay_(){
     }
     return true;
   }
-  if(plannerOverlayIsOpen_('links-modal-overlay')){
-    if(typeof closeLinksModal_ === 'function') closeLinksModal_();
-    else {
-      var linksOv = document.getElementById('links-modal-overlay');
-      if(linksOv) linksOv.classList.remove('open');
-    }
-    return true;
-  }
   if(plannerOverlayIsOpen_('plan-workshop-overlay')){
     closePlanWorkshop_();
     return true;
@@ -16865,7 +16857,6 @@ var SCROLL_LOCKED_OVERLAY_IDS_ = {
   'api-modal': 1,
   'sync-status-overlay': 1,
   'sync-preview-overlay': 1,
-  'links-modal-overlay': 1,
   'schedule-modal-overlay': 1,
   'bulk-reassign-overlay': 1,
   'drawer-edit-overlay': 1,
@@ -29588,13 +29579,6 @@ function buildOpsMarketingReportText_(itemId){
   r.tips.forEach(function(t, i){
     lines.push(opsReportReplyBlock_('T' + (i + 1), OPS_MKT_LEVEL_LABEL[t.level] + ' · ' + t.channel, t.text));
   });
-  if(!r.adsOn){
-    lines.push(buildOpsChannelReviewMarkdown_(itemId));
-  }
-  lines.push('## ' + (r.adsOn ? '광고와 같이 볼 것' : '같이 해볼 것'), '');
-  r.extras.forEach(function(x, i){
-    lines.push(opsReportReplyBlock_('E' + (i + 1), x.title + ' (' + x.cost + ')', x.why));
-  });
   return lines.join('\n');
 }
 function getOpsChannelReviewSeed_(){
@@ -29873,9 +29857,6 @@ function renderOpsMarketingPanelHTML_(itemId){
         num(channel, 'imp', '노출') + num(channel, 'clk', '클릭') + num(channel, 'cost', '비용 (원)') + num(channel, 'leads', leadLabel) +
       '</div></div>';
   }
-  var extrasHtml = r.extras.map(function(x){
-    return '<li style="margin:8px 0;line-height:1.55"><strong>' + escapeHtml(x.title) + '</strong> <span style="font-size:11.5px;opacity:.7">' + escapeHtml(x.cost) + ' · 적합도 ' + escapeHtml(x.fit) + '</span><div style="font-size:12.5px;opacity:.85">' + escapeHtml(x.why) + '</div></li>';
-  }).join('');
   var levelBadge = function(level){
     return '<span style="display:inline-block;min-width:52px;font-size:11px;font-weight:700;color:#fff;background:' + OPS_MKT_LEVEL_COLOR[level] + ';border-radius:999px;padding:1px 8px;text-align:center">' +
       (level === 'good' ? '정상' : OPS_MKT_LEVEL_LABEL[level]) + '</span>';
@@ -29939,11 +29920,6 @@ function renderOpsMarketingPanelHTML_(itemId){
     return '<div class="ops-kw-panel ops-mkt-panel" data-ops-mkt="' + escapeHtml(itemId) + '">' +
       (boardHtml || ('<div class="ops-review-group ops-kw-group"><div class="ops-review-group-title"><strong>콘텐츠 · SNS · 소식</strong></div>' + numberTable + '</div>' + tipsBlock)) +
       (boardHtml ? ('<details class="ops-fold" data-ops-fold="channel-numbers"' + detailOpen + '><summary>자세히</summary><div class="ops-fold-body">' + numberTable + tipsBlock + '</div></details>') : '') +
-      buildOpsChannelReviewHTML_(itemId) +
-      '<div class="ops-review-group ops-kw-group">' +
-        '<div class="ops-review-group-title"><strong>같이 해볼 것</strong> <span class="ops-review-group-hint">비용 낮은 순</span></div>' +
-        '<ul style="list-style:none;margin:6px 0 0;padding:0;font-size:13px">' + extrasHtml + '</ul>' +
-      '</div>' +
     '</div>';
   }
   return '<div class="ops-kw-panel ops-mkt-panel" data-ops-mkt="' + escapeHtml(itemId) + '">' +
@@ -29969,10 +29945,6 @@ function renderOpsMarketingPanelHTML_(itemId){
           '<div class="ops-kw-meta-grid">' + num('naver', 'leads', '네이버 광고로 온 문의') + num('etc', 'leads', '그 외 (플레이스·블로그·지인 등)') + '</div></div>'
       ) +
     '</div>') +
-    '<div class="ops-review-group ops-kw-group">' +
-      '<div class="ops-review-group-title"><strong>광고와 같이 볼 것</strong> <span class="ops-review-group-hint">콘텐츠·SNS·프로필 제안은 「브랜딩」 탭</span></div>' +
-      '<ul style="list-style:none;margin:6px 0 0;padding:0;font-size:13px">' + extrasHtml + '</ul>' +
-    '</div>' +
   '</div>';
 }
 function renderOpsGoogleAdsPanelHTML_(itemId){
@@ -30942,7 +30914,7 @@ function renderOpsManualMainHTML_(){
     }).join('') +
   '</select></label>';
   var intro = '<div class="ops-manual-intro">' +
-    '<div class="ops-manual-title">블랜딩 · 오픈 셋팅 · ' + escapeHtml(branchLabel) + '</div>' +
+    '<div class="ops-manual-title">브랜딩 · 오픈 셋팅 · ' + escapeHtml(branchLabel) + '</div>' +
     branchSwitch +
     '<p class="ops-manual-desc">' + escapeHtml(OPS_BRANCH_HINTS[branch] || '') + '</p>' +
     '<div class="ops-manual-progress"><span class="ops-manual-progress-label">진행</span><span class="ops-manual-progress-num">' + prog.done + ' / ' + prog.total + '</span></div>' +
@@ -31066,7 +31038,7 @@ function setOpsPromoTab_(tab){
   renderMain();
 }
 window.setOpsPromoTab_ = setOpsPromoTab_;
-/** 블랜딩 「현황」 — 브랜딩 · 약수점 · 인천점 */
+/** 브랜딩 「현황」 — 브랜딩 · 약수점 · 인천점 */
 function renderOpsPromoMainHTML_(){
   ensureOpsKwChipStyles_();
   var tab = getOpsPromoTab_();
@@ -31080,7 +31052,7 @@ function renderOpsPromoMainHTML_(){
     }).join('') + '</div>';
   var setupJump = '<button type="button" class="ops-setup-link" onclick="selectOpsBranchFromNav_(\'yaksu\')">지점 셋팅</button>';
   var intro = '<div class="ops-manual-intro">' +
-    '<div class="ops-manual-title">블랜딩 · 현황 · ' + escapeHtml(cur.label) + '</div>' +
+    '<div class="ops-manual-title">브랜딩 · 현황 · ' + escapeHtml(cur.label) + '</div>' +
     setupJump +
     '<p class="ops-manual-desc">' + escapeHtml(scope.desc || '') + ' — 오늘·이번 주 할 일을 정리합니다.</p>' +
   '</div>';
@@ -32092,6 +32064,8 @@ var UPLOAD_SCHEDULE_ = {
   beforeNote: '12/14부터 적용',
   cycleTitle: '2주 순환 콘텐츠',
   pairNote: '일반인 글 다음 날 같은 계열 전문가 글이 이어집니다(도수→CMT, 리얼무브먼트→Re:Al, 리얼페이스→IFC).',
+  timeNote: '인스타·블로그·쓰레드 같은 시각입니다. 월·수·금·토·일 19:30, 화·목 21:00.',
+  times: ['19:30', '21:00', '19:30', '21:00', '19:30', '19:30', '19:30'],
   eduTitle: '교육 공고·카페',
   edu: [
     { when: '수요일 아침', text: '물작메 CMT + 아파트너 리얼무브먼트' },
@@ -32106,7 +32080,7 @@ var UPLOAD_SCHEDULE_ = {
       days: [
         { catId: 0, name: '도수', detail: '근골격계 건강상식' },
         { catId: 3, name: 'CMT', reel: true },
-        { catId: 1, name: '리얼무브먼트', detail: '셀프케어 정보' },
+        { catId: 1, name: '리얼무브먼트', detail: '셀프케어' },
         { catId: 5, name: 'Re:Al' },
         { catId: 2, name: '리얼페이스' },
         { catId: 4, name: 'IFC', reel: true },
@@ -32116,13 +32090,13 @@ var UPLOAD_SCHEDULE_ = {
     {
       title: '2주차',
       days: [
-        { catId: 0, name: '도수' },
+        { catId: 0, name: '도수', detail: '근골격계 건강상식' },
         { catId: 3, name: 'CMT' },
-        { catId: 1, name: '리얼무브먼트' },
+        { catId: 1, name: '리얼무브먼트', detail: '셀프케어' },
         { catId: 5, name: 'Re:Al', reel: true },
         { catId: 2, name: '리얼페이스', reel: true },
         { catId: 4, name: 'IFC' },
-        { catId: 1, name: '리얼무브먼트' }
+        { catId: 1, name: '리얼무브먼트', detail: '회원 변화·일상' }
       ]
     }
   ]
@@ -32206,8 +32180,9 @@ function renderUploadScheduleModalHTML_(date){
       var reel = day.reel ? '<span class="upload-sched-reel">릴스</span>' : '';
       var detail = day.detail ? '<span class="upload-sched-detail">' + escapeHtml(day.detail) + '</span>' : '';
       var mark = today ? '<span class="upload-sched-today-mark">오늘</span>' : '';
+      var time = spec.times && spec.times[di] ? '<span class="upload-sched-time">' + escapeHtml(spec.times[di]) + '</span>' : '';
       return '<div class="upload-sched-day' + (today ? ' is-today' : '') + (light ? ' is-light' : '') + '" style="background:' + color + ';color:' + ink + '">' +
-        '<span class="upload-sched-dow">' + escapeHtml(spec.dows[di] || '') + mark + '</span>' +
+        '<span class="upload-sched-dow">' + escapeHtml(spec.dows[di] || '') + time + mark + '</span>' +
         '<span class="upload-sched-body"><span class="upload-sched-name">' + escapeHtml(day.name || '') + '</span>' + detail + '</span>' +
         reel + '</div>';
     }).join('');
@@ -32229,6 +32204,7 @@ function renderUploadScheduleModalHTML_(date){
     '</div>' +
     banner +
     '<section class="upload-sched-section"><h3>' + escapeHtml(spec.cycleTitle) + '</h3>' + weeks +
+      (spec.timeNote ? '<p class="upload-sched-note">' + escapeHtml(spec.timeNote) + '</p>' : '') +
       '<p class="upload-sched-note">' + escapeHtml(spec.pairNote) + '</p></section>' +
     '<section class="upload-sched-section"><h3>' + escapeHtml(spec.eduTitle) + '</h3><ul class="upload-sched-edu">' + edu + '</ul></section>' +
     '<section class="upload-sched-section"><h3>' + escapeHtml(spec.newsTitle) + '</h3><p class="upload-sched-note">' + escapeHtml(spec.newsNote) + '</p></section>' +
@@ -32752,19 +32728,15 @@ function onBlogSchedule_(){
   });
 }
 window.onBlogSchedule_ = onBlogSchedule_;
-/** 상단 블랜딩 배지: 현황은 「오늘」 할 일 수 */
+/** 상단 브랜딩 배지: 현황은 「오늘」 할 일 수 */
 function countOpsPromoTodayTasks_(){
   var n = 0;
   OPS_PROMO_TABS.forEach(function(x){
     try { n += buildOpsMarketingReport_(x.itemId).tips.filter(function(t){ return t.level === 'high'; }).length; } catch(eCnt){}
   });
-  try {
-    var done = getOpsChannelReviewDone_();
-    n += (getOpsChannelReviewSeed_().items || []).filter(function(it){ return it.level === 'high' && !done[it.id]; }).length;
-  } catch(eRev){}
   return n;
 }
-/** 새로고침·처음 열 때는 「블랜딩 → 현황」 (초안 바로가기 링크로 열었을 때는 그대로) */
+/** 새로고침·처음 열 때는 「브랜딩 → 현황」 (초안 바로가기 링크로 열었을 때는 그대로) */
 function openOpsPromoOnBoot_(){
   if(/^#open\//.test(location.hash || '')) return;
   state.currentCat = 8;
@@ -33095,7 +33067,7 @@ function getCatProgramSearchLabel_(catId){
   if(!cat) return '';
   var name = (catId === LIFE_HEALTH_HOST_CAT) ? LIFE_HEALTH_LABEL : (CAT_TAB_SHORT[catId] || cat.name);
   if(getCatGroupKeyForCat_(catId) === 'expert') return '전문가용 · ' + name;
-  if(getCatGroupKeyForCat_(catId) === 'ops') return '블랜딩 · ' + name;
+  if(getCatGroupKeyForCat_(catId) === 'ops') return '브랜딩 · ' + name;
   return '일반인용 · ' + name;
 }
 function draftSearchPlaceLabel_(d, catId){

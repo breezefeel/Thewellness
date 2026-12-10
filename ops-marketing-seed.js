@@ -32,38 +32,38 @@ var OPS_MARKETING_SEED = {
    * 콘텐츠 채널 목표 (주당 게시 수). 근거 우선순위: 계정 확인(보고서 channels · tools/channel_check.js) → 블로그 RSS → 플래너 발행 기록.
    * keys = 발행 기록 키, cats = 이 계정에 올라가는 프로그램(카테고리 id). 인스타 계정 매핑은 planner.js INSTAGRAM_* 와 같다.
    * branch: true 는 지점마다 따로 올리는 소식 → 최근 게시일을 지점별로 적는다.
-   * 2026-12-01 원장 결정: 블로그·인스타·스레드 주 6~7, 소식 지점별 주 2
+   * 2026-12-08 원장 결정: 블로그·인스타 대표·쓰레드 주 7, 소식 지점별 주 2
    */
   contentChannels: [
-    { id: 'blog', label: '네이버 블로그', perWeek: 6.5, keys: ['blog'], use: '블로그' },
+    { id: 'blog', label: '네이버 블로그', perWeek: 7, keys: ['blog'], use: '블로그' },
     // 실제 운영: @dr.park_dc.pt가 모든 프로그램 글을 올리고, 프로그램 계정은 공동작업(콜라보)으로 함께 걸린다
     // source: 'planner' — 인스타·쓰레드는 로그인 없이 게시일을 읽을 수 없어 플래너 「발행완료」로만 센다
-    { id: 'ig_park', label: '인스타 @dr.park_dc.pt', perWeek: 6.5, keys: ['insta'], cats: [0, 1, 2, 3, 4, 5], use: '인스타', source: 'planner' },
+    { id: 'ig_park', label: '인스타 @dr.park_dc.pt', perWeek: 7, keys: ['insta'], cats: [0, 1, 2, 3, 4, 5], use: '인스타', source: 'planner' },
     { id: 'ig_movement', label: '인스타 @re.al_movement_official', perWeek: 3, keys: ['insta'], cats: [1, 5], use: '인스타 (리얼무브먼트·Re:Al 콜라보)', source: 'planner' },
     { id: 'ig_cmt', label: '인스타 @cmt_academy', perWeek: 1, keys: ['insta'], cats: [3], use: '인스타 (CMT 콜라보)', source: 'planner' },
     { id: 'ig_face', label: '인스타 @dr.face_ifc', perWeek: 2, keys: ['insta'], cats: [2, 4], use: '인스타 (IFC·리얼페이스 콜라보)', source: 'planner' },
-    { id: 'threads', label: '쓰레드 @dr.park_dc.pt', perWeek: 6.5, keys: ['threads', 'thread'], use: '쓰레드', source: 'planner' },
+    { id: 'threads', label: '쓰레드 @dr.park_dc.pt', perWeek: 7, keys: ['threads', 'thread'], use: '쓰레드', source: 'planner' },
     { id: 'place', label: '네이버 플레이스 소식', perWeek: 2, keys: ['newsNaver'], branch: true, use: '소식 (네이버)' },
     { id: 'karrot', label: '당근 소식', perWeek: 2, keys: ['newsKarrot'], branch: true, use: '소식 (당근)' },
     { id: 'kakao', label: '카카오 채널 소식', perWeek: 2, keys: ['newsKakao'], branch: true, use: '소식 (카카오)' }
   ],
   /**
    * 홍보 현황 탭 — 브랜딩(키 mikadoc) · 약수점 · 인천점
-   * 브랜딩 = 블로그·인스타·쓰레드·지점 소식 전부 + 채널 프로필 검토(ops-channel-review-seed.js)
+   * 브랜딩 = 블로그·인스타·쓰레드·지점 소식. 사실표·메인 키워드는 이 탭에만 둔다.
    * 약수점·인천점 = 네이버·구글 키워드 광고 리포트만 (channels 비움)
    * channels: 위 contentChannels id → 이 탭에서 볼 프로그램(cats)·목표(perWeek)·표시 이름 덧붙임(note)만 바꾼다.
    *   branches: 지점 소식 채널을 지점마다 한 줄씩 보여 준다.
    * blog.rss: true 는 블로그 전체(RSS), 아니면 플래너 발행 기록에서 해당 프로그램 글만 센다.
    */
   promoScopes: {
-    mikadoc: { label: '브랜딩', desc: '블로그 · 인스타 4개 계정 · 쓰레드 · 지점 소식(플레이스·당근·카카오) · 채널 프로필 검토', ads: false, cats: [0, 1, 2, 3, 4, 5],
+    mikadoc: { label: '브랜딩', desc: '블로그 · 인스타 4개 계정 · 쓰레드 · 지점 소식(플레이스·당근·카카오). 사실표와 메인 키워드는 여기만 봅니다.', ads: false, cats: [0, 1, 2, 3, 4, 5],
       channels: {
-        blog: { rss: true, perWeek: 6.5, note: '전체' },
-        ig_park: { perWeek: 6.5, note: '전 프로그램' },
+        blog: { rss: true, perWeek: 7, note: '전체' },
+        ig_park: { perWeek: 7, note: '전 프로그램' },
         ig_movement: { perWeek: 3, cats: [1, 5], note: '리얼무브먼트·Re:Al' },
         ig_cmt: { perWeek: 1, note: 'CMT' },
         ig_face: { perWeek: 2, note: 'IFC·리얼페이스' },
-        threads: { perWeek: 6.5 },
+        threads: { perWeek: 7 },
         place: { branches: ['yaksu', 'jakjeon'], perWeek: 2 },
         karrot: { branches: ['yaksu', 'jakjeon'], perWeek: 2 },
         kakao: { branches: ['yaksu', 'jakjeon'], perWeek: 2 }
@@ -85,12 +85,12 @@ var OPS_MARKETING_SEED = {
       { id: 'edu', title: '전문가 교육 홍보' }
     ],
     channels: [
-      { id: 'blog', group: 'sns', label: '네이버 블로그', href: 'https://blog.naver.com/allenjoy', enabled: true, established: true, botPost: false, manualPost: false, checklist: 'sns', owner: '발행이', statId: 'blog', perWeek: 6.5, keys: ['blog'], cats: [0, 1, 2, 3, 4, 5] },
-      { id: 'ig_park', group: 'sns', label: '인스타 @dr.park_dc.pt', href: 'https://www.instagram.com/dr.park_dc.pt/', enabled: true, established: true, botPost: true, manualPost: false, checklist: 'sns', owner: '발행이', statId: 'ig_park', perWeek: 6.5, keys: ['insta'], cats: [0, 1, 2, 3, 4, 5] },
+      { id: 'blog', group: 'sns', label: '네이버 블로그', href: 'https://blog.naver.com/allenjoy', enabled: true, established: true, botPost: false, manualPost: false, checklist: 'sns', owner: '발행이', statId: 'blog', perWeek: 7, keys: ['blog'], cats: [0, 1, 2, 3, 4, 5] },
+      { id: 'ig_park', group: 'sns', label: '인스타 @dr.park_dc.pt', href: 'https://www.instagram.com/dr.park_dc.pt/', enabled: true, established: true, botPost: true, manualPost: false, checklist: 'sns', owner: '발행이', statId: 'ig_park', perWeek: 7, keys: ['insta'], cats: [0, 1, 2, 3, 4, 5] },
       { id: 'ig_movement', group: 'sns', label: '인스타 @re.al_movement_official', href: 'https://www.instagram.com/re.al_movement_official/', enabled: true, established: true, botPost: true, manualPost: false, checklist: 'sns', owner: '발행이', statId: 'ig_movement', perWeek: 3, keys: ['insta'], cats: [1, 5] },
       { id: 'ig_cmt', group: 'sns', label: '인스타 @cmt_academy', href: 'https://www.instagram.com/cmt_academy/', enabled: true, established: true, botPost: true, manualPost: false, checklist: 'sns', owner: '발행이', statId: 'ig_cmt', perWeek: 1, keys: ['insta'], cats: [3] },
       { id: 'ig_face', group: 'sns', label: '인스타 @dr.face_ifc', href: 'https://www.instagram.com/dr.face_ifc/', enabled: true, established: true, botPost: true, manualPost: false, checklist: 'sns', owner: '발행이', statId: 'ig_face', perWeek: 2, keys: ['insta'], cats: [2, 4] },
-      { id: 'threads', group: 'sns', label: '쓰레드 @dr.park_dc.pt', href: 'https://www.threads.com/@dr.park_dc.pt', enabled: true, established: true, botPost: true, manualPost: false, checklist: 'sns', owner: '발행이', statId: 'threads', perWeek: 6.5, keys: ['threads', 'thread'], cats: [0, 1, 2, 3, 4, 5] },
+      { id: 'threads', group: 'sns', label: '쓰레드 @dr.park_dc.pt', href: 'https://www.threads.com/@dr.park_dc.pt', enabled: true, established: true, botPost: true, manualPost: false, checklist: 'sns', owner: '발행이', statId: 'threads', perWeek: 7, keys: ['threads', 'thread'], cats: [0, 1, 2, 3, 4, 5] },
       { id: 'youtube', group: 'sns', label: '유튜브 @dr.face_body_mind', href: 'https://www.youtube.com/@dr.face_body_mind', enabled: true, established: false, botPost: false, manualPost: true, checklist: 'youtube', owner: '발행이', perWeek: 0, keys: [], cardCats: [1, 3, 4, 5], note: '소개에 CMT·IFC·Re:Al이 있음. 전문가 과정 소개 영상·재생목록을 이 항목에서 점검.' },
       { id: 'place_yaksu', group: 'news', label: '네이버 플레이스 · 약수점', enabled: true, established: true, botPost: false, manualPost: true, checklist: 'news', owner: '발행이', statId: 'place', branch: 'yaksu', perWeek: 2, keys: ['newsNaver'], cardCats: [1] },
       { id: 'place_jakjeon', group: 'news', label: '네이버 플레이스 · 인천점', enabled: true, established: true, botPost: false, manualPost: true, checklist: 'news', owner: '발행이', statId: 'place', branch: 'jakjeon', perWeek: 2, keys: ['newsNaver'], cardCats: [1] },
@@ -99,7 +99,7 @@ var OPS_MARKETING_SEED = {
       { id: 'kakao_yaksu', group: 'news', label: '카카오 채널 · 약수점', enabled: true, established: true, botPost: false, manualPost: true, checklist: 'news', owner: '발행이', statId: 'kakao', branch: 'yaksu', perWeek: 2, keys: ['newsKakao'], cardCats: [1] },
       { id: 'kakao_jakjeon', group: 'news', label: '카카오 채널 · 인천점', enabled: true, established: true, botPost: false, manualPost: true, checklist: 'news', owner: '발행이', statId: 'kakao', branch: 'jakjeon', perWeek: 2, keys: ['newsKakao'], cardCats: [1] },
       { id: 'aptner', group: 'community', label: '아파트너', href: 'https://www.aptner.com/', enabled: true, established: false, botPost: false, manualPost: true, checklist: 'community', owner: '준규', perWeek: 1, keys: ['community'], cardCats: [1], note: '매주 수요일 · 직접 게시' },
-      { id: 'cafe_muljak', group: 'community', label: '물작메 카페', href: 'https://cafe.naver.com/ca-fe/cafes/10913751', enabled: true, established: false, botPost: false, manualPost: true, checklist: 'community', owner: '준규', perWeek: 2, keys: [], cardCats: [1, 3, 5], note: '네이버 카페 · 물리치료-근골격 05.교육/강좌 · 매주 목 CMT · 일 Re:Al · 직접 게시' },
+      { id: 'cafe_muljak', group: 'community', label: '물작메 카페', href: 'https://cafe.naver.com/ca-fe/cafes/10913751', enabled: true, established: false, botPost: false, manualPost: true, checklist: 'community', owner: '준규', perWeek: 2, keys: [], cardCats: [1, 3, 5], note: '매주 수 CMT · 금 Re:Al(아침) · 직접 게시' },
       { id: 'cafe_ifc', group: 'community', label: '교육 카페 IFC', href: 'https://cafe.naver.com/ifc', enabled: true, established: false, botPost: false, manualPost: true, checklist: 'community', owner: '준규', perWeek: 1, keys: [], cardCats: [4] },
       { id: 'cafe_cmt', group: 'community', label: '교육 카페 CMT', href: 'https://cafe.naver.com/ksnim', enabled: true, established: false, botPost: false, manualPost: true, checklist: 'community', owner: '준규', perWeek: 1, keys: [], cardCats: [3] },
       { id: 'cafe_real', group: 'community', label: '교육 카페 Re:Al', href: 'https://cafe.naver.com/koreaposture', enabled: true, established: false, botPost: false, manualPost: true, checklist: 'community', owner: '준규', perWeek: 1, keys: [], cardCats: [5] },
@@ -109,7 +109,6 @@ var OPS_MARKETING_SEED = {
       { id: 'gbp', group: 'global', label: '구글 비즈니스 프로필·구글 지도 리뷰', enabled: false, established: false, botPost: false, manualPost: false, checklist: 'news', owner: 'Ori', perWeek: 0 },
       { id: 'en_blog', group: 'global', label: '영문 블로그', enabled: false, established: false, botPost: false, manualPost: false, checklist: 'sns', owner: 'Ori', perWeek: 0 },
       { id: 'en_ig', group: 'global', label: '인스타 영문', enabled: false, established: false, botPost: false, manualPost: false, checklist: 'sns', owner: 'Ori', perWeek: 0 },
-      { id: 'edu_muljak', group: 'edu', label: '물작메', href: 'https://cafe.naver.com/ca-fe/cafes/10913751', enabled: true, established: false, botPost: false, manualPost: true, checklist: 'edu', owner: '준규', perWeek: 0, keys: [], cardCats: [3], note: '대상 물리치료사. 네이버 카페 물작메. 발행이가 글쓰기 화면까지 채우고, 올리기는 준규 OK 후.' },
       { id: 'edu_goodjob', group: 'edu', label: '굿잡피티 교육정보 공고등록', href: 'https://www.goodjobpt.com/edu', enabled: true, established: false, botPost: false, manualPost: true, checklist: 'edu', owner: '준규', perWeek: 0, keys: [], cardCats: [3], note: '대상 물리치료사. 회원이면 등록 가능. 물리치료 직무와 관련 있어야 하고, 홍보가 과하면 제한될 수 있음.' },
       { id: 'edu_hoho', group: 'edu', label: '호호요가 워크샵·특강 정보', href: 'https://www.hohoyoga.com/lecture', enabled: true, established: false, botPost: false, manualPost: true, checklist: 'edu', owner: '준규', perWeek: 0, keys: [], cardCats: [1, 5], note: '대상 운동·요가 강사. 외부 교육 모집글이 올라와 있음. 특강 게시판은 포인트 없음. 커뮤니티에 반복 홍보하면 포인트 차감.' },
       { id: 'edu_sunbaakim', group: 'edu', label: '필요행', href: 'https://cafe.naver.com/sunbaakim', enabled: true, established: false, botPost: false, manualPost: true, checklist: 'edu', owner: '준규', perWeek: 0, keys: [], cardCats: [1, 5], note: '네이버 카페. 대상 운동·필라테스 종사자. 실명 확인. 등업은 가입인사 1개와 댓글 1개. 메뉴에 자격증 정보, 필라테스 업체/홍보. 가입 후 공지 확인 필요.' },
@@ -231,8 +230,8 @@ var OPS_MARKETING_SEED = {
     { title: '유입 경로 기록 · 전환 추적', cost: '무료', fit: '필수',
       why: '지금은 어느 광고로 상담이 왔는지 알 수 없습니다. 상담 때 「어디서 보고 오셨어요?」를 묻고, 아래 문의 수 칸에 채널별로 적습니다. 홈페이지(아임웹)에 네이버 전환추적·구글 태그를 붙이면 광고비 대비 문의를 계산할 수 있습니다.' },
     { title: '네이버 플레이스 광고', cost: '클릭당 과금 · 소액 가능', fit: '높음',
-      why: '「{{areaSt}} PT」「{{area}} 자세운동」처럼 지역 검색에서 지도·플레이스 영역 위에 노출됩니다. 파워링크보다 동네 손님 의도가 강하고, 클릭당 비용이 낮은 편입니다. 플레이스 정리(브랜딩 탭 PL-01·PL-02)를 먼저 끝내고 켜세요.' },
+      why: '「{{areaSt}} PT」「{{area}} 자세운동」처럼 지역 검색에서 지도·플레이스 영역 위에 노출됩니다. 파워링크보다 동네 손님 의도가 강하고, 클릭당 비용이 낮은 편입니다. 플레이스 소개·영업시간을 사실표와 맞춘 뒤에 켜세요.' },
     { title: '광고 랜딩 = 플레이스·홈페이지 정리', cost: '무료', fit: '높음',
-      why: '광고를 눌러 들어온 손님은 홈페이지(/85·/120)와 플레이스를 같이 봅니다. 가격·소개·리뷰가 약하면 광고비를 써도 예약이 안 됩니다. 브랜딩 탭 「채널 프로필 검토」의 오늘 항목부터 처리하세요.' }
+      why: '광고를 눌러 들어온 손님은 홈페이지(/85·/120)와 플레이스를 같이 봅니다. 가격·소개·리뷰가 약하면 광고비를 써도 예약이 안 됩니다. 사실표의 주소·영업시간·프로그램과 공개 페이지가 같은지 먼저 보세요.' }
   ]
 };

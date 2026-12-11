@@ -57,8 +57,10 @@ function ensureOpsStatusStyles_(){
     '.ops-plan-row,.ops-md-code,.ops-md-table-wrap,.ops-status-table-wrap,.ops-kw-panel div{max-width:100%}',
     '.ops-plan-row,.ops-md-table-wrap,.ops-status-table-wrap{overflow-x:auto}',
     '.ops-fold{border:1px solid rgba(15,23,42,.12);border-radius:12px;margin:0 0 10px;background:#fff;overflow:hidden;max-width:100%}',
-    '.ops-fold>summary{cursor:pointer;padding:12px 14px;font-weight:800;list-style:none}',
-    '.ops-fold>summary::-webkit-details-marker{display:none}',
+    '.ops-fold>summary{cursor:pointer;position:relative;padding:12px 36px 12px 14px;font-weight:800;list-style:none}',
+    '.ops-fold>summary::-webkit-details-marker,.ops-fold>summary::marker{content:"";display:none}',
+    '.ops-fold>summary::after{content:"▾";position:absolute;right:14px;top:50%;transform:translateY(-50%);font-size:15px;line-height:1;color:#1E3A5F;font-weight:800}',
+    '.ops-fold[open]>summary::after{content:"▴"}',
     '.ops-fold-body{padding:0 12px 12px}',
     '.ops-md-table-wrap,.ops-status-table-wrap{overflow-x:auto;max-width:100%;-webkit-overflow-scrolling:touch}',
     '.ops-md-table,.ops-status-table{width:100%;border-collapse:collapse;font-size:13px}',
@@ -110,7 +112,11 @@ function ensureOpsShareStyles_(){
     '.ops-share-week{margin:0 0 12px}',
     '.ops-share-week-label{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px;font-size:13px;font-weight:800;color:#1E3A5F}',
     '.ops-share-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}',
-    '.ops-share-day{border-radius:10px;padding:8px 6px;min-height:96px;display:flex;flex-direction:column;gap:3px;position:relative}',
+    '.ops-share-day{border-radius:10px;padding:7px 5px 7px 6px;min-height:104px;display:flex;flex-direction:row;align-items:flex-start;justify-content:space-between;gap:3px;position:relative}',
+    '.ops-share-main{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 auto}',
+    '.ops-share-badges{display:flex;flex-direction:column;align-items:flex-end;gap:2px;flex:0 0 auto;max-width:48%}',
+    '.ops-share-badge{font-size:9px;font-weight:800;line-height:1.15;letter-spacing:-.04em;padding:1px 3px;border-radius:4px;background:rgba(255,255,255,.3);white-space:nowrap}',
+    '.ops-share-day.is-light .ops-share-badge{background:rgba(15,23,42,.1)}',
     '.ops-share-day.is-today{box-shadow:0 0 0 3px #b06d1a}',
     '.ops-share-day .dow{font-size:11px;font-weight:800;display:flex;align-items:center;gap:4px}',
     '.ops-share-day .time{font-size:11px;font-weight:700}',
@@ -134,7 +140,7 @@ function ensureOpsShareStyles_(){
     '.ops-share .ops-ch-row{border:1px solid rgba(15,23,42,.08);border-radius:12px;margin:0 0 8px;padding:10px 12px;background:#fff;width:100%}',
     '.ops-share .ops-ch-group{margin:0}',
     '.ops-share .ops-fold{border-radius:16px}',
-    '@media (max-width:720px){.ops-share-days{grid-template-columns:1fr}.ops-share-day{min-height:0;flex-direction:row;align-items:center;gap:8px;padding:10px 12px}.ops-share-day .dow{flex:0 0 auto}.ops-share-day .time{flex:0 0 48px}.ops-share-reel{margin-top:0;margin-left:auto}.ops-share-course strong{min-width:0}}'
+    '@media (max-width:720px){.ops-share-days{grid-template-columns:1fr}.ops-share-day{min-height:0;align-items:center;padding:10px 12px}.ops-share-main{flex-direction:row;align-items:center;gap:8px}.ops-share-badges{flex-direction:row;flex-wrap:wrap;justify-content:flex-end;max-width:52%}.ops-share-day .dow{flex:0 0 auto}.ops-share-day .time{flex:0 0 48px}.ops-share-reel{margin-top:0}.ops-share-course strong{min-width:0}}'
   ].join('');
   document.head.appendChild(style);
 }
@@ -666,11 +672,19 @@ function renderShareCycleHTML_(when){
       var detail = !reel && day.detail ? '<div class="detail">' + escapeHtml(day.detail) + '</div>' : '';
       var badge = reel ? '<span class="ops-share-reel">릴스</span>' : '';
       var todayBadge = today ? '<span class="ops-share-today">오늘</span>' : '';
+      var labels = day.channels || ((s.channelsByDow || [])[i] || []);
+      var chBadges = labels.map(function(name){
+        return '<span class="ops-share-badge">' + escapeHtml(name) + '</span>';
+      }).join('');
       return '<div class="ops-share-day' + light + (today ? ' is-today' : '') + '" style="background:' + color + ';color:' + colorInk + '">' +
-        '<div class="dow">' + escapeHtml((s.dows || [])[i] || '') + todayBadge + '</div>' +
-        '<div class="time">' + escapeHtml((s.times || [])[i] || '') + '</div>' +
-        '<div class="name">' + escapeHtml(day.name || '') + '</div>' +
-        detail + badge + '</div>';
+        '<div class="ops-share-main">' +
+          '<div class="dow">' + escapeHtml((s.dows || [])[i] || '') + todayBadge + '</div>' +
+          '<div class="time">' + escapeHtml((s.times || [])[i] || '') + '</div>' +
+          '<div class="name">' + escapeHtml(day.name || '') + '</div>' +
+          detail + badge +
+        '</div>' +
+        (chBadges ? '<div class="ops-share-badges">' + chBadges + '</div>' : '') +
+        '</div>';
     }).join('');
     var mark = weekIdx === wi ? '<span>이번 주</span>' : '';
     return '<div class="ops-share-week"><div class="ops-share-week-label"><span>' + escapeHtml(week.title || '') + '</span>' + mark + '</div><div class="ops-share-days">' + days + '</div></div>';
@@ -679,8 +693,9 @@ function renderShareCycleHTML_(when){
   var todayLine = dowName ? ('오늘은 ' + todayYmd + ' ' + dowName + '요일') : ('오늘은 ' + todayYmd);
   if(weekIdx < 0) todayLine += ' · ' + fromLabel + '부터 1주차 적용';
   else todayLine += ' · ' + (weekIdx === 0 ? '1주차' : '2주차') + (s.beforeNote ? ' ' + s.beforeNote : '');
+  var legend = s.channelLegend ? '<p class="ops-share-note">' + escapeHtml(s.channelLegend) + '</p>' : '';
   return '<section class="ops-share-card" data-share-source="share-data.js"><h2>' + escapeHtml(s.cycleTitle || '2주 순환 편성') + '</h2>' +
-    '<p class="ops-share-note">' + escapeHtml(todayLine) + '</p>' + weeks +
+    '<p class="ops-share-note">' + escapeHtml(todayLine) + '</p>' + weeks + legend +
     '<p class="ops-share-note">' + escapeHtml(s.pairNote || '') + '</p></section>';
 }
 function renderShareCoursesHTML_(){

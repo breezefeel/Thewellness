@@ -32152,8 +32152,9 @@ var UPLOAD_SCHEDULE_ = {
   times: ['19:30', '21:00', '19:30', '21:00', '19:30', '19:30', '19:30'],
   eduTitle: '교육 공고·카페',
   edu: [
-    { when: '수요일 아침', text: '물작메 CMT + 아파트너 리얼무브먼트' },
-    { when: '금요일 아침', text: '물작메 Re:Al' }
+    { when: '화요일', text: '물작메 CMT' },
+    { when: '수요일', text: '아파트너 리얼무브먼트' },
+    { when: '목요일', text: '물작메 Re:Al' }
   ],
   newsTitle: '소식(네이버 플레이스)',
   newsNote: '카드 날짜에 맞춰 게시.',

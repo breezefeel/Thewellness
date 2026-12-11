@@ -105,7 +105,8 @@ assert(!board.channels.some(function(ch){ return ch.id === 'edu_muljak'; }), '�
 assert(edu.filter(function(ch){ return ch.id === 'edu_goodjob' || ch.id === 'edu_hoho' || ch.id === 'edu_sunbaakim' || ch.id === 'edu_beauty'; }).length === 4, '남긴 네 채널');
 var muljak = board.channels.filter(function(ch){ return ch.id === 'cafe_muljak'; });
 assert(muljak.length === 1 && muljak[0].group === 'community' && /10913751/.test(muljak[0].href), '물작메 카페는 커뮤니티에 하나');
-assert(muljak[0].note === '매주 수 CMT · 금 Re:Al(아침) · 직접 게시', '물작메 노트');
+assert(muljak[0].note === '매주 화 CMT · 목 Re:Al · 직접 게시', '물작메 노트');
+assert(muljak[0].cardCats.join(',') === '3,5', '물작메는 CMT·Re:Al');
 assert(board.channels.filter(function(ch){ return /10913751/.test(ch.href || ''); }).length === 1, '같은 카페 주소는 한 줄');
 assert(!board.channels.some(function(ch){ return /linkedin|링크드인/.test(ch.id + ch.label); }), '링크드인 항목은 어느 그룹에도 없음');
 assert(board.channels.some(function(ch){ return ch.id === 'x' && ch.group === 'global'; }), 'X는 해외 그룹에 남음');

@@ -52,12 +52,20 @@ var SHARE_PUBLIC = {
     ]
   },
   colors: {
-    0: '#3A5080',
-    1: '#1f1f1f',
-    2: '#9ca98a',
-    3: '#1E3A5F',
-    4: '#7c8a6c',
-    5: '#8B1E3D'
+    0: '#3B82F6',
+    1: '#10B981',
+    2: '#F97316',
+    3: '#1E40AF',
+    4: '#E11D48',
+    5: '#0F766E'
+  },
+  colorSoft: {
+    0: '#EFF6FF',
+    1: '#ECFDF5',
+    2: '#FFF7ED',
+    3: '#E0E7FF',
+    4: '#FFF1F2',
+    5: '#CCFBF1'
   },
   instagram: '@dr.park_dc.pt가 메인으로 모든 글을 올립니다. Re:Al은 @re.al_movement_official, CMT는 @cmt_academy, IFC·리얼페이스는 @dr.face_ifc에 함께 게시합니다.',
   cafe: [

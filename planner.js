@@ -15089,12 +15089,12 @@ const MANGO_PALETTES_BY_CAT = {
 const THUMB_PROGRAM_COLORS = {
   amber: '#b06d1a',
   byCat: {
-    0: { name: '도수치료', base: '#3A5080', tint: '#1e2a44', tint2: '#3A5080', glow: '#3A5080' },
-    1: { name: '리얼 무브먼트', base: '#1f1f1f', tint: '#333333', tint2: '#2a2a2a', glow: '#1f1f1f' },
-    2: { name: '리얼 페이스', base: '#9ca98a', tint: '#332b23', tint2: '#9ca98a', glow: '#7c8a6c' },
-    3: { name: 'CMT 전문가 교육', base: '#1E3A5F', tint: '#0F172A', tint2: '#1E3A5F', glow: '#3E6A9E' },
-    4: { name: 'IFC 얼굴교육', base: '#7c8a6c', tint: '#332b23', tint2: '#7c8a6c', glow: '#9ca98a' },
-    5: { name: 'Re:Al 움직임 과정', base: '#8B1E3D', tint: '#1A1A1A', tint2: '#2a2a2a', glow: '#8B1E3D' },
+    0: { name: '도수치료', base: '#3B82F6', tint: '#1e2a44', tint2: '#3A5080', glow: '#3A5080' },
+    1: { name: '리얼 무브먼트', base: '#10B981', tint: '#333333', tint2: '#2a2a2a', glow: '#1f1f1f' },
+    2: { name: '리얼 페이스', base: '#F97316', tint: '#332b23', tint2: '#9ca98a', glow: '#7c8a6c' },
+    3: { name: 'CMT 전문가 교육', base: '#1E40AF', tint: '#0F172A', tint2: '#1E3A5F', glow: '#3E6A9E' },
+    4: { name: 'IFC 얼굴교육', base: '#E11D48', tint: '#332b23', tint2: '#7c8a6c', glow: '#9ca98a' },
+    5: { name: 'Re:Al 움직임 과정', base: '#0F766E', tint: '#1A1A1A', tint2: '#2a2a2a', glow: '#8B1E3D' },
     6: { name: '일상 공유', base: '#3D8B6A', tint: '#1f3d32', tint2: '#3D8B6A', glow: '#3D8B6A' },
     7: { name: '기타', base: '#34D399', tint: '#065F46', tint2: '#34D399', glow: '#34D399' }
   }
@@ -15577,7 +15577,7 @@ window.onProgramColorSwatchHex_ = function(input){
     else if(path && path.indexOf('thumb.') === 0) fallback = cur.thumb[path.slice(6)] || fallback;
     input.value = String(fallback).toUpperCase();
     if(typeof setAppToast === 'function'){
-      setAppToast('올바른 hex만 입력해 주세요 (예: #3A5080)', { duration: 2200, variant: 'err' });
+      setAppToast('올바른 hex만 입력해 주세요 (예: #3B82F6)', { duration: 2200, variant: 'err' });
     }
     return;
   }
@@ -27548,7 +27548,7 @@ function setupPlannerServiceWorker_(){
   } catch(eOff){}
   // 첫 화면 이후에만 등록 — URL 이동 자체가 SW에 막히지 않게
   var registerLater_ = function(){
-    navigator.serviceWorker.register('planner-sw.js?v=444').then(function(reg){
+    navigator.serviceWorker.register('planner-sw.js?v=445').then(function(reg){
       try { reg.update(); } catch(eUp){}
       if(reg.waiting) suggestPlannerSwRefresh_('waiting');
       reg.addEventListener('updatefound', function(){
@@ -32245,9 +32245,12 @@ function opsPlanShareSlot_(ymd){
     labels = raw.slice();
   }
   var color = '';
+  var soft = '';
   if(day && data.colors && data.colors[day.catId]) color = String(data.colors[day.catId]);
   else if(day) color = '#64748b';
   if(color && !/^#[0-9a-fA-F]{6}$/.test(color)) color = '#64748b';
+  if(day && data.colorSoft && data.colorSoft[day.catId]) soft = String(data.colorSoft[day.catId]);
+  if(soft && !/^#[0-9a-fA-F]{6}$/.test(soft)) soft = '';
   return {
     ymd: ymd,
     before: !day,
@@ -32261,8 +32264,15 @@ function opsPlanShareSlot_(ymd){
     time: day ? ((s.times || [])[dow] || '') : '',
     channels: labels,
     color: color,
+    soft: soft,
     from: from
   };
+}
+function opsPlanCardFill_(slot){
+  var soft = slot && slot.soft ? String(slot.soft) : '';
+  if(/^#[0-9a-fA-F]{6}$/.test(soft)) return soft;
+  if(slot && slot.color) return opsPlanTintCss_(slot.color);
+  return 'rgba(148,163,184,.18)';
 }
 function opsPlanChannelNames_(labels){
   var out = [];
@@ -32282,12 +32292,12 @@ function opsPlanDayCardHTML_(opts){
     try { slot = opsPlanShareSlot_(ymd); } catch(eSlot){ slot = null; }
   }
   var color = slot && slot.color && /^#[0-9a-fA-F]{6}$/.test(slot.color) ? slot.color : '#94a3b8';
-  var tint = slot && slot.color ? opsPlanTintCss_(slot.color) : 'rgba(148,163,184,.18)';
+  var tint = opsPlanCardFill_(slot);
   var dow = (slot && slot.dow) || opts.dow || '';
   var dateLabel = opts.dateLabel || opsPlanDateLabel_(ymd);
   var reel = slot && slot.reel ? '<span class="ops-plan-reel">릴스</span>' : '';
   var nameHtml = '';
-  if(slot && slot.name) nameHtml = '<span class="ops-plan-name">' + escapeHtml(slot.name) + reel + '</span>';
+  if(slot && slot.name) nameHtml = '<span class="ops-plan-name"><span class="ops-plan-label">' + escapeHtml(slot.name) + '</span>' + reel + '</span>';
   else if(slot && slot.before) nameHtml = '<span class="ops-plan-name ops-plan-name-muted">적용 전</span>';
   var timeHtml = slot && slot.time ? '<span class="ops-plan-time">' + escapeHtml(slot.time) + '</span>' : '';
   var today = opts.isToday ? '<span class="ops-plan-today">오늘</span>' : '';
@@ -32328,7 +32338,7 @@ function opsPlanDayBriefHTML_(ymd){
   }
   var accent = '';
   if(slot.color && /^#[0-9a-fA-F]{6}$/.test(slot.color)){
-    accent = ' style="--ops-plan-color:' + slot.color + ';--ops-plan-tint:' + opsPlanTintCss_(slot.color) + '"';
+    accent = ' style="--ops-plan-color:' + slot.color + ';--ops-plan-tint:' + opsPlanCardFill_(slot) + '"';
   }
   return '<section class="ops-plan-brief"' + accent + ' data-share-source="share-data.js"><div class="ops-plan-brief-kicker">' + escapeHtml(kicker) + '</div>' + body + '</section>';
 }

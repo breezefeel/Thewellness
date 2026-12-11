@@ -131,7 +131,7 @@ assert(pubWeeks[0].days[3].name === 'Re:Al' && pubWeeks[0].days[3].detail === '�
 assert(pubWeeks[0].days[1].name === 'CMT' && pubWeeks[0].days[1].detail !== '릴스', '1주차 화 CMT는 릴스 아님');
 assert(pubWeeks[1].days[1].name === 'CMT' && pubWeeks[1].days[1].detail === '릴스' && pubWeeks[1].days[4].name === '리얼페이스' && pubWeeks[1].days[4].detail === '릴스', '2주차 화·금 릴스');
 assert(pubWeeks[1].days[3].name === 'Re:Al' && pubWeeks[1].days[3].detail !== '릴스', '2주차 목 Re:Al은 릴스 아님');
-['opsPlanTintCss_', 'opsPlanDateLabel_', 'opsPlanShareSlot_', 'opsPlanChannelNames_', 'opsPlanDayCardHTML_', 'opsPlanDayBriefHTML_', 'opsPlanYmd_', 'renderOpsPlanStripHTML_'].forEach(function(name){
+['opsPlanTintCss_', 'opsPlanCardFill_', 'opsPlanDateLabel_', 'opsPlanShareSlot_', 'opsPlanChannelNames_', 'opsPlanDayCardHTML_', 'opsPlanDayBriefHTML_', 'opsPlanYmd_', 'renderOpsPlanStripHTML_'].forEach(function(name){
   vm.runInContext(fnBody(planner, name), uiCtx);
 });
 uiCtx.collectOpsPlanByDay_ = function(){
@@ -149,21 +149,21 @@ uiCtx.opsReviewBadgeHTML_ = function(name, count){
 };
 uiCtx.renderOpsReviewQueueHTML_ = function(){ return ''; };
 var thuSlot = uiCtx.opsPlanShareSlot_('2026-12-17');
-assert(thuSlot && thuSlot.name === 'Re:Al' && thuSlot.reel && thuSlot.time === '21:00' && thuSlot.color === '#8B1E3D' && thuSlot.weekTitle === '1주차', '1주차 목 Re:Al 슬롯');
+assert(thuSlot && thuSlot.name === 'Re:Al' && thuSlot.reel && thuSlot.time === '21:00' && thuSlot.color === '#0F766E' && thuSlot.soft === '#CCFBF1' && thuSlot.weekTitle === '1주차', '1주차 목 Re:Al 슬롯');
 var tueSlot = uiCtx.opsPlanShareSlot_('2026-12-22');
-assert(tueSlot.name === 'CMT' && tueSlot.reel && tueSlot.time === '21:00' && tueSlot.color === '#1E3A5F' && tueSlot.weekTitle === '2주차', '2주차 화 CMT 릴스');
+assert(tueSlot.name === 'CMT' && tueSlot.reel && tueSlot.time === '21:00' && tueSlot.color === '#1E40AF' && tueSlot.soft === '#E0E7FF' && tueSlot.weekTitle === '2주차', '2주차 화 CMT 릴스');
 var friSlot = uiCtx.opsPlanShareSlot_('2026-12-25');
-assert(friSlot.name === '리얼페이스' && friSlot.reel && friSlot.time === '19:30' && friSlot.color === '#9ca98a', '2주차 금 리얼페이스 릴스');
+assert(friSlot.name === '리얼페이스' && friSlot.reel && friSlot.time === '19:30' && friSlot.color === '#F97316' && friSlot.soft === '#FFF7ED', '2주차 금 리얼페이스 릴스');
 var realThu = uiCtx.opsPlanShareSlot_('2026-12-24');
-assert(realThu.name === 'Re:Al' && !realThu.reel && realThu.color === '#8B1E3D', '2주차 목 Re:Al은 릴스 아님');
+assert(realThu.name === 'Re:Al' && !realThu.reel && realThu.color === '#0F766E' && realThu.soft === '#CCFBF1', '2주차 목 Re:Al은 릴스 아님');
 var monSlot = uiCtx.opsPlanShareSlot_('2026-12-14');
-assert(monSlot.name === '도수' && monSlot.color === '#3A5080' && monSlot.time === '19:30' && !monSlot.reel, '월요일 도수');
-assert(uiCtx.opsPlanShareSlot_('2026-12-16').color === '#1f1f1f' && uiCtx.opsPlanShareSlot_('2026-12-19').color === '#7c8a6c', '리얼무브먼트·IFC 색');
+assert(monSlot.name === '도수' && monSlot.color === '#3B82F6' && monSlot.soft === '#EFF6FF' && monSlot.time === '19:30' && !monSlot.reel, '월요일 도수');
+assert(uiCtx.opsPlanShareSlot_('2026-12-16').color === '#10B981' && uiCtx.opsPlanShareSlot_('2026-12-16').soft === '#ECFDF5' && uiCtx.opsPlanShareSlot_('2026-12-19').color === '#E11D48' && uiCtx.opsPlanShareSlot_('2026-12-19').soft === '#FFF1F2', '리얼무브먼트·IFC 색');
 var earlySlot = uiCtx.opsPlanShareSlot_('2026-12-11');
 assert(earlySlot.before && !earlySlot.name && earlySlot.dow === '금', '적용 전 금요일');
 var thuCard = uiCtx.opsPlanDayCardHTML_({ ymd: '2026-12-17', isToday: true, dots: '<i class="card-ch-dot ch-dot-blog"></i><i class="card-ch-dot ch-dot-insta"></i><i class="card-ch-dot ch-dot-threads"></i>', badges: '<span class="ops-review-badge is-prep">준비 중</span>' });
 assert(thuCard.indexOf('is-today') >= 0 && thuCard.indexOf('ops-plan-today') >= 0 && thuCard.indexOf('>오늘<') >= 0, '오늘 테두리 클래스와 배지');
-assert(thuCard.indexOf('#8B1E3D') >= 0 && thuCard.indexOf('rgba(139,30,61,.18)') >= 0, 'Re:Al 틴트');
+assert(thuCard.indexOf('#0F766E') >= 0 && thuCard.indexOf('#CCFBF1') >= 0 && thuCard.indexOf('ops-plan-label') >= 0 && thuCard.indexOf('>Re:Al<') >= 0, 'Re:Al 파스텔과 한 줄 라벨');
 assert(thuCard.indexOf('Re:Al') >= 0 && thuCard.indexOf('ops-plan-reel') >= 0 && thuCard.indexOf('21:00') >= 0 && thuCard.indexOf('목') >= 0 && thuCard.indexOf('12/17') >= 0, '카드에 프로그램·릴스·시각·날짜');
 assert(thuCard.indexOf('ch-dot-blog') >= 0 && thuCard.indexOf('ch-dot-insta') >= 0 && thuCard.indexOf('ch-dot-threads') >= 0 && thuCard.indexOf('준비 중') >= 0, '채널 점과 상태 배지');
 assert(thuCard.indexOf('물작메') < 0 && thuCard.indexOf('호호요가') < 0 && thuCard.indexOf('교육 카페') < 0 && thuCard.indexOf('아파트너') < 0 && thuCard.indexOf('>기본<') < 0 && thuCard.indexOf('ops-share-badge') < 0, '카드 표면에 채널 배지 없음');
@@ -190,7 +190,8 @@ assert((strip.match(/ops-plan-today/g) || []).length === 1 && strip.indexOf('dat
 assert(strip.indexOf('올라갈 글 · 2주') >= 0 && strip.indexOf('업로드 스케줄') >= 0 && strip.indexOf('openUploadScheduleModal_()') >= 0, '업로드 스케줄 버튼 유지');
 assert(strip.indexOf('ops-share-week') < 0 && strip.indexOf('2주 순환 편성') < 0 && strip.indexOf('1주차') < 0, '띠에는 14줄 편성표가 없다');
 assert(strip.indexOf('물작메') < 0 && strip.indexOf('호호요가') < 0 && strip.indexOf('교육 카페') < 0 && strip.indexOf('>기본<') < 0, '띠 카드에 채널 배지 없음');
-assert(strip.indexOf('#8B1E3D') >= 0 && strip.indexOf('#3A5080') >= 0 && strip.indexOf('#1f1f1f') >= 0 && strip.indexOf('#9ca98a') >= 0 && strip.indexOf('#1E3A5F') >= 0 && strip.indexOf('#7c8a6c') >= 0, '2주 카드가 프로그램 색을 쓴다');
+assert(strip.indexOf('#0F766E') >= 0 && strip.indexOf('#3B82F6') >= 0 && strip.indexOf('#10B981') >= 0 && strip.indexOf('#F97316') >= 0 && strip.indexOf('#1E40AF') >= 0 && strip.indexOf('#E11D48') >= 0, '2주 카드가 프로그램 색을 쓴다');
+assert(strip.indexOf('#CCFBF1') >= 0 && strip.indexOf('#EFF6FF') >= 0 && strip.indexOf('#ECFDF5') >= 0 && strip.indexOf('#FFF7ED') >= 0 && strip.indexOf('#E0E7FF') >= 0 && strip.indexOf('#FFF1F2') >= 0, '2주 카드가 파스텔 배경을 쓴다');
 assert(strip.indexOf('ch-dot-blog') >= 0 && strip.indexOf('준비 중') >= 0 && strip.indexOf('21:00') >= 0 && strip.indexOf('19:30') >= 0, '점·배지·시각');
 assert((strip.match(/ops-plan-reel/g) || []).length === 4, '14일 중 릴스 요일 넷');
 var earlyStrip = uiCtx.renderOpsPlanStripHTML_(new Date(2026, 11, 11, 12, 0, 0));

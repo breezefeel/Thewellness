@@ -20,9 +20,10 @@ assert(shareHtml.indexOf('fetch(') < 0, '공유 페이지는 서버를 호출하
 assert(shareHtml.indexOf('checkMethod') < 0 && shareHtml.indexOf('ops-ch-method') < 0, '공유 페이지는 확인 방식·신호등을 그리지 않음');
 assert(shareData.indexOf("checkMethod: 'auto'") >= 0 && shareData.indexOf("checkMethod: 'manual'") >= 0, '공유 데이터에 확인 방식');
 assert(shareHtml.indexOf('Pretendard') >= 0, 'Pretendard');
-['#3A5080', '#1E3A5F', '#9ca98a', '#7c8a6c', '#1f1f1f', '#8B1E3D', '#b06d1a'].forEach(function(color){
+['#3B82F6', '#1E40AF', '#10B981', '#0F766E', '#F97316', '#E11D48', '#EFF6FF', '#E0E7FF', '#ECFDF5', '#CCFBF1', '#FFF7ED', '#FFF1F2', '#b06d1a'].forEach(function(color){
   assert(shareText.toLowerCase().indexOf(color.toLowerCase()) >= 0, '프로그램 색 ' + color);
 });
+assert(shareHtml.indexOf('--ink: #1f1f1f') >= 0, '본문 글자색은 그대로');
 ['2026-12-14', '19:30', '21:00', '@dr.park_dc.pt', '@re.al_movement_official', '@cmt_academy', '@dr.face_ifc', '2027-03-07', '2027-01-24', '약수역 3분 · 작전역 2분 · 1:1 예약제', '작전역 2분 · 1:1 예약제', '09:00–21:00', '주 7회', '채널 현황·트렌드 조사', '예약 게시', '정원 8명', '4월', '10월', '5월', '11월', '일요일 6회', '원데이'].forEach(function(bit){
   assert(shareText.indexOf(bit) >= 0, '공유 페이지에 필요한 말: ' + bit);
 });

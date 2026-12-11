@@ -79,12 +79,12 @@ assert(oldRatio < 4.5, 'the previous light scrim was under 4.5 (got ' + oldRatio
 
 var colorBlock = src.slice(src.indexOf('const THUMB_PROGRAM_COLORS'), src.indexOf('const THUMB_SCRIM_BY_CAT'));
 var expect = {
-  0: '#3A5080',
-  1: '#1f1f1f',
-  2: '#9ca98a',
-  3: '#1E3A5F',
-  4: '#7c8a6c',
-  5: '#8B1E3D',
+  0: '#3B82F6',
+  1: '#10B981',
+  2: '#F97316',
+  3: '#1E40AF',
+  4: '#E11D48',
+  5: '#0F766E',
   6: '#3D8B6A',
   7: '#34D399'
 };

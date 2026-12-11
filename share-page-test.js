@@ -21,7 +21,7 @@ assert(shareHtml.indexOf('Pretendard') >= 0, 'Pretendard');
 ['#3A5080', '#1E3A5F', '#9ca98a', '#7c8a6c', '#1f1f1f', '#8B1E3D', '#b06d1a'].forEach(function(color){
   assert(shareText.toLowerCase().indexOf(color.toLowerCase()) >= 0, '프로그램 색 ' + color);
 });
-['2026-12-14', '19:30', '21:00', '@dr.park_dc.pt', '@re.al_movement_official', '@cmt_academy', '@dr.face_ifc', '2027-03-07', '약수역 3분 · 작전역 2분 · 1:1 예약제', '작전역 2분 · 1:1 예약제', '09:00–21:00', '주 7회', '채널 현황·트렌드 조사', '예약 게시', '정원 8명', '4월', '10월', '5월', '11월', '일요일 6회'].forEach(function(bit){
+['2026-12-14', '19:30', '21:00', '@dr.park_dc.pt', '@re.al_movement_official', '@cmt_academy', '@dr.face_ifc', '2027-03-07', '2027-01-24', '약수역 3분 · 작전역 2분 · 1:1 예약제', '작전역 2분 · 1:1 예약제', '09:00–21:00', '주 7회', '채널 현황·트렌드 조사', '예약 게시', '정원 8명', '4월', '10월', '5월', '11월', '일요일 6회', '원데이'].forEach(function(bit){
   assert(shareText.indexOf(bit) >= 0, '공유 페이지에 필요한 말: ' + bit);
 });
 
@@ -107,13 +107,16 @@ function fnBody(src, name){
 var extras = fnBody(ui, 'renderOpsStatusExtrasHTML_');
 assert(extras.indexOf('renderMeasureSectionHtml_') < 0, '현황 탭에 마케팅 측정 없음');
 assert(extras.indexOf('renderNotesSectionHtml_') < 0, '현황 탭에 메모 섹션 없음');
-assert(extras.indexOf("tab !== 'mikadoc'") >= 0, '사실표는 브랜딩 탭만');
+assert(extras.indexOf("tab === 'branch'") >= 0 && extras.indexOf("'mikadoc'") >= 0, '사실표는 지점 탭이고 전체는 기존 접기 id');
 var lines = fnBody(ui, 'renderOpsOperatingLinesHTML_');
-assert(extras.indexOf('renderOpsOperatingLinesHTML_') >= 0 && lines.indexOf('인스타 공동 게시') >= 0 && lines.indexOf('2027-03-07') >= 0, '공동 게시와 개강일');
+assert(extras.indexOf('renderOpsOperatingLinesHTML_') >= 0 && lines.indexOf('인스타 공동 게시') >= 0 && lines.indexOf('sharePublic_') >= 0, '공동 게시는 공유 데이터');
+assert(lines.indexOf('2027-03-07') < 0, '개강일은 공유 데이터에만');
 assert(fnBody(ui, 'channelProfileIssue_').indexOf('2026-12-05') >= 0, '12/5 이전 프로필 검토는 할 일에서 뺌');
 
 var index = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
 assert(index.indexOf('links-modal-overlay') < 0 && index.indexOf('openLinksModal_') < 0, '링크 모음 모달 없음');
+assert(index.indexOf('share-data.js') >= 0, '현황 페이지가 공유 데이터를 읽음');
+assert(shareHtml.indexOf('공통 운영') >= 0 && shareHtml.indexOf('id="tab-yaksu"') >= 0 && shareHtml.indexOf('id="tab-jakjeon"') >= 0, '공유 페이지 3탭 유지');
 assert(index.indexOf('ops-channel-review-seed.js') < 0, '옛 프로필 검토 시드는 페이지에서 로드하지 않음');
 assert(fs.existsSync(path.join(dir, 'ops-channel-review-seed.js')), '프로필 검토 파일은 봇 참조용으로 남김');
 

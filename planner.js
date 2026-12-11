@@ -29784,9 +29784,15 @@ function copyOpsMarketingReport_(itemId){
   else if(navigator.clipboard) navigator.clipboard.writeText(text).then(function(){ done(true); });
 }
 window.copyOpsMarketingReport_ = copyOpsMarketingReport_;
-function renderOpsMarketingPanelHTML_(itemId){
+function renderOpsMarketingPanelHTML_(itemId, opts){
+  opts = opts && typeof opts === 'object' ? opts : {};
   if(!isOpsMobileDevice_() && opsAdsApiOnline_ === true) setTimeout(checkOpsAdsApi_, 50);
   var r = buildOpsMarketingReport_(itemId);
+  if(opts.channelIds && opts.channelIds.length){
+    var allowCh = {};
+    opts.channelIds.forEach(function(id){ allowCh[id] = true; });
+    r.contentRows = (r.contentRows || []).filter(function(c){ return !!(c && (allowCh[c.id] || allowCh[c.rowKey])); });
+  }
   var seed = getOpsMarketingSeed_();
   var rep = r.report;
   var p = rep && rep.period7;
@@ -29910,7 +29916,10 @@ function renderOpsMarketingPanelHTML_(itemId){
   }
   if(!r.adsOn){
     var boardHtml = '';
-    try { if(typeof renderOpsChannelBoardHTML_ === 'function') boardHtml = renderOpsChannelBoardHTML_(itemId, r); } catch(eBoard){ boardHtml = ''; }
+    if(!opts.skipBoard){
+      try { if(typeof renderOpsChannelBoardHTML_ === 'function') boardHtml = renderOpsChannelBoardHTML_(itemId, r); } catch(eBoard){ boardHtml = ''; }
+    }
+    var shownTips = opts.hideTips ? '' : tipsBlock;
     var numberTable = '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px;margin-top:6px"><tr><th style="' + head + ';text-align:left">채널</th><th style="' + head + '">최근 게시</th><th style="' + head + '">7일</th><th style="' + head + '">30일</th><th style="' + head + '">목표</th><th style="' + head + '">상태</th></tr>' + contentRowsHtml + '</table></div>' +
       '<p class="ops-kw-chip-hint">' + (rep && rep.channels
         ? '블로그는 RSS, 지점 소식은 각 페이지에서 직접 확인한 결과입니다 (' + escapeHtml(String(rep.channels.checkedAt || '').slice(0, 16).replace('T', ' ')) + '). 인스타·쓰레드는 플래너 「발행완료」 기준입니다. 플래너 밖에서 올린 글은 세지 않습니다.'
@@ -29919,8 +29928,8 @@ function renderOpsMarketingPanelHTML_(itemId){
     var detailOpen = '';
     try { if(typeof opsStatusFoldOpen_ === 'function' && opsStatusFoldOpen_('channel-numbers')) detailOpen = ' open'; } catch(eOpen){}
     return '<div class="ops-kw-panel ops-mkt-panel" data-ops-mkt="' + escapeHtml(itemId) + '">' +
-      (boardHtml || ('<div class="ops-review-group ops-kw-group"><div class="ops-review-group-title"><strong>콘텐츠 · SNS · 소식</strong></div>' + numberTable + '</div>' + tipsBlock)) +
-      (boardHtml ? ('<details class="ops-fold" data-ops-fold="channel-numbers"' + detailOpen + '><summary>자세히</summary><div class="ops-fold-body">' + numberTable + tipsBlock + '</div></details>') : '') +
+      (boardHtml || ('<div class="ops-review-group ops-kw-group"><div class="ops-review-group-title"><strong>콘텐츠 · SNS · 소식</strong></div>' + numberTable + '</div>' + shownTips)) +
+      (boardHtml ? ('<details class="ops-fold" data-ops-fold="channel-numbers"' + detailOpen + '><summary>자세히</summary><div class="ops-fold-body">' + numberTable + shownTips + '</div></details>') : '') +
     '</div>';
   }
   return '<div class="ops-kw-panel ops-mkt-panel" data-ops-mkt="' + escapeHtml(itemId) + '">' +
@@ -31021,51 +31030,95 @@ function renderOpsManualMainHTML_(){
   '</div>';
 }
 var OPS_PROMO_TABS = [
-  { id: 'mikadoc', label: '브랜딩', itemId: 'ops-m-26' },
-  { id: 'yaksu', label: '약수점', itemId: 'ops-y-26' },
-  { id: 'jakjeon', label: '인천점', itemId: 'ops-j-26' }
+  { id: 'common', label: '공통' },
+  { id: 'branch', label: '지점' },
+  { id: 'edu', label: '교육' }
 ];
-function getOpsPromoTab_(){
+/** 예전 현황 탭·해시(mikadoc/yaksu/jakjeon)를 공통·지점·교육으로 옮긴다. */
+function normalizeOpsPromoTab_(raw){
+  var t = String(raw || '').replace(/^#/, '').trim();
+  var q = t.indexOf('?');
+  if(q >= 0) t = t.slice(0, q);
+  if(t.indexOf('promo=') === 0) t = t.slice('promo='.length);
+  if(t.indexOf('ops/') === 0) t = t.slice(4);
+  if(t === 'mikadoc' || t === 'branding' || t === 'common') return 'common';
+  if(t === 'yaksu' || t === 'jakjeon' || t === 'branch') return 'branch';
+  if(t === 'edu' || t === 'education') return 'edu';
+  return '';
+}
+function opsPromoLegacyBranch_(raw){
+  var t = String(raw || '').replace(/^#/, '').trim();
+  var q = t.indexOf('?');
+  if(q >= 0) t = t.slice(0, q);
+  if(t.indexOf('promo=') === 0) t = t.slice('promo='.length);
+  if(t.indexOf('ops/') === 0) t = t.slice(4);
+  if(t === 'yaksu' || t === 'jakjeon') return t;
+  return '';
+}
+function opsPromoHashRaw_(){
+  var h = '';
+  try { h = (location.hash || '').replace(/^#/, ''); } catch(eHash){}
+  if(!h || h.indexOf('open/') === 0 || h.indexOf('card=') === 0 || h.indexOf('access_token') >= 0 || h.indexOf('error=') >= 0) return '';
+  return h;
+}
+function readOpsPromoStored_(){
   var t = '';
   try { t = localStorage.getItem('ht_ops_promo_tab') || ''; } catch(eTab){}
   if(!t){
     try { t = getOpsManualState_().promoTab || ''; } catch(eOm){}
   }
-  return OPS_PROMO_TABS.some(function(x){ return x.id === t; }) ? t : 'mikadoc';
+  return t;
+}
+function getOpsPromoTab_(){
+  var fromHash = normalizeOpsPromoTab_(opsPromoHashRaw_());
+  if(fromHash) return fromHash;
+  return normalizeOpsPromoTab_(readOpsPromoStored_()) || 'common';
+}
+function getOpsBranchFilter_(){
+  var hashBranch = opsPromoLegacyBranch_(opsPromoHashRaw_());
+  if(hashBranch) return hashBranch;
+  var f = '';
+  try { f = localStorage.getItem('ht_ops_branch_filter') || ''; } catch(eFilter){}
+  if(f === 'yaksu' || f === 'jakjeon' || f === 'all') return f;
+  return opsPromoLegacyBranch_(readOpsPromoStored_()) || 'all';
+}
+function setOpsBranchFilter_(filter){
+  filter = filter === 'yaksu' || filter === 'jakjeon' ? filter : 'all';
+  try { localStorage.setItem('ht_ops_branch_filter', filter); } catch(eFilter){}
+  try {
+    var cur = localStorage.getItem('ht_ops_promo_tab') || '';
+    if(cur === 'yaksu' || cur === 'jakjeon' || cur === 'mikadoc') localStorage.setItem('ht_ops_promo_tab', 'branch');
+  } catch(eTab){}
+  try {
+    var raw = opsPromoHashRaw_();
+    if(opsPromoLegacyBranch_(raw) || normalizeOpsPromoTab_(raw) === 'branch'){
+      history.replaceState(null, '', location.pathname + location.search + '#branch');
+    }
+  } catch(eHash){}
+  renderMain();
 }
 function setOpsPromoTab_(tab){
-  tab = OPS_PROMO_TABS.some(function(x){ return x.id === tab; }) ? tab : 'mikadoc';
+  tab = normalizeOpsPromoTab_(tab) || 'common';
   try { localStorage.setItem('ht_ops_promo_tab', tab); } catch(eTab){}
+  try {
+    var raw = opsPromoHashRaw_();
+    var legacyBranch = opsPromoLegacyBranch_(raw);
+    if(legacyBranch && !localStorage.getItem('ht_ops_branch_filter')) localStorage.setItem('ht_ops_branch_filter', legacyBranch);
+    if(!raw || normalizeOpsPromoTab_(raw)){
+      history.replaceState(null, '', location.pathname + location.search + '#' + tab);
+    }
+  } catch(eHash){}
   renderMain();
 }
 window.setOpsPromoTab_ = setOpsPromoTab_;
-/** 브랜딩 「현황」 — 브랜딩 · 약수점 · 인천점 */
+window.setOpsBranchFilter_ = setOpsBranchFilter_;
+window.normalizeOpsPromoTab_ = normalizeOpsPromoTab_;
+window.getOpsBranchFilter_ = getOpsBranchFilter_;
+/** 현황 — 공통 · 지점 · 교육. 카드는 share-data.js 를 읽는다. */
 function renderOpsPromoMainHTML_(){
   ensureOpsKwChipStyles_();
-  var tab = getOpsPromoTab_();
-  var cur = OPS_PROMO_TABS.filter(function(x){ return x.id === tab; })[0];
-  var scope = ((getOpsMarketingSeed_().promoScopes) || {})[tab] || {};
-  var tabs = '<div role="tablist" class="ops-promo-tabs" style="display:flex;gap:6px;padding:4px;margin:0 0 12px;border-radius:12px;background:rgba(30,58,110,.08)">' +
-    OPS_PROMO_TABS.map(function(x){
-      var on = x.id === tab;
-      return '<button type="button" role="tab" aria-selected="' + (on ? 'true' : 'false') + '" onclick="setOpsPromoTab_(\'' + x.id + '\')" style="flex:1;appearance:none;border:0;border-radius:10px;padding:10px 12px;font:inherit;font-size:14px;font-weight:700;cursor:pointer;' +
-        (on ? 'background:#1e3a6e;color:#fff;box-shadow:0 1px 3px rgba(15,23,42,.18)' : 'background:transparent;color:#1e3a6e') + '">' + x.label + '</button>';
-    }).join('') + '</div>';
-  var setupJump = '<button type="button" class="ops-setup-link" onclick="selectOpsBranchFromNav_(\'yaksu\')">지점 셋팅</button>';
-  var intro = '<div class="ops-manual-intro">' +
-    '<div class="ops-manual-title">브랜딩 · 현황 · ' + escapeHtml(cur.label) + '</div>' +
-    setupJump +
-    '<p class="ops-manual-desc">' + escapeHtml(scope.desc || '') + ' — 오늘·이번 주 할 일을 정리합니다.</p>' +
-  '</div>';
-  var extras = '';
-  try {
-    if(typeof renderOpsStatusExtrasHTML_ === 'function') extras = renderOpsStatusExtrasHTML_(tab);
-  } catch(eExtras){ extras = ''; }
-  return '<div class="ops-manual-wrap">' + tabs + intro +
-    (tab === 'mikadoc' ? renderOpsPlanStripHTML_() : '') +
-    extras +
-    '<div class="ops-review-panel open ops-promo-status" data-item-id="' + cur.itemId + '">' + renderOpsMarketingPanelHTML_(cur.itemId) + '</div>' +
-  '</div>';
+  if(typeof renderOpsPromoLayoutHTML_ === 'function') return renderOpsPromoLayoutHTML_();
+  return '<div class="ops-manual-wrap">현황 화면을 불러오지 못했습니다.</div>';
 }
 function opsPlanYmd_(value){
   var dt = value instanceof Date ? value : new Date(value);
@@ -32762,8 +32815,8 @@ window.onBlogSchedule_ = onBlogSchedule_;
 /** 상단 브랜딩 배지: 현황은 「오늘」 할 일 수 */
 function countOpsPromoTodayTasks_(){
   var n = 0;
-  OPS_PROMO_TABS.forEach(function(x){
-    try { n += buildOpsMarketingReport_(x.itemId).tips.filter(function(t){ return t.level === 'high'; }).length; } catch(eCnt){}
+  ['ops-m-26', 'ops-y-26', 'ops-j-26'].forEach(function(itemId){
+    try { n += buildOpsMarketingReport_(itemId).tips.filter(function(t){ return t.level === 'high'; }).length; } catch(eCnt){}
   });
   return n;
 }

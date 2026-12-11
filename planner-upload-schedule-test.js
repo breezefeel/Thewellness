@@ -149,10 +149,10 @@ assert(esc.indexOf("'upload-schedule-overlay'") >= 0 && esc.indexOf('closeUpload
 var sw = fs.readFileSync(path.join(dir, 'planner-sw.js'), 'utf8');
 var index = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
 var css = fs.readFileSync(path.join(dir, 'planner.css'), 'utf8');
-assert(sw.indexOf("planner-static-v462") >= 0, '서비스워커 캐시 버전');
-assert(index.indexOf('planner.js?v=485') >= 0, 'planner.js 쿼리 버전');
-assert(src.indexOf("planner-sw.js?v=443") >= 0, '서비스워커 스크립트 쿼리');
-assert(index.indexOf('planner.css?v=441') >= 0 && css.indexOf('.ops-upload-sched-btn') >= 0, '스타일 쿼리와 버튼 스타일');
+assert(sw.indexOf("planner-static-v463") >= 0, '서비스워커 캐시 버전');
+assert(index.indexOf('planner.js?v=486') >= 0, 'planner.js 쿼리 버전');
+assert(src.indexOf("planner-sw.js?v=444") >= 0, '서비스워커 스크립트 쿼리');
+assert(index.indexOf('planner.css?v=442') >= 0 && css.indexOf('.ops-upload-sched-btn') >= 0, '스타일 쿼리와 버튼 스타일');
 assert(css.indexOf('#upload-schedule-overlay') >= 0 && css.indexOf('@media (max-width: 640px)') >= 0, '모바일 모달 스타일');
 
 if(fail){

@@ -71,8 +71,8 @@
 })();
 </script>
 <!-- CSS는 비차단 로드 — 렌더 막지 않음 -->
-<link rel="stylesheet" href="planner.css?v=441" media="print" onload="this.media='all'">
-  <noscript><link rel="stylesheet" href="planner.css?v=441"></noscript>
+<link rel="stylesheet" href="planner.css?v=442" media="print" onload="this.media='all'">
+  <noscript><link rel="stylesheet" href="planner.css?v=442"></noscript>
 <!-- 서비스워커는 head에서 등록하지 않음 — 문서 이동이 SW 대기(수십 초)에 걸리지 않게 함 -->
 </head>
 <body>
@@ -140,6 +140,7 @@
       <button type="button" class="sheet-close" onclick="requestCloseSheet_(); event.stopPropagation();" aria-label="닫기">닫기</button>
     </div>
     <div id="sheet-manual-publish" class="sheet-manual-publish" hidden></div>
+    <div id="sheet-plan-day" class="sheet-plan-day" hidden></div>
     <div id="sheet-review-bar" class="sheet-review-bar" hidden></div>
     <div class="sheet-body" id="sheet-body"></div>
     <div class="sheet-actions" id="sheet-actions"></div>
@@ -437,8 +438,8 @@
 <script src="planner-draft-polish.js?v=4"></script>
 <script src="planner-blog-html.js?v=1"></script>
 <script src="share-data.js?v=5"></script>
-<script src="planner.js?v=485" defer></script>
-<script src="planner-status-ui.js?v=11" defer></script>
+<script src="planner.js?v=486" defer></script>
+<script src="planner-status-ui.js?v=12" defer></script>
 <script src="planner-thumbs.js?v=400" defer></script>
 <script src="planner-social.js?v=14" defer></script>
 <script>

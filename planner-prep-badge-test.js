@@ -199,7 +199,7 @@ assert(grab('setDraftInspectDone_').indexOf('reviewStatus') < 0 && grab('setDraf
 assert(/data-inspect-action/.test(grab('inspectDoneButtonHTML_')), '검수 완료는 카드 창 버튼');
 assert(/'inspectDone'/.test(grab('normalizeDraftRowForSync_')), '검수 완료는 카드 행 필드');
 assert(css.indexOf('.ops-review-badge.is-prep') >= 0, '준비 중 배지는 회색');
-assert(index.indexOf('planner.js?v=482') >= 0, 'planner.js 버전');
+assert(index.indexOf('planner.js?v=484') >= 0, 'planner.js 버전');
 assert(index.indexOf('planner-blog-html.js?v=1') >= 0, '블로그 서식 스크립트 버전');
 assert(index.indexOf('planner-sync-rules.js?v=436') >= 0, '상태 규칙 스크립트 버전');
 assert(index.indexOf('planner.css?v=441') >= 0, '스타일 버전');

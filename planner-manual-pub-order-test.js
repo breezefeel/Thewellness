@@ -43,7 +43,7 @@ names.forEach(function(n){ vm.runInContext(grab(n), ctx); });
 
 var draft = { id: 'd1-c1796000231099', topic: '발바닥 소식' };
 var before = ctx.manualPublishChannelOrder_(1, draft).slice();
-assert(before.length === 11, 'cat 1 with no branch shows 11 channels, got ' + before.length);
+assert(before.length === 10, 'cat 1 with no branch shows 10 channels, got ' + before.length);
 assert(before.indexOf('place_yaksu') >= 0 && before.indexOf('aptner') >= 0 && before.indexOf('edu_hoho') >= 0, 'includes target and community channels');
 assert(before.indexOf('place_yaksu') < before.indexOf('aptner'), 'seed order: place before aptner');
 assert(before.indexOf('aptner') < before.indexOf('edu_hoho'), 'seed order: aptner before hoho');
@@ -67,7 +67,7 @@ assert(htmlAfter.indexOf('되돌리기') >= 0 && htmlAfter.indexOf('완료 12/5 
 var aptnerBtn = htmlAfter.split('data-channel-id="aptner"')[1].slice(0, 400);
 assert(aptnerBtn.indexOf('발행 완료') >= 0 && aptnerBtn.indexOf('되돌리기') < 0, 'unmarked aptner still shows 발행 완료');
 var sheet = ctx.renderManualPublishSheetHTML_(draft, 1, { open: true });
-assert(sheet.indexOf('게시 기록 (6/11)') >= 0, 'summary counts 6/11');
+assert(sheet.indexOf('게시 기록 (6/10)') >= 0, 'summary counts 6/10');
 
 if(failed){ console.error(failed + ' failed'); process.exit(1); }
 console.log('planner-manual-pub-order-test: ok');

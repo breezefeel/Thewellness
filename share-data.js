@@ -2,7 +2,7 @@
    share.html(지점 원장용 보기)과 플래너 현황 탭이 이 파일만 읽는다.
    전화, 가격, 불일치 경고, 광고 수치, 봇 이름은 넣지 않는다. */
 var SHARE_PUBLIC = {
-  updated: '2026-12-08',
+  updated: '2026-12-11',
   title: '리얼무브먼트 콘텐츠 운영',
   kicker: '약수점 · 인천점',
   lead: '카이로프랙틱 닥터 박준규가 리얼무브먼트 4개 지점(성수·역삼·약수·인천) 가운데 약수점과 인천점을 운영합니다. 이 페이지는 다른 지점 원장이 마케팅·콘텐츠를 어떻게 돌리는지 보는 용도입니다.',
@@ -14,14 +14,24 @@ var SHARE_PUBLIC = {
     timeNote: '인스타·블로그·쓰레드에 같은 시각으로 올립니다. 월·수·금·토·일 19:30, 화 CMT·목 Re:Al 21:00.',
     dows: ['월', '화', '수', '목', '금', '토', '일'],
     times: ['19:30', '21:00', '19:30', '21:00', '19:30', '19:30', '19:30'],
+    channelLegend: '기본 = 블로그·인스타·쓰레드',
+    channelsByDow: [
+      ['기본'],
+      ['기본', '교육 카페', '물작메'],
+      ['기본', '소식', '아파트너'],
+      ['기본', '교육 카페', '물작메', '호호요가'],
+      ['기본', '소식'],
+      ['기본', '교육 카페'],
+      ['기본', '소식']
+    ],
     weeks: [
       {
         title: '1주차',
         days: [
           { catId: 0, name: '도수', detail: '근골격계 건강상식' },
-          { catId: 3, name: 'CMT', detail: '릴스' },
+          { catId: 3, name: 'CMT', detail: '' },
           { catId: 1, name: '리얼무브먼트', detail: '셀프케어' },
-          { catId: 5, name: 'Re:Al', detail: '' },
+          { catId: 5, name: 'Re:Al', detail: '릴스' },
           { catId: 2, name: '리얼페이스', detail: '' },
           { catId: 4, name: 'IFC', detail: '릴스' },
           { catId: 1, name: '리얼무브먼트', detail: '회원 변화·일상' }
@@ -31,9 +41,9 @@ var SHARE_PUBLIC = {
         title: '2주차',
         days: [
           { catId: 0, name: '도수', detail: '근골격계 건강상식' },
-          { catId: 3, name: 'CMT', detail: '' },
+          { catId: 3, name: 'CMT', detail: '릴스' },
           { catId: 1, name: '리얼무브먼트', detail: '셀프케어' },
-          { catId: 5, name: 'Re:Al', detail: '릴스' },
+          { catId: 5, name: 'Re:Al', detail: '' },
           { catId: 2, name: '리얼페이스', detail: '릴스' },
           { catId: 4, name: 'IFC', detail: '' },
           { catId: 1, name: '리얼무브먼트', detail: '회원 변화·일상' }
@@ -51,8 +61,9 @@ var SHARE_PUBLIC = {
   },
   instagram: '@dr.park_dc.pt가 메인으로 모든 글을 올립니다. Re:Al은 @re.al_movement_official, CMT는 @cmt_academy, IFC·리얼페이스는 @dr.face_ifc에 함께 게시합니다.',
   cafe: [
-    { when: '수요일 아침', text: '물작메 카페에 CMT 전문가 글을 올립니다. 같은 날 아파트너에는 리얼무브먼트 글을 올립니다.' },
-    { when: '금요일 아침', text: '물작메 카페에 Re:Al 전문가 글을 올립니다.' }
+    { when: '화요일', text: '물작메 카페에 CMT 전문가 글을 올립니다.' },
+    { when: '목요일', text: '물작메 카페에 Re:Al 전문가 글을 올립니다.' },
+    { when: '수요일', text: '아파트너에는 리얼무브먼트 글을 올립니다.' }
   ],
   flow: ['채널 현황·트렌드 조사', '기획', '근거 정리', '글 작성', '썸네일·릴스', '디자인·품질 검수', '원장 최종 확인', '예약 게시'],
   courses: [
@@ -71,7 +82,7 @@ var SHARE_PUBLIC = {
     { name: '당근 소식', goal: '지점별 주 2회' },
     { name: '카카오 채널 소식', goal: '지점별 주 2회' },
     { name: '아파트너', goal: '주 1회', note: '수요일, 리얼무브먼트' },
-    { name: '물작메 카페', goal: '주 2회', note: '수 아침 CMT · 금 아침 Re:Al' },
+    { name: '물작메 카페', goal: '주 2회', note: '화 CMT · 목 Re:Al' },
     { name: '교육 카페 IFC', goal: '주 1회' },
     { name: '교육 카페 CMT', goal: '주 1회' },
     { name: '교육 카페 Re:Al', goal: '주 1회' }

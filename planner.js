@@ -32152,8 +32152,9 @@ var UPLOAD_SCHEDULE_ = {
   times: ['19:30', '21:00', '19:30', '21:00', '19:30', '19:30', '19:30'],
   eduTitle: '교육 공고·카페',
   edu: [
-    { when: '수요일 아침', text: '물작메 CMT + 아파트너 리얼무브먼트' },
-    { when: '금요일 아침', text: '물작메 Re:Al' }
+    { when: '화요일', text: '물작메 CMT' },
+    { when: '수요일', text: '아파트너 리얼무브먼트' },
+    { when: '목요일', text: '물작메 Re:Al' }
   ],
   newsTitle: '소식(네이버 플레이스)',
   newsNote: '카드 날짜에 맞춰 게시.',
@@ -32163,9 +32164,9 @@ var UPLOAD_SCHEDULE_ = {
       title: '1주차',
       days: [
         { catId: 0, name: '도수', detail: '근골격계 건강상식' },
-        { catId: 3, name: 'CMT', reel: true },
+        { catId: 3, name: 'CMT' },
         { catId: 1, name: '리얼무브먼트', detail: '셀프케어' },
-        { catId: 5, name: 'Re:Al' },
+        { catId: 5, name: 'Re:Al', reel: true },
         { catId: 2, name: '리얼페이스' },
         { catId: 4, name: 'IFC', reel: true },
         { catId: 1, name: '리얼무브먼트', detail: '회원 변화·일상' }
@@ -32175,9 +32176,9 @@ var UPLOAD_SCHEDULE_ = {
       title: '2주차',
       days: [
         { catId: 0, name: '도수', detail: '근골격계 건강상식' },
-        { catId: 3, name: 'CMT' },
+        { catId: 3, name: 'CMT', reel: true },
         { catId: 1, name: '리얼무브먼트', detail: '셀프케어' },
-        { catId: 5, name: 'Re:Al', reel: true },
+        { catId: 5, name: 'Re:Al' },
         { catId: 2, name: '리얼페이스', reel: true },
         { catId: 4, name: 'IFC' },
         { catId: 1, name: '리얼무브먼트', detail: '회원 변화·일상' }

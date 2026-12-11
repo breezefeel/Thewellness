@@ -86,6 +86,37 @@ var marked = R.channelLight({ enabled: true, established: false, manualDoneDays:
 assert(marked.color === 'green' && marked.reason === '발행 완료' && marked.reasonId === 'manual-done', '직접 발행 완료는 초록');
 var markedOld = R.channelLight({ enabled: true, established: false, manualDoneDays: 20 });
 assert(markedOld.reasonId !== 'manual-done', '오래된 발행 기록은 초록으로 고정하지 않음');
+var posted = R.channelLight({ enabled: true, established: true, perWeek: 7, n7: 6, lastPostDays: 0, scheduled: 0 });
+assert(posted.color === 'yellow' && posted.reasonId === 'target', '점검 기록이 없어도 최근 게시가 있으면 게시 수로 판단');
+var postedFull = R.channelLight({ enabled: true, established: true, perWeek: 2, n7: 2, lastPostDays: 1, scheduled: 0 });
+assert(postedFull.color === 'green' && postedFull.reasonId === 'ok', '목표를 채운 최근 게시는 점검 없이도 초록');
+var manualBlank = R.channelLight({ enabled: true, established: false, checkMethod: 'manual' });
+assert(manualBlank.color === 'idle' && manualBlank.reason === '미확인' && manualBlank.reasonId === 'unverified', '수동 채널의 빈 기록은 미확인');
+var manualLive = R.channelLight({ enabled: true, established: true, checkMethod: 'manual', perWeek: 1, n7: 0, scheduled: 0 });
+assert(manualLive.color === 'idle' && manualLive.reasonId !== 'no-check', '확인할 수 없는 수동 채널은 점검 없음 빨강이 아님');
+var manualAds = R.channelLight({ enabled: true, established: true, kind: 'ads', checkMethod: 'manual', hasAnyRecord: false });
+assert(manualAds.color === 'idle' && manualAds.reason === '미확인', '보고서 없는 수동 광고는 미확인');
+var nowMs = new Date(2026, 11, 11, 15, 0, 0, 0).getTime();
+var fromNote = R.resolveChannelPublish({ now: nowMs, lastPublishedAt: '2026-12-11', recent7dCount: '4', memo: '최신 12/01' });
+assert(fromNote.n7 === 4 && new Date(fromNote.lastMs).getDate() === 11, 'lastPublishedAt과 recent7dCount가 메모보다 우선');
+var fromMemo = R.resolveChannelPublish({ now: nowMs, memo: '블로그 최신 12/11' });
+assert(fromMemo.lastMs && new Date(fromMemo.lastMs).getMonth() === 11 && new Date(fromMemo.lastMs).getDate() === 11 && fromMemo.n7 >= 1, '메모의 최신 12/11');
+var isoMemo = R.resolveChannelPublish({ now: nowMs, memo: '확인 2026-12-10, 그 전 12월 1일' });
+assert(isoMemo.lastMs && new Date(isoMemo.lastMs).getDate() === 10, '메모의 가장 늦은 날짜');
+var merged = R.resolveChannelPublish({
+  now: nowMs,
+  statLast: new Date(2026, 11, 9, 12).getTime(),
+  statN7: 2,
+  posts: [{ at: '2026-12-11', key: 'd1:blog' }, { at: '2026-12-08', key: 'd2:blog' }]
+});
+assert(merged.n7 >= 2 && new Date(merged.lastMs).getDate() === 11, 'RSS 집계와 플래너 게시 중 늦은 날·유효 건수');
+var futureIgnored = R.resolveChannelPublish({ now: nowMs, posts: [{ ms: new Date(2026, 11, 20, 12).getTime(), key: 'future' }] });
+assert(futureIgnored.lastMs == null && futureIgnored.n7 === 0, '오늘 이후 예약은 게시 건수에 넣지 않음');
+assert(R.yaksuOpenChecklistStale('ops-y-6', '') === true, '갱신 없는 약수 오픈 항목');
+assert(R.yaksuOpenChecklistStale('ops-y-6', '2026-11-02T10:00:00.000Z') === true, '11/2 체크는 이후 갱신이 아님');
+assert(R.yaksuOpenChecklistStale('ops-y-6', '2026-11-03T00:00:00.000Z') === false, '11/3 이후 체크는 유지');
+assert(R.yaksuOpenChecklistStale('ops-y-23', '') === false && R.yaksuOpenChecklistStale('ops-y-25', '2026-10-01') === false, '광고 운영 항목은 숨기지 않음');
+assert(R.yaksuOpenChecklistStale('ops-y-10', '') === false && R.yaksuOpenChecklistStale('ops-j-6', '') === false, '운영·인천 항목은 유지');
 var task = R.channelTask({ id: 'blog', label: '네이버 블로그', owner: '발행이', light: dead }, '2026-12-01');
 assert(task.id === 'blog:no-check' && task.priority === 'today' && task.owner === '발행이' && task.dueDate === '2026-12-01', '할 일 id가 안정적');
 var cared = R.noteLightChange({ lightLog: [{ at: 'a', color: 'red' }] }, 'red', 'b');
@@ -97,6 +128,17 @@ var seedContext = {};
 vm.createContext(seedContext);
 vm.runInContext(fs.readFileSync(path.join(__dirname, 'ops-marketing-seed.js'), 'utf8'), seedContext);
 var board = seedContext.OPS_MARKETING_SEED.channelBoard;
+function methodOf(id){
+  var row = board.channels.filter(function(ch){ return ch.id === id; })[0];
+  return row && row.checkMethod;
+}
+assert(methodOf('blog') === 'auto', '블로그는 자동');
+['ig_park', 'ig_movement', 'ig_cmt', 'ig_face', 'threads', 'link_hub', 'youtube', 'place_yaksu', 'place_jakjeon', 'karrot_yaksu', 'karrot_jakjeon', 'kakao_yaksu', 'kakao_jakjeon', 'cafe_muljak', 'cafe_ifc', 'cafe_cmt', 'cafe_real'].forEach(function(id){
+  assert(methodOf(id) === 'audit', id + ' 는 점검');
+});
+['aptner', 'ads_naver', 'ads_google', 'edu_goodjob', 'edu_hoho', 'edu_sunbaakim', 'edu_beauty'].forEach(function(id){
+  assert(methodOf(id) === 'manual', id + ' 는 수동');
+});
 var edu = board.channels.filter(function(ch){ return ch.group === 'edu'; });
 assert(board.groups.some(function(g){ return g.id === 'edu' && g.title === '전문가 교육 홍보'; }), '전문가 교육 홍보 그룹');
 assert(edu.length === 4, '물작메를 커뮤니티로 합친 뒤 교육 홍보는 네 곳');

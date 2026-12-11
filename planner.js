@@ -28586,7 +28586,19 @@ function stampOpsNoteAt_(om, itemId){
   om.updatedAt = om.notesAt[itemId];
 }
 function getOpsSectionsForBranch_(branchId){
-  return OPS_MANUAL_SECTIONS.filter(function(sec){ return sec.branch === branchId; });
+  var checkedAt = {};
+  try { checkedAt = (getOpsManualState_().checkedAt) || {}; } catch(eAt){ checkedAt = {}; }
+  var stale = (typeof PlannerStatusRules !== 'undefined' && PlannerStatusRules.yaksuOpenChecklistStale)
+    ? PlannerStatusRules.yaksuOpenChecklistStale
+    : function(){ return false; };
+  return OPS_MANUAL_SECTIONS.filter(function(sec){ return sec.branch === branchId; }).map(function(sec){
+    if(sec.id !== 'ops-y-online') return sec;
+    // 11/2 이후 갱신이 없는 약수 오픈 초기 체크리스트는 운영 화면에서 뺀다. 키워드·구글 광고는 남긴다.
+    var items = (sec.items || []).filter(function(it){ return !stale(it.id, checkedAt[it.id]); });
+    if(!items.length) return null;
+    var onlyAds = items.every(function(it){ return it.id === 'ops-y-23' || it.id === 'ops-y-25'; });
+    return { id: sec.id, branch: sec.branch, phase: onlyAds ? '광고 운영' : sec.phase, items: items };
+  }).filter(Boolean);
 }
 function findOpsItemById_(itemId){
   var found = null;

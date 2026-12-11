@@ -17,6 +17,8 @@ banned.forEach(function(word){
   assert(shareText.indexOf(word) < 0, '공유 페이지에 있으면 안 되는 말: ' + word);
 });
 assert(shareHtml.indexOf('fetch(') < 0, '공유 페이지는 서버를 호출하지 않음');
+assert(shareHtml.indexOf('checkMethod') < 0 && shareHtml.indexOf('ops-ch-method') < 0, '공유 페이지는 확인 방식·신호등을 그리지 않음');
+assert(shareData.indexOf("checkMethod: 'auto'") >= 0 && shareData.indexOf("checkMethod: 'manual'") >= 0, '공유 데이터에 확인 방식');
 assert(shareHtml.indexOf('Pretendard') >= 0, 'Pretendard');
 ['#3A5080', '#1E3A5F', '#9ca98a', '#7c8a6c', '#1f1f1f', '#8B1E3D', '#b06d1a'].forEach(function(color){
   assert(shareText.toLowerCase().indexOf(color.toLowerCase()) >= 0, '프로그램 색 ' + color);

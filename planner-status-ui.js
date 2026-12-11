@@ -1,22 +1,5 @@
 /* 현황 탭 접이식 섹션. 열기·탭 전환은 이 기기 localStorage 만 바꾼다. */
 var OPS_STATUS_UI_KEY_ = 'ht_ops_status_ui_v1';
-var OPS_MEASURE_LABELS_ = {
-  ig_park: '인스타 대표',
-  ig_movement: '인스타 리얼무브먼트',
-  ig_cmt: '인스타 CMT',
-  ig_face: '인스타 리얼페이스',
-  blog: '블로그',
-  threads: '스레드',
-  place: '플레이스',
-  kakao: '카카오',
-  karrot: '당근',
-  naver_ads: '네이버 광고',
-  google_ads: '구글 광고',
-  aptner: '아파트너',
-  geo: 'GEO',
-  naver_place: '네이버 플레이스'
-};
-var opsNoteEditing_ = {};
 
 function readOpsStatusUi_(){
   try {
@@ -81,7 +64,12 @@ function ensureOpsStatusStyles_(){
     '.ops-ch-dot{width:10px;height:10px;border-radius:50%;margin-top:5px;flex:0 0 auto}',
     '.ops-ch-name{font-weight:700;font-size:13px}',
     '.ops-ch-reason{font-size:12px;color:#4B5563;line-height:1.4}',
+    '.ops-ch-row>span{min-width:0;flex:1}',
     '.ops-ch-chip{font-size:11px;font-weight:700;border-radius:999px;padding:1px 7px;background:#F3F4F6;color:#374151}',
+    '.ops-ch-method-auto{background:#D1FAE5;color:#065F46}',
+    '.ops-ch-method-audit{background:#DBEAFE;color:#1E3A8A}',
+    '.ops-ch-method-manual{background:#E5E7EB;color:#374151}',
+    '.ops-ads-compact .ops-ch-row{cursor:default}',
     '.ops-ch-detail{padding:8px 0 10px 18px;font-size:13px}',
     '.ops-task-group{margin:8px 0}',
     '.ops-manual-pub{margin:6px 0 8px;padding:8px;border:1px dashed rgba(15,23,42,.2);border-radius:10px}',
@@ -154,17 +142,6 @@ function opsStatusLoggedIn_(){
     return !!(typeof PlannerSyncSupabase !== 'undefined' && PlannerSyncSupabase.cachedEmail && PlannerSyncSupabase.cachedEmail());
   } catch(e){ return false; }
 }
-function opsMeasureRange_(){
-  return readOpsStatusUi_().measureRange === '4' ? '4' : '1';
-}
-function setOpsMeasureRange_(range){
-  var bag = readOpsStatusUi_();
-  bag.measureRange = range === '4' ? '4' : '1';
-  writeOpsStatusUi_(bag);
-  try { renderMain(); } catch(e){}
-}
-window.setOpsMeasureRange_ = setOpsMeasureRange_;
-
 function mdInline_(s){
   return String(s || '')
     .replace(/\[([^\]]+)\]\(((?:#[A-Za-z0-9_-]+|https?:\/\/[^)\s]+))\)/g, function(_, label, href){
@@ -349,142 +326,6 @@ function opsBranchName_(branch){
   if(branch === 'all') return '공통';
   return branch || '';
 }
-function opsMeasureVisible_(branch, tab){
-  if(!tab || tab === 'mikadoc' || tab === 'common') return true;
-  return branch === tab || branch === 'all';
-}
-function opsStatusBadge_(status){
-  var map = { good: ['좋음', '#047857'], normal: ['보통', '#6B7280'], check: ['점검', '#C2410C'] };
-  var row = map[status];
-  if(!row) return '';
-  return '<span class="ops-status-badge" style="background:' + row[1] + '">' + row[0] + '</span>';
-}
-function opsWonText_(n){
-  if(n == null || n === '') return '';
-  var num = Number(n);
-  if(!isFinite(num)) return '';
-  return Math.round(num).toLocaleString() + '원';
-}
-function opsCell_(text){
-  return text == null || text === '' ? '' : escapeHtml(String(text));
-}
-function renderMeasureSummaryHtml_(tab){
-  var Rules = PlannerStatusRules;
-  var om = getOpsManualState_();
-  var bag = om.measure || {};
-  var weeks = Rules.visibleWeeks(Object.keys(bag), 8);
-  var range = opsMeasureRange_();
-  var use = range === '4' ? weeks.slice(0, 4) : weeks.slice(0, 1);
-  var groups = {};
-  var order = [];
-  use.forEach(function(week){
-    var data = bag[week];
-    ((data && data.summary) || []).forEach(function(row){
-      if(!opsMeasureVisible_(row.branch, tab)) return;
-      var key = row.channel + '|' + row.branch;
-      if(!groups[key]){ groups[key] = []; order.push(key); }
-      groups[key].push(row);
-    });
-  });
-  var head = '<div class="ops-status-table-wrap"><table class="ops-status-table"><thead><tr>' +
-    '<th>채널</th><th>지점</th><th>유입(문의/예약/체험/등록)</th><th>비용</th><th>건당 비용</th><th>등록당 비용</th><th>상태</th>' +
-    '</tr></thead><tbody>';
-  var body = order.map(function(key){
-    var rows = groups[key];
-    var row = range === '4' ? Rules.aggregateSummary(rows) : rows[0];
-    row.channel = rows[0].channel;
-    row.branch = rows[0].branch;
-    if(range !== '4') row.costPerLead = rows[0].costPerLead;
-    var flow = [Rules.blankNum(row.inquiries), Rules.blankNum(row.bookings), Rules.blankNum(row.trials), Rules.blankNum(row.signups)].join(' / ');
-    var lead = Rules.leadCostText(row);
-    var signup = Rules.signupCostText(row);
-    return '<tr><td>' + escapeHtml(OPS_MEASURE_LABELS_[row.channel] || row.channel) + '</td><td>' + escapeHtml(opsBranchName_(row.branch)) + '</td><td>' + escapeHtml(flow) + '</td><td>' + opsCell_(opsWonText_(row.cost)) + '</td><td>' + opsCell_(lead === '—' ? '—' : opsWonText_(lead)) + '</td><td>' + opsCell_(signup === '—' ? '—' : opsWonText_(signup)) + '</td><td>' + opsStatusBadge_(row.status) + '</td></tr>';
-  }).join('');
-  if(!body) body = '<tr><td colspan="7">아직 불러온 측정이 없습니다.</td></tr>';
-  return head + body + '</tbody></table></div>';
-}
-function renderMeasureCardsHtml_(tab){
-  var om = getOpsManualState_();
-  var weeks = PlannerStatusRules.visibleWeeks(Object.keys(om.measure || {}), 8);
-  var latest = weeks[0];
-  var data = latest && om.measure[latest];
-  if(!data) return '<p class="ops-kw-chip-hint">채널 카드는 측정 JSON을 넣은 뒤에 보입니다.</p>';
-  var cards = (data.channels || []).filter(function(ch){ return opsMeasureVisible_(ch.branch, tab); }).map(function(ch){
-    var metrics = (ch.metrics || []).slice(0, 2).map(function(m){
-      var delta = m.delta == null ? '' : ((m.delta > 0 ? '+' : '') + m.delta);
-      return '<div>' + escapeHtml(m.label || '') + ' ' + (m.value == null ? '' : escapeHtml(String(m.value))) + (delta ? ' <span>(' + escapeHtml(delta) + ')</span>' : '') + '</div>';
-    }).join('');
-    var next = (ch.next || []).map(function(n){
-      return '<li>' + escapeHtml(n.text) + (n.owner ? ' · ' + escapeHtml(n.owner) : '') + (n.needsApproval ? ' <span class="ops-status-badge" style="background:#B45309">승인 필요</span>' : '') + '</li>';
-    }).join('');
-    var posts = (ch.posts == null ? '' : ch.posts) + ' / ' + (ch.target == null ? '' : ch.target);
-    return '<article class="ops-measure-card"><div><strong>' + escapeHtml(OPS_MEASURE_LABELS_[ch.id] || ch.id) + '</strong> ' + opsStatusBadge_(ch.status) + '</div>' +
-      '<div>지점 ' + escapeHtml(opsBranchName_(ch.branch)) + '</div>' +
-      '<div>발행 ' + escapeHtml(posts) + '</div>' + metrics +
-      '<div>' + (ch.profileCheck ? '프로필 점검 필요' : '프로필 점검 없음') + '</div>' +
-      (next ? '<ol>' + next + '</ol>' : '') + '</article>';
-  }).join('');
-  var geo = data.geo || {};
-  var geoLine = (geo.asked == null && geo.mentioned == null && geo.wrong == null) ? '' :
-    '<p class="ops-kw-chip-hint">GEO 문항 ' + (geo.asked == null ? '' : geo.asked) + ' · 언급 ' + (geo.mentioned == null ? '' : geo.mentioned) + ' · 다름 ' + (geo.wrong == null ? '' : geo.wrong) + '</p>';
-  return '<p class="ops-kw-chip-hint">채널 카드는 가장 최근 주(' + escapeHtml(latest) + ')입니다. 읽기만 합니다.</p>' +
-    '<div class="ops-measure-cards">' + (cards || '<p>이 지점에 해당하는 채널이 없습니다.</p>') + '</div>' + geoLine;
-}
-function renderMeasureSectionHtml_(tab){
-  var range = opsMeasureRange_();
-  var toggle = '<div style="display:flex;gap:6px;margin:0 0 8px">' +
-    '<button type="button" class="ops-kw-btn' + (range === '1' ? ' ops-kw-btn-primary' : '') + '" onclick="setOpsMeasureRange_(\'1\')">최근 1주</button>' +
-    '<button type="button" class="ops-kw-btn' + (range === '4' ? ' ops-kw-btn-primary' : '') + '" onclick="setOpsMeasureRange_(\'4\')">4주 누적</button>' +
-    '<button type="button" class="ops-kw-btn" onclick="openOpsMeasureImport_()">측정 불러오기</button></div>';
-  return toggle + renderMeasureSummaryHtml_(tab) + renderMeasureCardsHtml_(tab);
-}
-function openOpsMeasureImport_(){
-  var old = document.getElementById('ops-measure-import');
-  if(old) old.remove();
-  var box = document.createElement('div');
-  box.id = 'ops-measure-import';
-  box.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(15,23,42,.45);display:flex;align-items:flex-end;justify-content:center;padding:12px';
-  box.innerHTML = '<div style="background:#fff;border-radius:14px;padding:16px;width:min(560px,100%);max-height:86vh;overflow:auto">' +
-    '<div style="font-weight:800;margin-bottom:8px">측정 불러오기</div>' +
-    '<p class="ops-kw-chip-hint">realmovement-measure JSON 파일 또는 붙여넣기만 받습니다. 개인정보 칸은 저장하지 않습니다.</p>' +
-    '<input type="file" accept="application/json,.json" onchange="readOpsMeasureFile_(this)">' +
-    '<textarea id="ops-measure-text" rows="8" style="width:100%;box-sizing:border-box;margin-top:8px;font:inherit"></textarea>' +
-    '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px">' +
-    '<button type="button" class="ops-kw-btn" onclick="document.getElementById(\'ops-measure-import\').remove()">닫기</button>' +
-    '<button type="button" class="ops-kw-btn ops-kw-btn-primary" onclick="applyOpsMeasureImport_()">넣기</button></div></div>';
-  document.body.appendChild(box);
-}
-window.openOpsMeasureImport_ = openOpsMeasureImport_;
-window.readOpsMeasureFile_ = function(input){
-  var file = input && input.files && input.files[0];
-  if(!file) return;
-  var reader = new FileReader();
-  reader.onload = function(){
-    var ta = document.getElementById('ops-measure-text');
-    if(ta) ta.value = String(reader.result || '');
-  };
-  reader.readAsText(file);
-};
-window.applyOpsMeasureImport_ = function(){
-  var ta = document.getElementById('ops-measure-text');
-  var parsed;
-  try { parsed = JSON.parse(ta ? ta.value : ''); }
-  catch(e){
-    if(typeof setAppToast === 'function') setAppToast('JSON을 읽지 못했습니다.', { duration: 2800, variant: 'err' });
-    return;
-  }
-  var res = PlannerStatusRules.validateMeasure(parsed);
-  if(!res.ok){
-    if(typeof setAppToast === 'function') setAppToast(res.error || '측정 파일을 확인하세요.', { duration: 3200, variant: 'err' });
-    return;
-  }
-  setOpsMeasureWeek_(res.week, res.data);
-  var box = document.getElementById('ops-measure-import');
-  if(box) box.remove();
-  try { renderMain(); } catch(e){}
-  if(typeof setAppToast === 'function') setAppToast(res.week + ' 측정을 넣었습니다.', { duration: 2400, variant: 'ok' });
-};
-
 function renderFactSheetHtml_(tab){
   var sheet = (getOpsMarketingSeed_().factSheet) || {};
   var keys = tab === 'yaksu' || tab === 'jakjeon' ? [tab] : ['yaksu', 'jakjeon'];
@@ -544,71 +385,6 @@ function renderKeywordSectionHtml_(tab){
   }
   var hint = opsStatusLoggedIn_() ? '' : '<p class="ops-kw-chip-hint">로그인한 뒤에 후보를 고를 수 있습니다.</p>';
   return opsFoldHtml_('keywords-' + tab, '메인 키워드', hint + blocks.join(''));
-}
-
-function opsMondayKey_(date){
-  var dt = date ? new Date(date) : new Date();
-  dt.setHours(12, 0, 0, 0);
-  var day = dt.getDay();
-  dt.setDate(dt.getDate() + (day === 0 ? -6 : 1 - day));
-  var p = function(n){ return String(n).padStart(2, '0'); };
-  return '' + dt.getFullYear() + p(dt.getMonth() + 1) + p(dt.getDate());
-}
-function opsPrettyKey_(key){
-  var s = String(key || '');
-  if(!/^\d{8}$/.test(s)) return s;
-  return s.slice(0, 4) + '-' + s.slice(4, 6) + '-' + s.slice(6, 8);
-}
-function renderOneNoteHtml_(noteId, title){
-  var om = getOpsManualState_();
-  var value = (om.notes && om.notes[noteId]) || '';
-  var logged = opsStatusLoggedIn_();
-  var editing = !!opsNoteEditing_[noteId];
-  var body = '';
-  if(!logged){
-    body = '<p style="white-space:pre-wrap">' + (value ? escapeHtml(value) : '로그인한 뒤에 편집할 수 있습니다.') + '</p>';
-  } else if(editing){
-    body = '<div class="ops-note-box"><textarea id="ops-note-' + escapeHtml(noteId) + '">' + escapeHtml(value) + '</textarea>' +
-      '<div style="display:flex;gap:6px;margin-top:6px">' +
-      '<button type="button" class="ops-kw-btn ops-kw-btn-primary" onclick="saveOpsHandoverNote_(\'' + escapeHtml(noteId) + '\')">저장</button>' +
-      '<button type="button" class="ops-kw-btn" onclick="cancelOpsHandoverNote_(\'' + escapeHtml(noteId) + '\')">취소</button></div></div>';
-  } else {
-    body = '<p style="white-space:pre-wrap">' + (value ? escapeHtml(value) : '아직 없습니다.') + '</p>' +
-      '<button type="button" class="ops-kw-btn" onclick="editOpsHandoverNote_(\'' + escapeHtml(noteId) + '\')">편집</button>';
-  }
-  return '<div style="margin:0 0 12px"><strong>' + escapeHtml(title) + '</strong>' + body + '</div>';
-}
-window.editOpsHandoverNote_ = function(noteId){
-  opsNoteEditing_[noteId] = true;
-  try { renderMain(); } catch(e){}
-};
-window.cancelOpsHandoverNote_ = function(noteId){
-  delete opsNoteEditing_[noteId];
-  try { renderMain(); } catch(e){}
-};
-window.saveOpsHandoverNote_ = function(noteId){
-  var el = document.getElementById('ops-note-' + noteId);
-  setOpsSingleNote_(noteId, el ? el.value : '');
-  delete opsNoteEditing_[noteId];
-  try { renderMain(); } catch(e){}
-};
-window.addOpsWeeklyNote_ = function(){
-  opsNoteEditing_['weekly-report-' + opsMondayKey_(new Date())] = true;
-  try { renderMain(); } catch(e){}
-};
-function renderNotesSectionHtml_(){
-  var om = getOpsManualState_();
-  var weekly = Object.keys(om.notes || {}).filter(function(key){ return key.indexOf('weekly-report-') === 0; });
-  var fresh = 'weekly-report-' + opsMondayKey_(new Date());
-  if(opsNoteEditing_[fresh] && weekly.indexOf(fresh) < 0) weekly.push(fresh);
-  weekly.sort().reverse();
-  weekly = weekly.slice(0, 4);
-  var weekHtml = weekly.map(function(key){
-    return renderOneNoteHtml_(key, '주간 보고 ' + opsPrettyKey_(key.slice('weekly-report-'.length)));
-  }).join('');
-  var add = opsStatusLoggedIn_() ? '<button type="button" class="ops-kw-btn" onclick="addOpsWeeklyNote_()">새 주 추가</button>' : '';
-  var body = renderOneNoteHtml_('handover-status', '진행 중 작업') + add + weekHtml;
-  return opsFoldHtml_('notes', '메모', body);
 }
 
 function sharePublic_(){
@@ -794,7 +570,7 @@ function blogMenuHintSheetHtml_(catId){
 window.blogMenuHintSheetHtml_ = blogMenuHintSheetHtml_;
 
 var OPS_CH_OWNERS_ = ['준규', '소통이', '발행이', '서치', 'Ori'];
-var OPS_CH_COLORS_ = { green: '#047857', yellow: '#CA8A04', red: '#DC2626', unset: '#9CA3AF', prep: '#64748B' };
+var OPS_CH_COLORS_ = { green: '#047857', yellow: '#CA8A04', red: '#DC2626', unset: '#9CA3AF', prep: '#64748B', idle: '#64748B' };
 var opsChannelChecks_ = {};
 function opsTodayYmd_(){
   var dt = new Date();
@@ -802,8 +578,8 @@ function opsTodayYmd_(){
   return dt.getFullYear() + '-' + p(dt.getMonth() + 1) + '-' + p(dt.getDate());
 }
 function opsDaysSince_(iso){
-  var ms = Date.parse(iso);
-  if(isNaN(ms)) return null;
+  var ms = typeof iso === 'number' ? iso : Date.parse(iso);
+  if(typeof ms !== 'number' || isNaN(ms)) return null;
   return Math.floor((Date.now() - ms) / 86400000);
 }
 function readChannelCare_(id){
@@ -851,6 +627,99 @@ function channelUpcoming_(keys){
   });
   return n;
 }
+function channelDayKey_(ms){
+  var d = new Date(ms);
+  if(isNaN(d.getTime())) return '';
+  var p = function(n){ return (n < 10 ? '0' : '') + n; };
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+}
+function channelPostMs_(raw){
+  if(raw == null || raw === true || raw === false) return NaN;
+  if(typeof raw === 'number') return isFinite(raw) ? raw : NaN;
+  var s = String(raw).trim();
+  if(!s) return NaN;
+  var ymd = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if(ymd) return new Date(Number(ymd[1]), Number(ymd[2]) - 1, Number(ymd[3]), 12, 0, 0, 0).getTime();
+  var ms = Date.parse(s);
+  if(!isNaN(ms)) return ms;
+  if(typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerParsePublishStamp) return PlannerSyncRules.plannerParsePublishStamp(s, NaN);
+  return NaN;
+}
+/** 플래너 카드의 발행완료·예약(오늘 이전은 게시, 이후 7일은 예약)과 직접 표시. 지점 소식은 약수 작성창 기록만 붙인다. */
+function collectChannelPostSignals_(ch, care){
+  var posts = [];
+  var scheduled = 0;
+  var keys = (ch && ch.keys) || [];
+  var published = (typeof state !== 'undefined' && state && state.published) ? state.published : null;
+  var skipPlanner = !!(ch && ch.branch && ch.branch !== 'yaksu');
+  if(published && keys.length && !skipPlanner){
+    var now = Date.now();
+    var horizon = now + 7 * 86400000;
+    Object.keys(published).forEach(function(id){
+      var pub = published[id];
+      if(!pub) return;
+      var catId = pub.catId != null ? Number(pub.catId) : null;
+      if((catId == null || isNaN(catId)) && typeof getCatIdFromDraftId_ === 'function'){
+        try { catId = Number(getCatIdFromDraftId_(id)); } catch(eCat){ catId = null; }
+      }
+      if(ch.cats && ch.cats.length && catId != null && !isNaN(catId) && ch.cats.indexOf(catId) < 0) return;
+      keys.forEach(function(key){
+        var raws = [];
+        var tp = pub.tabPublished && pub.tabPublished[key];
+        if(tp && tp !== true) raws.push(tp);
+        var plan = pub.channelPlan && pub.channelPlan[key];
+        if(plan && plan.at) raws.push(plan.at);
+        var er = pub.externalReserve && pub.externalReserve[key];
+        if(er && er.at) raws.push(er.at);
+        var todayKey = channelDayKey_(now);
+        var bestPast = NaN;
+        var future = false;
+        raws.forEach(function(raw){
+          var ms = channelPostMs_(raw);
+          var day = channelDayKey_(ms);
+          if(!day) return;
+          if(day <= todayKey){
+            if(isNaN(bestPast) || ms > bestPast) bestPast = ms;
+          } else if(ms <= horizon) future = true;
+        });
+        if(!isNaN(bestPast)) posts.push({ ms: bestPast, key: id + ':' + key });
+        else if(future) scheduled += 1;
+      });
+    });
+  }
+  var seenDraft = {};
+  posts.forEach(function(p){
+    var id = String(p.key || '').split(':')[0];
+    if(id) seenDraft[id] = true;
+  });
+  (care && care.marks || []).forEach(function(mark, i){
+    if(!mark || !mark.at) return;
+    if(mark.draftId && seenDraft[mark.draftId]) return;
+    posts.push({ at: mark.at, key: 'mark:' + (mark.draftId || i) });
+  });
+  (care && care.copies || []).forEach(function(copy, i){
+    if(copy && copy.at) posts.push({ at: copy.at, key: 'copy:' + i });
+  });
+  return { posts: posts, scheduled: scheduled };
+}
+function blogRssSignals_(){
+  var posts = [];
+  try {
+    var om = typeof getOpsManualState_ === 'function' ? getOpsManualState_() : null;
+    var report = om && om.keywordAds && om.keywordAds['ops-m-26'] && om.keywordAds['ops-m-26'].report;
+    posts = (report && report.blog && report.blog.posts) || [];
+  } catch(eRss){ posts = []; }
+  var now = Date.now();
+  var last = null;
+  var n7 = 0;
+  posts.forEach(function(p){
+    var ms = channelPostMs_(p && p.at);
+    if(isNaN(ms)) return;
+    if(last == null || ms > last) last = ms;
+    if(ms <= now + 86400000 && now - ms < 7 * 86400000) n7 += 1;
+  });
+  return { last: last, n7: posts.length ? n7 : null };
+}
 function channelRecentCopies_(care){
   var now = Date.now();
   return (care && care.copies || []).filter(function(row){
@@ -873,15 +742,22 @@ function channelProfileIssue_(ch){
   }
   return false;
 }
+function readKeywordAdsReport_(itemId){
+  try {
+    var om = typeof getOpsManualState_ === 'function' ? getOpsManualState_() : null;
+    var cur = om && om.keywordAds && om.keywordAds[itemId];
+    return (cur && cur.report && typeof cur.report === 'object') ? cur.report : null;
+  } catch(eRep){ return null; }
+}
 function channelAdsInput_(ch){
   var which = ch.id === 'ads_google' ? 'google' : 'naver';
   var reps = [];
   ['ops-y-26', 'ops-j-26'].forEach(function(id){
-    if(typeof getOpsMarketingState_ !== 'function') return;
-    var rep = (getOpsMarketingState_(id) || {}).report;
+    var rep = readKeywordAdsReport_(id);
     if(rep && rep[which]) reps.push(rep);
   });
-  if(!reps.length) return { kind: 'ads', enabled: true, established: true, hasAnyRecord: false };
+  var base = { kind: 'ads', enabled: true, established: true, hasAnyRecord: false, checkMethod: (ch && ch.checkMethod) || '' };
+  if(!reps.length) return base;
   var problem = false;
   var age = null;
   reps.forEach(function(rep){
@@ -896,7 +772,7 @@ function channelAdsInput_(ch){
       if(!branch || (status && status !== 'ENABLED')) problem = true;
     }
   });
-  return { kind: 'ads', enabled: true, established: true, hasAnyRecord: true, accountProblem: problem, reportAge: age };
+  return { kind: 'ads', enabled: true, established: true, hasAnyRecord: true, accountProblem: problem, reportAge: age, checkMethod: base.checkMethod };
 }
 function channelReady_(ch){
   if(typeof opsMktReadyDraft_ !== 'function') return null;
@@ -929,31 +805,51 @@ function buildChannelInput_(ch, care, stat){
   var enabled = ch.enabled !== false || activated;
   if(ch.kind === 'ads') return channelAdsInput_(ch);
   var copies = channelRecentCopies_(care);
-  var marks = recentManualMarks_(care);
   var newest = newestManualMark_(care);
-  var n7 = (stat && stat.n7) || 0;
-  n7 += copies.length + marks.length;
-  var scheduled = channelUpcoming_(ch.keys || []);
+  var signals = collectChannelPostSignals_(ch, care);
+  var statLast = stat && stat.last ? stat.last : null;
+  var statN7 = stat && stat.n7 != null ? stat.n7 : null;
+  if(ch.id === 'blog'){
+    var rss = blogRssSignals_();
+    if(rss.last && (statLast == null || rss.last > statLast)) statLast = rss.last;
+    if(rss.n7 != null) statN7 = statN7 == null ? rss.n7 : Math.max(statN7, rss.n7);
+  }
+  var resolved = { lastMs: statLast, n7: statN7 || 0, hasPublish: statLast != null || (statN7 || 0) > 0 };
+  if(typeof PlannerStatusRules !== 'undefined' && PlannerStatusRules.resolveChannelPublish){
+    resolved = PlannerStatusRules.resolveChannelPublish({
+      now: Date.now(),
+      lastPublishedAt: care && care.lastPublishedAt,
+      recent7dCount: care && care.recent7dCount,
+      memo: (care && care.memo) || '',
+      statLast: statLast,
+      statN7: statN7,
+      posts: signals.posts
+    });
+  }
+  var scheduled = signals.scheduled;
   var checkedAt = care && care.checkedAt;
+  var lastPostDays = resolved.lastMs != null ? Math.max(0, opsDaysSince_(resolved.lastMs)) : (stat && stat.days != null ? stat.days : null);
   var input = {
     enabled: enabled,
     established: !!ch.established,
     kind: ch.kind || '',
+    checkMethod: ch.checkMethod || '',
     checkedAt: checkedAt || '',
     checkAgeDays: checkedAt ? opsDaysSince_(checkedAt) : null,
     perWeek: ch.perWeek || 0,
-    n7: n7,
+    n7: resolved.n7 || 0,
     scheduled: scheduled,
-    lastPostDays: stat && stat.days != null ? stat.days : null,
+    lastMs: resolved.lastMs,
+    lastPostDays: lastPostDays,
     manualDoneDays: newest ? opsDaysSince_(newest.at) : null,
-    hasAnyRecord: !!(ch.established || checkedAt || (stat && stat.last) || copies.length || newest),
+    hasAnyRecord: !!(ch.established || checkedAt || resolved.hasPublish || (stat && stat.last) || copies.length || newest),
     profileIssue: channelProfileIssue_(ch),
     profileReason: '프로필 점검 필요',
     copyWaiting: false,
     accountProblem: false
   };
   var target = input.perWeek >= 1 ? Math.round(input.perWeek) : 0;
-  if(ch.manualPost && checkedAt && target && n7 > 0 && n7 < target && !scheduled && channelReady_(ch)) input.copyWaiting = true;
+  if(ch.manualPost && checkedAt && target && input.n7 > 0 && input.n7 < target && !scheduled && channelReady_(ch)) input.copyWaiting = true;
   return input;
 }
 function channelDraftText_(ch){
@@ -1077,6 +973,34 @@ function channelWeekCountHTML_(row){
   var n7 = row.input && row.input.n7 ? row.input.n7 : 0;
   return '<span class="ops-ch-chip">이번 주 ' + n7 + '/' + Math.round(per) + '</span>';
 }
+function channelMethodBadge_(ch){
+  var method = ch && ch.checkMethod;
+  if(method !== 'auto' && method !== 'audit' && method !== 'manual') return '';
+  var label = method === 'auto' ? '자동' : (method === 'audit' ? '점검' : '수동');
+  return '<span class="ops-ch-chip ops-ch-method ops-ch-method-' + method + '">' + label + '</span>';
+}
+function formatOpsMd_(value){
+  if(value == null || value === '') return '';
+  if(typeof value === 'number'){
+    var d = new Date(value);
+    if(isNaN(d.getTime())) return '';
+    return (d.getMonth() + 1) + '/' + d.getDate();
+  }
+  var s = String(value);
+  var m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if(m) return Number(m[2]) + '/' + Number(m[3]);
+  var ms = Date.parse(s);
+  if(isNaN(ms)) return '';
+  var dt = new Date(ms);
+  return (dt.getMonth() + 1) + '/' + dt.getDate();
+}
+function channelActivityLine_(row){
+  var last = row && row.input && row.input.lastMs;
+  var checked = row && row.care && row.care.checkedAt;
+  var pub = last ? formatOpsMd_(last) : '-';
+  var chk = checked ? formatOpsMd_(checked) : '미확인';
+  return '최근 게시일 ' + pub + ' · 최근 점검일 ' + chk;
+}
 function renderOpsChannelBoardHTML_(itemId, report, opts){
   opts = opts && typeof opts === 'object' ? opts : {};
   var seed = getOpsMarketingSeed_();
@@ -1114,14 +1038,17 @@ function renderOpsChannelBoardHTML_(itemId, report, opts){
     var color = OPS_CH_COLORS_[row.light.color] || '#9CA3AF';
     var mode = ch.botPost ? '봇 게시 가능' : (ch.manualPost ? '직접 게시' : '');
     var goal = ch.perWeek >= 1 ? '<span class="ops-ch-chip">주 ' + Math.round(ch.perWeek) + '회</span>' : '';
-    return '<div><button type="button" class="ops-ch-row" onclick="toggleOpsChannelOpen_(\'' + ch.id + '\')">' +
+    return '<div><button type="button" class="ops-ch-row" data-channel="' + escapeHtml(ch.id) + '" data-check-method="' + escapeHtml(ch.checkMethod || '') + '" onclick="toggleOpsChannelOpen_(\'' + ch.id + '\')">' +
       '<i class="ops-ch-dot" style="background:' + color + '"></i>' +
       '<span><span class="ops-ch-name">' + escapeHtml(ch.label) + '</span> ' +
+      channelMethodBadge_(ch) + ' ' +
       channelWeekCountHTML_(row) + ' ' + goal +
       (mode ? ' <span class="ops-ch-chip">' + mode + '</span>' : '') +
       (row.light.color === 'prep' ? ' <span class="ops-ch-chip">준비 중</span>' : '') +
       (row.light.color === 'unset' ? ' <span class="ops-ch-chip">미설정</span>' : '') +
-      '<div class="ops-ch-reason">' + escapeHtml(row.light.reason) + escapeHtml(channelLastPublishText_(row)) + '</div></span></button>' +
+      (row.light.color === 'idle' ? ' <span class="ops-ch-chip">미확인</span>' : '') +
+      '<div class="ops-ch-reason">' + escapeHtml(row.light.reason) + '</div>' +
+      '<div class="ops-ch-reason">' + escapeHtml(channelActivityLine_(row)) + '</div></span></button>' +
       (openMap[ch.id] ? renderChannelDetail_(row) : '') + '</div>';
   }
   var tasks = opts.hideTasks ? '' : renderChannelTasks_(built, today);
@@ -1131,9 +1058,9 @@ function renderOpsChannelBoardHTML_(itemId, report, opts){
   groups.forEach(function(group){
     var list = opts.title ? built : built.filter(function(row){ return row.ch.group === group.id; });
     if(!list.length) return;
-    var counts = { green: 0, yellow: 0, red: 0, unset: 0, prep: 0 };
+    var counts = { green: 0, yellow: 0, red: 0, unset: 0, prep: 0, idle: 0 };
     list.forEach(function(row){ if(counts[row.light.color] != null) counts[row.light.color] += 1; });
-    html += '<section class="ops-ch-group"><div class="ops-ch-head"><strong>' + escapeHtml(opts.title ? '' : group.title) + '</strong><span class="ops-ch-chip">초록 ' + counts.green + ' · 노랑 ' + counts.yellow + ' · 빨강 ' + counts.red + (counts.unset ? ' · 회색 ' + counts.unset : '') + '</span></div>';
+    html += '<section class="ops-ch-group"><div class="ops-ch-head"><strong>' + escapeHtml(opts.title ? '' : group.title) + '</strong><span class="ops-ch-chip">초록 ' + counts.green + ' · 노랑 ' + counts.yellow + ' · 빨강 ' + counts.red + (counts.unset ? ' · 회색 ' + counts.unset : '') + (counts.idle ? ' · 미확인 ' + counts.idle : '') + '</span></div>';
     list.forEach(function(row){ html += rowHTML_(row); });
     html += '</section>';
   });
@@ -1153,7 +1080,7 @@ function renderChannelDetail_(row){
   var href = channelHref_(ch);
   var link = href ? '<p><a href="' + escapeHtml(href) + '" target="_blank" rel="noopener">채널 열기</a></p>' : '<p class="ops-ch-reason">주소는 아직 없습니다.</p>';
   var next = care.checkedAt ? PlannerStatusRules.ymdAdd(String(care.checkedAt).slice(0, 10), 7) : '';
-  var when = care.checkedAt ? ('최근 점검 ' + String(care.checkedAt).slice(5, 10).replace('-', '/') + (next ? ' · 다음 ' + next.slice(5).replace('-', '/') : '')) : '점검 기록 없음';
+  var when = channelActivityLine_(row) + (next ? (' · 다음 점검 ' + next.slice(5).replace('-', '/')) : '');
   var log = (care.lightLog || []).slice(-1)[0];
   var trend = log ? ('<p class="ops-ch-reason">색 변화 ' + String(log.at || '').slice(5, 10).replace('-', '/') + ' ' + escapeHtml(log.color || '') + '</p>') : '';
   var owner = '<label class="ops-ch-reason">담당 <select onchange="setOpsChannelOwner_(\'' + ch.id + '\', this.value)">' +
@@ -1205,13 +1132,7 @@ function renderChannelTasks_(built, today){
 }
 window.renderOpsChannelBoardHTML_ = renderOpsChannelBoardHTML_;
 function channelLastPublishText_(row){
-  var newest = newestManualMark_(row && row.care);
-  if(newest) return ' · 마지막 발행 ' + formatManualMark_(newest.at);
-  if(row && row.stat && row.stat.last){
-    var dt = new Date(row.stat.last);
-    if(!isNaN(dt.getTime())) return ' · 마지막 발행 ' + (dt.getMonth() + 1) + '/' + dt.getDate();
-  }
-  return '';
+  return ' · ' + channelActivityLine_(row);
 }
 function manualChannelsForCard_(catId, draft){
   var board = (typeof getOpsMarketingSeed_ === 'function' && getOpsMarketingSeed_().channelBoard) || {};
@@ -1356,7 +1277,7 @@ window.undoManualChannelPublished_ = function(channelId, draftId){
 };
 
 var OPS_STATUS_CHANNELS_ = {
-  common: ['blog', 'ig_park', 'threads'],
+  common: ['blog', 'ig_park', 'threads', 'link_hub'],
   news: ['place_yaksu', 'place_jakjeon', 'karrot_yaksu', 'karrot_jakjeon', 'kakao_yaksu', 'kakao_jakjeon', 'aptner'],
   edu: ['cafe_muljak', 'cafe_cmt', 'cafe_real', 'cafe_ifc', 'ig_cmt', 'ig_movement', 'ig_face'],
   eduMore: ['youtube', 'edu_goodjob', 'edu_hoho', 'edu_sunbaakim', 'edu_beauty'],
@@ -1404,20 +1325,53 @@ function renderOpsCommonTabHTML_(){
   var plan = '';
   try { plan = '<section class="ops-share-card ops-share-plan">' + renderOpsPlanStripHTML_() + '</section>'; } catch(ePlan){ plan = ''; }
   return renderShareCycleHTML_() + plan +
-    '<section class="ops-share-card"><h2>대표 채널</h2><p class="ops-share-note">네이버 블로그, 인스타 @dr.park_dc.pt, 쓰레드 @dr.park_dc.pt. 신호등과 이번 주 목표 대비 발행 수입니다. 줄을 누르면 점검과 자세히가 열립니다.</p>' + board + '</section>' +
+    '<section class="ops-share-card"><h2>대표 채널</h2><p class="ops-share-note">네이버 블로그, 인스타 @dr.park_dc.pt, 쓰레드 @dr.park_dc.pt, 프로필 링크 허브. 신호등은 최근 게시일과 최근 7일 발행 수입니다. 최근 점검일과 확인 방식은 따로 보입니다. 줄을 누르면 점검과 자세히가 열립니다.</p>' + board + '</section>' +
     renderOpsStatusExtrasHTML_('common') +
     opsFoldHtml_('channel-numbers', '게시 수 · 빠진 날 · 분석', numbers || '<p class="ops-share-note">게시 수를 불러오지 못했습니다.</p>') +
     (more ? opsFoldHtml_('channels-more', '확장 후보', more) : '');
 }
+function opsAdsReportEmpty_(itemId){
+  var rep = readKeywordAdsReport_(itemId);
+  if(!rep) return true;
+  var nv = rep.naver;
+  var hasNaver = !!(nv && (nv.campaign || (nv.stats7 && (nv.stats7.imp || nv.stats7.clk || nv.stats7.cost))));
+  var hasGoogle = !!(rep.google && rep.google.branch);
+  return !hasNaver && !hasGoogle;
+}
+function adsManualLight_(statusId){
+  if(statusId === 'running') return { color: '#047857', text: '운영 중' };
+  if(statusId === 'paused' || statusId === 'review') return { color: '#CA8A04', text: '일시중지 · 확인' };
+  if(statusId === 'canceled') return { color: '#DC2626', text: '계정 확인 필요' };
+  if(statusId === 'none') return { color: '#64748B', text: '캠페인 없음' };
+  return { color: '#64748B', text: '가동 여부 미확인' };
+}
+function renderOpsAdsCompactHTML_(itemId, title){
+  var om = typeof getOpsManualState_ === 'function' ? getOpsManualState_() : {};
+  var manual = (om.keywordAds && om.keywordAds[itemId] && om.keywordAds[itemId].manual) || {};
+  var google = adsManualLight_((manual.google || {}).status || '');
+  var naver = adsManualLight_('');
+  function line(name, light){
+    return '<div class="ops-ch-row" data-ads-compact="' + escapeHtml(itemId) + '">' +
+      '<i class="ops-ch-dot" style="background:' + light.color + '"></i>' +
+      '<span><span class="ops-ch-name">' + escapeHtml(name) + '</span> <span class="ops-ch-chip ops-ch-method ops-ch-method-manual">수동</span>' +
+      '<div class="ops-ch-reason">' + escapeHtml(light.text) + '</div></span></div>';
+  }
+  var button = typeof runOpsMarketingAnalyze_ === 'function'
+    ? '<button type="button" class="ops-kw-btn" onclick="runOpsMarketingAnalyze_(\'' + itemId + '\')">수치 불러오기</button>'
+    : '';
+  return '<h2 class="ops-share-h">' + escapeHtml(title) + ' 광고</h2><section class="ops-share-card ops-ads-compact" data-ads-item="' + escapeHtml(itemId) + '">' +
+    '<p class="ops-share-note">보고서를 아직 불러오지 않았습니다. 지점 가동만 표시합니다.</p>' +
+    line('네이버 검색광고', naver) + line('구글 검색광고', google) + button + '</section>';
+}
 function renderOpsBranchAdsHTML_(filter){
-  if(typeof renderOpsMarketingPanelHTML_ !== 'function') return '';
   var blocks = [];
-  if(filter !== 'jakjeon'){
-    blocks.push('<h2 class="ops-share-h">약수점 광고</h2><section class="ops-share-card">' + renderOpsMarketingPanelHTML_('ops-y-26') + '</section>');
+  function one(id, title){
+    if(opsAdsReportEmpty_(id)) return renderOpsAdsCompactHTML_(id, title);
+    if(typeof renderOpsMarketingPanelHTML_ !== 'function') return renderOpsAdsCompactHTML_(id, title);
+    return '<h2 class="ops-share-h">' + escapeHtml(title) + ' 광고</h2><section class="ops-share-card">' + renderOpsMarketingPanelHTML_(id) + '</section>';
   }
-  if(filter !== 'yaksu'){
-    blocks.push('<h2 class="ops-share-h">인천점 광고</h2><section class="ops-share-card">' + renderOpsMarketingPanelHTML_('ops-j-26') + '</section>');
-  }
+  if(filter !== 'jakjeon') blocks.push(one('ops-y-26', '약수점'));
+  if(filter !== 'yaksu') blocks.push(one('ops-j-26', '인천점'));
   return blocks.join('');
 }
 function renderOpsBranchTabHTML_(filter){
@@ -1431,7 +1385,7 @@ function renderOpsBranchTabHTML_(filter){
   return '<div class="ops-share-filters" role="group" aria-label="지점 필터">' + filters + '</div>' +
     '<section class="ops-share-card"><h2>지점 소식</h2><p class="ops-share-note">네이버 플레이스, 당근, 카카오 채널, 아파트너. 최근 게시일과 주간 목표, 신호등입니다. 줄을 누르면 발행 완료 체크와 자세히가 열립니다.</p>' + board + '</section>' +
     opsFoldHtml_('news-numbers-' + filter, '소식 게시 수 · 빠진 날', numbers || '<p class="ops-share-note">소식 게시 수를 불러오지 못했습니다.</p>') +
-    '<p class="ops-share-note">네이버·구글·당근 광고 현황과 수동 입력·리포트입니다.</p>' +
+    '<p class="ops-share-note">지점별 네이버·구글 광고 가동과 신호입니다. 수치 보고서가 있는 지점은 상세를 함께 보여 줍니다.</p>' +
     renderOpsBranchAdsHTML_(filter) +
     (adLights ? opsFoldHtml_('ads-lights', '광고 채널 신호', adLights) : '') +
     renderOpsStatusExtrasHTML_('branch', filter);

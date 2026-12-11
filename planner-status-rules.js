@@ -259,6 +259,116 @@ var PlannerStatusRules = (function(){
     var p = function(n){ return String(n).padStart(2, '0'); };
     return dt.getFullYear() + '-' + p(dt.getMonth() + 1) + '-' + p(dt.getDate());
   }
+  function ymdMs_(y, m, d){
+    var dt = new Date(y, m - 1, d, 12, 0, 0, 0);
+    if(dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== d) return NaN;
+    return dt.getTime();
+  }
+  function inferMdMs_(month, day, nowMs){
+    if(month < 1 || month > 12 || day < 1 || day > 31) return NaN;
+    var year = new Date(nowMs).getFullYear();
+    var at = ymdMs_(year, month, day);
+    if(isNaN(at)) return NaN;
+    if(at > nowMs + 2 * 86400000) at = ymdMs_(year - 1, month, day);
+    return at;
+  }
+  /** ISO 시각 또는 YYYY-MM-DD. 시간대 없는 날짜는 이 기기의 정오로 읽는다. */
+  function parsePublishMs_(value, nowMs){
+    if(value == null || value === '') return NaN;
+    if(typeof value === 'number') return isFinite(value) ? value : NaN;
+    var s = String(value).trim();
+    if(!s || s === 'true' || s === 'false') return NaN;
+    var ymd = s.match(/^(\d{4})-(\d{2})-(\d{2})(?:$|[T\s])/);
+    if(ymd) return ymdMs_(Number(ymd[1]), Number(ymd[2]), Number(ymd[3]));
+    var dotted = s.match(/^(\d{4})[./](\d{1,2})[./](\d{1,2})(?:$|[T\s])/);
+    if(dotted) return ymdMs_(Number(dotted[1]), Number(dotted[2]), Number(dotted[3]));
+    var t = Date.parse(s);
+    return isNaN(t) ? NaN : t;
+  }
+  /** lastPublishedAt 이 없을 때 메모 안의 날짜. 예: 최신 12/11, 2026-12-11, 12월 11일 */
+  function memoPublishMs_(memo, nowMs){
+    var text = String(memo || '');
+    var best = NaN;
+    function take(ms){
+      if(typeof ms !== 'number' || isNaN(ms)) return;
+      if(ms > nowMs + 2 * 86400000) return;
+      if(isNaN(best) || ms > best) best = ms;
+    }
+    var m;
+    var reFull = /(\d{4})[-./](\d{1,2})[-./](\d{1,2})/g;
+    while((m = reFull.exec(text))) take(ymdMs_(Number(m[1]), Number(m[2]), Number(m[3])));
+    var reKo = /(\d{1,2})\s*월\s*(\d{1,2})\s*일/g;
+    while((m = reKo.exec(text))) take(inferMdMs_(Number(m[1]), Number(m[2]), nowMs));
+    var reHint = /(?:최신|최근|게시|발행|업데이트|확인)\s*(\d{1,2})\s*[/.]\s*(\d{1,2})(?!\d)/g;
+    while((m = reHint.exec(text))) take(inferMdMs_(Number(m[1]), Number(m[2]), nowMs));
+    var reBare = /(?:^|[^\d./])(\d{1,2})\s*\/\s*(\d{1,2})(?!\d)/g;
+    while((m = reBare.exec(text))) take(inferMdMs_(Number(m[1]), Number(m[2]), nowMs));
+    return best;
+  }
+  function countOrNull_(v){
+    if(v == null || v === '' || typeof v === 'boolean') return null;
+    var n = typeof v === 'number' ? v : Number(String(v).trim());
+    if(!isFinite(n) || n < 0) return null;
+    return Math.round(n);
+  }
+  /**
+   * 채널의 최근 게시일과 7일 건수.
+   * 노트 lastPublishedAt(없으면 메모 날짜), recent7dCount, RSS·집계(stat), 플래너 게시/예약 시각 중 가장 늦은 날과 유효한 건수를 고른다.
+   */
+  function resolveChannelPublish(spec){
+    spec = spec || {};
+    var now = typeof spec.now === 'number' && isFinite(spec.now) ? spec.now : Date.now();
+    var windowMs = 7 * 86400000;
+    var posts = [];
+    function add(ms, key){
+      if(typeof ms !== 'number' || isNaN(ms)) return;
+      if(ms > now + 86400000) return;
+      posts.push({ ms: ms, key: key || String(ms) });
+    }
+    var direct = parsePublishMs_(spec.lastPublishedAt, now);
+    if(!isNaN(direct)) add(direct, 'note');
+    else add(memoPublishMs_(spec.memo, now), 'memo');
+    var statMs = typeof spec.statLast === 'number' ? spec.statLast : parsePublishMs_(spec.statLast, now);
+    add(statMs, 'stat');
+    (spec.posts || []).forEach(function(p, i){
+      if(p == null) return;
+      if(typeof p === 'number') add(p, 'p' + i);
+      else add(parsePublishMs_(p.ms != null ? p.ms : p.at, now), p.key || ('p' + i));
+    });
+    var seen = {};
+    var last = NaN;
+    var n7 = 0;
+    posts.forEach(function(p){
+      if(seen[p.key]) return;
+      seen[p.key] = true;
+      if(isNaN(last) || p.ms > last) last = p.ms;
+      if(p.ms <= now + 86400000 && now - p.ms < windowMs) n7 += 1;
+    });
+    var explicit = countOrNull_(spec.recent7dCount);
+    var statN7 = countOrNull_(spec.statN7);
+    if(explicit != null) n7 = Math.max(n7, explicit);
+    if(statN7 != null) n7 = Math.max(n7, statN7);
+    if(!isNaN(last) && now - last < windowMs && n7 < 1) n7 = 1;
+    return { lastMs: isNaN(last) ? null : last, n7: n7, hasPublish: !isNaN(last) || n7 > 0 };
+  }
+  /** 약수 오픈 초기 항목. 2026-11-03 이후 체크가 없으면 현황 운영 화면에서 뺀다. 광고 운영 항목은 대상이 아니다. */
+  function yaksuOpenChecklistStale(itemId, checkedAt){
+    var ids = { 'ops-y-7': 1, 'ops-y-6': 1, 'ops-y-21': 1, 'ops-y-24': 1, 'ops-y-17': 1, 'ops-y-20': 1, 'ops-y-22': 1 };
+    if(!ids[String(itemId || '')]) return false;
+    var stamp = String(checkedAt || '').slice(0, 10);
+    if(/^\d{4}-\d{2}-\d{2}$/.test(stamp) && stamp >= '2026-11-03') return false;
+    return true;
+  }
+  function hasPublishSignal_(input, limits){
+    if((input.n7 || 0) > 0) return true;
+    if((input.scheduled || 0) > 0) return true;
+    if(input.lastPostDays != null && input.lastPostDays <= limits.stale) return true;
+    if(input.manualDoneDays != null && input.manualDoneDays <= limits.warn) return true;
+    return false;
+  }
+  function unverifiedLight_(){
+    return { color: 'idle', reason: '미확인', reasonId: 'unverified', priority: '' };
+  }
   function channelLight(input, limits){
     input = input || {};
     limits = limits || LIGHT_LIMITS;
@@ -270,10 +380,14 @@ var PlannerStatusRules = (function(){
     }
     var hasRecord = !!(input.hasAnyRecord || input.checkedAt || input.n7 || input.lastPostDays != null || input.manualDoneDays != null);
     if(!input.established && !hasRecord){
+      if(input.checkMethod === 'manual') return unverifiedLight_();
       return { color: 'unset', reason: '미설정', reasonId: 'unset', priority: 'next' };
     }
     if(input.kind === 'ads'){
-      if(!input.hasAnyRecord) return { color: 'unset', reason: '미설정', reasonId: 'unset', priority: 'next' };
+      if(!input.hasAnyRecord){
+        if(input.checkMethod === 'manual') return unverifiedLight_();
+        return { color: 'unset', reason: '미설정', reasonId: 'unset', priority: 'next' };
+      }
       if(input.accountProblem) return { color: 'red', reason: '계정 확인 필요', reasonId: 'account', priority: 'today' };
       var age = input.reportAge;
       if(age == null || age > limits.stale) return { color: 'red', reason: '보고서가 오래됨', reasonId: 'report-old', priority: 'today' };
@@ -287,7 +401,10 @@ var PlannerStatusRules = (function(){
     var postsOk = !target || n7 >= target || (n7 + scheduled) >= target;
     var noWork = !input.profileIssue && !input.copyWaiting && !input.accountProblem;
     if(input.accountProblem) return { color: 'red', reason: '계정 확인 필요', reasonId: 'account', priority: 'today' };
-    if(checkAge == null) return { color: 'red', reason: '점검 기록 없음', reasonId: 'no-check', priority: 'today' };
+    if(checkAge == null && !hasPublishSignal_(input, limits)){
+      if(input.checkMethod === 'manual') return unverifiedLight_();
+      return { color: 'red', reason: '점검 기록 없음', reasonId: 'no-check', priority: 'today' };
+    }
     if(checkAge > limits.stale) return { color: 'red', reason: '점검 ' + checkAge + '일 경과', reasonId: 'check-stale', priority: 'today' };
     if(target > 0 && n7 === 0 && scheduled === 0) return { color: 'red', reason: '이번 주 게시 0, 예약 없음', reasonId: 'no-post', priority: 'today' };
     if(input.profileIssue) return { color: 'yellow', reason: input.profileReason || '프로필 점검 필요', reasonId: 'profile', priority: 'week' };
@@ -342,7 +459,9 @@ var PlannerStatusRules = (function(){
     channelLight: channelLight,
     channelTask: channelTask,
     noteLightChange: noteLightChange,
-    ymdAdd: ymdAdd_
+    ymdAdd: ymdAdd_,
+    resolveChannelPublish: resolveChannelPublish,
+    yaksuOpenChecklistStale: yaksuOpenChecklistStale
   };
 })();
 if(typeof module !== 'undefined' && module.exports){

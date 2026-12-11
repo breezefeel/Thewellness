@@ -45,7 +45,7 @@ var ads = fnBody(ui, 'renderOpsBranchAdsHTML_');
 assert(fnBody(ui, 'renderOpsBranchTabHTML_').indexOf('renderOpsBranchAdsHTML_') >= 0 && ads.indexOf('ops-y-26') >= 0 && ads.indexOf('ops-j-26') >= 0, '지점 광고 리포트');
 assert(fnBody(ui, 'renderOpsBranchTabHTML_').indexOf("renderOpsStatusExtrasHTML_('branch'") >= 0, '사실표는 지점 탭');
 assert(fnBody(ui, 'renderOpsEduTabHTML_').indexOf('renderShareCoursesHTML_') >= 0, '교육 일정');
-assert(ui.indexOf("common: ['blog', 'ig_park', 'threads']") >= 0, '대표 채널');
+assert(ui.indexOf("common: ['blog', 'ig_park', 'threads', 'link_hub']") >= 0, '대표 채널');
 assert(ui.indexOf("'cafe_muljak'") >= 0 && ui.indexOf("'ig_cmt'") >= 0 && ui.indexOf("'ig_movement'") >= 0 && ui.indexOf("'ig_face'") >= 0, '교육 채널');
 assert(ui.indexOf('target="_blank"') >= 0 && ui.indexOf('지점 원장용 공유 페이지') >= 0, '공유 페이지 새 창');
 assert(fnBody(ui, 'renderOpsStatusExtrasHTML_').indexOf('renderFactSheetHtml_') >= 0, '사실표 함수');

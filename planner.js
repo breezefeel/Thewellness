@@ -38734,7 +38734,7 @@ const THUMB_BRAND_PRESETS = {
   },
   4: {
     hero: '국제얼굴교정학회',
-    tagline: '구조 교정으로 다시 보는 얼굴',
+    tagline: '구조로 다시 보는 얼굴',
     program: '국제얼굴교정학회',
     defaultBody: '단순 마사지가 아닌 구조적 접근으로, 경추·턱·교합까지 연결해 얼굴 균형을 다시 맞춥니다.'
   },

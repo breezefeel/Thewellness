@@ -199,11 +199,12 @@ assert(grab('setDraftInspectDone_').indexOf('reviewStatus') < 0 && grab('setDraf
 assert(/data-inspect-action/.test(grab('inspectDoneButtonHTML_')), '검수 완료는 카드 창 버튼');
 assert(/'inspectDone'/.test(grab('normalizeDraftRowForSync_')), '검수 완료는 카드 행 필드');
 assert(css.indexOf('.ops-review-badge.is-prep') >= 0, '준비 중 배지는 회색');
-assert(index.indexOf('planner.js?v=480') >= 0, 'planner.js 버전');
-assert(index.indexOf('planner-sync-rules.js?v=435') >= 0, '상태 규칙 스크립트 버전');
-assert(index.indexOf('planner.css?v=440') >= 0, '스타일 버전');
-assert(sw.indexOf("var PLANNER_CACHE = 'planner-static-v461'") >= 0, '정적 캐시 버전');
-assert(src.indexOf("planner-sw.js?v=442") >= 0, '서비스워커 스크립트 버전');
+assert(index.indexOf('planner.js?v=481') >= 0, 'planner.js 버전');
+assert(index.indexOf('planner-blog-html.js?v=1') >= 0, '블로그 서식 스크립트 버전');
+assert(index.indexOf('planner-sync-rules.js?v=436') >= 0, '상태 규칙 스크립트 버전');
+assert(index.indexOf('planner.css?v=441') >= 0, '스타일 버전');
+assert(sw.indexOf("var PLANNER_CACHE = 'planner-static-v462'") >= 0, '정적 캐시 버전');
+assert(src.indexOf("planner-sw.js?v=443") >= 0, '서비스워커 스크립트 버전');
 assert(!/한 번에|끝내기|페이스리프트|펴는|완치|진료|더웰니스|경락/.test(grab('paintSheetReviewBar_') + grab('renderOpsPlanStripHTML_') + grab('inspectDoneButtonHTML_')), '새 문구에 금지어 없음');
 
 process.exit(fail ? 1 : 0);

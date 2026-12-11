@@ -944,6 +944,10 @@ var PlannerSyncRules = (function(){
     if(Object.prototype.hasOwnProperty.call(incoming, 'inspectDone')){
       target.inspectDone = plannerNormalizeInspectDone(incoming.inspectDone);
     }
+    // 에디터 서식 확인은 검수 상태(review/reviewed/scheduled)와 따로 둔다.
+    if(Object.prototype.hasOwnProperty.call(incoming, 'editorFormatChecked')){
+      target.editorFormatChecked = incoming.editorFormatChecked === true;
+    }
     return target;
   }
 

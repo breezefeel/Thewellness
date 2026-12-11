@@ -190,7 +190,7 @@ var prefixed = supaCtx.PlannerSyncSupabase.blobKeyChunks(['blob:h1', 'h1'], 4);
 assert(prefixed.length === 1 && prefixed[0].length === 1 && prefixed[0][0] === 'blob:h1', 'blob: 접두가 두 번 붙지 않음');
 
 assert(indexSrc.indexOf('planner-sync-supabase.js?v=402') >= 0, 'supabase 스크립트 버전');
-assert(indexSrc.indexOf('planner.js?v=480') >= 0, 'planner 스크립트 버전');
+assert(indexSrc.indexOf('planner.js?v=481') >= 0, 'planner 스크립트 버전');
 assert(supaSrc.indexOf('REVIEW_WEBHOOK_URL') < 0 && supaSrc.indexOf('REVIEW_WEBHOOK_KEY') < 0, '웹훅 비밀이 없음');
 
 if(fail){

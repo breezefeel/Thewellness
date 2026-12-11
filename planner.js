@@ -17779,7 +17779,7 @@ function setSyncEntity_(payload, key, wrapped){
 function normalizeDraftRowForSync_(draft){
   if(!draft || typeof draft !== 'object') return draft;
   var row = {};
-  ['id','topic','angle','series','step','pillar','rationale','writingBrief','roadmapStepId','reviewHold','reviewStatus','inspectDone','programCatId',
+  ['id','topic','angle','series','step','pillar','rationale','writingBrief','roadmapStepId','reviewHold','reviewStatus','inspectDone','editorFormatChecked','programCatId',
     'shareMonth','createdAt','dateOverride','topicLocked','sourceNote','collab','youtubeAnalysis','updatedAt','activityAt','publishedChannels','dailyShareKind',
     'dailyThought','dailyWho','dailyWhat','dailyBody','articleKind','previousRoadmapStepId',
     'previousSeries','miscLocked','importDrawerSettled','drawerUserPlaced','articleFlow','evidenceList','evidenceCandidates'].forEach(function(k){
@@ -25019,6 +25019,7 @@ function collectExtraDrafts(){
         sourceNote: d.sourceNote,
         reviewStatus: d.reviewStatus,
         inspectDone: Object.prototype.hasOwnProperty.call(d, 'inspectDone') ? !!d.inspectDone : undefined,
+        editorFormatChecked: Object.prototype.hasOwnProperty.call(d, 'editorFormatChecked') ? !!d.editorFormatChecked : undefined,
         collab: d.collab,
         importDrawerSettled: d.importDrawerSettled,
         drawerUserPlaced: d.drawerUserPlaced,
@@ -27374,7 +27375,7 @@ function setupPlannerServiceWorker_(){
   } catch(eOff){}
   // 첫 화면 이후에만 등록 — URL 이동 자체가 SW에 막히지 않게
   var registerLater_ = function(){
-    navigator.serviceWorker.register('planner-sw.js?v=442').then(function(reg){
+    navigator.serviceWorker.register('planner-sw.js?v=443').then(function(reg){
       try { reg.update(); } catch(eUp){}
       if(reg.waiting) suggestPlannerSwRefresh_('waiting');
       reg.addEventListener('updatefound', function(){
@@ -31771,6 +31772,34 @@ function setDraftInspectDone_(draftId, done, ev){
   }
 }
 window.setDraftInspectDone_ = setDraftInspectDone_;
+/** 네이버 에디터에 임시저장한 뒤 서식을 눈으로 확인했다는 기록. reviewStatus 는 바꾸지 않는다. */
+function setDraftEditorFormatChecked_(draftId, checked, ev){
+  if(ev){
+    try { ev.preventDefault(); ev.stopPropagation(); } catch(eEv){}
+  }
+  var draft = typeof findDraftByIdAnywhere_ === 'function' ? findDraftByIdAnywhere_(draftId) : null;
+  if(!draft){
+    if(typeof setAppToast === 'function') setAppToast('카드를 찾지 못했습니다.', { duration: 2500, variant: 'err' });
+    return;
+  }
+  var next = checked === true || checked === 'true';
+  draft.editorFormatChecked = next;
+  try { stampDraftActivity_(draft); } catch(eAct){}
+  try { stampDraftBrandOverride_(draftId, { editorFormatChecked: next }); } catch(eOv){}
+  state._reviewLockSync = true;
+  try { saveFocusedDraftChange_(draftId); }
+  finally { state._reviewLockSync = false; }
+  try {
+    var boxes = document.querySelectorAll('[data-editor-format-check]');
+    for(var bi = 0; bi < boxes.length; bi++) boxes[bi].checked = next;
+  } catch(eBox){}
+  try { paintSheetReviewBar_(); } catch(eBar){}
+  try { renderMain(); } catch(eRender){}
+  if(typeof setAppToast === 'function'){
+    setAppToast(next ? '에디터 임시저장 서식 검수를 기록했습니다.' : '에디터 임시저장 서식 검수를 해제했습니다.', { duration: 2800, variant: 'ok' });
+  }
+}
+window.setDraftEditorFormatChecked_ = setDraftEditorFormatChecked_;
 function paintSheetReviewBar_(){
   var bar = document.getElementById('sheet-review-bar');
   if(!bar) return;
@@ -31782,7 +31811,9 @@ function paintSheetReviewBar_(){
   try { if(open) confirmHtml = blogPublishConfirmButtonHTML_(); } catch(eConfirmBtn){ confirmHtml = ''; }
   var inspectHtml = '';
   try { if(draft && open) inspectHtml = inspectDoneButtonHTML_(draft); } catch(eInspect){ inspectHtml = ''; }
-  var actions = inspectHtml + (confirmHtml || '');
+  var formatHtml = '';
+  try { if(draft && open) formatHtml = editorFormatCheckHTML_(draft); } catch(eFormatBar){ formatHtml = ''; }
+  var actions = inspectHtml + (confirmHtml || '') + (formatHtml || '');
   try { paintSheetFooter_(); } catch(eFoot){}
   if(!draft || !open || (stateName !== 'review' && stateName !== 'prep' && stateName !== 'rereview' && stateName !== 'reviewed' && stateName !== 'scheduled')){
     if(actions){
@@ -37995,7 +38026,52 @@ function normalizeBlogBlock(raw, catId){
     hashtags: Array.isArray(raw.hashtags) ? raw.hashtags.filter(Boolean) : []
   };
 }
+function blogPasteModel_(b, catId){
+  if(!b) return null;
+  var src = b;
+  try { src = blogForSheet_(b, catId) || b; } catch(eSheet){ src = b; }
+  var structured = false;
+  try { structured = !!blogUsesStructuredGeneralFormat_(catId, src); } catch(eStruct){
+    structured = !!(src.problem || src.selfCare || src.explanation);
+  }
+  var outline = '';
+  try { outline = PlannerSyncRules.plannerOutlineCopyText(src.outlineText, src.outline); } catch(eOut){ outline = ''; }
+  var footer = '';
+  try {
+    if(typeof isBranchBookingBlogCategory_ === 'function' && isBranchBookingBlogCategory_(catId)){
+      footer = getBranchBlogFooterText_(catId) || '';
+    }
+    var expertFooter = (typeof getExpertCourseBlogFooterText_ === 'function') ? (getExpertCourseBlogFooterText_(catId) || '') : '';
+    if(expertFooter) footer = footer ? (footer + '\n\n' + expertFooter) : expertFooter;
+  } catch(eFoot){}
+  var title = '';
+  try { title = withClinicBlogTitle_(src.title, catId); } catch(eTitle){ title = String(src.title || ''); }
+  var problem = '';
+  try { problem = getGeneralBlogProblemText_(src); } catch(eProb){ problem = String(src.problem || src.hook || ''); }
+  var selfCare = String(src.selfCare || '');
+  var draft = String(src.draft || '');
+  if(!structured && selfCare && draft.indexOf(selfCare.trim()) >= 0) selfCare = '';
+  return {
+    title: title,
+    structured: structured,
+    problem: structured ? problem : '',
+    selfCare: selfCare,
+    explanation: structured ? String(src.explanation || '') : (draft.trim() ? '' : String(src.explanation || '')),
+    hook: structured ? '' : String(src.hook || ''),
+    outline: structured ? '' : outline,
+    draft: structured ? '' : draft,
+    cta: String(src.cta || ''),
+    references: src.references != null ? String(src.references) : '',
+    footerText: footer
+  };
+}
+function blogPastePack_(b, catId){
+  if(!b || typeof PlannerBlogHtml === 'undefined' || !PlannerBlogHtml.renderBlog) return null;
+  try { return PlannerBlogHtml.renderBlog(blogPasteModel_(b, catId)); } catch(ePack){ return null; }
+}
 function formatGeneralBlogPostText(b, catId){
+  var pack = blogPastePack_(b, catId);
+  if(pack) return pack.plain || '';
   if(!b) return '';
   var tags = (b.hashtags || []).map(function(h){ return '#' + String(h).replace(/^#/, ''); }).join(' ');
   var body = [
@@ -44753,7 +44829,7 @@ function renderSheetContent(content, opts) {
     const b = blogForSheet_(content.blog, blogCatId);
     if(blogUsesStructuredGeneralFormat_(blogCatId, b)){
       bodyHTML = composeSheetTabLayout_(tab,
-        addSourceHtml + sheetBlogReviewHead_(blogCatId) +
+        addSourceHtml + sheetBlogReviewHead_(blogCatId, content) +
         sheetEditField_('제목', 'sheet-blog-title', b.title, { rows: 1, title: true, regen: 'blog.title', copy: true }) +
         sheetEditField_('문제 제기', 'sheet-blog-problem', getGeneralBlogProblemText_(b), { rows: 6, regen: 'blog.problem', copy: true, paragraphs: true, markupPreview: true }) +
         sheetEditField_('셀프 케어', 'sheet-blog-selfcare', b.selfCare || '', { rows: 8, regen: 'blog.selfCare', copy: true, stepPreview: true }) +
@@ -44768,7 +44844,7 @@ function renderSheetContent(content, opts) {
       );
     } else if(isExpertCourseCategory(blogCatId)){
       bodyHTML = composeSheetTabLayout_(tab,
-        addSourceHtml + sheetBlogReviewHead_(blogCatId) +
+        addSourceHtml + sheetBlogReviewHead_(blogCatId, content) +
         renderExpertEvidencePanelHTML_(sheetDraft, { catId: blogCatId }) +
         sheetEditField_('제목', 'sheet-blog-title', b.title, { rows: 1, title: true, regen: 'blog.title', copy: true }) +
         sheetEditField_('영상·사진 맥락', 'sheet-blog-hook', b.hook, { rows: 4, regen: 'blog.hook', copy: true, paragraphs: true, markupPreview: true }) +
@@ -44784,7 +44860,7 @@ function renderSheetContent(content, opts) {
       );
     } else {
       bodyHTML = composeSheetTabLayout_(tab,
-        addSourceHtml + sheetBlogReviewHead_(blogCatId) +
+        addSourceHtml + sheetBlogReviewHead_(blogCatId, content) +
         sheetEditField_('제목', 'sheet-blog-title', b.title, { rows: 1, title: true, regen: 'blog.title', copy: true }) +
         sheetEditField_('후킹 오프닝', 'sheet-blog-hook', b.hook, { rows: 4, regen: 'blog.hook', copy: true, paragraphs: true, markupPreview: true }) +
         sheetEditField_('목차 구성', 'sheet-blog-outline', PlannerSyncRules.plannerOutlineDisplayText(b.outlineText, b.outline), { rows: 5, regen: 'blog.outline', copy: true }) +
@@ -44937,6 +45013,8 @@ function getTabCopyText(tab, content){
   if(tab === 'blog'){
     const b = content.blog;
     if(!b) return '';
+    var blogPack = blogPastePack_(b, catId);
+    if(blogPack) return blogPack.plain || '';
     if(blogUsesStructuredGeneralFormat_(catId, b)) return formatGeneralBlogPostText(b, catId);
     const outline = PlannerSyncRules.plannerOutlineDisplayText(b.outlineText, b.outline);
     return withExpertCourseBlogFooter_(withRealMovementBlogFooter_('[블로그]\n제목: ' + withClinicBlogTitle_(b.title, catId) + '\n\n' + (b.hook || '') + '\n\n' + outline + '\n\n' + (b.draft || '') + '\n\n' + (b.cta || '') + (blogReferencesCopyText_(b) ? '\n\n' + blogReferencesCopyText_(b) : '') + '\n\n' + (b.hashtags || []).map(function(h){ return '#' + h; }).join(' '), catId), catId);
@@ -45003,6 +45081,8 @@ window.openExternalNaverBlog = function(){
 
 function buildBlogPasteTextForPublish_(b, catId){
   if(!b) return '';
+  var blogPack = blogPastePack_(b, catId);
+  if(blogPack) return blogPack.plain || '';
   b = Object.assign({}, b, { title: withClinicBlogTitle_(b.title, catId) });
   if(blogUsesStructuredGeneralFormat_(catId, b)) return formatGeneralBlogPostText(b, catId);
   var outline = PlannerSyncRules.plannerOutlineCopyText(b.outlineText, b.outline);
@@ -45041,13 +45121,26 @@ function blogPasteHtmlWithQuotedTitle_(text){
   return '<blockquote>' + escapeHtml(title.replace(/^제목\s*[:：]\s*/, '')) + '</blockquote>' + paras;
 }
 function copyAndOpenNaverBlog_(text, catId){
-  // 네이버에는 실제 본문만 붙인다: [블로그]·제목:·해시태그 줄은 뺀다
-  try { text = PlannerSyncRules.plannerCleanBlogCopyText(text); } catch(eClean){}
-  if(text){
-    var quotedHtml = '';
-    try { quotedHtml = blogPasteHtmlWithQuotedTitle_(text); } catch(eQuote){ quotedHtml = ''; }
-    if(quotedHtml) writeClipboardRich_(text, quotedHtml, function(){});
-    else if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).catch(function(){});
+  // 네이버에는 실제 본문만 붙인다. 제목은 제목 칸, 말미 URL은 링크 카드 버튼으로 따로 복사한다.
+  var plain = String(text || '');
+  var html = '';
+  var blog = null;
+  try {
+    var live = (state && state.selectedId && typeof ensureSheetBlogOnContent_ === 'function') ? ensureSheetBlogOnContent_(state.selectedId) : null;
+    if(!live && state && state.selectedId) live = getDraftContent_(state.selectedId);
+    blog = live && live.blog;
+  } catch(eBlog){ blog = null; }
+  var pack = blog ? blogPastePack_(blog, catId != null ? catId : (state && state.selectedCatId)) : null;
+  if(pack && (pack.plain || pack.html)){
+    plain = pack.plain || plain;
+    html = pack.html || '';
+  } else {
+    try { plain = PlannerSyncRules.plannerCleanBlogCopyText(plain); } catch(eClean){}
+    try { html = blogPasteHtmlWithQuotedTitle_(plain); } catch(eQuote){ html = ''; }
+  }
+  if(plain){
+    if(html) writeClipboardRich_(plain, html, function(){});
+    else if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(plain).catch(function(){});
   }
   openExternalNaverBlog();
   try { noteBlogDefaultCategoryOnOpen_(catId != null ? catId : state.selectedCatId); } catch(eNote){}
@@ -45940,22 +46033,26 @@ function renderBlogMarkupPreview_(ta){
   var host = document.querySelector('[data-markup-for="' + ta.id + '"]');
   if(!host) return;
   var raw = String(ta.value || '');
-  var hasMark = /\*\*[^*]+\*\*/.test(raw) || /^\s*>\s?/m.test(raw) || /^\s*---\s*$/m.test(raw);
-  if(!hasMark){
+  if(!raw.trim()){
     host.hidden = true;
     host.innerHTML = '';
     return;
   }
-  var inner = (typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerBlogMarkupPreviewHtml)
-    ? PlannerSyncRules.plannerBlogMarkupPreviewHtml(raw, escapeHtml)
-    : '';
+  var inner = '';
+  if(typeof PlannerBlogHtml !== 'undefined' && PlannerBlogHtml.renderField){
+    var kind = ta.id === 'sheet-blog-references' ? 'references' : 'prose';
+    try { inner = PlannerBlogHtml.renderField(kind, raw).previewHtml || ''; } catch(ePrev){ inner = ''; }
+  }
+  if(!inner && typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerBlogMarkupPreviewHtml){
+    inner = PlannerSyncRules.plannerBlogMarkupPreviewHtml(raw, escapeHtml);
+  }
   if(!inner){
     host.hidden = true;
     host.innerHTML = '';
     return;
   }
   host.hidden = false;
-  host.innerHTML = '<div class="blog-markup-preview-title">서식 미리보기</div>' + inner;
+  host.innerHTML = '<div class="blog-markup-preview-title">서식 미리보기</div><div class="blog-paste-preview-frame">' + inner + '</div>';
 }
 function renderAllBlogMarkupPreviews_(){
   var box = document.getElementById('sheet-body');
@@ -46055,13 +46152,63 @@ function splitProseSentences_(text){
 }
 
 /* ── 구분 박스: 박스별 복사·재생성 + 상단 전체 복사 + 셀프 케어 단계 미리보기 ── */
+function sheetBlogCoverNoteHTML_(content){
+  var label = '대표 이미지: 연결 없음 — 맨 위 배치';
+  try {
+    if(typeof PlannerBlogHtml !== 'undefined' && PlannerBlogHtml.coverNote) label = PlannerBlogHtml.coverNote(content);
+  } catch(eCover){}
+  return '<div class="blog-cover-note">' + escapeHtml(label) + '</div>';
+}
+function draftEditorFormatChecked_(draft){
+  if(!draft) return false;
+  var ov = (typeof state !== 'undefined' && state && state.draftBrandOverrides) ? state.draftBrandOverrides[draft.id] : null;
+  var draftHas = Object.prototype.hasOwnProperty.call(draft, 'editorFormatChecked');
+  var ovHas = !!(ov && Object.prototype.hasOwnProperty.call(ov, 'editorFormatChecked'));
+  if(!draftHas && !ovHas) return false;
+  var draftMs = Date.parse(draft.activityAt || draft.updatedAt || '') || 0;
+  var ovMs = Date.parse((ov && ov.updatedAt) || '') || 0;
+  if(ovHas && (!draftHas || ovMs > draftMs)) return ov.editorFormatChecked === true;
+  return draft.editorFormatChecked === true;
+}
+function editorFormatCheckHTML_(draft){
+  if(!draft || !draft.id) return '';
+  var on = false;
+  try { on = draftEditorFormatChecked_(draft); } catch(eOn){ on = draft.editorFormatChecked === true; }
+  return '<label class="blog-editor-format-check">' +
+    '<input type="checkbox" data-editor-format-check="1"' + (on ? ' checked' : '') +
+    ' onchange="setDraftEditorFormatChecked_(\'' + jsAttrString_(draft.id) + '\', this.checked, event)">' +
+    '<span><strong>에디터 임시저장 서식 검수</strong>' +
+    '<span class="blog-editor-format-hint">줄간격 · 소제목 · 안내 박스 · 이미지 맨 위 · 링크 카드 · 제목 중복. 예약 전에 네이버 에디터 화면을 확인하고 기록합니다.</span></span></label>';
+}
+function sheetBlogLivePreviewHTML_(blog, catId){
+  if(!blog || typeof PlannerBlogHtml === 'undefined' || !PlannerBlogHtml.renderBlog) return '';
+  var pack = null;
+  try { pack = blogPastePack_(blog, catId); } catch(ePack){ pack = null; }
+  if(!pack || !pack.previewHtml) return '';
+  return '<details class="blog-paste-preview" open><summary>블로그 미리보기 · 모바일 폭</summary>' +
+    '<div class="blog-paste-preview-frame" id="blog-paste-preview-frame">' + pack.previewHtml + '</div></details>';
+}
+function refreshBlogPastePreview_(){
+  var host = document.getElementById('blog-paste-preview-frame');
+  if(!host || typeof PlannerBlogHtml === 'undefined') return;
+  var catId = state.selectedCatId != null ? state.selectedCatId : getCatIdFromDraftId_(state.selectedId);
+  var edits = null;
+  try { edits = readSheetBlogEdits_(); } catch(eRead){ edits = null; }
+  var cur = Object.assign({}, (getDraftContent_(state.selectedId) || {}).blog || {}, edits || {});
+  var pack = blogPastePack_(cur, catId);
+  host.innerHTML = (pack && pack.previewHtml) || '';
+}
 function sheetFullCopyBar_(opts){
   opts = opts || {};
   var hint = opts.hint === false ? '' : '<span class="sheet-fullcopy-hint">**굵게** · &gt; 인용 · --- 구분선 · HTML은 네이버 붙여넣기용</span>';
   var count = opts.count ? '<span id="blog-quality-note" class="sheet-blog-count"></span>' : '';
+  var footerBtn = opts.footerLinks
+    ? '<button type="button" class="sheet-fullcopy-btn sheet-fullcopy-links" onclick="copyBlogFooterLinks_(this)">말미 링크 복사 (링크 카드용)</button>'
+    : '';
   return '<div class="sheet-fullcopy-bar">' +
     '<button type="button" class="sheet-fullcopy-btn" onclick="copyWholeTab_(this)">전체 복사</button>' +
     '<button type="button" class="sheet-fullcopy-btn sheet-fullcopy-html" onclick="copyWholeTab_(this, { htmlPreferred: true })">전체 복사(HTML)</button>' +
+    footerBtn +
     count + hint + '</div>';
 }
 function sheetBlogHelpHtml_(catId){
@@ -46079,9 +46226,33 @@ function sheetBlogHelpHtml_(catId){
     lines.map(function(line){ return '<p>' + escapeHtml(line) + '</p>'; }).join('') +
     '</div></details>';
 }
-function sheetBlogReviewHead_(catId){
-  return sheetFullCopyBar_({ hint: false, count: true }) + sheetBlogHelpHtml_(catId) + clinicBranchLabelSheetHtml_(catId);
+function sheetBlogReviewHead_(catId, content){
+  var draft = null;
+  try { draft = (state && state.selectedId && typeof findDraftByIdAnywhere_ === 'function') ? findDraftByIdAnywhere_(state.selectedId) : null; } catch(eDraft){ draft = null; }
+  var formatHtml = '';
+  try { formatHtml = editorFormatCheckHTML_(draft); } catch(eFormat){ formatHtml = ''; }
+  var blog = content && content.blog;
+  return sheetBlogCoverNoteHTML_(content) + formatHtml +
+    sheetFullCopyBar_({ hint: false, count: true, footerLinks: true }) +
+    sheetBlogLivePreviewHTML_(blog, catId) +
+    sheetBlogHelpHtml_(catId) + clinicBranchLabelSheetHtml_(catId);
 }
+window.copyBlogFooterLinks_ = function(btn){
+  var catId = state.selectedCatId != null ? state.selectedCatId : getCatIdFromDraftId_(state.selectedId);
+  var content = null;
+  try { content = ensureSheetBlogOnContent_(state.selectedId) || getDraftContent_(state.selectedId); } catch(eContent){ content = null; }
+  var pack = content && content.blog ? blogPastePack_(content.blog, catId) : null;
+  var text = pack && pack.footerPlain ? String(pack.footerPlain).trim() : '';
+  if(!text){ setAppToast('복사할 말미 링크가 없어요.', { duration: 2600, variant: 'err' }); return; }
+  var label = btn ? btn.textContent : '';
+  writeClipboardRich_(text, '', function(){
+    if(btn){
+      btn.textContent = '복사됨'; btn.classList.add('copied');
+      setTimeout(function(){ btn.textContent = label || '말미 링크 복사 (링크 카드용)'; btn.classList.remove('copied'); }, 1500);
+    }
+    setAppToast('말미 링크를 글자로 복사했어요. 본문 뒤에 붙여 넣으면 링크 카드가 생깁니다.', { duration: 3600, variant: 'ok' });
+  });
+};
 
 /** 해시태그 입력을 나눈다. 사용자가 넣은 #은 지우지 않고 그대로 둔다(#태그 → #태그, 태그 → 태그). */
 function parseHashtagInput_(text){
@@ -46097,12 +46268,27 @@ window.copySheetField_ = function(id, btn, isHashtags){
     // 블로그(네이버) 태그는 글자·숫자만 남긴다: Re:AlFace → ReAlFace
     if(id === 'sheet-blog-hashtags') tagList = tagList.map(PlannerSyncRules.plannerNaverTag).filter(Boolean);
     text = tagList.map(function(t){ return '#' + t.replace(/^#+/, ''); }).join(' ');
+  } else if(id === 'sheet-blog-references' && typeof PlannerBlogHtml !== 'undefined' && PlannerBlogHtml.renderField){
+    var refPack = PlannerBlogHtml.renderField('references', text);
+    html = refPack.html || '';
+    text = refPack.plain || text;
   } else if(el.getAttribute('data-selfcare-preview') === '1'){
-    html = formatSelfCareStepsHtmlForCopy_(text);
-    text = formatSelfCareStepsForCopy_(text);
+    if(typeof PlannerBlogHtml !== 'undefined' && PlannerBlogHtml.selfCareUsesActionCards && PlannerBlogHtml.selfCareUsesActionCards(text)){
+      var carePack = PlannerBlogHtml.renderField('selfCare', text);
+      html = carePack.html || '';
+      text = carePack.plain || text;
+    } else {
+      html = formatSelfCareStepsHtmlForCopy_(text);
+      text = formatSelfCareStepsForCopy_(text);
+    }
   } else if(el.getAttribute('data-blog-markup') === '1'){
-    // 블로그 칸 복사: HTML에는 서식, plain 에는 기호를 유지(리얼무브먼트·리얼페이스 텍스트 복사용)
-    html = blogMarkupHtmlBlock_(text);
+    if(typeof PlannerBlogHtml !== 'undefined' && PlannerBlogHtml.renderField){
+      var prosePack = PlannerBlogHtml.renderField('prose', text);
+      html = prosePack.html || '';
+      text = prosePack.plain || text;
+    } else {
+      html = blogMarkupHtmlBlock_(text);
+    }
   } else if(/^sheet-(insta|threads|news|thread)/.test(id)){
     // 인스타·쓰레드·소식 등 일반 텍스트 채널은 표기 기호만 지운다
     text = stripBlogMarkupText_(text);
@@ -46144,7 +46330,15 @@ window.copyWholeTab_ = function(btn, opts){
   else if(tab === 'threads') text = getThreadsFullPasteText_(clone.threads);
   else if(tab === 'thread') text = getThreadPlainText(normalizeThreadBlock(clone.thread));
   else text = getTabCopyText(tab, clone);
-  if(tab === 'blog'){ try { text = PlannerSyncRules.plannerCleanBlogCopyText(text); } catch(eCleanWhole){} }
+  var blogPackWhole = null;
+  if(tab === 'blog' && clone.blog){
+    blogPackWhole = blogPastePack_(clone.blog, catId);
+    if(blogPackWhole){
+      text = blogPackWhole.plain || '';
+      html = blogPackWhole.html || '';
+    }
+  }
+  if(tab === 'blog' && !blogPackWhole){ try { text = PlannerSyncRules.plannerCleanBlogCopyText(text); } catch(eCleanWhole){} }
   // 인스타·쓰레드·소식 등 일반 텍스트 채널은 표기 기호를 지운다.
   if(tab === 'insta' || tab === 'threads' || tab === 'news' || tab === 'thread'){
     text = stripBlogMarkupText_(text);
@@ -46153,19 +46347,15 @@ window.copyWholeTab_ = function(btn, opts){
   if(!text){ setAppToast('복사할 내용이 없어요.', { duration: 3000, variant: 'err' }); return; }
   if(tab === 'community' && clone.community){
     html = formatCommunityPostHtmlForCopy_(clone.community);
-  } else if(tab === 'blog' && clone.blog){
-    // 리얼무브먼트·리얼페이스도 서식 HTML을 넣되, 말미 URL은 평문으로 남겨 OG 카드가 뜨게 한다.
+  } else if(tab === 'blog' && clone.blog && !blogPackWhole){
     if(blogUsesStructuredGeneralFormat_(catId, clone.blog)){
       html = formatGeneralBlogPostHtmlForCopy_(clone.blog, catId);
     } else {
       html = blogMarkupHtmlBlock_(text);
     }
-    // 클립보드 plain 은 서식 기호를 유지(리얼무브먼트·리얼페이스 텍스트 복사에서도 서식 힌트 유지). HTML 버튼은 태그로 변환.
-    if(!opts.htmlPreferred){
-      // plain 은 마크업 기호를 유지. HTML 쪽만 태그.
-    } else {
-      text = stripBlogMarkupText_(text);
-    }
+    if(opts.htmlPreferred) text = stripBlogMarkupText_(text);
+  } else if(tab === 'blog' && blogPackWhole){
+    // 전체 복사와 HTML 복사는 같은 본문·같은 서식을 쓴다. 말미 URL은 링크 카드 버튼으로 따로 복사한다.
   } else {
     html = '<div style="white-space:pre-wrap;line-height:1.7;font-size:14px;color:#1F2937;font-family:sans-serif;word-break:keep-all;">' +
       escapeHtml(text).replace(/\n/g, '<br/>') + '</div>';
@@ -46669,6 +46859,13 @@ window.polishSheetField_ = async function(key, btn){
 var SELFCARE_STEP_STRIP_RE_ = /^(👉|✅|▶|Step\s*\d+[.:)]?|\d+[.)]|[①②③④⑤⑥⑦⑧⑨⑩]|[-·•])\s*/i;
 
 function parseSelfCareSteps_(text){
+  if(typeof PlannerBlogHtml !== 'undefined' && PlannerBlogHtml.selfCareUsesActionCards && PlannerBlogHtml.selfCareUsesActionCards(text)){
+    var parsed = PlannerBlogHtml.parseSelfCare(text);
+    var cards = (parsed.steps || []).map(function(s){
+      return [s.title, s.body, s.time, s.caution].filter(function(part){ return String(part || '').trim(); }).join('\n');
+    }).filter(Boolean);
+    if(cards.length) return cards;
+  }
   var t = String(text || '').trim();
   if(!t) return [];
   var blocks = t.split(/\n\s*\n/).map(function(s){ return s.trim(); }).filter(Boolean);
@@ -46726,6 +46923,10 @@ function normalizeSelfCareTemplate_(text){
 function formatSelfCareStepsForCopy_(text){
   var t = String(text || '').replace(/\r\n/g, '\n').trim();
   if(!t) return '';
+  if(typeof PlannerBlogHtml !== 'undefined' && PlannerBlogHtml.selfCareUsesActionCards && PlannerBlogHtml.selfCareUsesActionCards(t)){
+    var carePlain = PlannerBlogHtml.renderField('selfCare', t);
+    if(carePlain && carePlain.plain) return carePlain.plain;
+  }
   if(selfCareKeepsAuthorBreaks_(t)) return normalizeSelfCareTemplate_(t);
   var steps = parseSelfCareSteps_(t);
   if(steps.length <= 1){
@@ -46741,6 +46942,10 @@ function formatSelfCareStepsForCopy_(text){
 function formatSelfCareStepsHtmlForCopy_(text){
   var t = String(text || '').replace(/\r\n/g, '\n').trim();
   if(!t) return '';
+  if(typeof PlannerBlogHtml !== 'undefined' && PlannerBlogHtml.selfCareUsesActionCards && PlannerBlogHtml.selfCareUsesActionCards(t)){
+    var careHtml = PlannerBlogHtml.renderField('selfCare', t);
+    if(careHtml && careHtml.html) return careHtml.html;
+  }
   if(selfCareKeepsAuthorBreaks_(t)){
     return '<div style="white-space:pre-wrap;line-height:1.7;font-size:14px;color:#1F2937;word-break:keep-all;">' +
       escapeHtml(normalizeSelfCareTemplate_(t)).replace(/\n/g, '<br/>') + '</div>';
@@ -46842,9 +47047,17 @@ function renderSelfCareStepsPreview_(ta){
   var host = document.querySelector('[data-steps-for="' + ta.id + '"]');
   if(!host) return;
   var raw = String(ta.value || '').trim();
-  var steps = parseSelfCareSteps_(raw);
   var box = document.getElementById('sheet-body');
   var top = box ? box.scrollTop : 0;
+  if(raw && typeof PlannerBlogHtml !== 'undefined' && PlannerBlogHtml.selfCareUsesActionCards && PlannerBlogHtml.selfCareUsesActionCards(raw)){
+    var careView = PlannerBlogHtml.renderField('selfCare', raw);
+    host.innerHTML = careView && careView.previewHtml
+      ? '<div class="selfcare-steps-title">따라하기 미리보기</div><div class="blog-paste-preview-frame">' + careView.previewHtml + '</div>'
+      : '';
+    if(box && top) box.scrollTop = top;
+    return;
+  }
+  var steps = parseSelfCareSteps_(raw);
   if(!raw || steps.length <= 1){
     if(host.innerHTML) host.innerHTML = '';
     if(box && top) box.scrollTop = top;
@@ -46911,7 +47124,10 @@ function ensureBlogQualityNote_(){
       var t = ev.target;
       if(!t || !t.id || String(t.id).indexOf('sheet-blog-') !== 0) return;
       clearTimeout(timer);
-      timer = setTimeout(function(){ try { ensureBlogQualityNote_(); } catch(e){} }, 250);
+      timer = setTimeout(function(){
+        try { ensureBlogQualityNote_(); } catch(e){}
+        try { refreshBlogPastePreview_(); } catch(ePrev){}
+      }, 250);
     });
   }
 }
@@ -47658,6 +47874,12 @@ function contentLintHTML_(content){
     lintPayloadForContent_(lintDraft, catId, liveContent, visible),
     { visible: visible, blog: blog, insta: ig, threads: th, news: news }
   ));
+  try {
+    if(blog && typeof PlannerBlogHtml !== 'undefined' && PlannerBlogHtml.renderBlog){
+      var blogPackLint = PlannerBlogHtml.renderBlog(blogPasteModel_(blog, catId));
+      (blogPackLint && blogPackLint.lint || []).forEach(function(row){ issues.push(row); });
+    }
+  } catch(eBlogLint){}
   if(ig && ig.reelCaption && (!visible.reel || visible.reel.indexOf('caption') >= 0)){
     PlannerSyncRules.plannerLintContent({
       catId: catId,

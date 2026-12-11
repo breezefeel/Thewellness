@@ -1,0 +1,157 @@
+/* node planner-channel-signal-test.js — 신호등 소스 · 게시일/점검일 · 확인 방식 · 죽은 화면 */
+var fs = require('fs');
+var vm = require('vm');
+var path = require('path');
+var dir = __dirname;
+var failed = 0;
+function assert(cond, msg){
+  if(cond) return;
+  failed++;
+  console.error('FAIL: ' + msg);
+}
+var planner = fs.readFileSync(path.join(dir, 'planner.js'), 'utf8');
+var uiSrc = fs.readFileSync(path.join(dir, 'planner-status-ui.js'), 'utf8');
+var shareHtml = fs.readFileSync(path.join(dir, 'share.html'), 'utf8');
+assert(uiSrc.indexOf('function renderMeasureSectionHtml_') < 0, '주간 측정 입력 UI 제거');
+assert(uiSrc.indexOf('function renderNotesSectionHtml_') < 0, '옛 메모 섹션 UI 제거');
+assert(uiSrc.indexOf('function renderFactSheetHtml_') >= 0, '사실표는 유지');
+assert(uiSrc.indexOf('function setOpsMeasureWeek_') < 0, '측정 저장은 현황 UI에 없음');
+assert(planner.indexOf('function setOpsMeasureWeek_') >= 0, '측정 동기화 유틸은 유지');
+assert(planner.indexOf('yaksuOpenChecklistStale') >= 0, '약수 오픈 체크리스트를 걸러냄');
+assert(shareHtml.indexOf('checkMethod') < 0, 'share.html 은 확인 방식을 출력하지 않음');
+
+var notes = {
+  'ch-blog': JSON.stringify({ lastPublishedAt: '2026-12-11', recent7dCount: 5, checkedAt: '2026-12-09T12:00:00.000Z', memo: '최신 12/01' }),
+  'ch-ig_park': JSON.stringify({ memo: '인스타 최신 12/11' }),
+  'ch-threads': JSON.stringify({ lastPublishedAt: '2026-12-11', recent7dCount: 7, checkedAt: '2026-12-11T01:00:00.000Z' }),
+  'ch-aptner': JSON.stringify({ lastPublishedAt: '2026-12-11', recent7dCount: 1 })
+};
+var keywordAds = {
+  'ops-m-26': { report: { blog: { posts: [
+    { at: '2026-12-08', title: '옛 글' },
+    { at: '2026-12-11', title: '오늘 글' }
+  ] } } }
+};
+var published = {
+  d1: {
+    catId: 0,
+    tabPublished: { insta: '2026-12-10' },
+    externalReserve: { insta: { at: '2026-12-18T03:00:00.000Z' } },
+    channelPlan: { threads: { at: '2026-12-11' } }
+  },
+  d2: { catId: 0, externalReserve: { insta: { at: '2026-12-16T03:00:00.000Z' } } }
+};
+var ctx = {
+  console: console,
+  window: {},
+  document: {
+    getElementById: function(){ return null; },
+    addEventListener: function(){},
+    createElement: function(){ return { style: {}, appendChild: function(){} }; },
+    head: { appendChild: function(){} }
+  },
+  localStorage: { getItem: function(){ return null; }, setItem: function(){} },
+  escapeHtml: function(s){
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  },
+  setTimeout: function(){},
+  Date: Date,
+  Intl: Intl,
+  Math: Math,
+  parseInt: parseInt,
+  isNaN: isNaN,
+  state: { published: published },
+  notes: notes,
+  keywordAds: keywordAds
+};
+ctx.window = ctx;
+ctx.getOpsManualState_ = function(){ return { notes: ctx.notes, keywordAds: ctx.keywordAds, checkedAt: {} }; };
+ctx.getOpsMarketingSeed_ = function(){ return ctx.OPS_MARKETING_SEED; };
+vm.createContext(ctx);
+vm.runInContext(
+  fs.readFileSync(path.join(dir, 'planner-status-rules.js'), 'utf8') + '\n' +
+  fs.readFileSync(path.join(dir, 'ops-marketing-seed.js'), 'utf8') + '\n' +
+  fs.readFileSync(path.join(dir, 'share-data.js'), 'utf8') + '\n' +
+  uiSrc,
+  ctx
+);
+assert(typeof ctx.renderMeasureSectionHtml_ === 'undefined', '측정 함수가 실행 환경에 없음');
+assert(typeof ctx.renderNotesSectionHtml_ === 'undefined', '메모 섹션 함수가 실행 환경에 없음');
+assert(typeof ctx.renderFactSheetHtml_ === 'function', '사실표 함수는 있음');
+
+function rowHtml(ids){
+  return ctx.renderOpsChannelBoardHTML_('ops-m-26', { contentRows: [] }, { ids: ids, bare: true, hideTasks: true });
+}
+var blog = rowHtml(['blog']);
+assert(blog.indexOf('ops-ch-method-auto') >= 0 && blog.indexOf('>자동<') >= 0, '블로그 자동 배지');
+assert(blog.indexOf('최근 게시일 12/11') >= 0, '블로그 최근 게시일');
+assert(blog.indexOf('최근 점검일 12/9') >= 0, '블로그 최근 점검일');
+assert(blog.indexOf('이번 주 5/7') >= 0, '노트 7일 건수');
+assert(blog.indexOf('점검 기록 없음') < 0 && blog.indexOf('미설정') < 0, '게시가 있는 블로그는 빨강 미점검·미설정이 아님');
+
+ctx.notes['ch-blog'] = JSON.stringify({});
+var rssOnly = rowHtml(['blog']);
+assert(rssOnly.indexOf('최근 게시일 12/11') >= 0, 'RSS 최신 게시일');
+assert(rssOnly.indexOf('최근 점검일 미확인') >= 0, '점검 기록이 없으면 미확인');
+assert(rssOnly.indexOf('이번 주 2/7') >= 0 || rssOnly.indexOf('이번 주 1/7') >= 0, 'RSS 7일 건수');
+ctx.notes['ch-blog'] = notes['ch-blog'];
+
+var insta = rowHtml(['ig_park']);
+assert(insta.indexOf('ops-ch-method-audit') >= 0 && insta.indexOf('>점검<') >= 0, '인스타 점검 배지');
+assert(insta.indexOf('최근 게시일 12/11') >= 0, '메모 날짜가 최근 게시일');
+assert(insta.indexOf('최근 점검일 미확인') >= 0, '인스타 점검일 없음');
+assert(insta.indexOf('점검 기록 없음') < 0, '메모 게시가 있으면 점검 없음으로 빨갛지 않음');
+
+var threads = rowHtml(['threads']);
+assert(threads.indexOf('최근 게시일 12/11') >= 0 && threads.indexOf('최근 점검일 12/11') >= 0, '쓰레드 게시일과 점검일');
+assert(threads.indexOf('이번 주 7/7') >= 0, '쓰레드 7일 건수');
+assert(threads.indexOf('#047857') >= 0, '목표를 채우면 초록');
+
+var aptner = rowHtml(['aptner']);
+assert(aptner.indexOf('ops-ch-method-manual') >= 0 && aptner.indexOf('>수동<') >= 0, '아파트너 수동 배지');
+assert(aptner.indexOf('최근 게시일 12/11') >= 0, '수동 채널도 확인된 게시일은 표시');
+assert(aptner.indexOf('>미설정<') < 0, '게시가 있는 수동 채널은 미설정이 아님');
+
+ctx.notes['ch-aptner'] = JSON.stringify({});
+var aptnerEmpty = rowHtml(['aptner']);
+assert(aptnerEmpty.indexOf('>미확인<') >= 0 && aptnerEmpty.indexOf('>미설정<') < 0, '빈 수동 채널은 미확인');
+assert(aptnerEmpty.indexOf('최근 게시일 -') >= 0 && aptnerEmpty.indexOf('최근 점검일 미확인') >= 0, '둘 다 없으면 게시일은 -, 점검일은 미확인');
+assert(aptnerEmpty.indexOf('점검 기록 없음') < 0, '수동 미확인은 오류 문구가 아님');
+
+var place = rowHtml(['place_jakjeon']);
+assert(place.indexOf('ops-ch-method-audit') >= 0, '인천 플레이스 점검 배지');
+var input = ctx.buildChannelInput_({ id: 'ig_park', keys: ['insta'], cats: [0, 1, 2, 3, 4, 5], perWeek: 7, established: true, checkMethod: 'audit' }, {}, null);
+assert(input.n7 >= 1 && input.scheduled >= 1, '지난 발행완료와 앞으로의 예약을 함께 센다');
+
+var ads = ctx.renderOpsBranchAdsHTML_('all');
+assert((ads.match(/data-ads-compact=/g) || []).length === 4, '보고서가 없으면 지점별 네이버·구글 네 줄');
+assert((ads.match(/ops-ch-method-manual/g) || []).length === 4, '광고 네 곳 수동 배지');
+assert(ads.indexOf('약수점') >= 0 && ads.indexOf('인천점') >= 0, '지점 이름');
+assert(ads.indexOf('가동 여부 미확인') >= 0, '빈 광고는 가동 미확인');
+assert(ads.indexOf('네이버 노출 키워드') < 0 && ads.indexOf('직접 입력') < 0, '빈 광고 상세 표는 없음');
+ctx.renderOpsMarketingPanelHTML_ = function(id){ return '<div class="full-report">' + id + '</div>'; };
+ctx.keywordAds['ops-y-26'] = { report: { generatedAt: '2026-12-11T00:00:00.000Z', naver: { campaign: { on: true, name: '약수' }, stats7: { imp: 3, clk: 1, cost: 100 } } } };
+var mixed = ctx.renderOpsBranchAdsHTML_('all');
+assert(mixed.indexOf('full-report') >= 0 && mixed.indexOf('ops-y-26') >= 0, '수치가 있으면 상세를 유지');
+assert(mixed.indexOf('data-ads-item="ops-j-26"') >= 0, '수치 없는 인천은 요약만');
+
+['common', 'branch', 'edu'].forEach(function(tab){
+  var html = '';
+  ctx.getOpsPromoTab_ = function(){ return tab; };
+  ctx.getOpsBranchFilter_ = function(){ return 'all'; };
+  try { html = ctx.renderOpsPromoLayoutHTML_(); }
+  catch(e){ html = 'THROW ' + e.message; }
+  assert(html.indexOf('THROW') !== 0, tab + ' 탭 렌더: ' + html.slice(0, 180));
+  assert(html.indexOf('data-ops-tab="' + tab + '"') >= 0, tab + ' 탭 표시');
+});
+var common = ctx.renderOpsCommonTabHTML_();
+assert(common.indexOf('프로필 링크 허브') >= 0 && common.indexOf('>자동<') >= 0 && common.indexOf('>점검<') >= 0, '공통 탭 배지');
+var edu = ctx.renderOpsEduTabHTML_();
+assert(edu.indexOf('물작메') >= 0 && edu.indexOf('ops-ch-method-audit') >= 0, '교육 탭 점검 배지');
+assert(common.indexOf('0507') < 0 && edu.indexOf('0507') < 0, '현황 탭에 전화 없음');
+
+if(failed){
+  console.error(failed + ' failed');
+  process.exit(1);
+}
+console.log('planner-channel-signal-test ok');

@@ -121,7 +121,11 @@ assert(index.indexOf('ops-channel-review-seed.js') < 0, '옛 프로필 검토 �
 assert(fs.existsSync(path.join(dir, 'ops-channel-review-seed.js')), '프로필 검토 파일은 봇 참조용으로 남김');
 
 var handover = fs.readFileSync(path.join(dir, 'docs/업무현황.md'), 'utf8');
-assert(handover.indexOf('2026-12-08') >= 0, '인수인계 갱신일');
+assert(handover.indexOf('2026-12-11') >= 0, '인수인계 갱신일');
+assert(handover.indexOf('| 화 | 21:00 | CMT | CMT 릴스 |') >= 0, '1주차 화요일은 릴스 아님');
+assert(handover.indexOf('| 목 | 21:00 | Re:Al 릴스 | Re:Al |') >= 0, '1주차 목요일 Re:Al 릴스');
+assert(handover.indexOf('| 금 | 19:30 | 리얼페이스 | 리얼페이스 릴스 |') >= 0, '2주차 금요일 리얼페이스 릴스');
+assert(handover.indexOf('| 토 | 19:30 | IFC 릴스 | IFC |') >= 0, '1주차 토요일 IFC 릴스');
 assert(handover.indexOf('19:30') >= 0 && handover.indexOf('21:00') >= 0, '인수인계 발행 시각');
 assert(handover.indexOf('수 아침 CMT(아파트너 리얼무브먼트와 함께), 금 아침 Re:Al') >= 0, '물작메 시각');
 ['계정 정지', '체험단', 'N:\\', 'breezefeel.github.io/apply', '11. 발행 확인', '(링크 자리)', '오픈피트니스', '강사앱 오류'].forEach(function(word){

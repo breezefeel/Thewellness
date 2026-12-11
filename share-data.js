@@ -2,7 +2,7 @@
    share.html(지점 원장용 보기)과 플래너 현황 탭이 이 파일만 읽는다.
    전화, 가격, 불일치 경고, 광고 수치, 봇 이름은 넣지 않는다. */
 var SHARE_PUBLIC = {
-  updated: '2026-12-08',
+  updated: '2026-12-11',
   title: '리얼무브먼트 콘텐츠 운영',
   kicker: '약수점 · 인천점',
   lead: '카이로프랙틱 닥터 박준규가 리얼무브먼트 4개 지점(성수·역삼·약수·인천) 가운데 약수점과 인천점을 운영합니다. 이 페이지는 다른 지점 원장이 마케팅·콘텐츠를 어떻게 돌리는지 보는 용도입니다.',
@@ -19,9 +19,9 @@ var SHARE_PUBLIC = {
         title: '1주차',
         days: [
           { catId: 0, name: '도수', detail: '근골격계 건강상식' },
-          { catId: 3, name: 'CMT', detail: '릴스' },
+          { catId: 3, name: 'CMT', detail: '' },
           { catId: 1, name: '리얼무브먼트', detail: '셀프케어' },
-          { catId: 5, name: 'Re:Al', detail: '' },
+          { catId: 5, name: 'Re:Al', detail: '릴스' },
           { catId: 2, name: '리얼페이스', detail: '' },
           { catId: 4, name: 'IFC', detail: '릴스' },
           { catId: 1, name: '리얼무브먼트', detail: '회원 변화·일상' }
@@ -31,9 +31,9 @@ var SHARE_PUBLIC = {
         title: '2주차',
         days: [
           { catId: 0, name: '도수', detail: '근골격계 건강상식' },
-          { catId: 3, name: 'CMT', detail: '' },
+          { catId: 3, name: 'CMT', detail: '릴스' },
           { catId: 1, name: '리얼무브먼트', detail: '셀프케어' },
-          { catId: 5, name: 'Re:Al', detail: '릴스' },
+          { catId: 5, name: 'Re:Al', detail: '' },
           { catId: 2, name: '리얼페이스', detail: '릴스' },
           { catId: 4, name: 'IFC', detail: '' },
           { catId: 1, name: '리얼무브먼트', detail: '회원 변화·일상' }

@@ -643,11 +643,16 @@ function shareInk_(hex){
   var L = 0.2126 * ch(0) + 0.7152 * ch(2) + 0.0722 * ch(4);
   return (1.05 / (L + 0.05)) >= 4.5 ? '#ffffff' : '#1f2937';
 }
-function renderShareCycleHTML_(){
+function shareDowLabel_(ymd){
+  var names = ['월', '화', '수', '목', '금', '토', '일'];
+  var i = shareDowIndexFromYmd_(ymd);
+  return names[i] || '';
+}
+function renderShareCycleHTML_(when){
   var data = sharePublic_();
   var s = data && data.schedule;
   if(!s) return '<section class="ops-share-card"><h2>2주 순환 편성</h2><p class="ops-share-note">share-data.js를 불러오지 못했습니다.</p></section>';
-  var todayYmd = shareKstYmd_(new Date());
+  var todayYmd = shareKstYmd_(when || new Date());
   var dow = shareDowIndexFromYmd_(todayYmd);
   var weekIdx = shareCycleWeekIndex_(s.from, todayYmd);
   var dowName = (s.dows || [])[dow] || '';
@@ -656,7 +661,7 @@ function renderShareCycleHTML_(){
       var color = (data.colors || {})[day.catId] || '#64748b';
       var colorInk = shareInk_(color);
       var light = colorInk !== '#ffffff' ? ' is-light' : '';
-      var today = i === dow && (weekIdx < 0 || weekIdx === wi);
+      var today = weekIdx >= 0 && weekIdx === wi && i === dow;
       var reel = day.detail === '릴스';
       var detail = !reel && day.detail ? '<div class="detail">' + escapeHtml(day.detail) + '</div>' : '';
       var badge = reel ? '<span class="ops-share-reel">릴스</span>' : '';
@@ -670,11 +675,12 @@ function renderShareCycleHTML_(){
     var mark = weekIdx === wi ? '<span>이번 주</span>' : '';
     return '<div class="ops-share-week"><div class="ops-share-week-label"><span>' + escapeHtml(week.title || '') + '</span>' + mark + '</div><div class="ops-share-days">' + days + '</div></div>';
   }).join('');
-  var todayLine = (dowName ? ('오늘은 ' + todayYmd + ' ' + dowName + '요일') : ('오늘은 ' + todayYmd));
-  if(weekIdx < 0) todayLine += ' · 순환 적용 전';
-  else todayLine += ' · ' + (weekIdx === 0 ? '1주차' : '2주차');
+  var fromLabel = (s.from || '') + (shareDowLabel_(s.from) ? '(' + shareDowLabel_(s.from) + ')' : '');
+  var todayLine = dowName ? ('오늘은 ' + todayYmd + ' ' + dowName + '요일') : ('오늘은 ' + todayYmd);
+  if(weekIdx < 0) todayLine += ' · ' + fromLabel + '부터 1주차 적용';
+  else todayLine += ' · ' + (weekIdx === 0 ? '1주차' : '2주차') + (s.beforeNote ? ' ' + s.beforeNote : '');
   return '<section class="ops-share-card" data-share-source="share-data.js"><h2>' + escapeHtml(s.cycleTitle || '2주 순환 편성') + '</h2>' +
-    '<p class="ops-share-note">' + escapeHtml(todayLine) + ' ' + escapeHtml(s.beforeNote || '') + '</p>' + weeks +
+    '<p class="ops-share-note">' + escapeHtml(todayLine) + '</p>' + weeks +
     '<p class="ops-share-note">' + escapeHtml(s.pairNote || '') + '</p></section>';
 }
 function renderShareCoursesHTML_(){

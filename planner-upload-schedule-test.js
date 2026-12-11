@@ -96,10 +96,10 @@ assert(src.indexOf("base: '#3A5080'") >= 0 && src.indexOf("base: '#1f1f1f'") >= 
 
 var spec = ctx.spec;
 assert(spec.cycleStart === '2026-12-14' && spec.weeks.length === 2 && spec.weeks[0].days.length === 7 && spec.weeks[1].days.length === 7, '2주 7일 상수');
-assert(spec.weeks[0].days[1].reel === true && spec.weeks[0].days[5].reel === true, '1주차 화·토 릴스');
-assert(!spec.weeks[0].days[0].reel && !spec.weeks[0].days[3].reel, '1주차 월·목은 릴스 아님');
-assert(spec.weeks[1].days[3].reel === true && spec.weeks[1].days[4].reel === true, '2주차 목·금 릴스');
-assert(!spec.weeks[1].days[1].reel && !spec.weeks[1].days[5].reel, '2주차 화·토는 릴스 아님');
+assert(spec.weeks[0].days[3].name === 'Re:Al' && spec.weeks[0].days[3].reel === true && spec.weeks[0].days[5].name === 'IFC' && spec.weeks[0].days[5].reel === true, '1주차 목 Re:Al·토 IFC 릴스');
+assert(!spec.weeks[0].days[1].reel && !spec.weeks[0].days[0].reel, '1주차 월·화는 릴스 아님');
+assert(spec.weeks[1].days[1].name === 'CMT' && spec.weeks[1].days[1].reel === true && spec.weeks[1].days[4].name === '리얼페이스' && spec.weeks[1].days[4].reel === true, '2주차 화 CMT·금 리얼페이스 릴스');
+assert(!spec.weeks[1].days[3].reel && !spec.weeks[1].days[5].reel, '2주차 목·토는 릴스 아님');
 assert(spec.weeks[0].days[0].detail === '근골격계 건강상식' && spec.weeks[0].days[6].detail === '회원 변화·일상', '1주차 설명');
 assert(spec.times.join(',') === '19:30,21:00,19:30,21:00,19:30,19:30,19:30', '요일별 게시 시각');
 assert(spec.timeNote.indexOf('19:30') >= 0 && spec.timeNote.indexOf('21:00') >= 0, '시각 안내');
@@ -119,7 +119,7 @@ function daySlice(html, dow, n){
 var mon = daySlice(html, '월', 1);
 assert(mon.indexOf('#3A5080') >= 0 && mon.indexOf('도수') >= 0 && mon.indexOf('근골격계 건강상식') >= 0 && mon.indexOf('릴스') < 0, '월요일 도수');
 var tueCell = daySlice(html, '화', 1);
-assert(tueCell.indexOf('#1E3A5F') >= 0 && tueCell.indexOf('CMT') >= 0 && tueCell.indexOf('릴스') >= 0 && tueCell.indexOf('오늘') >= 0, '화요일 CMT 릴스·오늘');
+assert(tueCell.indexOf('#1E3A5F') >= 0 && tueCell.indexOf('CMT') >= 0 && tueCell.indexOf('릴스') < 0 && tueCell.indexOf('오늘') >= 0, '1주차 화요일 CMT는 릴스 아님·오늘');
 assert(html.indexOf('일반인 글 다음 날') >= 0, '계열 안내');
 assert(html.indexOf('19:30') >= 0 && html.indexOf('21:00') >= 0, '스케줄 칸에 시각');
 assert(html.indexOf('물작메 CMT') >= 0 && html.indexOf('아파트너 리얼무브먼트') >= 0 && html.indexOf('물작메 Re:Al') >= 0, '교육 공고·카페');
@@ -132,7 +132,7 @@ assert(earlyHtml.indexOf('is-current') < 0 && earlyHtml.indexOf('is-today') < 0,
 
 var thu = ctx.html(at(2026, 12, 24));
 var thuCell = daySlice(thu, '목', 2);
-assert(thuCell.indexOf('#8B1E3D') >= 0 && thuCell.indexOf('Re:Al') >= 0 && thuCell.indexOf('릴스') >= 0 && thuCell.indexOf('오늘') >= 0, '2주차 목요일 Re:Al 릴스');
+assert(thuCell.indexOf('#8B1E3D') >= 0 && thuCell.indexOf('Re:Al') >= 0 && thuCell.indexOf('릴스') < 0 && thuCell.indexOf('오늘') >= 0, '2주차 목요일 Re:Al은 릴스 아님·오늘');
 assert(thu.indexOf('이번 주 · 오늘 목요일') > thu.indexOf('1주차'), '2주차 오늘 표시');
 assert((thu.match(/is-current/g) || []).length === 1, '2주차만 강조');
 
@@ -150,7 +150,7 @@ var sw = fs.readFileSync(path.join(dir, 'planner-sw.js'), 'utf8');
 var index = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
 var css = fs.readFileSync(path.join(dir, 'planner.css'), 'utf8');
 assert(sw.indexOf("planner-static-v462") >= 0, '서비스워커 캐시 버전');
-assert(index.indexOf('planner.js?v=482') >= 0, 'planner.js 쿼리 버전');
+assert(index.indexOf('planner.js?v=483') >= 0, 'planner.js 쿼리 버전');
 assert(src.indexOf("planner-sw.js?v=443") >= 0, '서비스워커 스크립트 쿼리');
 assert(index.indexOf('planner.css?v=441') >= 0 && css.indexOf('.ops-upload-sched-btn') >= 0, '스타일 쿼리와 버튼 스타일');
 assert(css.indexOf('#upload-schedule-overlay') >= 0 && css.indexOf('@media (max-width: 640px)') >= 0, '모바일 모달 스타일');

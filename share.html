@@ -13,12 +13,12 @@
     --line: rgba(15, 23, 42, .12);
     --card: #fff;
     --accent: #b06d1a;
-    --dose: #3A5080;
-    --cmt: #1E3A5F;
-    --face: #9ca98a;
-    --ifc: #7c8a6c;
-    --move: #1f1f1f;
-    --real: #8B1E3D;
+    --dose: #3B82F6;
+    --cmt: #1E40AF;
+    --face: #F97316;
+    --ifc: #E11D48;
+    --move: #10B981;
+    --real: #0F766E;
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; background: var(--bg); color: var(--ink); }
@@ -34,7 +34,7 @@
   h1 { margin: 0; font-size: 32px; line-height: 1.2; letter-spacing: -0.03em; }
   .updated { margin: 8px 0 0; color: var(--muted); font-size: 13px; }
   .lead { margin: 0 0 18px; color: #374151; font-size: 15px; }
-  .tabs { display: flex; gap: 6px; padding: 4px; margin: 0 0 18px; border-radius: 14px; background: rgba(30, 58, 95, .08); position: sticky; top: 8px; z-index: 2; }
+  .tabs { display: flex; gap: 6px; padding: 4px; margin: 0 0 18px; border-radius: 14px; background: rgba(30, 64, 175, .08); position: sticky; top: 8px; z-index: 2; }
   .tabs button {
     flex: 1; appearance: none; border: 0; border-radius: 11px; padding: 11px 10px;
     font: inherit; font-size: 14px; font-weight: 800; cursor: pointer; color: var(--cmt); background: transparent;
@@ -49,11 +49,11 @@
   .week { margin: 0 0 12px; }
   .week-label { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; font-size: 13px; font-weight: 800; color: var(--cmt); }
   .days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
-  .day { border-radius: 10px; padding: 7px 5px 7px 6px; min-height: 104px; display: flex; flex-direction: row; align-items: flex-start; justify-content: space-between; gap: 3px; }
+  .day { border-radius: 10px; padding: 7px 5px 7px 8px; min-height: 104px; display: flex; flex-direction: row; align-items: flex-start; justify-content: space-between; gap: 3px; border: 1px solid color-mix(in srgb, var(--day, #94a3b8) 34%, #e2e8f0); box-shadow: inset 3px 0 0 var(--day, transparent); }
   .day-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 auto; }
   .day .dow { font-size: 11px; font-weight: 800; opacity: .9; }
   .day .time { font-size: 11px; font-weight: 700; }
-  .day .name { font-size: 13px; font-weight: 800; letter-spacing: -0.02em; }
+  .day .name { font-size: 13px; font-weight: 800; letter-spacing: -0.03em; }
   .day .detail { font-size: 11px; font-weight: 600; line-height: 1.35; }
   .day-badges { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; flex: 0 0 auto; max-width: 48%; }
   .ch-badge { font-size: 9px; font-weight: 800; line-height: 1.15; letter-spacing: -0.04em; padding: 1px 3px; border-radius: 4px; background: rgba(255,255,255,.3); white-space: nowrap; }
@@ -147,8 +147,12 @@
     var weeks = (s.weeks || []).map(function(week){
       var days = (week.days || []).map(function(day, i){
         var color = data.colors[day.catId] || '#64748b';
-        var colorInk = ink(color);
+        if(!/^#[0-9a-fA-F]{6}$/.test(color)) color = '#64748b';
+        var soft = (data.colorSoft && data.colorSoft[day.catId]) || '';
+        var pastel = /^#[0-9a-fA-F]{6}$/.test(soft);
+        var colorInk = pastel ? '#1f2937' : ink(color);
         var light = colorInk !== '#ffffff' ? ' is-light' : '';
+        var bg = pastel ? soft : color;
         var reel = day.detail === '릴스';
         var detail = !reel && day.detail ? '<div class="detail">' + esc(day.detail) + '</div>' : '';
         var badge = reel ? '<span class="reel">릴스</span>' : '';
@@ -156,7 +160,7 @@
         var chBadges = labels.map(function(name){
           return '<span class="ch-badge">' + esc(name) + '</span>';
         }).join('');
-        return '<div class="day' + light + '" style="background:' + color + ';color:' + colorInk + '">' +
+        return '<div class="day' + light + '" style="--day:' + color + ';background:' + bg + ';color:' + colorInk + '">' +
           '<div class="day-main">' +
             '<div class="dow">' + esc(s.dows[i] || '') + '</div>' +
             '<div class="time">' + esc(s.times[i] || '') + '</div>' +

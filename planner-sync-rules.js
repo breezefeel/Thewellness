@@ -1990,6 +1990,166 @@ var PlannerSyncRules = (function(){
     return /연결이 닫|연결 닫|Failed to fetch|NetworkError|Load failed|ERR_CONNECTION|ECONNRESET|network error|The network connection was lost/i.test(msg);
   }
 
+  // override:<카드ID> 는 카드 전체 교체가 아니라 칸 병합이다.
+  // updatedAt 만 다른 값은 충돌로 치지 않는다.
+  function plannerOverrideVolatile_(key){
+    return key === 'updatedAt' || key === 'savedAt' || key === 'modifiedAt' || key === 'editedAt' ||
+      key === 'lastEditedAt' || key === 'lastSavedAt' || key === 'localSavedAt' || key === 'syncedAt';
+  }
+  function plannerOverridePlain(value){
+    if(!value || typeof value !== 'object' || Array.isArray(value)) return null;
+    if(Object.prototype.hasOwnProperty.call(value, 'value') && value.value && typeof value.value === 'object' && !Array.isArray(value.value)){
+      var keys = Object.keys(value);
+      var wrapped = keys.indexOf('catId') >= 0 || (
+        keys.length <= 3 &&
+        keys.indexOf('step') < 0 &&
+        keys.indexOf('series') < 0 &&
+        keys.indexOf('inspectDone') < 0 &&
+        keys.indexOf('reviewStatus') < 0 &&
+        keys.indexOf('topic') < 0
+      );
+      if(wrapped) return plannerOverridePlain(value.value);
+    }
+    return value;
+  }
+  function plannerCopyOverrideFields(src, into){
+    if(!src || typeof src !== 'object') return into;
+    Object.keys(src).forEach(function(k){
+      if(plannerOverrideVolatile_(k)) return;
+      into[k] = src[k];
+    });
+    return into;
+  }
+  function plannerOverrideSame_(a, b){
+    if(a === b) return true;
+    if(a == null || b == null || typeof a !== 'object' || typeof b !== 'object') return false;
+    if(Array.isArray(a) || Array.isArray(b)){
+      try { return JSON.stringify(a) === JSON.stringify(b); } catch(e){ return false; }
+    }
+    var keys = {};
+    Object.keys(a).forEach(function(k){ if(!plannerOverrideVolatile_(k)) keys[k] = true; });
+    Object.keys(b).forEach(function(k){ if(!plannerOverrideVolatile_(k)) keys[k] = true; });
+    var names = Object.keys(keys);
+    var i;
+    for(i = 0; i < names.length; i++){
+      var k = names[i];
+      var ha = Object.prototype.hasOwnProperty.call(a, k);
+      var hb = Object.prototype.hasOwnProperty.call(b, k);
+      if(ha !== hb) return false;
+      if(!plannerOverrideSame_(a[k], b[k])) return false;
+    }
+    return true;
+  }
+  // 서버에 마지막으로 본 override 위에, 이 기기가 가진 칸과 이번 패치를 얹는다.
+  // 패치에 없는 step·series·reviewDone 은 지우지 않는다.
+  function plannerPrepareOverrideWrite(spec){
+    spec = spec || {};
+    var base = plannerOverridePlain(spec.base);
+    var local = plannerOverridePlain(spec.local) || {};
+    var patch = spec.patch && typeof spec.patch === 'object' ? spec.patch : null;
+    var out = {};
+    if(base) plannerCopyOverrideFields(base, out);
+    plannerCopyOverrideFields(local, out);
+    if(patch){
+      Object.keys(patch).forEach(function(k){
+        if(!k || plannerOverrideVolatile_(k)) return;
+        out[k] = patch[k];
+      });
+    }
+    var before = {};
+    plannerCopyOverrideFields(local, before);
+    if(plannerOverrideSame_(before, out)) return { changed: false, value: local };
+    out.updatedAt = spec.updatedAt || new Date().toISOString();
+    return { changed: true, value: out };
+  }
+  function plannerOverrideChangedFromBase_(row, base, key){
+    var has = !!(row && Object.prototype.hasOwnProperty.call(row, key));
+    if(!base) return has;
+    var baseHas = Object.prototype.hasOwnProperty.call(base, key);
+    if(has !== baseHas) return true;
+    if(!has) return false;
+    return !plannerOverrideSame_(row[key], base[key]);
+  }
+  // 리비전이 어긋나도 step/series 와 inspectDone 처럼 다른 칸이면 둘 다 남긴다.
+  // 같은 칸을 양쪽이 다르게 고쳤으면 ok:false 로 선택 창에 남긴다.
+  function plannerMergeOverrideConflict(spec){
+    spec = spec || {};
+    if(spec.serverDeleted) return { ok: false, reason: 'deleted', conflicts: ['deleted'] };
+    var base = plannerOverridePlain(spec.base);
+    var local = plannerOverridePlain(spec.local) || {};
+    var server = plannerOverridePlain(spec.server) || {};
+    var patchSet = {};
+    var hasPatch = false;
+    (Array.isArray(spec.patchKeys) ? spec.patchKeys : []).forEach(function(k){
+      if(!k || plannerOverrideVolatile_(k)) return;
+      patchSet[k] = true;
+      hasPatch = true;
+    });
+    function wantsLocal(k){
+      if(hasPatch) return !!patchSet[k];
+      return plannerOverrideChangedFromBase_(local, base, k);
+    }
+    var out = {};
+    plannerCopyOverrideFields(server, out);
+    var conflicts = [];
+    var names = {};
+    Object.keys(local).forEach(function(k){ if(!plannerOverrideVolatile_(k)) names[k] = true; });
+    Object.keys(server).forEach(function(k){ if(!plannerOverrideVolatile_(k)) names[k] = true; });
+    Object.keys(names).forEach(function(k){
+      var inLocal = Object.prototype.hasOwnProperty.call(local, k);
+      var inServer = Object.prototype.hasOwnProperty.call(server, k);
+      if(!inLocal) return;
+      if(!inServer){
+        var serverRemoved = !!(base && Object.prototype.hasOwnProperty.call(base, k) &&
+          plannerOverrideSame_(local[k], base[k]) && !wantsLocal(k));
+        if(!serverRemoved) out[k] = local[k];
+        return;
+      }
+      if(plannerOverrideSame_(local[k], server[k])) return;
+      // 이번 저장이 건드리지 않은 칸은 서버 값을 유지한다. 다른 기기가 올린 step·series 가 여기 해당한다.
+      if(hasPatch && !wantsLocal(k)) return;
+      var localChanged = plannerOverrideChangedFromBase_(local, base, k);
+      var serverChanged = plannerOverrideChangedFromBase_(server, base, k);
+      if(base && !serverChanged && (wantsLocal(k) || localChanged)){
+        out[k] = local[k];
+        return;
+      }
+      if(base && !localChanged) return;
+      conflicts.push(k);
+    });
+    if(conflicts.length) return { ok: false, conflicts: conflicts };
+    out.updatedAt = spec.updatedAt || new Date().toISOString();
+    return { ok: true, value: out, retry: true };
+  }
+  // 더 최근 시각의 칸이 겹치면 그 값을 쓰고, 한쪽에만 있는 칸은 남긴다.
+  function plannerMergeOverrideRecords(local, remote, opts){
+    opts = opts || {};
+    var l = plannerOverridePlain(local);
+    var r = plannerOverridePlain(remote);
+    if(!l && !r) return null;
+    function copyRow(row){
+      var out = {};
+      plannerCopyOverrideFields(row, out);
+      if(row && row.updatedAt) out.updatedAt = row.updatedAt;
+      return out;
+    }
+    if(!l) return copyRow(r);
+    if(!r) return copyRow(l);
+    function ms(row){
+      var t = Date.parse(row && row.updatedAt || '');
+      return isNaN(t) ? 0 : t;
+    }
+    var remotePrimary = ms(r) > ms(l) || (ms(r) === ms(l) && !!opts.preferRemote);
+    var primary = remotePrimary ? r : l;
+    var secondary = remotePrimary ? l : r;
+    var out = {};
+    plannerCopyOverrideFields(secondary, out);
+    plannerCopyOverrideFields(primary, out);
+    var stamp = primary.updatedAt || secondary.updatedAt || '';
+    if(stamp) out.updatedAt = stamp;
+    return out;
+  }
+
   return {
     plannerIsAuthFailure: plannerIsAuthFailure,
     plannerShouldPersistView: plannerShouldPersistView,
@@ -1997,6 +2157,10 @@ var PlannerSyncRules = (function(){
     plannerLayoutFileListed: plannerLayoutFileListed,
     plannerExplicitPublishText: plannerExplicitPublishText,
     plannerConnectionDropped: plannerConnectionDropped,
+    plannerOverridePlain: plannerOverridePlain,
+    plannerPrepareOverrideWrite: plannerPrepareOverrideWrite,
+    plannerMergeOverrideConflict: plannerMergeOverrideConflict,
+    plannerMergeOverrideRecords: plannerMergeOverrideRecords,
     plannerNextMutation: plannerNextMutation,
     plannerFilterAckedOutbox: plannerFilterAckedOutbox,
     plannerNormalizeSyncJournal: plannerNormalizeSyncJournal,

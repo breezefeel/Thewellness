@@ -17196,10 +17196,38 @@ function invalidateStalePendingPlans_(opts){
     try { persistPendingYearPlan_(); } catch(eKeepYear){}
   }
 }
+function noteOverridePatchKeys_(draftId, patch){
+  if(!draftId || !patch || typeof patch !== 'object') return;
+  if(!state._overridePatchKeys) state._overridePatchKeys = {};
+  var cur = state._overridePatchKeys[draftId] ? state._overridePatchKeys[draftId].slice() : [];
+  Object.keys(patch).forEach(function(k){
+    if(!k || k === 'updatedAt') return;
+    if(cur.indexOf(k) < 0) cur.push(k);
+  });
+  state._overridePatchKeys[draftId] = cur;
+}
 function stampDraftBrandOverride_(draftId, patch){
   if(!draftId) return;
   if(!state.draftBrandOverrides) state.draftBrandOverrides = {};
   var prev = state.draftBrandOverrides[draftId] || {};
+  var baseKey = 'override:' + draftId;
+  var base = state.syncFieldBase && state.syncFieldBase[baseKey];
+  // 서버에서 받은 step·series 등이 로컬 맵에 없으면 그 칸을 유지한 채 이번 패치만 얹는다.
+  if(typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerPrepareOverrideWrite){
+    var prepared = PlannerSyncRules.plannerPrepareOverrideWrite({
+      base: base,
+      local: prev,
+      patch: patch || {},
+      updatedAt: new Date().toISOString()
+    });
+    if(!prepared || !prepared.changed){
+      state.draftBrandOverrides[draftId] = prev;
+      return;
+    }
+    noteOverridePatchKeys_(draftId, patch);
+    state.draftBrandOverrides[draftId] = prepared.value;
+    return;
+  }
   var next = Object.assign({}, prev, patch || {});
   var prevCmp = Object.assign({}, prev);
   var nextCmp = Object.assign({}, next);
@@ -17211,6 +17239,7 @@ function stampDraftBrandOverride_(draftId, patch){
     return;
   }
   next.updatedAt = new Date().toISOString();
+  noteOverridePatchKeys_(draftId, patch);
   state.draftBrandOverrides[draftId] = next;
 }
 
@@ -17691,6 +17720,9 @@ function setSyncEntity_(payload, key, wrapped){
     var mapKey = parts.slice(1).join(':');
     if(missing) delete payload[payloadMap][mapKey];
     else payload[payloadMap][mapKey] = cloneSyncValue_(wrapped);
+    if(!missing && parts[0] === 'override' && typeof rememberSyncFieldBase_ === 'function'){
+      rememberSyncFieldBase_('override:' + mapKey, payload[payloadMap][mapKey]);
+    }
     return;
   }
   if(parts[0] === 'ops'){
@@ -19211,6 +19243,7 @@ function normalizeSyncOutbox_(raw, opts){
     if(item.localOnly) normalized.localOnly = true;
     if(Array.isArray(item.devicePaths)) normalized.devicePaths = item.devicePaths.filter(Boolean).slice();
     if(Array.isArray(item.clearedPaths)) normalized.clearedPaths = item.clearedPaths.filter(Boolean).slice();
+    if(Array.isArray(item.overridePatchKeys)) normalized.overridePatchKeys = item.overridePatchKeys.filter(Boolean).slice();
     if(previous){
       normalized.baseEntityRevision = previous.baseEntityRevision;
       if(previous.conflictResolved === 'local') normalized.conflictResolved = 'local';
@@ -19229,6 +19262,14 @@ function normalizeSyncOutbox_(raw, opts){
         normalized.clearedPaths = (previous.clearedPaths || []).concat(normalized.clearedPaths || []).filter(function(p){
           if(!p || clearSeen[p]) return false;
           clearSeen[p] = true;
+          return true;
+        });
+      }
+      if(previous.overridePatchKeys || normalized.overridePatchKeys){
+        var ovPatchSeen = {};
+        normalized.overridePatchKeys = (previous.overridePatchKeys || []).concat(normalized.overridePatchKeys || []).filter(function(p){
+          if(!p || ovPatchSeen[p]) return false;
+          ovPatchSeen[p] = true;
           return true;
         });
       }
@@ -19369,6 +19410,23 @@ function enqueueSyncOutboxChanges_(changedKeys, payload){
       try { console.warn('[동기화] 본문 없는 카드로 서버를 덮어쓰지 않도록 올리기를 막음', key); } catch(eWarnBlank){}
       return;
     }
+    if(hasValue && String(key).indexOf('override:') === 0 && typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerPrepareOverrideWrite){
+      var preparedOv = PlannerSyncRules.plannerPrepareOverrideWrite({
+        base: state.syncFieldBase && state.syncFieldBase[key],
+        local: entities[key],
+        updatedAt: (entities[key] && entities[key].updatedAt) || new Date().toISOString()
+      });
+      if(preparedOv && preparedOv.changed && preparedOv.value){
+        entities[key] = preparedOv.value;
+        var idOv = String(key).slice('override:'.length);
+        if(!state.draftBrandOverrides) state.draftBrandOverrides = {};
+        state.draftBrandOverrides[idOv] = preparedOv.value;
+        if(payload){
+          if(!payload.draftBrandOverrides) payload.draftBrandOverrides = {};
+          payload.draftBrandOverrides[idOv] = preparedOv.value;
+        }
+      }
+    }
     var shaped = hasValue ? shapeSyncedContentValue_(key, entities[key]) : { value: null, fieldPatch: null };
     var existing = state.syncOutbox.find(function(op){ return op && op.key === key; });
     if(shaped.unchanged && syncFieldBaseFromServer_(key)){
@@ -19383,6 +19441,7 @@ function enqueueSyncOutboxChanges_(changedKeys, payload){
       existing.deleted = !hasValue;
       existing.updatedAt = times[key] || new Date().toISOString();
       bumpOutboxOpVersion_(existing);
+      assignOverridePatchKeys_(existing, key);
       if(hasValue) rememberOutboxDevicePaths_(existing, key, entities[key]);
     } else {
       var created = {
@@ -19403,6 +19462,7 @@ function enqueueSyncOutboxChanges_(changedKeys, payload){
         created.userEdited = true;
         rememberPromptUserEdited_(key);
       }
+      assignOverridePatchKeys_(created, key);
       state.syncOutbox.push(created);
     }
     if(existing && state._enqueueNormalization) existing.normalization = true;
@@ -19971,6 +20031,17 @@ function acknowledgeSyncOutbox_(accepted, sentMutations, holdKeys){
       sentByKey: sentByKey,
       holdKeys: holdKeys || {},
       isDeviceLocal: isDeviceLocalSyncEntityKey_
+    });
+  }
+  if(state._overridePatchKeys){
+    var overrideStillQueued = {};
+    (state.syncOutbox || []).forEach(function(op){
+      if(op && String(op.key || '').indexOf('override:') === 0) overrideStillQueued[op.key] = true;
+    });
+    beforeOps.forEach(function(op){
+      if(!op || String(op.key || '').indexOf('override:') !== 0) return;
+      if(overrideStillQueued[op.key]) return;
+      delete state._overridePatchKeys[String(op.key).slice('override:'.length)];
     });
   }
   if(typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerAcceptedUploadKeys){
@@ -20843,8 +20914,15 @@ function mergeDraftBrandOverrides_(local, remote, preferRemote){
   Object.keys(local || {}).forEach(function(k){ keys[k] = true; });
   Object.keys(remote || {}).forEach(function(k){ keys[k] = true; });
   Object.keys(keys).forEach(function(id){
-    var l = (local || {})[id] || {};
-    var r = (remote || {})[id] || {};
+    var l = (local || {})[id];
+    var r = (remote || {})[id];
+    if(typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerMergeOverrideRecords){
+      var merged = PlannerSyncRules.plannerMergeOverrideRecords(l, r, { preferRemote: !!preferRemote });
+      if(merged) out[id] = merged;
+      return;
+    }
+    l = l || {};
+    r = r || {};
     if(!Object.keys(l).length){ out[id] = Object.assign({}, r); return; }
     if(!Object.keys(r).length){ out[id] = Object.assign({}, l); return; }
     var lAt = parseIsoMs_(l.updatedAt);
@@ -23855,7 +23933,102 @@ function settleContentConflictsByLatest_(conflicts){
   try { rebuildDirtyStateFromOutbox_(); } catch(eSettle){}
   return { upload: upload.length, kept: kept, rest: rest };
 }
+function assignOverridePatchKeys_(op, key){
+  if(!op) return op;
+  key = String(key || op.key || '');
+  if(key.indexOf('override:') !== 0) return op;
+  var id = key.slice('override:'.length);
+  var next = (state._overridePatchKeys && state._overridePatchKeys[id]) || [];
+  var prev = Array.isArray(op.overridePatchKeys) ? op.overridePatchKeys : [];
+  var seen = {};
+  var merged = [];
+  prev.concat(next).forEach(function(k){
+    if(!k || seen[k] || k === 'updatedAt') return;
+    seen[k] = true;
+    merged.push(k);
+  });
+  if(merged.length) op.overridePatchKeys = merged;
+  return op;
+}
+/** override 충돌 중 서로 다른 칸만 바뀐 건은 선택 창 없이 합쳐 서버 리비전으로 다시 올린다. */
+function settleDisjointOverrideConflicts_(conflicts){
+  if(!conflicts || !conflicts.length) return conflicts || [];
+  if(typeof PlannerSyncRules === 'undefined' || !PlannerSyncRules.plannerMergeOverrideConflict) return conflicts.slice();
+  var rest = [];
+  var mergedAny = false;
+  conflicts.forEach(function(conflict){
+    var key = String(conflict && conflict.key || '');
+    if(key.indexOf('override:') !== 0 || (conflict && conflict.serverDeleted)){
+      rest.push(conflict);
+      return;
+    }
+    var op = typeof findOutboxOp_ === 'function' ? findOutboxOp_(key) : null;
+    var id = key.slice('override:'.length);
+    var localVal = (op && !op.deleted) ? op.value : null;
+    if(localVal == null && conflict && conflict.local != null) localVal = conflict.local;
+    if(localVal == null && state.draftBrandOverrides) localVal = state.draftBrandOverrides[id];
+    var patchKeys = (op && op.overridePatchKeys) || (state._overridePatchKeys && state._overridePatchKeys[id]) || null;
+    var serverVal = conflict.serverValue !== undefined ? conflict.serverValue : conflict.remote;
+    var plan = PlannerSyncRules.plannerMergeOverrideConflict({
+      base: state.syncFieldBase && state.syncFieldBase[key],
+      local: localVal,
+      server: serverVal,
+      patchKeys: patchKeys,
+      serverDeleted: !!conflict.serverDeleted,
+      updatedAt: new Date().toISOString()
+    });
+    if(!plan || !plan.ok || !plan.value){
+      rest.push(conflict);
+      return;
+    }
+    if(!state.draftBrandOverrides) state.draftBrandOverrides = {};
+    state.draftBrandOverrides[id] = plan.value;
+    var rev = parseInt(conflict.serverEntityRevision, 10) || 0;
+    if(!state.syncEntityRevisions) state.syncEntityRevisions = {};
+    if(rev) state.syncEntityRevisions[key] = rev;
+    if(serverVal && typeof serverVal === 'object'){
+      if(!state.syncFieldBase) state.syncFieldBase = {};
+      if(!state.syncFieldBaseFromServer) state.syncFieldBaseFromServer = {};
+      state.syncFieldBase[key] = cloneSyncValue_(serverVal);
+      state.syncFieldBaseFromServer[key] = true;
+    }
+    if(!Array.isArray(state.syncOutbox)) state.syncOutbox = [];
+    if(!op){
+      op = {
+        mutationId: makePlannerMutationId_(),
+        version: 1,
+        key: key,
+        deleted: false,
+        baseEntityRevision: 0
+      };
+      state.syncOutbox.push(op);
+    }
+    op.value = cloneSyncValue_(plan.value);
+    op.deleted = false;
+    op.baseEntityRevision = rev;
+    assignOverridePatchKeys_(op, key);
+    delete op.conflictResolved;
+    op.fieldPatch = null;
+    if(typeof PlannerFieldSync !== 'undefined' && PlannerFieldSync.planOutboxSend && serverVal && typeof serverVal === 'object'){
+      var sendPlan = PlannerFieldSync.planOutboxSend(serverVal, plan.value, key, []);
+      if(sendPlan && sendPlan.mode === 'patch') op.fieldPatch = sendPlan.fieldPatch;
+    }
+    bumpOutboxOpVersion_(op);
+    if(!state.syncDirtyEntityKeys) state.syncDirtyEntityKeys = {};
+    state.syncDirtyEntityKeys[key] = true;
+    state.syncDirty = true;
+    state._sessionUserEdit = true;
+    try { delete _conflictAutoKeepCount_[key]; } catch(eCnt){}
+    mergedAny = true;
+  });
+  if(mergedAny && typeof rebuildDirtyStateFromOutbox_ === 'function'){
+    try { rebuildDirtyStateFromOutbox_(); } catch(eRb){}
+  }
+  return rest;
+}
 function openPlannerOutboxConflict_(serverConflicts, remote, serverRevision){
+  try { serverConflicts = settleDisjointOverrideConflicts_(serverConflicts); } catch(eOvMerge){}
+  if(!serverConflicts || !serverConflicts.length) return false;
   try { dropUntouchedPromptOutboxOps_(); } catch(ePromptOpen){}
   var localPayload = getPersistPayload();
   var localEntities = collectSyncEntities_(localPayload, { skipEnsureIds: true });
@@ -47402,7 +47575,7 @@ function ensureDraftSyncKeysQueued_(draftId){
   var payload = getPersistPayload();
   var entities = {};
   try { entities = collectSyncEntities_(payload, { skipEnsureIds: true }) || {}; } catch(eEnt){}
-  var keys = ['draft:' + draftId, 'generated:' + draftId, 'published:' + draftId].filter(function(key){
+  var keys = ['draft:' + draftId, 'generated:' + draftId, 'published:' + draftId, 'override:' + draftId].filter(function(key){
     return Object.prototype.hasOwnProperty.call(entities, key);
   });
   if(!keys.length) return;

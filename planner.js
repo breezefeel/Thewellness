@@ -27548,7 +27548,7 @@ function setupPlannerServiceWorker_(){
   } catch(eOff){}
   // 첫 화면 이후에만 등록 — URL 이동 자체가 SW에 막히지 않게
   var registerLater_ = function(){
-    navigator.serviceWorker.register('planner-sw.js?v=443').then(function(reg){
+    navigator.serviceWorker.register('planner-sw.js?v=444').then(function(reg){
       try { reg.update(); } catch(eUp){}
       if(reg.waiting) suggestPlannerSwRefresh_('waiting');
       reg.addEventListener('updatefound', function(){
@@ -32205,15 +32205,152 @@ function collectOpsPlanByDay_(){
   });
   return days;
 }
-function renderOpsPlanStripHTML_(){
+function opsPlanTintCss_(hex){
+  var h = String(hex || '').replace('#', '');
+  if(!/^[0-9a-fA-F]{6}$/.test(h)) return 'rgba(148,163,184,.18)';
+  return 'rgba(' + parseInt(h.substr(0, 2), 16) + ',' + parseInt(h.substr(2, 2), 16) + ',' + parseInt(h.substr(4, 2), 16) + ',.18)';
+}
+function opsPlanDateLabel_(ymd){
+  var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ymd || ''));
+  if(!m) return '';
+  return String(Number(m[2])) + '/' + String(Number(m[3]));
+}
+/** 날짜 카드·상세가 읽는 2주 편성. 프로그램·시각·릴스·채널은 share-data.js 만 본다. */
+function opsPlanShareSlot_(ymd){
+  var data = null;
+  if(typeof SHARE_PUBLIC !== 'undefined' && SHARE_PUBLIC) data = SHARE_PUBLIC;
+  else if(typeof window !== 'undefined' && window.SHARE_PUBLIC) data = window.SHARE_PUBLIC;
+  var s = data && data.schedule;
+  ymd = String(ymd || '');
+  if(!s || !/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return null;
+  var dt = new Date(ymd + 'T12:00:00+09:00');
+  if(isNaN(dt.getTime())) return null;
+  var dow = (dt.getUTCDay() + 6) % 7;
+  var from = String(s.from || '');
+  var weekIdx = -1;
+  if(from && ymd >= from){
+    var a = Date.parse(from + 'T00:00:00+09:00');
+    var b = Date.parse(ymd + 'T00:00:00+09:00');
+    if(!isNaN(a) && !isNaN(b) && b >= a){
+      var count = (s.weeks && s.weeks.length) || 1;
+      weekIdx = Math.floor((b - a) / 86400000 / 7) % count;
+      if(weekIdx < 0) weekIdx += count;
+    }
+  }
+  var week = weekIdx >= 0 && s.weeks ? s.weeks[weekIdx] : null;
+  var day = week && week.days ? week.days[dow] : null;
+  var labels = [];
+  if(day){
+    var raw = day.channels || ((s.channelsByDow || [])[dow] || []);
+    labels = raw.slice();
+  }
+  var color = '';
+  if(day && data.colors && data.colors[day.catId]) color = String(data.colors[day.catId]);
+  else if(day) color = '#64748b';
+  if(color && !/^#[0-9a-fA-F]{6}$/.test(color)) color = '#64748b';
+  return {
+    ymd: ymd,
+    before: !day,
+    weekIndex: weekIdx,
+    weekTitle: week ? (week.title || '') : '',
+    dowIndex: dow,
+    dow: (s.dows || [])[dow] || '',
+    name: day ? (day.name || '') : '',
+    detail: day && day.detail && day.detail !== '릴스' ? day.detail : '',
+    reel: !!(day && day.detail === '릴스'),
+    time: day ? ((s.times || [])[dow] || '') : '',
+    channels: labels,
+    color: color,
+    from: from
+  };
+}
+function opsPlanChannelNames_(labels){
+  var out = [];
+  (labels || []).forEach(function(name){
+    var parts = name === '기본' ? ['블로그', '인스타', '쓰레드'] : [name];
+    parts.forEach(function(part){
+      if(part && out.indexOf(part) < 0) out.push(part);
+    });
+  });
+  return out;
+}
+function opsPlanDayCardHTML_(opts){
+  opts = opts || {};
+  var ymd = String(opts.ymd || '');
+  var slot = opts.slot || null;
+  if(!slot && ymd){
+    try { slot = opsPlanShareSlot_(ymd); } catch(eSlot){ slot = null; }
+  }
+  var color = slot && slot.color && /^#[0-9a-fA-F]{6}$/.test(slot.color) ? slot.color : '#94a3b8';
+  var tint = slot && slot.color ? opsPlanTintCss_(slot.color) : 'rgba(148,163,184,.18)';
+  var dow = (slot && slot.dow) || opts.dow || '';
+  var dateLabel = opts.dateLabel || opsPlanDateLabel_(ymd);
+  var reel = slot && slot.reel ? '<span class="ops-plan-reel">릴스</span>' : '';
+  var nameHtml = '';
+  if(slot && slot.name) nameHtml = '<span class="ops-plan-name">' + escapeHtml(slot.name) + reel + '</span>';
+  else if(slot && slot.before) nameHtml = '<span class="ops-plan-name ops-plan-name-muted">적용 전</span>';
+  var timeHtml = slot && slot.time ? '<span class="ops-plan-time">' + escapeHtml(slot.time) + '</span>' : '';
+  var today = opts.isToday ? '<span class="ops-plan-today">오늘</span>' : '';
+  var ariaBits = [dow, dateLabel];
+  if(slot && slot.name) ariaBits.push(slot.name);
+  if(slot && slot.reel) ariaBits.push('릴스');
+  if(slot && slot.time) ariaBits.push(slot.time);
+  if(opts.isToday) ariaBits.push('오늘');
+  var cls = 'ops-plan-day' + (opts.isToday ? ' is-today' : '') + (opts.badges ? ' has-review' : '') + (slot && slot.before ? ' is-before' : '');
+  var safeYmd = ymd.replace(/[^0-9-]/g, '');
+  return '<button type="button" class="' + cls + '" style="--ops-plan-color:' + color + ';--ops-plan-tint:' + tint + '" data-plan-ymd="' + escapeHtml(safeYmd) + '" aria-label="' + escapeHtml(ariaBits.filter(Boolean).join(' ')) + '" onclick="openOpsPlanDay_(\'' + safeYmd + '\')">' +
+    '<span class="ops-plan-accent" aria-hidden="true"></span>' +
+    '<span class="ops-plan-meta"><span class="ops-plan-dow">' + escapeHtml(dow) + '</span>' +
+      '<span class="ops-plan-num">' + escapeHtml(dateLabel) + '</span>' + today + '</span>' +
+    nameHtml + timeHtml +
+    '<span class="ops-plan-dots">' + (opts.dots || '') + '</span>' +
+    '<span class="ops-plan-badges">' + (opts.badges || '') + '</span></button>';
+}
+function opsPlanDayBriefHTML_(ymd){
+  var slot = null;
+  try { slot = opsPlanShareSlot_(ymd); } catch(eSlot){ slot = null; }
+  if(!slot) return '';
+  var kicker = [slot.dow, opsPlanDateLabel_(ymd), slot.weekTitle].filter(Boolean).join(' · ');
+  var body = '';
+  if(slot.before){
+    body = '<p class="ops-plan-brief-note">' + escapeHtml(slot.from ? (slot.from + '부터 2주 순환을 적용합니다.') : '2주 순환 적용 전입니다.') + '</p>';
+  } else {
+    var reel = slot.reel ? '<span class="ops-plan-reel">릴스</span>' : '<span class="ops-plan-reel is-off">릴스 아님</span>';
+    var detail = slot.detail ? '<div class="ops-plan-brief-detail">' + escapeHtml(slot.detail) + '</div>' : '';
+    var channels = opsPlanChannelNames_(slot.channels).map(function(name){
+      return '<span class="ops-plan-ch">' + escapeHtml(name) + '</span>';
+    }).join('');
+    body = '<div class="ops-plan-brief-name">' + escapeHtml(slot.name || '') + reel + '</div>' +
+      detail +
+      (slot.time ? '<div class="ops-plan-brief-time">게시 ' + escapeHtml(slot.time) + '</div>' : '') +
+      '<div class="ops-plan-brief-label">올릴 채널</div>' +
+      '<div class="ops-plan-brief-channels">' + channels + '</div>';
+  }
+  var accent = '';
+  if(slot.color && /^#[0-9a-fA-F]{6}$/.test(slot.color)){
+    accent = ' style="--ops-plan-color:' + slot.color + ';--ops-plan-tint:' + opsPlanTintCss_(slot.color) + '"';
+  }
+  return '<section class="ops-plan-brief"' + accent + ' data-share-source="share-data.js"><div class="ops-plan-brief-kicker">' + escapeHtml(kicker) + '</div>' + body + '</section>';
+}
+function paintOpsPlanDayBanner_(ymd){
+  if(typeof document === 'undefined' || !document.getElementById) return;
+  var host = document.getElementById('sheet-plan-day');
+  if(!host) return;
+  var html = '';
+  if(ymd){
+    try { html = opsPlanDayBriefHTML_(ymd); } catch(eBrief){ html = ''; }
+  }
+  host.innerHTML = html;
+  host.hidden = !html;
+}
+function renderOpsPlanStripHTML_(when){
   var days = collectOpsPlanByDay_();
+  var origin = (when instanceof Date && !isNaN(when.getTime())) ? new Date(when.getTime()) : new Date();
   var dows = ['일', '월', '화', '수', '목', '금', '토'];
-  var today = opsPlanYmd_(new Date());
+  var today = opsPlanYmd_(origin);
   var chips = '';
   for(var i = 0; i < 14; i++){
-    var dt = new Date();
-    dt.setHours(12, 0, 0, 0);
-    dt.setDate(dt.getDate() + i);
+    var dt = new Date(origin.getFullYear(), origin.getMonth(), origin.getDate() + i, 12, 0, 0, 0);
     var ymd = opsPlanYmd_(dt);
     var items = days[ymd] || [];
     var seen = {};
@@ -32238,13 +32375,16 @@ function renderOpsPlanStripHTML_(){
     var badges = ['rereview', 'prep', 'review', 'reviewed', 'scheduled'].map(function(name){
       return reviewCounts[name] ? opsReviewBadgeHTML_(name, reviewCounts[name]) : '';
     }).join('');
-    chips += '<button type="button" class="ops-plan-day' + (ymd === today ? ' is-today' : '') + (badges ? ' has-review' : '') + '" onclick="openOpsPlanDay_(\'' + ymd + '\')">' +
-      '<span class="ops-plan-dow">' + dows[dt.getDay()] + '</span>' +
-      '<span class="ops-plan-num">' + dt.getDate() + '</span>' +
-      '<span class="ops-plan-dots">' + dots + '</span>' +
-      '<span class="ops-plan-badges">' + badges + '</span></button>';
+    chips += opsPlanDayCardHTML_({
+      ymd: ymd,
+      dateLabel: (dt.getMonth() + 1) + '/' + dt.getDate(),
+      dow: dows[dt.getDay()],
+      isToday: ymd === today,
+      dots: dots,
+      badges: badges
+    });
   }
-  return '<div id="ops-plan-strip" class="ops-plan-strip-wrap">' +
+  return '<div id="ops-plan-strip" class="ops-plan-strip-wrap" data-share-source="share-data.js">' +
     '<div class="ops-plan-strip-head"><strong>올라갈 글 · 2주</strong>' +
       '<span class="ops-plan-legend"><i class="card-ch-dot ch-dot-blog"></i>블로그 <i class="card-ch-dot ch-dot-insta"></i>인스타 <i class="card-ch-dot ch-dot-threads"></i>쓰레드</span>' +
       '<button type="button" class="ops-upload-sched-btn" onclick="openUploadScheduleModal_()">업로드 스케줄</button></div>' +
@@ -32262,10 +32402,8 @@ function paintOpsPlanStrip_(){
 window.paintOpsPlanStrip_ = paintOpsPlanStrip_;
 function openOpsPlanDay_(ymd){
   var items = collectOpsPlanByDay_()[ymd] || [];
-  if(!items.length){
-    if(typeof setAppToast === 'function') setAppToast('이 날에는 표시할 글이 없어요.', { duration: 2500, variant: 'ok' });
-    return;
-  }
+  var brief = '';
+  try { brief = opsPlanDayBriefHTML_(ymd); } catch(eBrief){ brief = ''; }
   var byDraft = {};
   items.forEach(function(it){
     if(!byDraft[it.draftId]) byDraft[it.draftId] = { draftId: it.draftId, catId: it.catId, topic: it.topic, keys: [], reviewState: '' };
@@ -32284,17 +32422,16 @@ function openOpsPlanDay_(ymd){
     order.forEach(function(key){ if(it.keys.indexOf(key) >= 0 && tab === 'blog' && key !== 'blog') tab = key; });
     if(it.keys.indexOf('blog') >= 0) tab = 'blog';
     else if(it.keys.length) tab = it.keys[0];
-    openDetail(it.draftId, it.catId, tab);
+    openDetail(it.draftId, it.catId, tab, { planYmd: ymd });
   }
   if(list.length === 1){ go(list[0]); return; }
+  if(!list.length && typeof setAppToast === 'function') setAppToast('이 날에는 표시할 글이 없어요.', { duration: 2500, variant: 'ok' });
   var old = document.getElementById('ops-plan-pick');
   if(old) old.remove();
   var box = document.createElement('div');
   box.id = 'ops-plan-pick';
   box.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,.45);display:flex;align-items:flex-end;justify-content:center;padding:16px';
-  box.innerHTML = '<div style="background:#fff;border-radius:14px;padding:16px;max-width:480px;width:100%;max-height:80vh;overflow:auto;box-shadow:0 20px 50px rgba(0,0,0,.25)">' +
-    '<div style="font-weight:700;margin-bottom:8px">이 날의 글</div>' +
-    list.map(function(it, i){
+  var rows = list.map(function(it, i){
       var status = it.reviewState && typeof PlannerSyncRules !== 'undefined' ? PlannerSyncRules.plannerReviewStateLabel(it.reviewState) : '';
       var ch = it.keys.map(getPublishChannelBadgeLabel_).filter(Boolean).join(' · ');
       var action = '';
@@ -32305,7 +32442,12 @@ function openOpsPlanDay_(ymd){
         '<button type="button" class="ops-review-open" data-i="' + i + '">' +
           escapeHtml(it.topic) + (ch ? (' · ' + ch) : '') + (status ? (' · ' + status) : '') + '</button>' +
         action + '</div>';
-    }).join('') +
+    }).join('');
+  var heading = list.length
+    ? '<div style="font-weight:700;margin:10px 0 8px">이 날의 글</div>' + rows
+    : '<p class="ops-plan-empty">이 날에는 표시할 글이 없어요.</p>';
+  box.innerHTML = '<div style="background:#fff;border-radius:14px;padding:16px;max-width:480px;width:100%;max-height:80vh;overflow:auto;box-shadow:0 20px 50px rgba(0,0,0,.25)">' +
+    brief + heading +
     '<div style="text-align:right;margin-top:12px"><button type="button" class="ops-kw-btn" data-x>닫기</button></div></div>';
   document.body.appendChild(box);
   box.querySelector('[data-x]').onclick = function(){ box.remove(); };
@@ -44908,6 +45050,7 @@ function openDetail(draftId, catId, tab, opts) {
   if(!opts.skipHash){
     setOpenDetailHash_(draftId, catId, state.activeTab);
   }
+  try { paintOpsPlanDayBanner_(opts.planYmd || ''); } catch(ePlanBanner){}
   try { shieldReviewActions_(); } catch(eShield){}
   try { paintSheetReviewBar_(); } catch(eReviewBar){}
 }

@@ -38,7 +38,7 @@ function ensureOpsStatusStyles_(){
   style.textContent = [
     '.ops-manual-wrap,.ops-review-panel,.ops-kw-panel,.ops-kw-group,.ops-plan-strip-wrap{max-width:100%;min-width:0}',
     '.ops-plan-row,.ops-md-code,.ops-md-table-wrap,.ops-status-table-wrap,.ops-kw-panel div{max-width:100%}',
-    '.ops-plan-row,.ops-md-table-wrap,.ops-status-table-wrap{overflow-x:auto}',
+    '.ops-md-table-wrap,.ops-status-table-wrap{overflow-x:auto}',
     '.ops-fold{border:1px solid rgba(15,23,42,.12);border-radius:12px;margin:0 0 10px;background:#fff;overflow:hidden;max-width:100%}',
     '.ops-fold>summary{cursor:pointer;position:relative;padding:12px 36px 12px 14px;font-weight:800;list-style:none}',
     '.ops-fold>summary::-webkit-details-marker,.ops-fold>summary::marker{content:"";display:none}',
@@ -97,22 +97,6 @@ function ensureOpsShareStyles_(){
     '.ops-share-card h2,.ops-share-h{margin:0 0 8px;font-size:18px;letter-spacing:-.02em;font-weight:800}',
     '.ops-share-h{margin:4px 0 8px}',
     '.ops-share-note{color:#4b5563;font-size:13px;line-height:1.5;margin:0 0 8px}',
-    '.ops-share-week{margin:0 0 12px}',
-    '.ops-share-week-label{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px;font-size:13px;font-weight:800;color:#1E3A5F}',
-    '.ops-share-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}',
-    '.ops-share-day{border-radius:10px;padding:7px 5px 7px 6px;min-height:104px;display:flex;flex-direction:row;align-items:flex-start;justify-content:space-between;gap:3px;position:relative}',
-    '.ops-share-main{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 auto}',
-    '.ops-share-badges{display:flex;flex-direction:column;align-items:flex-end;gap:2px;flex:0 0 auto;max-width:48%}',
-    '.ops-share-badge{font-size:9px;font-weight:800;line-height:1.15;letter-spacing:-.04em;padding:1px 3px;border-radius:4px;background:rgba(255,255,255,.3);white-space:nowrap}',
-    '.ops-share-day.is-light .ops-share-badge{background:rgba(15,23,42,.1)}',
-    '.ops-share-day.is-today{box-shadow:0 0 0 3px #b06d1a}',
-    '.ops-share-day .dow{font-size:11px;font-weight:800;display:flex;align-items:center;gap:4px}',
-    '.ops-share-day .time{font-size:11px;font-weight:700}',
-    '.ops-share-day .name{font-size:13px;font-weight:800;letter-spacing:-.02em;word-break:keep-all}',
-    '.ops-share-day .detail{font-size:11px;font-weight:600;line-height:1.35}',
-    '.ops-share-today{display:inline-block;padding:0 5px;border-radius:999px;background:#b06d1a;color:#fff;font-size:10px;font-weight:800}',
-    '.ops-share-reel{display:inline-block;margin-top:auto;align-self:flex-start;padding:0 6px;border-radius:999px;background:rgba(255,255,255,.28);font-size:10px;font-weight:800}',
-    '.ops-share-day.is-light .ops-share-reel{background:rgba(15,23,42,.1)}',
     '.ops-share-flow{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0;padding:0;list-style:none}',
     '.ops-share-flow li{background:#f3f4f6;border-radius:999px;padding:6px 10px;font-size:13px;font-weight:700}',
     '.ops-share-flow li span{color:#b06d1a;margin-right:4px}',
@@ -128,7 +112,7 @@ function ensureOpsShareStyles_(){
     '.ops-share .ops-ch-row{border:1px solid rgba(15,23,42,.08);border-radius:12px;margin:0 0 8px;padding:10px 12px;background:#fff;width:100%}',
     '.ops-share .ops-ch-group{margin:0}',
     '.ops-share .ops-fold{border-radius:16px}',
-    '@media (max-width:720px){.ops-share-days{grid-template-columns:1fr}.ops-share-day{min-height:0;align-items:center;padding:10px 12px}.ops-share-main{flex-direction:row;align-items:center;gap:8px}.ops-share-badges{flex-direction:row;flex-wrap:wrap;justify-content:flex-end;max-width:52%}.ops-share-day .dow{flex:0 0 auto}.ops-share-day .time{flex:0 0 48px}.ops-share-reel{margin-top:0}.ops-share-course strong{min-width:0}}'
+    '@media (max-width:720px){.ops-share-course strong{min-width:0}}'
   ].join('');
   document.head.appendChild(style);
 }
@@ -414,65 +398,6 @@ function shareCycleWeekIndex_(fromYmd, todayYmd){
   var b = Date.parse(todayYmd + 'T00:00:00+09:00');
   if(isNaN(a) || isNaN(b) || b < a) return -1;
   return Math.floor((b - a) / 86400000 / 7) % 2;
-}
-function shareInk_(hex){
-  var h = String(hex || '').replace('#', '');
-  if(h.length !== 6) return '#fff';
-  function ch(i){
-    var c = parseInt(h.substr(i, 2), 16) / 255;
-    return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
-  }
-  var L = 0.2126 * ch(0) + 0.7152 * ch(2) + 0.0722 * ch(4);
-  return (1.05 / (L + 0.05)) >= 4.5 ? '#ffffff' : '#1f2937';
-}
-function shareDowLabel_(ymd){
-  var names = ['월', '화', '수', '목', '금', '토', '일'];
-  var i = shareDowIndexFromYmd_(ymd);
-  return names[i] || '';
-}
-function renderShareCycleHTML_(when){
-  var data = sharePublic_();
-  var s = data && data.schedule;
-  if(!s) return '<section class="ops-share-card"><h2>2주 순환 편성</h2><p class="ops-share-note">share-data.js를 불러오지 못했습니다.</p></section>';
-  var todayYmd = shareKstYmd_(when || new Date());
-  var dow = shareDowIndexFromYmd_(todayYmd);
-  var weekIdx = shareCycleWeekIndex_(s.from, todayYmd);
-  var dowName = (s.dows || [])[dow] || '';
-  var weeks = (s.weeks || []).map(function(week, wi){
-    var days = (week.days || []).map(function(day, i){
-      var color = (data.colors || {})[day.catId] || '#64748b';
-      var colorInk = shareInk_(color);
-      var light = colorInk !== '#ffffff' ? ' is-light' : '';
-      var today = weekIdx >= 0 && weekIdx === wi && i === dow;
-      var reel = day.detail === '릴스';
-      var detail = !reel && day.detail ? '<div class="detail">' + escapeHtml(day.detail) + '</div>' : '';
-      var badge = reel ? '<span class="ops-share-reel">릴스</span>' : '';
-      var todayBadge = today ? '<span class="ops-share-today">오늘</span>' : '';
-      var labels = day.channels || ((s.channelsByDow || [])[i] || []);
-      var chBadges = labels.map(function(name){
-        return '<span class="ops-share-badge">' + escapeHtml(name) + '</span>';
-      }).join('');
-      return '<div class="ops-share-day' + light + (today ? ' is-today' : '') + '" style="background:' + color + ';color:' + colorInk + '">' +
-        '<div class="ops-share-main">' +
-          '<div class="dow">' + escapeHtml((s.dows || [])[i] || '') + todayBadge + '</div>' +
-          '<div class="time">' + escapeHtml((s.times || [])[i] || '') + '</div>' +
-          '<div class="name">' + escapeHtml(day.name || '') + '</div>' +
-          detail + badge +
-        '</div>' +
-        (chBadges ? '<div class="ops-share-badges">' + chBadges + '</div>' : '') +
-        '</div>';
-    }).join('');
-    var mark = weekIdx === wi ? '<span>이번 주</span>' : '';
-    return '<div class="ops-share-week"><div class="ops-share-week-label"><span>' + escapeHtml(week.title || '') + '</span>' + mark + '</div><div class="ops-share-days">' + days + '</div></div>';
-  }).join('');
-  var fromLabel = (s.from || '') + (shareDowLabel_(s.from) ? '(' + shareDowLabel_(s.from) + ')' : '');
-  var todayLine = dowName ? ('오늘은 ' + todayYmd + ' ' + dowName + '요일') : ('오늘은 ' + todayYmd);
-  if(weekIdx < 0) todayLine += ' · ' + fromLabel + '부터 1주차 적용';
-  else todayLine += ' · ' + (weekIdx === 0 ? '1주차' : '2주차') + (s.beforeNote ? ' ' + s.beforeNote : '');
-  var legend = s.channelLegend ? '<p class="ops-share-note">' + escapeHtml(s.channelLegend) + '</p>' : '';
-  return '<section class="ops-share-card" data-share-source="share-data.js"><h2>' + escapeHtml(s.cycleTitle || '2주 순환 편성') + '</h2>' +
-    '<p class="ops-share-note">' + escapeHtml(todayLine) + '</p>' + weeks + legend +
-    '<p class="ops-share-note">' + escapeHtml(s.pairNote || '') + '</p></section>';
 }
 function renderShareCoursesHTML_(){
   var data = sharePublic_();
@@ -1324,7 +1249,7 @@ function renderOpsCommonTabHTML_(){
   var numbers = renderOpsContentNumbersHTML_(OPS_STATUS_CHANNELS_.common, false);
   var plan = '';
   try { plan = '<section class="ops-share-card ops-share-plan">' + renderOpsPlanStripHTML_() + '</section>'; } catch(ePlan){ plan = ''; }
-  return renderShareCycleHTML_() + plan +
+  return plan +
     '<section class="ops-share-card"><h2>대표 채널</h2><p class="ops-share-note">네이버 블로그, 인스타 @dr.park_dc.pt, 쓰레드 @dr.park_dc.pt, 프로필 링크 허브. 신호등은 최근 게시일과 최근 7일 발행 수입니다. 최근 점검일과 확인 방식은 따로 보입니다. 줄을 누르면 점검과 자세히가 열립니다.</p>' + board + '</section>' +
     renderOpsStatusExtrasHTML_('common') +
     opsFoldHtml_('channel-numbers', '게시 수 · 빠진 날 · 분석', numbers || '<p class="ops-share-note">게시 수를 불러오지 못했습니다.</p>') +
@@ -1418,7 +1343,6 @@ function renderOpsPromoLayoutHTML_(){
     body + '</div>';
 }
 window.renderOpsPromoLayoutHTML_ = renderOpsPromoLayoutHTML_;
-window.renderShareCycleHTML_ = renderShareCycleHTML_;
 window.opsNewsChannelIds_ = opsNewsChannelIds_;
 window.shareCycleWeekIndex_ = shareCycleWeekIndex_;
 window.shareDowIndexFromYmd_ = shareDowIndexFromYmd_;

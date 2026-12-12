@@ -139,13 +139,23 @@ uiCtx.collectOpsPlanByDay_ = function(){
     '2026-12-17': [
       { kind: 'plan', key: 'blog', draftId: 'd1' },
       { kind: 'review', reviewState: 'prep', draftId: 'd1', key: 'blog' }
+    ],
+    '2026-12-18': [
+      { kind: 'review', reviewState: 'scheduled', draftId: 's1', key: 'blog' },
+      { kind: 'review', reviewState: 'scheduled', draftId: 's2', key: 'insta' }
+    ],
+    '2026-12-19': [
+      { kind: 'review', reviewState: 'review', draftId: 'r1' },
+      { kind: 'review', reviewState: 'review', draftId: 'r2' },
+      { kind: 'review', reviewState: 'review', draftId: 'r3' }
     ]
   };
 };
 uiCtx.getPublishChannelBadgeLabel_ = function(key){ return key === 'blog' ? '블로그' : key; };
-uiCtx.opsReviewBadgeHTML_ = function(name, count){
-  if(name !== 'prep') return '';
-  return '<span class="ops-review-badge is-prep">준비 중' + (count > 1 ? ' ' + count : '') + '</span>';
+uiCtx.opsReviewBadgeHTML_ = function(name){
+  var labels = { prep: '준비 중', review: '검수 요청', reviewed: '검수 완료', scheduled: '예약 완료', rereview: '재검수 필요' };
+  if(!labels[name]) return '';
+  return '<span class="ops-review-badge is-' + name + '">' + labels[name] + '</span>';
 };
 uiCtx.renderOpsReviewQueueHTML_ = function(){ return ''; };
 var thuSlot = uiCtx.opsPlanShareSlot_('2026-12-17');
@@ -162,15 +172,16 @@ assert(uiCtx.opsPlanShareSlot_('2026-12-16').color === '#129F74' && uiCtx.opsPla
 var earlySlot = uiCtx.opsPlanShareSlot_('2026-12-11');
 assert(earlySlot.before && !earlySlot.name && earlySlot.dow === '금', '적용 전 금요일');
 var thuCard = uiCtx.opsPlanDayCardHTML_({ ymd: '2026-12-17', isToday: true, dots: '<i class="card-ch-dot ch-dot-blog"></i><i class="card-ch-dot ch-dot-insta"></i><i class="card-ch-dot ch-dot-threads"></i>', badges: '<span class="ops-review-badge is-prep">준비 중</span>' });
-assert(thuCard.indexOf('is-today') >= 0 && thuCard.indexOf('ops-plan-today') >= 0 && thuCard.indexOf('>오늘<') >= 0, '오늘 테두리 클래스와 배지');
+assert(thuCard.indexOf('is-today') >= 0 && thuCard.indexOf('ops-plan-today') < 0 && thuCard.indexOf('>오늘<') < 0 && /aria-label="[^"]*오늘/.test(thuCard), '오늘 테두리만 남고 배지는 없다');
 assert(thuCard.indexOf('#0F6D67') >= 0 && thuCard.indexOf('#CCFBF1') >= 0 && thuCard.indexOf('ops-plan-label') >= 0 && thuCard.indexOf('>Re:Al<') >= 0, 'Re:Al 파스텔과 한 줄 라벨');
-assert(thuCard.indexOf('Re:Al') >= 0 && thuCard.indexOf('ops-plan-reel') >= 0 && thuCard.indexOf('21:00') >= 0 && thuCard.indexOf('목') >= 0 && thuCard.indexOf('12/17') >= 0, '카드에 프로그램·릴스·시각·날짜');
-assert(thuCard.indexOf('ch-dot-blog') >= 0 && thuCard.indexOf('ch-dot-insta') >= 0 && thuCard.indexOf('ch-dot-threads') >= 0 && thuCard.indexOf('준비 중') >= 0, '채널 점과 상태 배지');
+assert(thuCard.indexOf('Re:Al') >= 0 && thuCard.indexOf('ops-plan-reel') >= 0 && thuCard.indexOf('21:00') < 0 && thuCard.indexOf('목') >= 0 && thuCard.indexOf('12/17') >= 0, '카드에 프로그램·릴스·날짜, 시각 없음');
+assert(thuCard.indexOf('ch-dot-blog') < 0 && thuCard.indexOf('ch-dot-insta') < 0 && thuCard.indexOf('ch-dot-threads') < 0 && thuCard.indexOf('ops-plan-dots') < 0 && thuCard.indexOf('준비 중') >= 0, '채널 점 없이 상태 배지만');
+assert(thuCard.indexOf('ops-plan-num') < thuCard.indexOf('ops-plan-badges') && thuCard.indexOf('ops-plan-badges') < thuCard.indexOf('ops-plan-name'), '상태 배지는 날짜와 같은 줄');
 assert(thuCard.indexOf('물작메') < 0 && thuCard.indexOf('호호요가') < 0 && thuCard.indexOf('교육 카페') < 0 && thuCard.indexOf('아파트너') < 0 && thuCard.indexOf('>기본<') < 0 && thuCard.indexOf('ops-share-badge') < 0, '카드 표면에 채널 배지 없음');
 var plainCard = uiCtx.opsPlanDayCardHTML_({ ymd: '2026-12-24', isToday: false });
-assert(plainCard.indexOf('ops-plan-today') < 0 && plainCard.indexOf('is-today') < 0 && plainCard.indexOf('릴스') < 0 && plainCard.indexOf('Re:Al') >= 0, '오늘이 아니면 배지·릴스 표기 없음');
+assert(plainCard.indexOf('ops-plan-today') < 0 && plainCard.indexOf('is-today') < 0 && plainCard.indexOf('릴스') < 0 && plainCard.indexOf('Re:Al') >= 0 && plainCard.indexOf('21:00') < 0, '오늘이 아니면 배지·릴스·시각 없음');
 var beforeCard = uiCtx.opsPlanDayCardHTML_({ ymd: '2026-12-11', isToday: true });
-assert(beforeCard.indexOf('적용 전') >= 0 && beforeCard.indexOf('ops-plan-today') >= 0 && beforeCard.indexOf('19:30') < 0, '적용 전 카드는 프로그램 시각을 꾸미지 않음');
+assert(beforeCard.indexOf('적용 전') >= 0 && beforeCard.indexOf('ops-plan-today') < 0 && beforeCard.indexOf('is-today') >= 0 && beforeCard.indexOf('19:30') < 0, '적용 전 카드는 프로그램 시각을 꾸미지 않음');
 var thuBrief = uiCtx.opsPlanDayBriefHTML_('2026-12-17');
 assert(thuBrief.indexOf('data-share-source="share-data.js"') >= 0 && thuBrief.indexOf('1주차') >= 0 && thuBrief.indexOf('Re:Al') >= 0 && thuBrief.indexOf('>릴스<') >= 0 && thuBrief.indexOf('21:00') >= 0, '상세에 편성');
 assert(thuBrief.indexOf('>블로그<') >= 0 && thuBrief.indexOf('>인스타<') >= 0 && thuBrief.indexOf('>쓰레드<') >= 0 && thuBrief.indexOf('>교육 카페<') >= 0 && thuBrief.indexOf('>물작메<') >= 0 && thuBrief.indexOf('>호호요가<') >= 0, '목요일 채널 목록');
@@ -186,16 +197,25 @@ assert(wedBrief.indexOf('>소식<') >= 0 && wedBrief.indexOf('>아파트너<') >
 var earlyBrief = uiCtx.opsPlanDayBriefHTML_('2026-12-11');
 assert(earlyBrief.indexOf('2026-12-14부터 2주 순환을 적용합니다.') >= 0 && earlyBrief.indexOf('올릴 채널') < 0, '적용 전 상세');
 var strip = uiCtx.renderOpsPlanStripHTML_(new Date(2026, 11, 17, 12, 0, 0));
-assert((strip.match(/ops-plan-today/g) || []).length === 1 && strip.indexOf('data-plan-ymd="2026-12-17"') >= 0, '14일 중 오늘 카드는 하나');
+assert((strip.match(/is-today/g) || []).length === 1 && strip.indexOf('ops-plan-today') < 0 && strip.indexOf('data-plan-ymd="2026-12-17"') >= 0, '14일 중 오늘 카드는 하나이고 오늘 배지는 없다');
 assert(strip.indexOf('올라갈 글 · 2주') >= 0 && strip.indexOf('업로드 스케줄') >= 0 && strip.indexOf('openUploadScheduleModal_()') >= 0, '업로드 스케줄 버튼 유지');
+assert(strip.indexOf('ops-plan-legend') < 0 && strip.indexOf('ch-dot-blog') < 0 && strip.indexOf('색이 찬 점') < 0 && strip.indexOf('테두리만 있는 점') < 0, '채널 점·범례·점 안내 없음');
+assert(strip.indexOf('준비 중은 썸네일') >= 0 && strip.indexOf('날짜를 누르면 그 글이 열립니다') >= 0, '상태 안내는 남는다');
 assert(strip.indexOf('ops-share-week') < 0 && strip.indexOf('2주 순환 편성') < 0 && strip.indexOf('1주차') < 0, '띠에는 14줄 편성표가 없다');
 assert(strip.indexOf('물작메') < 0 && strip.indexOf('호호요가') < 0 && strip.indexOf('교육 카페') < 0 && strip.indexOf('>기본<') < 0, '띠 카드에 채널 배지 없음');
 assert(strip.indexOf('#0F6D67') >= 0 && strip.indexOf('#3574D7') >= 0 && strip.indexOf('#129F74') >= 0 && strip.indexOf('#E1671F') >= 0 && strip.indexOf('#1D3E99') >= 0 && strip.indexOf('#C81F47') >= 0, '2주 카드가 프로그램 색을 쓴다');
 assert(strip.indexOf('#CCFBF1') >= 0 && strip.indexOf('#EFF6FF') >= 0 && strip.indexOf('#ECFDF5') >= 0 && strip.indexOf('#FFF7ED') >= 0 && strip.indexOf('#E0E7FF') >= 0 && strip.indexOf('#FFF1F2') >= 0, '2주 카드가 파스텔 배경을 쓴다');
-assert(strip.indexOf('ch-dot-blog') >= 0 && strip.indexOf('준비 중') >= 0 && strip.indexOf('21:00') >= 0 && strip.indexOf('19:30') >= 0, '점·배지·시각');
+assert(strip.indexOf('준비 중') >= 0 && strip.indexOf('21:00') < 0 && strip.indexOf('19:30') < 0, '상태 배지는 있고 카드 시각은 없다');
+assert(/ops-review-badge is-scheduled">예약 완료<\/span><span class="ops-plan-extra">외 1<\/span>/.test(strip), '2건은 예약 완료 아래 외 1');
+assert(/ops-review-badge is-review">검수 요청<\/span><span class="ops-plan-extra">외 2<\/span>/.test(strip), '3건은 검수 요청 아래 외 2');
+assert(strip.indexOf('예약 완료 2') < 0 && strip.indexOf('검수 요청 3') < 0 && strip.indexOf('준비 중 2') < 0, '배지 문구에 건수를 붙이지 않음');
+assert(strip.indexOf('>12/21 주<') >= 0 && strip.indexOf('>12/28 주<') >= 0 && strip.indexOf('>12/14 주<') < 0, '목요일 시작 2주에는 다음 월요일 구분');
 assert((strip.match(/ops-plan-reel/g) || []).length === 4, '14일 중 릴스 요일 넷');
+var mondayStrip = uiCtx.renderOpsPlanStripHTML_(new Date(2026, 11, 14, 12, 0, 0));
+assert(mondayStrip.indexOf('>12/14 주<') < 0 && mondayStrip.indexOf('>12/21 주<') >= 0, '첫 카드가 월요일이면 구분선을 넣지 않음');
 var earlyStrip = uiCtx.renderOpsPlanStripHTML_(new Date(2026, 11, 11, 12, 0, 0));
 assert((earlyStrip.match(/적용 전/g) || []).length === 3, '12/11부터 사흘은 적용 전');
+assert(earlyStrip.indexOf('>12/14 주<') >= 0 && earlyStrip.indexOf('>12/21 주<') >= 0, '금요일 시작이면 두 월요일 앞에 구분');
 assert(fnBody(planner, 'openOpsPlanDay_').indexOf('opsPlanDayBriefHTML_') >= 0 && fnBody(planner, 'openOpsPlanDay_').indexOf('planYmd') >= 0, '날짜를 누르면 편성 상세를 연다');
 assert(fnBody(planner, 'openDetail').indexOf('paintOpsPlanDayBanner_') >= 0, '글 상세에 편성 배너');
 assert(shareHtml.indexOf('scheduleHtml') >= 0 && shareHtml.indexOf('channelsByDow') >= 0 && shareHtml.indexOf('share-data.js') >= 0, '공유 페이지 편성표는 유지');

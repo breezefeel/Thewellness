@@ -14210,14 +14210,6 @@ function closeTopmostPlannerOverlay_(){
     closeUploadScheduleModal_();
     return true;
   }
-  if(plannerOverlayIsOpen_('schedule-modal-overlay')){
-    if(typeof closePublishScheduleModal_ === 'function') closePublishScheduleModal_();
-    else {
-      var scheduleOv = document.getElementById('schedule-modal-overlay');
-      if(scheduleOv) scheduleOv.classList.remove('open');
-    }
-    return true;
-  }
   if(plannerOverlayIsOpen_('plan-workshop-overlay')){
     closePlanWorkshop_();
     return true;
@@ -16857,7 +16849,6 @@ var SCROLL_LOCKED_OVERLAY_IDS_ = {
   'api-modal': 1,
   'sync-status-overlay': 1,
   'sync-preview-overlay': 1,
-  'schedule-modal-overlay': 1,
   'bulk-reassign-overlay': 1,
   'drawer-edit-overlay': 1,
   'sync-conflict-overlay': 1,
@@ -21980,8 +21971,6 @@ function updateSyncStatusUI_(){
   try { refreshSyncStatusBodyHtml_(info); } catch(eBody){}
   try { armSyncProgressTicker_(info); } catch(eTickArm){}
   try { kickPendingSyncIfIdle_(info); } catch(eKickUi){}
-  // 동기화·상태 갱신 뒤 예약 현황 건수/열린 목록을 맞춘다 (저장은 하지 않음)
-  try { refreshPublishScheduleIfOpen_(); } catch(eSchedUi){}
 }
 function teamSyncLoginHtml_(){
   var ready = typeof PlannerSyncSupabase !== 'undefined' && PlannerSyncSupabase.configured();
@@ -27548,7 +27537,7 @@ function setupPlannerServiceWorker_(){
   } catch(eOff){}
   // 첫 화면 이후에만 등록 — URL 이동 자체가 SW에 막히지 않게
   var registerLater_ = function(){
-    navigator.serviceWorker.register('planner-sw.js?v=446').then(function(reg){
+    navigator.serviceWorker.register('planner-sw.js?v=447').then(function(reg){
       try { reg.update(); } catch(eUp){}
       if(reg.waiting) suggestPlannerSwRefresh_('waiting');
       reg.addEventListener('updatefound', function(){
@@ -31420,8 +31409,6 @@ function setExternalReserveAt_(draftId, catId, channelKey, isoOrEmpty){
     enqueueSyncOutboxChanges_(['published:' + draftId], getPersistPayload());
   } catch(eEnq){}
   save({ skipDriveUpload: true, skipGasPush: false });
-  try { updatePublishScheduleHeaderCount_(); } catch(eCnt){}
-  try { refreshPublishScheduleIfOpen_(); } catch(eRef){}
   paintReviewSurfaces_(draftId);
 }
 /** 인스타·쓰레드 탭의 서버 예약 버튼. 하단은 검토 완료·직접 올리기만 두고, 예약은 본문 아래에 둔다.
@@ -31447,7 +31434,7 @@ function externalReserveSheetBlock_(channelKey){
   var localVal = cur ? isoToDatetimeLocalValue_(cur) : '';
   return '<div class="cb external-reserve-block" style="margin-top:12px;">' +
     '<div class="cb-label">외부 예약 일시</div>' +
-    '<div class="publish-field-help" style="margin:4px 0 6px;line-height:1.45;">네이버 에디터·Meta 등에서 직접 걸어 둔 예약만 적어요. 플래너가 자동으로 올리지 않고, 발행 상태도 바꾸지 않아요. 예약 현황 목록에만 표시됩니다.</div>' +
+    '<div class="publish-field-help" style="margin:4px 0 6px;line-height:1.45;">네이버 에디터·Meta 등에서 직접 걸어 둔 예약만 적어요. 플래너가 자동으로 올리지 않고, 발행 상태도 바꾸지 않아요.</div>' +
     '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">' +
       '<input type="datetime-local" class="sheet-edit" id="sheet-external-reserve-' + escapeHtml(channelKey) + '" value="' + escapeHtml(localVal) + '" ' +
         'onchange="onExternalReserveInput_(\'' + jsAttrString_(channelKey) + '\', this.value)" style="flex:1;min-width:180px;box-sizing:border-box;">' +
@@ -31467,7 +31454,7 @@ window.onExternalReserveInput_ = function(channelKey, value){
   var el = document.getElementById('sheet-external-reserve-' + channelKey);
   if(el) el.value = iso ? isoToDatetimeLocalValue_(iso) : '';
   if(typeof setAppToast === 'function'){
-    setAppToast(iso ? '외부 예약을 기록했어요. 예약 현황에 표시됩니다.' : '외부 예약 기록을 지웠어요.', { duration: 3200, variant: 'ok' });
+    setAppToast(iso ? '외부 예약을 기록했어요.' : '외부 예약 기록을 지웠어요.', { duration: 3200, variant: 'ok' });
   }
 };
 window.getExternalReserveAt_ = getExternalReserveAt_;
@@ -31728,12 +31715,11 @@ function reviewMarkMs_(draft, reviewState){
   }
   return 0;
 }
-function opsReviewBadgeHTML_(stateName, count){
+function opsReviewBadgeHTML_(stateName){
   if(typeof PlannerSyncRules === 'undefined' || !PlannerSyncRules.plannerReviewStateLabel) return '';
   var label = PlannerSyncRules.plannerReviewStateLabel(stateName);
   if(!label) return '';
-  var text = label + (count > 1 ? (' ' + count) : '');
-  return '<span class="ops-review-badge is-' + stateName + '" data-review-status="' + stateName + '">' + escapeHtml(text) + '</span>';
+  return '<span class="ops-review-badge is-' + stateName + '" data-review-status="' + stateName + '">' + escapeHtml(label) + '</span>';
 }
 function reviewNotifyPayload_(draft){
   var ymd = '';
@@ -32299,22 +32285,21 @@ function opsPlanDayCardHTML_(opts){
   var nameHtml = '';
   if(slot && slot.name) nameHtml = '<span class="ops-plan-name"><span class="ops-plan-label">' + escapeHtml(slot.name) + '</span>' + reel + '</span>';
   else if(slot && slot.before) nameHtml = '<span class="ops-plan-name ops-plan-name-muted">적용 전</span>';
-  var timeHtml = slot && slot.time ? '<span class="ops-plan-time">' + escapeHtml(slot.time) + '</span>' : '';
-  var today = opts.isToday ? '<span class="ops-plan-today">오늘</span>' : '';
+  var badgeText = String(opts.badges || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
   var ariaBits = [dow, dateLabel];
   if(slot && slot.name) ariaBits.push(slot.name);
   if(slot && slot.reel) ariaBits.push('릴스');
-  if(slot && slot.time) ariaBits.push(slot.time);
   if(opts.isToday) ariaBits.push('오늘');
+  if(badgeText) ariaBits.push(badgeText);
   var cls = 'ops-plan-day' + (opts.isToday ? ' is-today' : '') + (opts.badges ? ' has-review' : '') + (slot && slot.before ? ' is-before' : '');
   var safeYmd = ymd.replace(/[^0-9-]/g, '');
   return '<button type="button" class="' + cls + '" style="--ops-plan-color:' + color + ';--ops-plan-tint:' + tint + '" data-plan-ymd="' + escapeHtml(safeYmd) + '" aria-label="' + escapeHtml(ariaBits.filter(Boolean).join(' ')) + '" onclick="openOpsPlanDay_(\'' + safeYmd + '\')">' +
     '<span class="ops-plan-accent" aria-hidden="true"></span>' +
-    '<span class="ops-plan-meta"><span class="ops-plan-dow">' + escapeHtml(dow) + '</span>' +
-      '<span class="ops-plan-num">' + escapeHtml(dateLabel) + '</span>' + today + '</span>' +
-    nameHtml + timeHtml +
-    '<span class="ops-plan-dots">' + (opts.dots || '') + '</span>' +
-    '<span class="ops-plan-badges">' + (opts.badges || '') + '</span></button>';
+    '<span class="ops-plan-meta">' +
+      '<span class="ops-plan-date"><span class="ops-plan-dow">' + escapeHtml(dow) + '</span>' +
+      '<span class="ops-plan-num">' + escapeHtml(dateLabel) + '</span></span>' +
+      '<span class="ops-plan-badges">' + (opts.badges || '') + '</span></span>' +
+    nameHtml + '</button>';
 }
 function opsPlanDayBriefHTML_(ymd){
   var slot = null;
@@ -32363,17 +32348,6 @@ function renderOpsPlanStripHTML_(when){
     var dt = new Date(origin.getFullYear(), origin.getMonth(), origin.getDate() + i, 12, 0, 0, 0);
     var ymd = opsPlanYmd_(dt);
     var items = days[ymd] || [];
-    var seen = {};
-    var dots = items.filter(function(it){
-      if(it.kind === 'review') return false;
-      var mark = it.key + ':' + it.kind;
-      if(seen[mark]) return false;
-      seen[mark] = true;
-      return true;
-    }).map(function(it){
-      return '<i class="card-ch-dot ch-dot-' + it.key + (it.kind === 'plan' ? ' is-plan' : '') + '" title="' +
-        escapeHtml(getPublishChannelBadgeLabel_(it.key) + (it.kind === 'plan' ? ' 예약' : ' 완료')) + '"></i>';
-    }).join('');
     var reviewCounts = { rereview: 0, prep: 0, review: 0, reviewed: 0, scheduled: 0 };
     var seenReview = {};
     items.forEach(function(it){
@@ -32383,23 +32357,29 @@ function renderOpsPlanStripHTML_(when){
       reviewCounts[it.reviewState] += 1;
     });
     var badges = ['rereview', 'prep', 'review', 'reviewed', 'scheduled'].map(function(name){
-      return reviewCounts[name] ? opsReviewBadgeHTML_(name, reviewCounts[name]) : '';
+      var n = reviewCounts[name];
+      if(!n) return '';
+      var badge = opsReviewBadgeHTML_(name, n);
+      if(!badge) return '';
+      var extra = n > 1 ? '<span class="ops-plan-extra">외 ' + (n - 1) + '</span>' : '';
+      return '<span class="ops-plan-badge-group">' + badge + extra + '</span>';
     }).join('');
+    if(i > 0 && dt.getDay() === 1){
+      chips += '<div class="ops-plan-week"><span>' + escapeHtml((dt.getMonth() + 1) + '/' + dt.getDate() + ' 주') + '</span></div>';
+    }
     chips += opsPlanDayCardHTML_({
       ymd: ymd,
       dateLabel: (dt.getMonth() + 1) + '/' + dt.getDate(),
       dow: dows[dt.getDay()],
       isToday: ymd === today,
-      dots: dots,
       badges: badges
     });
   }
   return '<div id="ops-plan-strip" class="ops-plan-strip-wrap" data-share-source="share-data.js">' +
     '<div class="ops-plan-strip-head"><strong>올라갈 글 · 2주</strong>' +
-      '<span class="ops-plan-legend"><i class="card-ch-dot ch-dot-blog"></i>블로그 <i class="card-ch-dot ch-dot-insta"></i>인스타 <i class="card-ch-dot ch-dot-threads"></i>쓰레드</span>' +
       '<button type="button" class="ops-upload-sched-btn" onclick="openUploadScheduleModal_()">업로드 스케줄</button></div>' +
     '<div class="ops-plan-row">' + chips + '</div>' +
-    '<p class="ops-kw-chip-hint">색이 찬 점은 그 날 올린 글, 테두리만 있는 점은 예약입니다. 준비 중은 썸네일·검수이 검수가 아직 안 끝난 글, 검수 요청은 준규 님 확인을 기다리는 글, 검수 완료는 예약을 기다리는 글, 예약 완료는 그 날 확인할 글입니다. 재검수 필요는 예약 뒤 본문이 바뀐 글, 또는 예약 뒤 검수 완료(재확인)를 아직 누르지 않은 글입니다. 날짜를 누르면 그 글이 열립니다.</p>' +
+    '<p class="ops-kw-chip-hint">준비 중은 썸네일·검수이 검수가 아직 안 끝난 글, 검수 요청은 준규 님 확인을 기다리는 글, 검수 완료는 예약을 기다리는 글, 예약 완료는 그 날 확인할 글입니다. 재검수 필요는 예약 뒤 본문이 바뀐 글, 또는 예약 뒤 검수 완료(재확인)를 아직 누르지 않은 글입니다. 날짜를 누르면 그 글이 열립니다.</p>' +
     renderOpsReviewQueueHTML_(days) + '</div>';
 }
 function paintOpsPlanStrip_(){
@@ -32664,375 +32644,6 @@ function closeUploadScheduleModal_(){
 window.openUploadScheduleModal_ = openUploadScheduleModal_;
 window.closeUploadScheduleModal_ = closeUploadScheduleModal_;
 
-var scheduleFilterCatId_ = null; // null = 전체
-var scheduleFilterChannel_ = ''; // '' = 전체, blog|insta|threads|news
-var SCHEDULE_FILTER_CHANNELS_ = [
-  { key: 'blog', label: '블로그' },
-  { key: 'insta', label: '인스타' },
-  { key: 'threads', label: '쓰레드' },
-  { key: 'news', label: '소식' }
-];
-
-/** 배지 안용 짧은 예약 일시 (날짜+시간) */
-function formatScheduleBadgeDate_(iso){
-  var dt = new Date(iso);
-  if(isNaN(dt.getTime())) return '';
-  var hh = String(dt.getHours()).padStart(2, '0');
-  var mm = String(dt.getMinutes()).padStart(2, '0');
-  return (dt.getMonth() + 1) + '.' + dt.getDate() + ' ' + hh + ':' + mm;
-}
-function scheduleChannelBadgeKey_(channelKey){
-  var k = String(channelKey || '');
-  if(k === 'news' || k === 'newsNaver' || k === 'newsKakao' || k === 'newsKarrot' || k === 'sonsik') return 'news';
-  if(k === 'instagram') return 'insta';
-  return k;
-}
-function scheduleChannelBadgeLabel_(channelKey){
-  var map = {
-    blog: '블로그',
-    insta: '인스타',
-    threads: '쓰레드',
-    news: '소식',
-    newsNaver: '소식',
-    newsKakao: '소식',
-    newsKarrot: '소식',
-    sonsik: '소식',
-    community: '게시판',
-    thread: '일상'
-  };
-  return map[channelKey] || getPublishChannelBadgeLabel_(channelKey) || channelKey;
-}
-/** 오늘 / 확인 필요(지난 예약) 표시 */
-function scheduleBadgeTimingNote_(iso){
-  var ymd = typeof opsPlanYmd_ === 'function' ? opsPlanYmd_(iso) : '';
-  var today = typeof opsPlanYmd_ === 'function' ? opsPlanYmd_(new Date()) : '';
-  if(!ymd || !today) return '';
-  if(ymd === today) return '오늘';
-  if(ymd < today) return '확인 필요';
-  return '';
-}
-function isPublishScheduleModalOpen_(){
-  var o = document.getElementById('schedule-modal-overlay');
-  return !!(o && o.classList.contains('open'));
-}
-/**
- * 예약된 글만. 정렬은 채널 예약(channelPlan.at) + 외부 예약(externalReserve.at) 기준.
- * 행: 카테고리 / 주제 / 채널 예약 배지(날짜 포함) / 최근 수정일
- * 읽기만 — 저장·상태 변경 없음. 외부 예약은 표시만 하며 자동 예약을 일으키지 않는다.
- */
-function collectPublishScheduleRows_(opts){
-  opts = opts || {};
-  var includePast = !!opts.includePast;
-  var filterCatId = opts.catId != null ? opts.catId : null;
-  var filterChannel = opts.channel ? scheduleChannelBadgeKey_(opts.channel) : '';
-  var start = new Date();
-  start.setHours(0, 0, 0, 0);
-  var startMs = start.getTime();
-  var rows = [];
-  var channelOrder = ['blog', 'insta', 'threads', 'news', 'newsNaver', 'newsKakao', 'newsKarrot', 'sonsik', 'community', 'thread'];
-  var i, j, cat, draft, pub, plan, catLabel, title;
-  function pushReservation_(reservations, channelKey, at, isExternal){
-    if(!at) return;
-    if(pub && pub.tabPublished && pub.tabPublished[channelKey] && !isExternal) return;
-    var planMs = Date.parse(at);
-    if(isNaN(planMs)) return;
-    var whenShort = formatScheduleBadgeDate_(at);
-    if(!whenShort) return;
-    var badgeKey = scheduleChannelBadgeKey_(channelKey);
-    if(filterChannel && badgeKey !== filterChannel) return;
-    var note = scheduleBadgeTimingNote_(at);
-    if(isExternal) note = note ? ('외부 · ' + note) : '외부';
-    reservations.push({
-      key: channelKey,
-      badgeKey: badgeKey,
-      label: scheduleChannelBadgeLabel_(channelKey),
-      at: at,
-      ms: planMs,
-      whenShort: whenShort,
-      note: note,
-      isToday: /오늘/.test(note),
-      needsConfirm: /확인 필요/.test(note),
-      isExternal: !!isExternal
-    });
-  }
-  for(i = 0; i < CATEGORIES.length; i++){
-    cat = CATEGORIES[i];
-    if(!cat || !cat.drafts || !cat.drafts.length) continue;
-    if(filterCatId != null && cat.id !== filterCatId) continue;
-    catLabel = (CAT_TAB_SHORT && CAT_TAB_SHORT[cat.id] != null) ? CAT_TAB_SHORT[cat.id] : (cat.name || ('#' + cat.id));
-    for(j = 0; j < cat.drafts.length; j++){
-      draft = cat.drafts[j];
-      if(!draft || !draft.id) continue;
-      pub = state.published && state.published[draft.id];
-      plan = pub && pub.channelPlan;
-      var reservations = [];
-      if(plan){
-        Object.keys(plan).forEach(function(channelKey){
-          var item = plan[channelKey];
-          if(!item || !item.at) return;
-          pushReservation_(reservations, channelKey, item.at, false);
-        });
-      }
-      var external = pub && pub.externalReserve;
-      if(external){
-        Object.keys(external).forEach(function(channelKey){
-          var item = external[channelKey];
-          if(!item || !item.at) return;
-          // 같은 채널·같은 시각의 플래너 예약과 중복이면 외부만 따로 표시하지 않음
-          var dup = reservations.some(function(r){
-            return !r.isExternal && r.key === channelKey && Math.abs(r.ms - Date.parse(item.at)) < 60000;
-          });
-          if(dup) return;
-          pushReservation_(reservations, channelKey, item.at, true);
-        });
-      }
-      if(!reservations.length) continue;
-      reservations.sort(function(a, b){
-        if(a.ms !== b.ms) return a.ms - b.ms;
-        var ai = channelOrder.indexOf(a.key);
-        var bi = channelOrder.indexOf(b.key);
-        if(ai < 0) ai = 99;
-        if(bi < 0) bi = 99;
-        if(ai !== bi) return ai - bi;
-        return String(a.key).localeCompare(String(b.key));
-      });
-      var atMs = reservations[0].ms;
-      var hasUpcoming = reservations.some(function(r){ return r.ms >= startMs; });
-      var onlyPast = !hasUpcoming;
-      if(!includePast && onlyPast) continue;
-      title = '';
-      try {
-        title = stripClinicBlogTitlePrefix_(blogTitleOfContent_(getDraftContent_(draft.id)) || draft.topic);
-      } catch(eTitle){
-        title = draft.topic || '';
-      }
-      title = String(title || '').replace(/\s+/g, ' ').trim() || '(제목 없음)';
-      var editedInfo = { label: '-', edited: false };
-      try { editedInfo = getDraftListDateInfo_(draft) || editedInfo; } catch(eDate){}
-      rows.push({
-        draftId: draft.id,
-        catId: cat.id,
-        catLabel: catLabel,
-        title: title,
-        atMs: atMs,
-        hasReservation: true,
-        badges: reservations,
-        editedLabel: editedInfo.label || '-',
-        editedIsUpdate: !!editedInfo.edited,
-        isPast: onlyPast
-      });
-    }
-  }
-  rows.sort(function(a, b){
-    if(a.atMs !== b.atMs) return a.atMs - b.atMs;
-    if(a.catId !== b.catId) return a.catId - b.catId;
-    return String(a.title).localeCompare(String(b.title), 'ko');
-  });
-  return rows;
-}
-function countUpcomingPublishScheduleRows_(){
-  try {
-    return collectPublishScheduleRows_({ includePast: false, catId: null, channel: '' }).length;
-  } catch(eCount){
-    return 0;
-  }
-}
-function updatePublishScheduleHeaderCount_(){
-  var n = 0;
-  try { n = countUpcomingPublishScheduleRows_(); } catch(eN){ n = 0; }
-  var text = n > 0 ? (' · ' + n) : '';
-  ['schedule-btn-count', 'schedule-btn-count-short'].forEach(function(id){
-    var el = document.getElementById(id);
-    if(!el) return;
-    if(text){
-      el.textContent = text;
-      el.hidden = false;
-    } else {
-      el.textContent = '';
-      el.hidden = true;
-    }
-  });
-  var btn = document.getElementById('btn-schedule');
-  if(btn){
-    var label = n > 0 ? ('예약 현황 · ' + n) : '예약 현황';
-    btn.title = label;
-    btn.setAttribute('aria-label', label);
-  }
-}
-function updatePublishScheduleModalTitle_(count){
-  var title = document.getElementById('schedule-modal-title');
-  if(!title) return;
-  title.textContent = (count > 0) ? ('예약 현황 · ' + count) : '예약 현황';
-}
-function renderScheduleReservationBadgesHTML_(badges){
-  return (badges || []).map(function(b){
-    var extra = '';
-    if(b.isToday) extra += ' is-today';
-    if(b.needsConfirm) extra += ' needs-confirm';
-    if(b.isExternal) extra += ' is-external';
-    var cls = 'schedule-res-badge schedule-res-' + escapeHtml(b.badgeKey || b.key || 'etc') + extra;
-    var noteHtml = b.note
-      ? '<span class="schedule-res-note">' + escapeHtml(b.note) + '</span>'
-      : '';
-    var aria = String(b.label || '') + ' ' + String(b.whenShort || '') + (b.note ? (' ' + b.note) : '') +
-      (b.isExternal ? ' 외부 예약' : '');
-    // 채널 이름은 상단 색상 안내·필터에만 두고, 배지에는 일시(+오늘/확인 필요/외부)만
-    return '<span class="' + cls + '" title="' + escapeHtml(aria.trim()) + '" aria-label="' + escapeHtml(aria.trim()) + '">' +
-      '<span class="schedule-res-when">' + escapeHtml(b.whenShort || '') + '</span>' +
-      noteHtml +
-      '</span>';
-  }).join('');
-}
-function scheduleFilterChipHTML_(opts){
-  opts = opts || {};
-  var on = opts.on ? ' on' : '';
-  var tone = opts.tone ? (' schedule-filter-' + opts.tone) : '';
-  var dim = opts.dim ? ' is-dim' : '';
-  return '<button type="button" class="schedule-filter-chip' + tone + on + dim + '" data-kind="' +
-    escapeHtml(opts.kind || '') + '" data-value="' + escapeHtml(String(opts.value == null ? '' : opts.value)) + '"' +
-    ' onclick="event.stopPropagation();setPublishScheduleFilter_(\'' +
-    jsAttrString_(opts.kind || '') + '\',\'' + jsAttrString_(String(opts.value == null ? '' : opts.value)) + '\')">' +
-    escapeHtml(opts.label || '') + '</button>';
-}
-function renderPublishScheduleFilters_(baseRows){
-  var catEl = document.getElementById('schedule-filter-cats');
-  var chEl = document.getElementById('schedule-filter-channels');
-  if(!catEl || !chEl) return;
-  var catSeen = {};
-  var catList = [];
-  var chSeen = {};
-  (baseRows || []).forEach(function(row){
-    if(!catSeen[row.catId]){
-      catSeen[row.catId] = true;
-      catList.push({ id: row.catId, label: row.catLabel });
-    }
-    (row.badges || []).forEach(function(b){
-      chSeen[b.badgeKey || b.key] = true;
-    });
-  });
-  var navOrder = [];
-  try {
-    navOrder = (CAT_TAB_NAV_ROWS[0] || []).concat(CAT_TAB_NAV_ROWS[1] || []);
-  } catch(eNav){ navOrder = []; }
-  catList.sort(function(a, b){
-    var ai = navOrder.indexOf(a.id);
-    var bi = navOrder.indexOf(b.id);
-    if(ai < 0) ai = 99;
-    if(bi < 0) bi = 99;
-    if(ai !== bi) return ai - bi;
-    return a.id - b.id;
-  });
-  var catHtml = scheduleFilterChipHTML_({ kind: 'cat', value: '', label: '전체', on: scheduleFilterCatId_ == null });
-  catList.forEach(function(c){
-    catHtml += scheduleFilterChipHTML_({
-      kind: 'cat',
-      value: String(c.id),
-      label: c.label,
-      on: scheduleFilterCatId_ != null && Number(scheduleFilterCatId_) === Number(c.id)
-    });
-  });
-  catEl.innerHTML = catHtml;
-  // 상단 채널 칩이 색상 안내 + 필터를 겸한다 (없는 채널도 안내로 항상 표시)
-  var chHtml = scheduleFilterChipHTML_({ kind: 'channel', value: '', label: '전체 채널', on: !scheduleFilterChannel_ });
-  SCHEDULE_FILTER_CHANNELS_.forEach(function(ch){
-    var has = !!chSeen[ch.key];
-    chHtml += scheduleFilterChipHTML_({
-      kind: 'channel',
-      value: ch.key,
-      label: ch.label,
-      tone: ch.key,
-      on: scheduleFilterChannel_ === ch.key,
-      dim: !has && scheduleFilterChannel_ !== ch.key
-    });
-  });
-  chEl.innerHTML = chHtml;
-  chEl.setAttribute('aria-label', '채널 색상 안내 및 필터');
-}
-function setPublishScheduleFilter_(kind, value){
-  if(kind === 'cat'){
-    scheduleFilterCatId_ = (value === '' || value == null) ? null : parseInt(value, 10);
-    if(isNaN(scheduleFilterCatId_)) scheduleFilterCatId_ = null;
-  } else if(kind === 'channel'){
-    scheduleFilterChannel_ = value ? scheduleChannelBadgeKey_(value) : '';
-  }
-  renderPublishScheduleList_();
-}
-function renderPublishScheduleList_(){
-  var listEl = document.getElementById('schedule-modal-list');
-  if(!listEl) return;
-  var pastEl = document.getElementById('schedule-include-past');
-  var includePast = !!(pastEl && pastEl.checked);
-  var baseRows = collectPublishScheduleRows_({ includePast: includePast, catId: null, channel: '' });
-  renderPublishScheduleFilters_(baseRows);
-  var rows = collectPublishScheduleRows_({
-    includePast: includePast,
-    catId: scheduleFilterCatId_,
-    channel: scheduleFilterChannel_
-  });
-  updatePublishScheduleModalTitle_(rows.length);
-  updatePublishScheduleHeaderCount_();
-  if(!rows.length){
-    listEl.innerHTML = '<div class="schedule-list-empty">' +
-      (includePast ? '조건에 맞는 예약이 없어요.' : '오늘 이후 예약이 없어요. 지난 일정도 보기 로 확인할 수 있어요.') +
-      '</div>';
-    return;
-  }
-  listEl.innerHTML = rows.map(function(row){
-    var rowClass = 'schedule-row' + (row.isPast ? ' is-past' : '');
-    var editedTitle = row.editedIsUpdate ? '최근 수정' : '생성·수정';
-    return '<button type="button" class="' + rowClass + '" role="listitem"' +
-      ' data-draft-id="' + escapeHtml(row.draftId) + '"' +
-      ' onclick="openPublishScheduleRow_(\'' + jsAttrString_(row.draftId) + '\')">' +
-      '<span class="schedule-row-cat">' + escapeHtml(row.catLabel) + '</span>' +
-      '<span class="schedule-row-title">' + escapeHtml(row.title) + '</span>' +
-      '<span class="schedule-row-badges">' + renderScheduleReservationBadgesHTML_(row.badges) + '</span>' +
-      '<span class="schedule-row-edited" title="' + escapeHtml(editedTitle) + '">' + escapeHtml(row.editedLabel || '-') + '</span>' +
-      '</button>';
-  }).join('');
-}
-function refreshPublishScheduleIfOpen_(){
-  updatePublishScheduleHeaderCount_();
-  if(!isPublishScheduleModalOpen_()) return;
-  renderPublishScheduleList_();
-}
-function openPublishScheduleModal_(){
-  var o = document.getElementById('schedule-modal-overlay');
-  if(!o) return;
-  openScrollLockedOverlayEl_(o);
-  renderPublishScheduleList_();
-}
-function closePublishScheduleModal_(e){
-  if(e && e.target && e.target.id !== 'schedule-modal-overlay') return;
-  var o = document.getElementById('schedule-modal-overlay');
-  if(!o) return;
-  closeScrollLockedOverlayEl_(o);
-}
-/**
- * 예약 현황에서 카드 열기 — #card= 경로(openCardByLinkId_)를 재사용.
- * 카테고리 없는 #open/<id> 는 쓰지 않는다. 열기만으로 저장하지 않는다.
- */
-function openPublishScheduleRow_(draftId){
-  draftId = String(draftId || '').trim();
-  closePublishScheduleModal_();
-  if(!draftId) return;
-  if(typeof openCardByLinkId_ !== 'function'){
-    if(typeof setAppToast === 'function') setAppToast('카드를 열 수 없어요.', { duration: 3200, variant: 'err' });
-    return;
-  }
-  try {
-    cardLinkConsumedId_ = '';
-    cardLinkSyncSettled_ = true;
-  } catch(eArm){}
-  openCardByLinkId_(draftId);
-}
-window.collectPublishScheduleRows_ = collectPublishScheduleRows_;
-window.renderPublishScheduleList_ = renderPublishScheduleList_;
-window.openPublishScheduleModal_ = openPublishScheduleModal_;
-window.closePublishScheduleModal_ = closePublishScheduleModal_;
-window.openPublishScheduleRow_ = openPublishScheduleRow_;
-window.setPublishScheduleFilter_ = setPublishScheduleFilter_;
-window.refreshPublishScheduleIfOpen_ = refreshPublishScheduleIfOpen_;
-window.updatePublishScheduleHeaderCount_ = updatePublishScheduleHeaderCount_;
 
 function openOpsSchedulePicker_(opts){
   opts = opts || {};

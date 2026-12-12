@@ -612,7 +612,7 @@ assert(barSrc.indexOf('mark-scheduled') < 0 && barSrc.indexOf('>예약 완료<')
 assert(barSrc.indexOf('>검수 완료<') < 0 && barSrc.indexOf('아래 검수 완료를 누르면') >= 0, 'status bar keeps the hint and the button moved to the footer');
 var queueSrc = plannerSrc.slice(plannerSrc.indexOf('function renderOpsReviewQueueHTML_'), plannerSrc.indexOf('function collectOpsPlanByDay_'));
 assert(queueSrc.indexOf('>예약 완료<') < 0 && queueSrc.indexOf('검수 완료 · 예약 대기') >= 0, '예약 대기 목록 keeps the label and drops the button');
-var daySrc = plannerSrc.slice(plannerSrc.indexOf('function openOpsPlanDay_'), plannerSrc.indexOf('var scheduleFilterCatId_'));
+var daySrc = plannerSrc.slice(plannerSrc.indexOf('function openOpsPlanDay_'), plannerSrc.indexOf('function openOpsSchedulePicker_'));
 assert(daySrc.indexOf('>예약 완료<') < 0 && daySrc.indexOf('>검수 완료<') >= 0, 'date picker keeps 검수 완료 and drops 예약 완료');
 var moreSrc = plannerSrc.slice(plannerSrc.indexOf('function renderDraftReviewActionHTML_'), plannerSrc.indexOf('function renderDraftReviewControlsHTML_'));
 assert(moreSrc.indexOf('예약 완료') < 0 && moreSrc.indexOf('검수 완료') >= 0, 'card 자세히 keeps only 검수 완료');

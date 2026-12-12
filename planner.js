@@ -13215,7 +13215,7 @@ let state = {
   syncEntitySchemaVersion: 1,
   chatgptOpenUrl: '',
   selectedId: null,
-  activeTab: 'blog',
+  activeTab: 'images',
   newsChannel: 'naver',
   prompts: null, // null이면 DEFAULT_PROMPTS 사용
   promptsUpdatedAt: '', // 프롬프트 마지막 수정 시각 (수동·자동 재수정)
@@ -27549,7 +27549,7 @@ function setupPlannerServiceWorker_(){
   } catch(eOff){}
   // 첫 화면 이후에만 등록 — URL 이동 자체가 SW에 막히지 않게
   var registerLater_ = function(){
-    navigator.serviceWorker.register('planner-sw.js?v=448').then(function(reg){
+    navigator.serviceWorker.register('planner-sw.js?v=449').then(function(reg){
       try { reg.update(); } catch(eUp){}
       if(reg.waiting) suggestPlannerSwRefresh_('waiting');
       reg.addEventListener('updatefound', function(){
@@ -31870,9 +31870,7 @@ function openOpsReviewCard_(draftId){
   var draft = findDraftByIdAnywhere_(draftId);
   if(!draft) return;
   var catId = getCatIdFromDraftId_(draftId);
-  var channels = draftSavedChannelKeys_(draft);
-  var tab = channels[0] || (isThreadCategory(catId) ? 'thread' : (isHeiljagyaeCategory(catId) ? 'community' : 'blog'));
-  openDetail(draftId, catId, tab);
+  openDetail(draftId, catId);
 }
 window.openOpsReviewCard_ = openOpsReviewCard_;
 function paintReviewSurfaces_(draftId){
@@ -32385,12 +32383,7 @@ function openOpsPlanDay_(ymd){
   });
   var list = Object.keys(byDraft).map(function(id){ return byDraft[id]; });
   function go(it){
-    var order = ['blog', 'insta', 'threads'];
-    var tab = 'blog';
-    order.forEach(function(key){ if(it.keys.indexOf(key) >= 0 && tab === 'blog' && key !== 'blog') tab = key; });
-    if(it.keys.indexOf('blog') >= 0) tab = 'blog';
-    else if(it.keys.length) tab = it.keys[0];
-    openDetail(it.draftId, it.catId, tab, { planYmd: ymd });
+    openDetail(it.draftId, it.catId, undefined, { planYmd: ymd });
   }
   if(list.length === 1){ go(list[0]); return; }
   if(!list.length && typeof setAppToast === 'function') setAppToast('이 날에는 표시할 글이 없어요.', { duration: 2500, variant: 'ok' });
@@ -37147,6 +37140,14 @@ function normalizeSheetTabForCategory_(tab, catId){
   if(isHeiljagyaeCategory(catId)) return (tab === 'community' || tab === 'images') ? tab : '';
   if(isBlogInstaCategory(catId)) return (tab === 'blog' || tab === 'insta' || tab === 'threads' || tab === 'images' || tab === 'news') ? tab : '';
   return '';
+}
+/** 카드 정보는 이미지 탭부터. 링크·발행 흐름이 그 카테고리에 있는 탭을 지정하면 그 탭. */
+function resolveOpenDetailTab_(tab, catId){
+  if(tab !== undefined && tab !== null && String(tab) !== ''){
+    var normalized = normalizeSheetTabForCategory_(tab, catId);
+    if(normalized) return normalized;
+  }
+  return 'images';
 }
 function setOpenDetailHash_(draftId, catId, tab){
   try {
@@ -44595,10 +44596,7 @@ function openDetail(draftId, catId, tab, opts) {
   state.selectedId = draftId;
   state.selectedCatId = catId;
   // 썸네일 작업 상태는 IndexedDB에서 초안별로 복원 (시트를 열 때마다 초기화하지 않음)
-  state.activeTab = isThreadCategory(catId) ? 'thread' : (isHeiljagyaeCategory(catId) ? 'community' : 'blog');
-  if(tab !== undefined && tab !== null && tab !== ''){
-    state.activeTab = normalizeSheetTabForCategory_(tab, catId) || state.activeTab;
-  }
+  state.activeTab = resolveOpenDetailTab_(tab, catId);
   state._sheetUserEdited = false;
   state._sheetDomDirty = false;
   const content = getDraftContent_(draftId);
@@ -51047,7 +51045,7 @@ try {
     await runDraftJob();
   }
   if(opts.openDetailOnComplete){
-    var detailTab = opts.openDetailTab || (isThreadCategory(jobCatId) ? 'thread' : (isHeiljagyaeCategory(jobCatId) ? 'community' : 'blog'));
+    var detailTab = opts.openDetailTab || 'images';
     openDetail(jobDraftId, jobCatId, detailTab);
   } else if(!opts.batch){
     setAppToast('초안 생성 완료\n«' + jobTopic + '»', { duration: 6500, variant: 'ok' });

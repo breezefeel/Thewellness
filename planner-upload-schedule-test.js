@@ -140,7 +140,7 @@ var head = grab('renderOpsPlanStripHTML_');
 var titleAt = head.indexOf('올라갈 글 · 2주');
 var btnAt = head.indexOf('업로드 스케줄');
 assert(titleAt >= 0 && btnAt > titleAt && btnAt < head.indexOf('ops-plan-row'), '제목 줄에 업로드 스케줄 버튼');
-assert(head.indexOf('openUploadScheduleModal_()') >= 0 && head.indexOf('ops-plan-legend') >= 0, '버튼이 모달을 열고 범례는 남는다');
+assert(head.indexOf('openUploadScheduleModal_()') >= 0 && head.indexOf('ops-plan-legend') < 0 && head.indexOf('ops-plan-week') >= 0, '버튼이 모달을 열고 채널 범례는 없으며 주 구분은 남는다');
 var openFn = grab('openUploadScheduleModal_');
 assert(openFn.indexOf('ev.target === overlay') >= 0 && openFn.indexOf('lockBodyScroll_') >= 0, '바깥 클릭으로 닫고 스크롤을 잠근다');
 var esc = grab('closeTopmostPlannerOverlay_');
@@ -149,11 +149,15 @@ assert(esc.indexOf("'upload-schedule-overlay'") >= 0 && esc.indexOf('closeUpload
 var sw = fs.readFileSync(path.join(dir, 'planner-sw.js'), 'utf8');
 var index = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
 var css = fs.readFileSync(path.join(dir, 'planner.css'), 'utf8');
-assert(sw.indexOf("planner-static-v465") >= 0, '서비스워커 캐시 버전');
-assert(index.indexOf('planner.js?v=489') >= 0, 'planner.js 쿼리 버전');
-assert(src.indexOf("planner-sw.js?v=446") >= 0, '서비스워커 스크립트 쿼리');
-assert(index.indexOf('planner.css?v=443') >= 0 && css.indexOf('.ops-upload-sched-btn') >= 0, '스타일 쿼리와 버튼 스타일');
+assert(sw.indexOf("planner-static-v466") >= 0, '서비스워커 캐시 버전');
+assert(index.indexOf('planner.js?v=490') >= 0, 'planner.js 쿼리 버전');
+assert(src.indexOf("planner-sw.js?v=447") >= 0, '서비스워커 스크립트 쿼리');
+assert(index.indexOf('planner.css?v=444') >= 0 && css.indexOf('.ops-upload-sched-btn') >= 0, '스타일 쿼리와 버튼 스타일');
 assert(/\.ops-plan-label\s*\{[^}]*white-space:\s*nowrap/.test(css), '리얼무브먼트 라벨은 줄바꿈하지 않음');
+assert(/\.ops-plan-week\s*\{[^}]*grid-column:\s*1\s*\/\s*-1/.test(css), '주 구분선은 한 줄을 가득 쓴다');
+var sevenAt = css.indexOf('.ops-plan-row { grid-template-columns: repeat(7, minmax(0, 1fr));');
+assert(sevenAt >= 0 && /\.ops-plan-week\s*\{\s*display:\s*none/.test(css.slice(sevenAt, sevenAt + 500)), '7열에서는 주 구분선을 숨긴다');
+assert(index.indexOf('btn-schedule') < 0 && index.indexOf('schedule-modal-overlay') < 0 && src.indexOf('openPublishScheduleModal_') < 0, '헤더 예약 현황 버튼과 모달 없음');
 assert(css.indexOf('#upload-schedule-overlay') >= 0 && css.indexOf('@media (max-width: 640px)') >= 0, '모바일 모달 스타일');
 
 if(fail){

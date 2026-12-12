@@ -623,7 +623,8 @@ assert(handover.indexOf('교육이(관련 자료·근거 조사)') >= 0 && hando
 assert(handover.indexOf('예약 완료') < 0, 'handover no longer says 예약 완료');
 assert(handover.indexOf('#ops-fold-facts-mikadoc') >= 0, 'branch table is a fact-sheet link');
 assert(handover.indexOf('| 약수점 | 인천점 |') < 0, 'duplicate branch table is gone');
-assert(plannerSrc.indexOf("base: '#3B82F6'") >= 0 && plannerSrc.indexOf("base: '#10B981'") >= 0 && plannerSrc.indexOf("base: '#34D399'") >= 0, 'thumbnail chart keeps the program colors');
+assert(plannerSrc.indexOf("base: '#3574D7'") >= 0 && plannerSrc.indexOf("base: '#129F74'") >= 0 && plannerSrc.indexOf("base: '#34D399'") >= 0, 'thumbnail chart keeps the program colors');
+assert(plannerSrc.indexOf("tint: '#3574D7'") >= 0 && plannerSrc.indexOf("glow: '#C81F47'") >= 0 && plannerSrc.indexOf("tint2: '#0F6D67'") >= 0, 'thumbnail gradient uses the program colors');
 assert(plannerSrc.indexOf("amber: '#b06d1a'") >= 0, 'thumbnail accent is the chart amber');
 assert(plannerSrc.indexOf('W * 28 / 1080') >= 0, 'brand line is at least 28px on a 1080 canvas');
 var htmlMark = R.plannerBlogMarkupToHtml('**굵게**\n\n> 인용\n\n---\n\n끝');

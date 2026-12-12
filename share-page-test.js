@@ -20,7 +20,7 @@ assert(shareHtml.indexOf('fetch(') < 0, '공유 페이지는 서버를 호출하
 assert(shareHtml.indexOf('checkMethod') < 0 && shareHtml.indexOf('ops-ch-method') < 0, '공유 페이지는 확인 방식·신호등을 그리지 않음');
 assert(shareData.indexOf("checkMethod: 'auto'") >= 0 && shareData.indexOf("checkMethod: 'manual'") >= 0, '공유 데이터에 확인 방식');
 assert(shareHtml.indexOf('Pretendard') >= 0, 'Pretendard');
-['#3B82F6', '#1E40AF', '#10B981', '#0F766E', '#F97316', '#E11D48', '#EFF6FF', '#E0E7FF', '#ECFDF5', '#CCFBF1', '#FFF7ED', '#FFF1F2', '#b06d1a'].forEach(function(color){
+['#3574D7', '#1D3E99', '#129F74', '#0F6D67', '#E1671F', '#C81F47', '#EFF6FF', '#E0E7FF', '#ECFDF5', '#CCFBF1', '#FFF7ED', '#FFF1F2', '#b06d1a'].forEach(function(color){
   assert(shareText.toLowerCase().indexOf(color.toLowerCase()) >= 0, '프로그램 색 ' + color);
 });
 assert(shareHtml.indexOf('--ink: #1f1f1f') >= 0, '본문 글자색은 그대로');

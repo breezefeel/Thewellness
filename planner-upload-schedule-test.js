@@ -149,10 +149,11 @@ assert(esc.indexOf("'upload-schedule-overlay'") >= 0 && esc.indexOf('closeUpload
 var sw = fs.readFileSync(path.join(dir, 'planner-sw.js'), 'utf8');
 var index = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
 var css = fs.readFileSync(path.join(dir, 'planner.css'), 'utf8');
-assert(sw.indexOf("planner-static-v466") >= 0, '서비스워커 캐시 버전');
-assert(index.indexOf('planner.js?v=490') >= 0, 'planner.js 쿼리 버전');
-assert(src.indexOf("planner-sw.js?v=447") >= 0, '서비스워커 스크립트 쿼리');
-assert(index.indexOf('planner.css?v=444') >= 0 && css.indexOf('.ops-upload-sched-btn') >= 0, '스타일 쿼리와 버튼 스타일');
+assert(sw.indexOf("planner-static-v467") >= 0, '서비스워커 캐시 버전');
+assert(index.indexOf('planner.js?v=491') >= 0, 'planner.js 쿼리 버전');
+assert(src.indexOf("planner-sw.js?v=448") >= 0, '서비스워커 스크립트 쿼리');
+assert(index.indexOf('planner.css?v=445') >= 0 && css.indexOf('.ops-upload-sched-btn') >= 0, '스타일 쿼리와 버튼 스타일');
+assert(/\.ops-plan-label\s*\{[^}]*color:\s*var\(--ops-plan-color,\s*#1f2937\)/.test(css), '날짜 카드 프로그램 이름은 브랜드 색');
 assert(/\.ops-plan-label\s*\{[^}]*white-space:\s*nowrap/.test(css), '리얼무브먼트 라벨은 줄바꿈하지 않음');
 assert(/\.ops-plan-week\s*\{[^}]*grid-column:\s*1\s*\/\s*-1/.test(css), '주 구분선은 한 줄을 가득 쓴다');
 var sevenAt = css.indexOf('.ops-plan-row { grid-template-columns: repeat(7, minmax(0, 1fr));');

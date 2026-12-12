@@ -112,7 +112,8 @@ assert(extras.indexOf('renderMeasureSectionHtml_') < 0, '현황 탭에 마케팅
 assert(extras.indexOf('renderNotesSectionHtml_') < 0, '현황 탭에 메모 섹션 없음');
 assert(extras.indexOf("tab === 'branch'") >= 0 && extras.indexOf("'mikadoc'") >= 0, '사실표는 지점 탭이고 전체는 기존 접기 id');
 var lines = fnBody(ui, 'renderOpsOperatingLinesHTML_');
-assert(extras.indexOf('renderOpsOperatingLinesHTML_') >= 0 && lines.indexOf('인스타 공동 게시') >= 0 && lines.indexOf('sharePublic_') >= 0, '공동 게시는 공유 데이터');
+assert(ui.indexOf("renderOpsOperatingLinesHTML_('common')") >= 0 && ui.indexOf("renderOpsOperatingLinesHTML_('branch')") >= 0, '운영 규칙은 공통 모달과 지점 탭으로 나눔');
+assert(lines.indexOf('인스타 공동 게시') >= 0 && lines.indexOf('sharePublic_') >= 0, '공동 게시는 공유 데이터');
 assert(lines.indexOf('2027-03-07') < 0, '개강일은 공유 데이터에만');
 assert(fnBody(ui, 'channelProfileIssue_').indexOf('2026-12-05') >= 0, '12/5 이전 프로필 검토는 할 일에서 뺌');
 

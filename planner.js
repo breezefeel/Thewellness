@@ -14164,6 +14164,18 @@ function plannerOverlayIsOpen_(id){
 /** Escape — z-index 높은 것부터 (누락 노드·순서 오류 방지) */
 function closeTopmostPlannerOverlay_(){
   if(typeof closeImageReviewLightbox_ === 'function' && closeImageReviewLightbox_()) return true;
+  if(plannerOverlayIsOpen_('ops-banned-overlay')){
+    if(typeof closeOpsBannedWordModal_ === 'function') closeOpsBannedWordModal_();
+    return true;
+  }
+  if(plannerOverlayIsOpen_('ops-audit-overlay')){
+    if(typeof closeOpsAuditModal_ === 'function') closeOpsAuditModal_();
+    return true;
+  }
+  if(plannerOverlayIsOpen_('ops-work-overlay')){
+    if(typeof closeOpsWorkStatusModal_ === 'function') closeOpsWorkStatusModal_();
+    return true;
+  }
   // 내 사진 고르기는 시트보다 위 (z=3600)
   if(plannerOverlayIsOpen_('my-thumbs-overlay')){
     if(typeof closeMyThumbsPicker_ === 'function') closeMyThumbsPicker_();

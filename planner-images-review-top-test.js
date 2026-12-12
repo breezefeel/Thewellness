@@ -137,6 +137,17 @@ assert(ctx.thumbPhotoNamesMatch_('1213_ReAl_다리받치기허리_배경.jpg', '
 assert(ctx.thumbPhotoNamesMatch_('a.jpg', 'b.jpg') === false, '다른 배경 파일명');
 var sheetAt = src.indexOf('bodyHTML = tabsHTML + renderThumbMakerCard_(content) + socialSlot');
 assert(sheetAt > 0, '썸네일 만들기가 이미지 탭 맨 앞');
+var makerAt = src.indexOf('function renderThumbMakerCard_(');
+var makerHead = src.slice(makerAt, src.indexOf('id="thumb-preview-canvas"', makerAt));
+assert(makerHead.indexOf('주제 후킹') < 0 && makerHead.indexOf('미리보기에서 드래그로 초점') < 0, '카드 상세 썸네일 안내 문단을 뺐다');
+assert(makerHead.indexOf("'썸네일 만들기'") >= 0, '썸네일 만들기 제목은 남긴다');
+var hintIfAt = makerHead.indexOf('if(photoOnly || addForm)');
+var hintPAt = makerHead.indexOf('<p');
+var cardAt = makerHead.indexOf('thumb-maker-card');
+assert(hintIfAt >= 0 && hintPAt > hintIfAt && makerHead.indexOf('키워드와 맞는') > hintIfAt, '추가 폼·일상 사진 안내만 남긴다');
+assert(cardAt > hintPAt && makerHead.indexOf('</p>') < cardAt, '안내가 없을 때 미리보기 카드가 제목 바로 아래다');
+var hintAt = src.indexOf('class="thumb-maker-click-hint"', makerAt);
+assert(hintAt > makerAt && src.slice(hintAt, hintAt + 280).indexOf('글자</strong>를 누르면 입력칸으로 이동합니다') >= 0, '드래그·글자 편집 안내는 미리보기 아래에 남긴다');
 
 console.log(fail ? ('FAILED ' + fail) : 'ALL PASS');
 process.exit(fail ? 1 : 0);

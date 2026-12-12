@@ -27549,7 +27549,7 @@ function setupPlannerServiceWorker_(){
   } catch(eOff){}
   // 첫 화면 이후에만 등록 — URL 이동 자체가 SW에 막히지 않게
   var registerLater_ = function(){
-    navigator.serviceWorker.register('planner-sw.js?v=449').then(function(reg){
+    navigator.serviceWorker.register('planner-sw.js?v=450').then(function(reg){
       try { reg.update(); } catch(eUp){}
       if(reg.waiting) suggestPlannerSwRefresh_('waiting');
       reg.addEventListener('updatefound', function(){
@@ -41133,15 +41133,15 @@ function renderThumbMakerCard_(content){
       ? '<button type="button" class="add-media-fold-btn" onclick="closeAddMediaStudio_()" title="접기" aria-label="썸네일 만들기 접기">접기 ▴</button>'
       : '') +
   '</div>';
-  html += '<p style="font-size:12px;color:#6B7280;margin:0 0 10px;line-height:1.55;">' +
-    (photoOnly
-      ? '찍힌 사진을 <strong>4:5</strong>로만 맞춥니다. 글자 썸네일·후킹은 없습니다. <strong>선명하게</strong>·<strong>AI 화질</strong>로 보정할 수 있어요. 여러 장이면 첫 장이 피드입니다.'
-      : (addForm
-        ? (thumbStep
+  if(photoOnly || addForm){
+    html += '<p style="font-size:12px;color:#6B7280;margin:0 0 10px;line-height:1.55;">' +
+      (photoOnly
+        ? '찍힌 사진을 <strong>4:5</strong>로만 맞춥니다. 글자 썸네일·후킹은 없습니다. <strong>선명하게</strong>·<strong>AI 화질</strong>로 보정할 수 있어요. 여러 장이면 첫 장이 피드입니다.'
+        : (thumbStep
           ? '릴스에서 고른 <strong>대표 장면</strong>으로 썸네일을 이어 만듭니다. 추천 컷을 바꾸거나 후킹·구도를 수정하세요.'
-          : '키워드와 맞는 <strong>사진·영상 장면</strong>을 고른 뒤 후킹·슬로건·브랜드를 수정합니다. 폴더를 고르면 그 안 미디어를 훑습니다.')
-        : '사진 위에 <strong>주제 후킹</strong>을 크게 올립니다. 배경은 올리거나 <strong>내 사진</strong>에서 고릅니다. 미리보기에서 드래그로 초점, 글자를 누르면 입력칸으로 이동합니다.')) +
-    '</p>';
+          : '키워드와 맞는 <strong>사진·영상 장면</strong>을 고른 뒤 후킹·슬로건·브랜드를 수정합니다. 폴더를 고르면 그 안 미디어를 훑습니다.')) +
+      '</p>';
+  }
   html += '<div class="img-tool-card thumb-maker-card">';
   html += '<div class="thumb-maker-grid">';
   html += '<div class="thumb-maker-preview-col">';

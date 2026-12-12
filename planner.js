@@ -15089,12 +15089,12 @@ const MANGO_PALETTES_BY_CAT = {
 const THUMB_PROGRAM_COLORS = {
   amber: '#b06d1a',
   byCat: {
-    0: { name: '도수치료', base: '#3B82F6', tint: '#1e2a44', tint2: '#3A5080', glow: '#3A5080' },
-    1: { name: '리얼 무브먼트', base: '#10B981', tint: '#333333', tint2: '#2a2a2a', glow: '#1f1f1f' },
-    2: { name: '리얼 페이스', base: '#F97316', tint: '#332b23', tint2: '#9ca98a', glow: '#7c8a6c' },
-    3: { name: 'CMT 전문가 교육', base: '#1E40AF', tint: '#0F172A', tint2: '#1E3A5F', glow: '#3E6A9E' },
-    4: { name: 'IFC 얼굴교육', base: '#E11D48', tint: '#332b23', tint2: '#7c8a6c', glow: '#9ca98a' },
-    5: { name: 'Re:Al 움직임 과정', base: '#0F766E', tint: '#1A1A1A', tint2: '#2a2a2a', glow: '#8B1E3D' },
+    0: { name: '도수치료', base: '#3574D7', tint: '#3574D7', tint2: '#3574D7', glow: '#3574D7' },
+    1: { name: '리얼 무브먼트', base: '#129F74', tint: '#129F74', tint2: '#129F74', glow: '#129F74' },
+    2: { name: '리얼 페이스', base: '#E1671F', tint: '#E1671F', tint2: '#E1671F', glow: '#E1671F' },
+    3: { name: 'CMT 전문가 교육', base: '#1D3E99', tint: '#1D3E99', tint2: '#1D3E99', glow: '#1D3E99' },
+    4: { name: 'IFC 얼굴교육', base: '#C81F47', tint: '#C81F47', tint2: '#C81F47', glow: '#C81F47' },
+    5: { name: 'Re:Al 움직임 과정', base: '#0F6D67', tint: '#0F6D67', tint2: '#0F6D67', glow: '#0F6D67' },
     6: { name: '일상 공유', base: '#3D8B6A', tint: '#1f3d32', tint2: '#3D8B6A', glow: '#3D8B6A' },
     7: { name: '기타', base: '#34D399', tint: '#065F46', tint2: '#34D399', glow: '#34D399' }
   }
@@ -15577,7 +15577,7 @@ window.onProgramColorSwatchHex_ = function(input){
     else if(path && path.indexOf('thumb.') === 0) fallback = cur.thumb[path.slice(6)] || fallback;
     input.value = String(fallback).toUpperCase();
     if(typeof setAppToast === 'function'){
-      setAppToast('올바른 hex만 입력해 주세요 (예: #3B82F6)', { duration: 2200, variant: 'err' });
+      setAppToast('올바른 hex만 입력해 주세요 (예: #3574D7)', { duration: 2200, variant: 'err' });
     }
     return;
   }
@@ -27548,7 +27548,7 @@ function setupPlannerServiceWorker_(){
   } catch(eOff){}
   // 첫 화면 이후에만 등록 — URL 이동 자체가 SW에 막히지 않게
   var registerLater_ = function(){
-    navigator.serviceWorker.register('planner-sw.js?v=445').then(function(reg){
+    navigator.serviceWorker.register('planner-sw.js?v=446').then(function(reg){
       try { reg.update(); } catch(eUp){}
       if(reg.waiting) suggestPlannerSwRefresh_('waiting');
       reg.addEventListener('updatefound', function(){

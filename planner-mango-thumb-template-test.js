@@ -79,18 +79,25 @@ assert(oldRatio < 4.5, 'the previous light scrim was under 4.5 (got ' + oldRatio
 
 var colorBlock = src.slice(src.indexOf('const THUMB_PROGRAM_COLORS'), src.indexOf('const THUMB_SCRIM_BY_CAT'));
 var expect = {
-  0: '#3B82F6',
-  1: '#10B981',
-  2: '#F97316',
-  3: '#1E40AF',
-  4: '#E11D48',
-  5: '#0F766E',
+  0: '#3574D7',
+  1: '#129F74',
+  2: '#E1671F',
+  3: '#1D3E99',
+  4: '#C81F47',
+  5: '#0F6D67',
   6: '#3D8B6A',
   7: '#34D399'
 };
 Object.keys(expect).forEach(function(id){
   var re = new RegExp(id + ':\\s*\\{[^}]*base:\\s*\'' + expect[id] + '\'');
   assert(re.test(colorBlock), 'program ' + id + ' uses ' + expect[id]);
+});
+['0', '1', '2', '3', '4', '5'].forEach(function(id){
+  var hex = expect[id];
+  var same = new RegExp(id + ':\\s*\\{[^}]*tint:\\s*\'' + hex + '\'[^}]*tint2:\\s*\'' + hex + '\'[^}]*glow:\\s*\'' + hex + '\'');
+  assert(same.test(colorBlock), 'program ' + id + ' thumbnail gradient uses ' + hex);
+  var ratio = ctx.thumbScrimContrastOnWhite_(black, hex, 0.38);
+  assert(ratio >= 4.5, hex + ' white text on brand wash ' + ratio.toFixed(2) + ' >= 4.5');
 });
 assert(src.indexOf('function paintThumbBottomScrim_') >= 0, 'both layouts share the darker scrim');
 assert((src.match(/paintThumbBottomScrim_\(/g) || []).length >= 3, 'template and sian A both paint the shared scrim');

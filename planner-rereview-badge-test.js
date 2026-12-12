@@ -53,7 +53,8 @@ assert(/plannerNeedsRereview\(card\)/.test(fs.readFileSync(path.join(dir, 'plann
 assert(/plannerReviewActionLabel/.test(grab('renderDraftReviewActionHTML_')) && /plannerReviewActionLabel/.test(grab('sheetReviewButtonHTML_')), '자세히·하단 버튼이 같은 문구 규칙을 쓴다');
 assert(/plannerStripReviewState/.test(grab('collectOpsPlanByDay_')), '달력·목록 배지는 plannerStripReviewState를 쓴다');
 assert(/plannerResolveReviewState/.test(grab('resolveDraftReviewState_')), '카드 칩은 plannerResolveReviewState를 쓴다');
-assert(/본문을 다시 확인했다면/.test(grab('paintSheetReviewBar_')) && /예약한 뒤 본문이 바뀌었습니다/.test(grab('paintSheetReviewBar_')), '안내문은 재확인과 본문 수정을 나눈다');
+assert(!/확인이 필요한 글입니다|본문을 다시 확인했다면|예약한 뒤 본문이 바뀌었습니다/.test(grab('paintSheetReviewBar_')), '카드 상세 상단 안내 줄을 두지 않는다');
+assert(/plannerReviewActionLabel/.test(grab('sheetReviewButtonHTML_')), '하단 버튼이 재확인과 검수 완료를 나눈다');
 assert(/다시 확인해 주세요/.test(grab('renderOpsReviewQueueHTML_')), '현황 목록 묶음이 재확인 카드도 담는다');
 assert(/검수 완료\(재확인\)를 아직 누르지 않은 글/.test(grab('renderOpsPlanStripHTML_')), '2주 띠 안내가 재확인 카드를 포함한다');
 assert(!/한 번에|끝내기|페이스리프트|펴는|완치|진료|더웰니스|경락/.test(grab('paintSheetReviewBar_') + grab('renderOpsReviewQueueHTML_') + grab('renderOpsPlanStripHTML_') + grab('sheetReviewButtonHTML_')), '새 문구에 금지어 없음');

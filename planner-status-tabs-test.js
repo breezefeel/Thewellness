@@ -205,6 +205,25 @@ assert(strip.indexOf('ops-share-week') < 0 && strip.indexOf('2주 순환 편성'
 assert(strip.indexOf('물작메') < 0 && strip.indexOf('호호요가') < 0 && strip.indexOf('교육 카페') < 0 && strip.indexOf('>기본<') < 0, '띠 카드에 채널 배지 없음');
 assert(strip.indexOf('#0F6D67') >= 0 && strip.indexOf('#3574D7') >= 0 && strip.indexOf('#129F74') >= 0 && strip.indexOf('#E1671F') >= 0 && strip.indexOf('#1D3E99') >= 0 && strip.indexOf('#C81F47') >= 0, '2주 카드가 프로그램 색을 쓴다');
 assert(strip.indexOf('#CCFBF1') >= 0 && strip.indexOf('#EFF6FF') >= 0 && strip.indexOf('#ECFDF5') >= 0 && strip.indexOf('#FFF7ED') >= 0 && strip.indexOf('#E0E7FF') >= 0 && strip.indexOf('#FFF1F2') >= 0, '2주 카드가 파스텔 배경을 쓴다');
+function relL(hex){
+  var h = String(hex || '').replace('#', '');
+  function ch(i){
+    var c = parseInt(h.substr(i, 2), 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+  }
+  return 0.2126 * ch(0) + 0.7152 * ch(2) + 0.0722 * ch(4);
+}
+function contrast(a, b){
+  var L1 = relL(a), L2 = relL(b);
+  return (Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05);
+}
+[['도수', '#3574D7', '#EFF6FF'], ['CMT', '#1D3E99', '#E0E7FF'], ['리얼무브먼트', '#129F74', '#ECFDF5'], ['Re:Al', '#0F6D67', '#CCFBF1'], ['리얼페이스', '#E1671F', '#FFF7ED'], ['IFC', '#C81F47', '#FFF1F2']].forEach(function(row){
+  var ratio = contrast(row[1], row[2]);
+  assert(ratio >= 3, row[0] + ' 이름색이 파스텔 위에서 읽힌다 (' + ratio.toFixed(2) + ':1)');
+});
+var planCss = fs.readFileSync(path.join(dir, 'planner.css'), 'utf8');
+assert(/\.ops-plan-label\s*\{[^}]*color:\s*var\(--ops-plan-color/.test(planCss), '프로그램 이름만 브랜드 색');
+assert(!/\.ops-plan-day\.is-today\s*\{[^}]*background:\s*color-mix/.test(planCss), '오늘 카드도 같은 파스텔 위를 유지한다');
 assert(strip.indexOf('준비 중') >= 0 && strip.indexOf('21:00') < 0 && strip.indexOf('19:30') < 0, '상태 배지는 있고 카드 시각은 없다');
 assert(/ops-review-badge is-scheduled">예약 완료<\/span><span class="ops-plan-extra">외 1<\/span>/.test(strip), '2건은 예약 완료 아래 외 1');
 assert(/ops-review-badge is-review">검수 요청<\/span><span class="ops-plan-extra">외 2<\/span>/.test(strip), '3건은 검수 요청 아래 외 2');
@@ -217,7 +236,8 @@ var earlyStrip = uiCtx.renderOpsPlanStripHTML_(new Date(2026, 11, 11, 12, 0, 0))
 assert((earlyStrip.match(/적용 전/g) || []).length === 3, '12/11부터 사흘은 적용 전');
 assert(earlyStrip.indexOf('>12/14 주<') >= 0 && earlyStrip.indexOf('>12/21 주<') >= 0, '금요일 시작이면 두 월요일 앞에 구분');
 assert(fnBody(planner, 'openOpsPlanDay_').indexOf('opsPlanDayBriefHTML_') >= 0 && fnBody(planner, 'openOpsPlanDay_').indexOf('planYmd') >= 0, '날짜를 누르면 편성 상세를 연다');
-assert(fnBody(planner, 'openDetail').indexOf('paintOpsPlanDayBanner_') >= 0, '글 상세에 편성 배너');
+assert(fnBody(planner, 'openDetail').indexOf('paintOpsPlanDayBanner_') >= 0, '글 상세가 편성 배너 자리를 정리한다');
+assert(fnBody(planner, 'paintOpsPlanDayBanner_').indexOf('opsPlanDayBriefHTML_') < 0 && /hidden\s*=\s*true/.test(fnBody(planner, 'paintOpsPlanDayBanner_')), '카드 상세에는 편성 요약 상자를 그리지 않는다');
 assert(shareHtml.indexOf('scheduleHtml') >= 0 && shareHtml.indexOf('channelsByDow') >= 0 && shareHtml.indexOf('share-data.js') >= 0, '공유 페이지 편성표는 유지');
 var courses = uiCtx.renderShareCoursesHTML_();
 ['2027-03-07', '일요일 6회', '정원 8명', '2027-01-24', '원데이', '5월', '11월', '4월', '10월'].forEach(function(bit){

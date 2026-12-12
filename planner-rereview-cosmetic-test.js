@@ -75,7 +75,8 @@ var readRev = grab('readLatestCardRevision_');
 assert(heal.indexOf('.reviewStatus =') < 0 && readRev.indexOf('.reviewStatus =') < 0, '고친 표시는 카드 검토 상태를 쓰지 않는다');
 assert(heal.indexOf('localStorage.setItem') < 0 && heal.indexOf('save(') < 0, '고친 표시는 저장하거나 서버에 올리지 않는다');
 assert(/bodyUnchanged/.test(grab('resolveDraftReviewState_')) && /bodyUnchanged/.test(grab('collectOpsPlanByDay_')), '카드와 2주 띠가 같은 본문 비교를 쓴다');
-assert(/예약이 끝났습니다\. 본문은 예약할 때와 같습니다/.test(grab('paintSheetReviewBar_')), '본문이 같으면 안내도 예약 완료 쪽이다');
+assert(!/예약이 끝났습니다/.test(grab('paintSheetReviewBar_')), '카드 상세 상단에 예약 안내를 두지 않는다');
+assert(/plannerReviewActionLabel/.test(grab('sheetReviewButtonHTML_')), '하단 버튼이 본문 상태에 맞는 검수 문구를 쓴다');
 assert(!/한 번에|끝내기|페이스리프트|펴는|완치|진료|더웰니스|경락/.test(heal + grab('paintSheetReviewBar_')), '새 문구에 금지어 없음');
 
 if(fail){

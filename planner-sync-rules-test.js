@@ -609,7 +609,7 @@ assert(!hasCode(lintCodes({ reviewStatus: 'reviewed', hasScheduleAt: false }), '
 assert(plannerSrc.indexOf("norm !== 'reviewed' && norm !== 'scheduled'") >= 0, '예약 완료 can still be stored by the existing status path');
 var barSrc = plannerSrc.slice(plannerSrc.indexOf('function paintSheetReviewBar_()'), plannerSrc.indexOf('window.paintSheetReviewBar_'));
 assert(barSrc.indexOf('mark-scheduled') < 0 && barSrc.indexOf('>예약 완료<') < 0 && barSrc.indexOf('예약하기') < 0, 'sheet status bar has no 예약 완료 or 예약하기 button');
-assert(barSrc.indexOf('>검수 완료<') < 0 && barSrc.indexOf('아래 검수 완료를 누르면') >= 0, 'status bar keeps the hint and the button moved to the footer');
+assert(barSrc.indexOf('>검수 완료<') < 0 && barSrc.indexOf('아래 검수 완료를 누르면') < 0 && barSrc.indexOf('editorFormatCheckHTML_') < 0 && barSrc.indexOf('inspectDoneButtonHTML_') < 0 && barSrc.indexOf('paintSheetFooter_()') >= 0, 'status bar drops the notice and still refreshes the footer');
 var queueSrc = plannerSrc.slice(plannerSrc.indexOf('function renderOpsReviewQueueHTML_'), plannerSrc.indexOf('function collectOpsPlanByDay_'));
 assert(queueSrc.indexOf('>예약 완료<') < 0 && queueSrc.indexOf('검수 완료 · 예약 대기') >= 0, '예약 대기 목록 keeps the label and drops the button');
 var daySrc = plannerSrc.slice(plannerSrc.indexOf('function openOpsPlanDay_'), plannerSrc.indexOf('function openOpsSchedulePicker_'));

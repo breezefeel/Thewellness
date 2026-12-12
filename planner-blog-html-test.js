@@ -225,8 +225,17 @@ editCtx.setDraftEditorFormatChecked_('d9', true, { preventDefault: function(){},
 assert(editCtx.draft.editorFormatChecked === true && editCtx.draft.reviewStatus === 'reviewed' && editCtx.draft.topic === '그대로', '체크는 검수 완료와 제목을 바꾸지 않는다');
 assert(savedId === 'd9' && editCtx.ov.patch.editorFormatChecked === true && !editCtx.ov.patch.reviewStatus, '체크는 카드 저장만 하고 검수 상태는 안 보낸다');
 assert(grab('setDraftEditorFormatChecked_').indexOf('reviewStatus') < 0, '서식 확인 함수는 검수 상태를 쓰지 않는다');
-assert(plannerSrc.indexOf('말미 링크 복사 (링크 카드용)') >= 0, '말미 링크 복사 버튼');
-assert(plannerSrc.indexOf('에디터 임시저장 서식 검수') >= 0, '에디터 임시저장 서식 검수 체크');
+var reviewHead = grab('sheetBlogReviewHead_');
+var copyBar = grab('sheetFullCopyBar_');
+var editField = grab('sheetEditField_');
+var sheetRender = grab('renderSheetContent');
+assert(reviewHead.indexOf('sheetFullCopyBar_') >= 0 && reviewHead.indexOf('sheetBlogCoverNoteHTML_') < 0 && reviewHead.indexOf('editorFormatCheckHTML_') < 0 && reviewHead.indexOf('sheetBlogLivePreviewHTML_') < 0 && reviewHead.indexOf('blog-quality-note') < 0 && reviewHead.indexOf('sheetBlogHelpHtml_') < 0, '블로그 상단은 전체 복사만 남긴다');
+assert(copyBar.indexOf('>전체 복사<') >= 0 && copyBar.indexOf('전체 복사(HTML)') < 0 && copyBar.indexOf('말미 링크 복사') < 0, '복사는 전체 복사 버튼 하나');
+assert(editField.indexOf('selfcare-steps') < 0 && editField.indexOf('blog-markup-preview') < 0, '칸 아래 따라하기·서식 미리보기를 그리지 않는다');
+assert(editField.indexOf('data-selfcare-preview') >= 0 && editField.indexOf('data-blog-markup') >= 0, '칸 복사는 서식 속성을 유지한다');
+assert(sheetRender.indexOf('reelCaptionSheetBlock_') < 0 && sheetRender.indexOf('externalReserveSheetBlock_') < 0 && sheetRender.indexOf('content-lint-box') < 0 && sheetRender.indexOf('instaExtraFieldsHTML_') < 0, '카드 창에서 릴스 캡션·외부 예약·자동 점검·게시 정보를 뺀다');
+assert(grab('setDraftEditorFormatChecked_').indexOf('editorFormatChecked') >= 0, '서식 확인 저장은 남긴다');
+assert(grab('applySheetBlogEdits_').indexOf('sheet-reel-caption') >= 0 && grab('readSheetInstaEdits_').indexOf('reelCaption') >= 0, '숨긴 칸이 없어도 저장된 릴스 캡션은 그대로 읽는다');
 assert(fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8').indexOf('planner-blog-html.js?v=1') >= 0, 'index가 서식 모듈을 불러온다');
 
 console.log(fail ? ('FAILED ' + fail) : 'ALL PASS');

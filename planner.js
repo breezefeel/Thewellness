@@ -13645,6 +13645,18 @@ function getBlogCallToActionRuleText_(catId){
   if(id === 1) return '- 끝 행동은 네이버 예약 하나. CTA는 「네이버 예약에서 약수점·인천점 시간을 잡아 보세요.」 온라인 문진·프로필 링크는 쓰지 마세요. URL은 앱이 붙입니다.';
   return '- CTA는 하나. URL·온라인 문진은 쓰지 마세요.';
 }
+/** 네이버 블로그 초안마다 넣는 원장 관찰. 저장된 채널 지침이 없어도 생성 규칙이 다시 붙인다. */
+const DIRECTOR_CLINICAL_OBSERVATION_MARKER = '[원장 임상 관찰·직접 경험 단락]';
+const DIRECTOR_CLINICAL_OBSERVATION_RULE = `${DIRECTOR_CLINICAL_OBSERVATION_MARKER}
+필수. 네이버 블로그 초안마다 이 단락을 자연스럽게 1~2문장만 넣는다. 목적: 준규 님 실제 경험과 맞는지 수요일 오전 8시 체크용.
+- 톤 기준: 자세하고 완벽하게 꾸민 AI 문체 금지. 말하듯 단순하고 편한 구어체. 과한 묘사·극적인 표현·개인정보·금지어는 넣지 않는다.
+- 자리: 일반 글은 problem 안, 일상 장면 다음·셀프 케어 앞, 빈 줄로 구분. 교육 글은 draft 맨 앞 1~2문장이 현장 장면이다. 그 뒤를 극적인 장면으로 늘리지 않는다. 이 이름을 소제목·라벨로 출력하지 않는다.
+- 이 단락만 원장이 말한 듯한 관찰이다. 나머지 본문 주어(리얼무브먼트는 「우리」)와 서식(**, ---, > 금지, 네이버 붙여넣기)은 그대로다. 사진·대표 이미지 규칙은 바꾸지 않는다.
+- 메모·영상에 관찰이 있으면 그 사실만 이 톤으로 다듬는다. 없으면 반복해서 보는 패턴 한 가지만 적는다. 이름·날짜·전후·효과 숫자는 만들지 않는다. 호칭은 그 글의 기존 규칙을 따른다. 예시 문장을 다른 주제에 베끼지 않는다.
+- 「실제 관찰이 없으면 분위기 문장으로 채우지 마세요」보다 이 1~2문장이 우선이다. 1~2문장을 넘기거나 없는 사례를 꾸미지는 않는다.
+- 승인 예시:
+  "비 오는 날이면 '오늘따라 허리가 더 묵직해요' 하시는 분들이 꽤 많아요. 근데 같은 날에도 괜찮다는 분들이 있어서, 요즘 잠은 잘 주무셨는지, 무리한 날은 없었는지 같이 여쭤보게 됩니다."
+  "수업 때 보면 처음엔 다들 손끝에 힘이 들어가서 받는 분이 먼저 긴장하거든요. 손을 넓게 대고 천천히 눌러 보면, 양쪽 차이도 오히려 더 잘 느껴집니다."`;
 /** 모든 글 프롬프트 앞에 붙이는 공통 규칙(CONTENT_RULES_V2). 저장된 프롬프트·학습 결과가 덮어쓰지 못하게 생성할 때마다 덧붙인다. */
 function getContentRulesV2Text_(catId){
   var id = parseInt(catId, 10);
@@ -13687,6 +13699,7 @@ function getBlogStructureRulesText_(catId){
   var id = parseInt(catId, 10);
   var expert = (id === 3 || id === 4 || id === 5);
   var lines = ['[블로그 구조 규칙 — 위 지침과 겹치면 이 블록이 우선]'];
+  lines.push(DIRECTOR_CLINICAL_OBSERVATION_RULE);
   if(!expert){
     lines.push('- 셀프 케어(따라하기) 순서는 항상 ' + BLOG_SELFCARE_ORDER_TEXT_ + '. 3~4단계면 앞에서부터 이 순서대로 고르고, 순서를 바꾸거나 다른 종류를 앞에 두지 마세요. 「자세→숨→목·머리→등」 순서는 쓰지 않습니다.');
     lines.push('- 셀프 케어 다음에는 충분히 긴 원리 설명을 둡니다(짧게 끝내지 말고 여러 문단). 원리 설명에는 네 가지가 모두 들어가야 합니다: ① 왜 아픈지(불편한지) ② 서로 연결된 구조 ③ 왜 이 순서(' + BLOG_SELFCARE_ORDER_TEXT_ + ')로 하는지 ④ 생활 속 원인. 원리 설명이 끝난 뒤에 CTA를 둡니다. CTA 뒤에 새 설명을 붙이지 마세요.');
@@ -16132,11 +16145,13 @@ const DEFAULT_GENERAL_AUDIENCE_BLOG_FLOW = `${VOICE_CORE_POINTER}
 
 [블로그 형식]
 존댓말. **, ---, > 금지. 문단 사이 빈 줄. 같은 결론을 칸마다 반복하지 않는다.
-1. problem: 일상 장면 2~4문장. 자가 점검·병원 안내 없음.
+1. problem: 일상 장면 2~4문장. 자가 점검·병원 안내 없음. 이어서 빈 줄로 원장 임상 관찰·직접 경험 단락 1~2문장.
 2. selfCare: 리얼무브먼트·리얼페이스는 ①자극 ②스트레칭 ③자세·생활습관 ④기능운동. 각 동작은 【부위 — 동작명】, 설명, 빈 줄, ⏱ 유지·횟수, 바로 다음 줄 팁. 【동작】 사이는 빈 줄. 👉 금지. 맨 끝은 「이럴 땐 병원에 가 보세요」. 「진료」 금지.
-3. explanation: 충분히 길게(여러 문단). 왜 불편한지 · 연결된 구조 · 이 순서로 하는 이유 · 생활 속 원인. 맨 앞 1~2문장이 핵심. 병원·자가 점검 반복 없음. 흐름 지시문(짚는다·정리한다)을 문단으로 쓰지 않음.
+3. explanation: 충분히 길게(여러 문단). 왜 불편한지 · 연결된 구조 · 이 순서로 하는 이유 · 생활 속 원인. 맨 앞 1~2문장이 핵심. 병원·자가 점검 반복 없음. 흐름 지시문(짚는다·정리한다)을 문단으로 쓰지 않음. 관찰 단락은 여기에 다시 쓰지 않음.
 4. cta: 원리 설명 뒤에 행동 하나. URL 없음(끝 링크는 앱이 붙인다). 온라인 문진·병원 문구 없음.
 5. title: 궁금증 한 줄, 35자 내외. hashtags 6~8개.
+
+${DIRECTOR_CLINICAL_OBSERVATION_RULE}
 
 ${CHANNEL_BLOG_FEWSHOT}`;
 
@@ -16194,7 +16209,7 @@ const DEFAULT_CMT_EXPERT_BLOG_PROMPT = buildExpertCourseBlogPrompt_({
     '- 치료 테크닉보다 **평가·판단 순서**가 먼저임을 유지. "왜 그렇게 판단했는가"가 드러나게\n' +
     '- PSP 용어는 **참고·영상에서 다룬 범위** 안에서만. 무관한 평가·중재 전체 흐름으로 확장 금지\n' +
     '- 촉진·관절가동술 등 **이번 강의 테크닉** 중심. 짧은 원리 설명은 괜찮으나 별도 케이스·부위로 넓히지 말 것'
-});
+}) + '\n\n' + DIRECTOR_CLINICAL_OBSERVATION_RULE;
 const DEFAULT_IFC_EXPERT_BLOG_PROMPT = buildExpertCourseBlogPrompt_({
   audienceIntro: '**IFC 얼굴교육** 수강·복습 중인 얼굴·구조 교육 전문가(미용·도수·물리치료 등)를 독자로 하는',
   roleReaders: '얼굴·경축·턱관절·교합을 구조적으로 보는 미용·도수·물리치료 현장 전문가',
@@ -16203,7 +16218,7 @@ const DEFAULT_IFC_EXPERT_BLOG_PROMPT = buildExpertCourseBlogPrompt_({
     '- 구조적 접근은 **참고·영상에서 다룬 범위** 안에서만. 무관한 전신·다른 부위 이야기로 확장 금지\n' +
     '- 기기(IFC)와 도수 접근 **순서**·상담(기대치 조율) 포인트 중심. before/after 과장 금지\n' +
     '- 교육·구조 설명 중심. 「우리가 치료한 결과」류 치료행위 수행 암시는 금지'
-});
+}) + '\n\n' + DIRECTOR_CLINICAL_OBSERVATION_RULE;
 const DEFAULT_REAL_MOVEMENT_EXPERT_BLOG_PROMPT = buildExpertCourseBlogPrompt_({
   audienceIntro: '**Re:Al 움직임 과정**을 배우거나 현장에 적용하는 **강사·트레이너·물리치료사·움직임 지도자**를 독자로 하는',
   roleReaders: '움직임을 지도하는 강사·트레이너·물리치료사·필라테스 실무자(강사와 회원 호칭)',
@@ -16215,7 +16230,7 @@ const DEFAULT_REAL_MOVEMENT_EXPERT_BLOG_PROMPT = buildExpertCourseBlogPrompt_({
     '- 기능재활·PAR·Position·progression은 **참고·영상에서 다룬 내용** 안에서만. 없는 평가·처방·다른 부위로 확장 금지.\n' +
     '- 한글명 「리얼무브먼트」「리얼 움직임」(「리:얼」 금지, 리얼무브먼트는 붙여 쓰기). 영문·해시태그는 **Re:Al** 표기 유지(#Re알 금지).\n' +
     '- 도수·카이로 시술 장면을 주인공처럼 부각하지 말 것. 중심은 기능재활·움직임 지도 언어.'
-});
+}) + '\n\n' + DIRECTOR_CLINICAL_OBSERVATION_RULE;
 const DEFAULT_CMT_EXPERT_INSTA_PROMPT = buildExpertCourseInstaPrompt_({
   roleReaders: 'CMT 수강·복습 중인 도수·물리치료 동료',
   programBlock: '[CMT] 평가·판단 근거가 보이게. 이번 강의·영상의 테크닉·포인트만. PSP는 참고 범위 안에서만.'
@@ -16560,6 +16575,21 @@ function migrateBlogPlainReadabilityPrompts_(){
     var text = String(cat.blog);
     if(promptHasVoiceCore_(text) || text.indexOf(BLOG_PLAIN_READABILITY_MARKER) >= 0) return;
     cat.blog = text.trim() + '\n\n' + BLOG_PLAIN_READABILITY_RULE;
+    changed = true;
+  });
+  return changed;
+}
+
+/** 저장 블로그 지침에 원장 임상 관찰 단락 규칙을 붙인다. 기본값으로 되돌린 글은 이미 포함한다. */
+function migrateDirectorClinicalObservationPrompts_(){
+  if(!state.prompts || !state.prompts.categories) return false;
+  var changed = false;
+  Object.keys(state.prompts.categories).forEach(function(catId){
+    var cat = state.prompts.categories[catId];
+    if(!cat || !cat.blog) return;
+    var text = String(cat.blog);
+    if(text.indexOf(DIRECTOR_CLINICAL_OBSERVATION_MARKER) >= 0) return;
+    cat.blog = text.trim() + '\n\n' + DIRECTOR_CLINICAL_OBSERVATION_RULE;
     changed = true;
   });
   return changed;
@@ -25711,6 +25741,7 @@ function applyPersistPayload(s, opts){
   if(migrateMangoImagePromptDefaults_()){ promptMigrated = true; touchPromptsUpdatedAt_(); }
   if(migrateDraftShapePrompts_()){ promptMigrated = true; touchPromptsUpdatedAt_(); }
   if(migrateVoiceCorePrompts_()){ promptMigrated = true; touchPromptsUpdatedAt_(); }
+  if(migrateDirectorClinicalObservationPrompts_()){ promptMigrated = true; touchPromptsUpdatedAt_(); }
   if(promptMigrated){
     try { dropUntouchedPromptOutboxOps_(); } catch(ePromptMig){}
     if(!migrated){
@@ -27273,6 +27304,7 @@ function runDeferredBootMigrations_(){
     if(migrateMangoImagePromptDefaults_()) touchPromptsUpdatedAt_();
     if(migrateDraftShapePrompts_()) touchPromptsUpdatedAt_();
     if(migrateVoiceCorePrompts_()) touchPromptsUpdatedAt_();
+    if(migrateDirectorClinicalObservationPrompts_()) touchPromptsUpdatedAt_();
     try { dropUntouchedPromptOutboxOps_(); } catch(ePromptBoot){}
     var clinicMoved = false;
     if(applyClinicTitleAndImportDrawerRepair_() || state._clinicRepairNeedsSave){
@@ -27549,7 +27581,7 @@ function setupPlannerServiceWorker_(){
   } catch(eOff){}
   // 첫 화면 이후에만 등록 — URL 이동 자체가 SW에 막히지 않게
   var registerLater_ = function(){
-    navigator.serviceWorker.register('planner-sw.js?v=448').then(function(reg){
+    navigator.serviceWorker.register('planner-sw.js?v=449').then(function(reg){
       try { reg.update(); } catch(eUp){}
       if(reg.waiting) suggestPlannerSwRefresh_('waiting');
       reg.addEventListener('updatefound', function(){
@@ -46169,7 +46201,7 @@ function sheetBlogHelpHtml_(catId){
   var menu = (typeof blogMenuHintSheetHtml_ === 'function') ? blogMenuHintSheetHtml_(catId) : '';
   var lines = [
     '서식: **굵게** · > 인용 · --- 구분선. HTML 복사는 네이버에 붙여 넣을 때 씁니다.',
-    '문제 제기: 공감 질문 다음에, 일상에서 바로 해볼 수 있다는 한 줄.',
+    '문제 제기: 공감 질문 다음에, 일상에서 바로 해볼 수 있다는 한 줄. 그 다음 원장 임상 관찰·직접 경험 1~2문장. 말하듯 단순 구어체. 수요일 오전 8시에 준규 님 경험과 맞는지 확인.',
     '셀프 케어: 먼저 확인 한 줄, 3~4단계(초·회), 자주 하는 실수.',
     '참고 문헌: 저자·연도·제목·학술지. 링크는 넣지 않습니다.',
     '해시태그: 띄어쓰기 · 6~8개.',
@@ -46317,14 +46349,14 @@ window.copyWholeTab_ = function(btn, opts){
 
 var SHEET_FIELD_META_ = {
   'blog.title':       { block: 'blog', label: '제목', instr: '증상명과 지역/브랜드 키워드가 자연스럽게 들어간, 검색·AI 인용에 강한 제목 한 줄. 존댓말·질문형 권장.' },
-  'blog.problem':     { block: 'blog', label: '문제 제기', instr: '맨 앞 두 문장은 짧게, 문장 사이 빈 줄. 이어서 구체 장면 하나만. 번호·불릿 금지. 원리 설명과 같은 결론을 반복하지 말 것. 존댓말(해요체). 강조는 **이렇게**, 인용은 줄 앞 "> ", 구분선은 한 줄에 --- 만.' },
+  'blog.problem':     { block: 'blog', label: '문제 제기', instr: '맨 앞 두 문장은 짧게, 문장 사이 빈 줄. 이어서 구체 장면 하나만. 번호·불릿 금지. 원리 설명과 같은 결론을 반복하지 말 것. 존댓말(해요체). 강조는 **이렇게**, 인용은 줄 앞 "> ", 구분선은 한 줄에 --- 만. 맨 끝은 빈 줄 다음, 원장 임상 관찰·직접 경험 1~2문장. 말하듯 단순 구어체. 꾸민 AI 문체·과한 묘사·극적인 표현·개인정보·금지어 금지. 준규 님 실제 경험과 맞는지 수요일 오전 8시 체크용. 소제목으로 이름을 쓰지 말 것.' },
   'blog.selfCare':    { block: 'blog', label: '셀프 케어', step: true, instr: '👉 먼저 확인 한 문장. 👉 1.~4. 3~4단계. 순서는 자극(도수·셀프 자극)→스트레칭→자세·생활습관→기능운동. 각 단계는 동작과 이유를 한 절에, 초·회 포함. 단계 사이만 빈 줄. 시원하다에서 멈추기. 실수 2~3개. 맨 끝 한 줄만 적신호면 병원. 방향 추측 금지. 존댓말.' },
-  'blog.explanation': { block: 'blog', label: '원리 설명', instr: '충분히 길게 쓰고 왜 아픈지·연결된 구조·이 순서로 하는 이유·생활 속 원인을 모두 담기. 문제 제기의 장면을 다시 쓰지 말 것. 맨 앞 1~2문장만 핵심, 그 뒤는 새 이유. 마침표마다 빈 줄. 아주 짧은 문장은 다음 문장과 한 단락 가능. 존댓말(해요체). 강조는 **이렇게**, 인용은 줄 앞 "> ", 구분선은 한 줄에 --- 만.' },
+  'blog.explanation': { block: 'blog', label: '원리 설명', instr: '충분히 길게 쓰고 왜 아픈지·연결된 구조·이 순서로 하는 이유·생활 속 원인을 모두 담기. 문제 제기의 장면을 다시 쓰지 말 것. 맨 앞 1~2문장만 핵심, 그 뒤는 새 이유. 마침표마다 빈 줄. 아주 짧은 문장은 다음 문장과 한 단락 가능. 존댓말(해요체). 강조는 **이렇게**, 인용은 줄 앞 "> ", 구분선은 한 줄에 --- 만. 원장 임상 관찰 단락은 이 칸에 넣지 말 것. 일반 글은 문제 제기 끝, 교육 글은 본문(draft) 맨 앞.' },
   'blog.cta':         { block: 'blog', label: '마무리 CTA', instr: '끝 행동은 하나. 리얼무브먼트는 「네이버 예약에서 약수점·인천점 시간을 잡아 보세요.」 리얼페이스는 인천점만. 도수는 건강 정보로 끝내고 치료·예약·온라인 문진을 쓰지 마세요. 칸이 비어 있으면 비운 채로 두세요. 교육 글은 「과정 신청은 글 끝의 신청 링크에서 이어집니다.」 URL·저장·공유 금지. 존댓말.' },
   'blog.hashtags':    { block: 'blog', label: '해시태그', array: true, instr: '증상·지역·브랜드와 관련된 해시태그 6~8개.' },
-  'blog.hook':        { block: 'blog', label: '영상·사진 맥락', instr: '인용으로 쓸 두 문장. 문장 사이 빈 줄. 본문에서 같은 말을 길게 다시 풀지 말 것. 전문어는 처음 한 번 괄호로 풀기. 존댓말. 강조는 **이렇게**, 인용은 줄 앞 "> ", 구분선은 한 줄에 --- 만.' },
+  'blog.hook':        { block: 'blog', label: '영상·사진 맥락', instr: '인용으로 쓸 두 문장. 문장 사이 빈 줄. 본문에서 같은 말을 길게 다시 풀지 말 것. 전문어는 처음 한 번 괄호로 풀기. 존댓말. 강조는 **이렇게**, 인용은 줄 앞 "> ", 구분선은 한 줄에 --- 만. 원장 임상 관찰 단락은 이 칸이 아니라 본문(draft) 맨 앞 1~2문장.' },
   'blog.outline':     { block: 'blog', label: '시연·핵심 포인트', arrayLines: true, instr: '본문 장면 다음에 둘 짧은 줄. 한 줄에 완전한 문장 하나. 본문과 같은 설명을 반복하지 말 것. 존댓말.' },
-  'blog.draft':       { block: 'blog', label: '원리 설명(본문)', instr: '구체 장면 하나가 본문. 포인트를 다시 풀어 쓰지 말 것. 마침표마다 빈 줄. 아주 짧은 문장은 다음 문장과 한 단락 가능. 존댓말(해요체). 강조는 **이렇게**, 인용은 줄 앞 "> ", 구분선은 한 줄에 --- 만.' },
+  'blog.draft':       { block: 'blog', label: '원리 설명(본문)', instr: '구체 장면 하나가 본문. 포인트를 다시 풀어 쓰지 말 것. 마침표마다 빈 줄. 아주 짧은 문장은 다음 문장과 한 단락 가능. 존댓말(해요체). 강조는 **이렇게**, 인용은 줄 앞 "> ", 구분선은 한 줄에 --- 만. 맨 앞 1~2문장은 원장 임상 관찰·직접 경험. 말하듯 단순 구어체. 꾸민 AI 문체·과한 묘사·극적인 표현·개인정보·금지어 금지. 수요일 오전 8시, 준규 님 실제 경험 체크용. 그 이름은 소제목으로 쓰지 말 것.' },
   'community.title':       { block: 'community', label: '제목', instr: '입주민이 클릭하고 싶은, 증상·상황이 드러나는 제목 한 줄.' },
   'community.problem':     { block: 'community', label: '문제 제기', instr: '공감 질문 → 일상에서 바로 풀 수 있다는 한 줄까지, 자연스러운 문장으로.' },
   'community.selfCare':    { block: 'community', label: '셀프 케어', step: true, instr: '집에서 따라 할 수 있는 셀프 케어를 단계별로. 각 단계는 새 줄에서 "👉"로 시작하고 동작·초/회/세트를 앞쪽에 명시하세요. 단계 사이에는 빈 줄을 넣으세요.' },
@@ -46748,6 +46780,7 @@ window.polishSheetField_ = async function(key, btn){
     '- 새 내용을 추가하거나 문단을 통째로 다시 쓰지 마세요.',
     '- 오타·띄어쓰기·맞춤법·어색한 표현만 고치고, 문장을 조금 더 자연스럽게만 만드세요.',
     '- 존댓말/반말 톤은 원문과 같게 유지하세요.',
+    (meta.block === 'blog' ? '- 원장 임상 관찰·직접 경험 단락(1~2문장, 말하듯 단순 구어체)이 있으면 그 말투를 꾸며 올리거나 문장을 늘리지 마세요.' : ''),
     '',
     '[원문]',
     currentValue,
@@ -50099,7 +50132,7 @@ function renderPromptModal() {
         ${promptResetBtnHtml_(state.editingCatId, 'blog')}
       </div>
       <textarea class="prompt-textarea" id="pt-blog" placeholder="블로그 글쓰기 스타일, 톤, 구조, 주의사항 등을 자유롭게 입력하세요...">${escapeHtml(blogVal)}</textarea>
-      <div class="prompt-hint">${isGeneralAudienceCategory(state.editingCatId) ? '일반인 블로그: <strong>문제 제기 → 셀프 케어(👉) → 원리 설명</strong> 순. 기본 말투는 <strong>존댓말(해요체)</strong>.' : '기본 말투는 <strong>존댓말(해요체)</strong>. 제목·본문 지침이 Claude에게 전달돼요.'}</div>
+      <div class="prompt-hint">${isGeneralAudienceCategory(state.editingCatId) ? '일반인 블로그: <strong>문제 제기 → 원장 임상 관찰 1~2문장(말하듯 구어체) → 셀프 케어 → 원리 설명</strong> 순. 기본 말투는 <strong>존댓말(해요체)</strong>. 관찰 단락은 수요일 오전 8시, 준규 님 경험 체크용.' : '기본 말투는 <strong>존댓말(해요체)</strong>. 교육 글은 본문 맨 앞 1~2문장이 원장 임상 관찰(말하듯 구어체, 수요일 오전 8시 체크). 제목·본문 지침이 Claude에게 전달돼요.'}</div>
     </div>` : ''}
 
 ${blogInstaCat && pt==='insta' ? `
@@ -50874,7 +50907,7 @@ ${getBlogStructureRulesText_(catId)}
 {
 "blog": {
 "title": "${flowJsonTitleHint_(draft, '호기심·질문형 한 줄. 증상형이면 증상+지역·프로그램 키워드를 자연스럽게 (35자 내외, 과장 금지)')}",
-"problem": "문제 제기 2~4문장. 불릿·번호 없이. 문장(문단) 사이 빈 줄. 마지막에 짧은 시간·일상 공간으로 해결 가능하다는 뉘앙스. 자가 점검 문장은 넣지 말 것",
+"problem": "문제 제기 2~4문장. 불릿·번호 없이. 문장(문단) 사이 빈 줄. 마지막에 짧은 시간·일상 공간으로 해결 가능하다는 뉘앙스. 자가 점검 문장은 넣지 말 것. 이어서 빈 줄로 원장 임상 관찰·직접 경험 단락 1~2문장만. 말하듯 단순 구어체. 꾸민 AI 문체·과한 묘사·극적인 표현·개인정보·금지어 금지. 준규 님 실제 경험과 맞는지 수요일 오전 8시 체크용. 소제목 금지",
 "selfCare": "👉 금지. 리얼무브먼트·리얼페이스는 ①자극 ②스트레칭 ③자세·생활습관 ④기능운동. 각 동작은 【부위 — 동작명】, 설명, 빈 줄, ⏱ 유지·횟수, 바로 다음 줄 팁. 【동작】 사이 빈 줄. 도수 탭은 일반 건강 정보(도수치료에서는·치료 방향·교정 금지). 맨 끝 한 줄만 「이럴 땐 병원에 가 보세요」. 진료 금지",
 "explanation": "충분히 긴 원리 설명(여러 문단). 왜 불편한지 · 연결된 구조 · 이 순서로 하는 이유 · 생활 속 원인을 모두 담기. 맨 앞 1~2문장이 핵심. 방향 단어를 추측하지 말 것. 문단 사이 빈 줄. 병원·자가 점검 반복 금지. 흐름 지시문(짚는다·정리한다)을 문단으로 쓰지 말 것",
 "cta": "원리 설명 뒤 끝 행동 하나. 저장·공유·온라인 문진 금지. URL은 넣지 말 것(끝 링크는 앱이 붙임). 일반은 네이버 예약(약수·인천), 리얼페이스는 인천만, 도수는 리얼무브먼트 평가 예약",
@@ -50884,7 +50917,7 @@ ${getBlogStructureRulesText_(catId)}
 ${generalImgJsonTail}
 }
 
-글 흐름은 **문제 제기 → selfCare → 원리 설명(explanation, 충분히 길게) → cta** 순. 리얼무브먼트·리얼페이스 selfCare는 4단계(①자극 ②스트레칭 ③자세·생활습관 ④기능운동)와 【동작】 형식. 👉 금지. 적신호는 「이럴 땐 병원에 가 보세요」 한 줄. "N단계 —" 표기 금지. 흐름 지시문을 본문으로 쓰지 마세요.
+글 흐름은 **문제 제기(끝 1~2문장은 원장 임상 관찰·직접 경험, 말하듯 단순 구어체) → selfCare → 원리 설명(explanation, 충분히 길게) → cta** 순. 리얼무브먼트·리얼페이스 selfCare는 4단계(①자극 ②스트레칭 ③자세·생활습관 ④기능운동)와 【동작】 형식. 👉 금지. 적신호는 「이럴 땐 병원에 가 보세요」 한 줄. "N단계 —" 표기 금지. 흐름 지시문을 본문으로 쓰지 마세요. 관찰 단락은 수요일 오전 8시, 준규 님 실제 경험 체크용이고 소제목으로 쓰지 마세요.
 
 images.gptVisuals는 **한글 실사 프롬프트 3장**. 영문만인 문장 금지. mangoBrief는 선택이며, 비우면 null. 채울 때만 소개란용 한글(장별 헤드+짧은 불릿, 블로그 원문 붙여넣기 금지).`;
 } else if(isExpertCourseCategory(catId)){
@@ -50914,7 +50947,7 @@ ${getBlogStructureRulesText_(catId)}
 
 이 카테고리는 **blog**와 **본문 사이에 넣을 실사 사진 3장(images.gptVisuals)** 을 만듭니다. 7장 슬라이드 소개(mangoBrief)는 선택입니다. 토큰이 모자라면 null. insta, notebookLM, community, thread 키는 JSON에 넣지 마세요. blog.title은 카드 주제와 같은 주장이어야 합니다.
 
-글 흐름: **영상·사진 맥락(hook) → 시연·핵심 포인트(outline) → 원리 설명(draft, 본문 중심)**
+글 흐름: **영상·사진 맥락(hook) → 시연·핵심 포인트(outline) → 원리 설명(draft 맨 앞 1~2문장은 원장 임상 관찰·직접 경험, 말하듯 단순 구어체. 수요일 오전 8시 체크용. 소제목 금지)**
 
 JSON만 응답:
 {
@@ -50922,7 +50955,7 @@ JSON만 응답:
 "title": "${flowJsonTitleHint_(draft, '무엇이 끝이 아닌지 한 줄 (35자 내외). 목적어가 안 열리는 표현 금지')}",
 "hook": "끝이 아니라는 점과, 누가 어디서 멈추는지 2~3문장. 자막 조각·제작 과정 금지",
 "outline": ["읽을 항목을 한 줄에 하나. 각 줄은 완전한 문장","위·아래·왼쪽·오른쪽·모양·방향을 묶지 말 것"],
-"draft": "원리 설명(본문 중심). 현장 장면 → 원리(근거, 완화 어미) → 방법 1·방법 2(구체 장면) → 손대기 전 자가 확인 3가지 → 과정 단계 연결. 본문 전체 약 1,900자. 참고·영상·사진 범위 안만. outline을 다시 풀지 말 것",
+"draft": "원리 설명(본문 중심). 맨 앞 1~2문장은 원장 임상 관찰·직접 경험(말하듯 단순 구어체, 현장 장면. 꾸민 AI 문체·과한 묘사·극적인 표현·개인정보·금지어 금지. 수요일 오전 8시, 준규 님 실제 경험 체크용. 소제목 금지) → 원리(근거, 완화 어미) → 방법 1·방법 2(구체 장면) → 손대기 전 자가 확인 3가지 → 과정 단계 연결. 본문 전체 약 1,900자. 참고·영상·사진 범위 안만. outline을 다시 풀지 말 것",
 "cta": "마무리: 결론 1문장 + 「과정 신청은 글 끝의 신청 링크에서 이어집니다.」 URL·온라인 문진 금지. 흐름 지시문을 본문에 쓰지 말 것",
 "references": "검증된 근거 목록에 있는 논문만. 본문에 실제 쓴 것만. 한 줄에 하나: 저자 (연도). 제목. 저널. 링크·DOI 금지. 목록이 비면 빈 문자열",
 "evidenceFlags": ["근거보다 강한 표현이 남은 문장(없으면 빈 배열)"],

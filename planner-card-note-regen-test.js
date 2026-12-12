@@ -73,6 +73,14 @@ assert(plannerSrc.indexOf("promptN = applyCardNotePriority_") >= 0, 'news genera
 
 assert(plannerSrc.indexOf('「~이 아닙니다」「~가 아닙니다」「~없습니다」') >= 0, 'shared generation rules ban negative definitions');
 assert(guideSrc.indexOf('「~이 아닙니다」「~가 아닙니다」「~없습니다」') >= 0, 'content guide bans negative definitions');
+assert(plannerSrc.indexOf('[원장 임상 관찰·직접 경험 단락]') >= 0, 'blog prompts name the director observation paragraph');
+assert(plannerSrc.indexOf('수요일 오전 8시 체크용') >= 0, 'observation paragraph is for the Wednesday morning check');
+assert(plannerSrc.indexOf("비 오는 날이면 '오늘따라 허리가 더 묵직해요'") >= 0, 'approved rain observation example stays in the prompt');
+assert(plannerSrc.indexOf('수업 때 보면 처음엔 다들 손끝에 힘이 들어가서') >= 0, 'approved class observation example stays in the prompt');
+assert(guideSrc.indexOf('원장 임상 관찰·직접 경험 단락') >= 0, 'content guide requires the observation paragraph');
+assert(guideSrc.indexOf('말하듯 단순하고 편한 구어체') >= 0, 'content guide sets the spoken tone');
+assert(guideSrc.indexOf('수요일 오전 8시 체크용') >= 0, 'content guide states the Wednesday check');
+assert(plannerSrc.indexOf('lines.push(DIRECTOR_CLINICAL_OBSERVATION_RULE)') >= 0, 'generation structure rules always include the observation paragraph');
 assert(plannerSrc.indexOf('직군 제한 없음') < 0, 'audience lines no longer say there is no job limit');
 assert(/function plannerShouldPersistView/.test(fs.readFileSync(path.join(__dirname, 'planner-sync-rules.js'), 'utf8')), 'open and tab switch still do not persist');
 assert(plannerSrc.indexOf('plannerShouldPersistView') >= 0, 'planner still gates view-only saves');

@@ -3228,6 +3228,76 @@ max-width: 400px; width: 90%; box-shadow: 0 20px 60px rgba(0,0,0,.2);
   max-width: 760px; width: min(760px, 100%);
   padding: 0 16px 14px;
 }
+.modal-box.ops-work-box,
+.modal-box.ops-audit-box,
+.modal-box.ops-banned-box {
+  max-width: 760px;
+  width: min(760px, 100%);
+  padding: 0 16px 16px;
+  box-sizing: border-box;
+}
+#ops-work-overlay { z-index: 336; }
+#ops-audit-overlay { z-index: 344; }
+#ops-banned-overlay { z-index: 352; }
+#ops-work-overlay.open,
+#ops-audit-overlay.open,
+#ops-banned-overlay.open {
+  align-items: flex-start;
+  justify-content: center;
+  padding: 12px 12px calc(12px + env(safe-area-inset-bottom, 0px));
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.ops-work-box,
+.ops-audit-box,
+.ops-banned-box { margin-top: 8px; }
+.ops-share-head .ops-setup-link { margin: 0; white-space: nowrap; }
+.ops-ch-tools { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+.ops-tool-btn {
+  appearance: none; -webkit-appearance: none;
+  border: 1px solid rgba(29, 62, 153, .28);
+  background: #fff; color: #1D3E99;
+  font: inherit; font-size: 12px; font-weight: 800;
+  border-radius: 999px; padding: 8px 12px; min-height: 36px;
+  cursor: pointer;
+}
+.ops-tool-btn.is-on,
+.ops-tool-btn[aria-pressed="true"] { background: #1D3E99; color: #fff; border-color: #1D3E99; }
+.ops-tool-btn:focus-visible,
+.ops-setup-link:focus-visible { outline: 2px solid #b06d1a; outline-offset: 2px; }
+.ops-tool-status { flex: 1 0 100%; margin: 2px 0 0; }
+.ops-ch-hot .ops-ch-row { box-shadow: inset 3px 0 0 #DC2626; background: #FFF7ED; }
+.ops-fold-static { border: 0; border-top: 1px solid rgba(15, 23, 42, .08); border-radius: 0; margin: 0; background: transparent; }
+.ops-fold-title { margin: 0; padding: 12px 14px 4px; font-size: 15px; font-weight: 800; }
+.ops-status-pub { display: flex; align-items: center; gap: 8px; margin: 8px 0; font-size: 13px; font-weight: 800; }
+.ops-audit-form { display: grid; gap: 10px; }
+.ops-audit-row { border: 1px solid rgba(15, 23, 42, .1); border-radius: 12px; padding: 10px 12px 12px; margin: 0; }
+.ops-audit-row legend { font-weight: 800; padding: 0 4px; }
+.ops-audit-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ops-audit-grid label,
+.ops-audit-label { display: grid; gap: 4px; font-size: 12px; font-weight: 700; color: #334155; }
+.ops-audit-memo { grid-column: 1 / -1; }
+.ops-audit-grid input,
+.ops-audit-grid select,
+.ops-audit-grid textarea,
+.ops-audit-label select,
+.ops-banned-input {
+  width: 100%; box-sizing: border-box; font: inherit; font-size: 13px; font-weight: 500;
+  border: 1px solid rgba(15, 23, 42, .16); border-radius: 8px; padding: 8px;
+}
+.ops-audit-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+.ops-banned-input { min-height: 140px; resize: vertical; margin-top: 8px; }
+.ops-banned-result { margin-top: 10px; font-size: 13px; line-height: 1.5; }
+.ops-banned-ok { color: #047857; font-weight: 800; }
+.ops-banned-bad { color: #B91C1C; font-weight: 800; }
+.ops-banned-list { margin: 6px 0; padding-left: 18px; }
+.ops-banned-preview { white-space: pre-wrap; background: #F8FAFC; border-radius: 10px; padding: 10px; margin-top: 8px; }
+.ops-banned-mark { background: #FDE68A; color: #7C2D12; font-weight: 800; border-radius: 3px; }
+.ops-banned-mark.is-caution { background: #FFEDD5; }
+@media (max-width: 720px) {
+  .ops-audit-grid { grid-template-columns: 1fr; }
+  .ops-tool-btn { font-size: 12px; }
+}
 /* 설정 모달: 내용이 길어도 창 안에서 스크롤되게 */
 #api-modal.open {
   align-items: flex-start;

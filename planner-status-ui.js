@@ -116,9 +116,15 @@ function ensureOpsShareStyles_(){
   ].join('');
   document.head.appendChild(style);
 }
-function opsFoldHtml_(id, title, body){
+function opsFoldHtml_(id, title, body, opts){
+  opts = opts || {};
+  var fid = 'ops-fold-' + escapeHtml(id);
+  if(opts.expanded){
+    return '<section class="ops-fold ops-fold-static" id="' + fid + '" data-ops-fold="' + escapeHtml(id) + '">' +
+      '<h3 class="ops-fold-title">' + title + '</h3><div class="ops-fold-body">' + body + '</div></section>';
+  }
   var open = opsStatusFoldOpen_(id) ? ' open' : '';
-  return '<details class="ops-fold" id="ops-fold-' + escapeHtml(id) + '" data-ops-fold="' + escapeHtml(id) + '"' + open + '>' +
+  return '<details class="ops-fold" id="' + fid + '" data-ops-fold="' + escapeHtml(id) + '"' + open + '>' +
     '<summary>' + title + '</summary><div class="ops-fold-body">' + body + '</div></details>';
 }
 function opsStatusLoggedIn_(){
@@ -279,29 +285,124 @@ function splitHandoverSections_(md){
   });
   return { intro: intro, sections: sections };
 }
-function renderHandoverHtml_(md){
+function handoverBucket_(title){
+  var t = String(title || '');
+  if(/교육 과정|개강/.test(t)) return 'edu';
+  if(/광고|팔로업/.test(t)) return 'branch';
+  if(/자주 쓰는 위치/.test(t)) return 'split';
+  return 'common';
+}
+function stripFixedPost_(body){
+  return String(body || '').replace(/^\s*[-*]\s+[^\n]*고정 게시[^\n]*물작메[^\n]*$/m, '').replace(/\n{3,}/g, '\n\n');
+}
+function splitFixedPost_(md){
+  var raw = '';
+  String(md || '').split('\n').forEach(function(row){
+    if(/고정 게시/.test(row) && /물작메/.test(row)) raw = row;
+  });
+  var text = raw.replace(/^\s*[-*]\s+/, '').replace(/\*\*/g, '');
+  var mul = '';
+  var apt = '';
+  var tail = '';
+  text.split(/다\.\s*/).forEach(function(part){
+    var s = String(part || '').replace(/^\s+|\s+$/g, '');
+    if(!s) return;
+    if(!/다$/.test(s)) s += '다.';
+    else if(!/\.$/.test(s)) s += '.';
+    if(/물작메/.test(s)) mul = s;
+    else if(/아파트너/.test(s)) apt = s;
+    else tail = tail ? (tail + ' ' + s) : s;
+  });
+  if(tail){
+    if(mul) mul += ' ' + tail;
+    if(apt) apt += ' ' + tail;
+  }
+  return { mul: mul, apt: apt };
+}
+function filterLocationLines_(body, bucket){
+  return String(body || '').split('\n').filter(function(line){
+    var edu = /교육 카페|cafe\.naver\.com\/(ifc|ksnim|koreaposture)/.test(line);
+    if(bucket === 'edu') return edu;
+    return !edu;
+  }).join('\n');
+}
+function handoverSectionsFor_(md, bucket){
   var split = splitHandoverSections_(md);
-  var intro = split.intro ? renderSimpleMarkdown_(split.intro) : '';
-  var cards = split.sections.map(function(sec, idx){
-    return opsFoldHtml_('handover-' + idx, escapeHtml(sec.title), renderSimpleMarkdown_(sec.body));
+  var out = [];
+  if(bucket === 'common' && String(split.intro || '').trim()) out.push({ title: '문서 안내', body: split.intro });
+  (split.sections || []).forEach(function(sec){
+    var kind = handoverBucket_(sec.title);
+    if(kind === 'split'){
+      if(bucket === 'common') return;
+      var loc = filterLocationLines_(sec.body, bucket);
+      if(String(loc).trim()) out.push({ title: sec.title, body: loc });
+      return;
+    }
+    if(kind !== bucket) return;
+    var body = sec.body;
+    if(bucket === 'common' && /주간 스케줄/.test(sec.title)) body = stripFixedPost_(body);
+    if(!String(body || '').trim()) return;
+    out.push({ title: sec.title, body: body });
+  });
+  var fixed = splitFixedPost_(md);
+  if(bucket === 'edu' && fixed.mul) out.unshift({ title: '물작메 카페 요일·양식', body: fixed.mul });
+  if(bucket === 'branch' && fixed.apt) out.unshift({ title: '지점 소식 고정 게시', body: fixed.apt });
+  return out;
+}
+function renderHandoverScopeHTML_(md, bucket, expanded){
+  var sections = handoverSectionsFor_(md, bucket);
+  if(!sections.length) return '<p class="ops-share-note">이 탭에 해당하는 인수인계 항목이 없습니다.</p>';
+  return sections.map(function(sec, idx){
+    var body = renderSimpleMarkdown_(sec.body);
+    var id = 'handover-' + bucket + '-' + idx;
+    return opsFoldHtml_(id, escapeHtml(sec.title), body, expanded ? { expanded: true } : null);
   }).join('');
-  return intro + cards;
+}
+function renderHandoverHtml_(md){
+  return renderHandoverScopeHTML_(md, 'common', false) +
+    renderHandoverScopeHTML_(md, 'branch', false) +
+    renderHandoverScopeHTML_(md, 'edu', false);
+}
+var OPS_HANDOVER_MD_ = '';
+var OPS_HANDOVER_LOAD_ = null;
+function paintOpsHandoverHosts_(text){
+  OPS_HANDOVER_MD_ = text || '';
+  if(typeof document === 'undefined' || !document.querySelectorAll) return;
+  var hosts = document.querySelectorAll('.ops-handover-body');
+  for(var i = 0; i < hosts.length; i++){
+    var host = hosts[i];
+    var scope = host.getAttribute('data-handover-scope') || 'common';
+    var expanded = host.getAttribute('data-expanded') === '1';
+    host.innerHTML = renderHandoverScopeHTML_(OPS_HANDOVER_MD_, scope, expanded);
+    host.setAttribute('data-loaded', '1');
+  }
 }
 function loadOpsHandoverDoc_(){
-  var host = document.getElementById('ops-handover-body');
-  if(!host || host.getAttribute('data-loaded')) return;
-  host.setAttribute('data-loaded', '1');
-  fetch('docs/업무현황.md', { cache: 'no-store' }).then(function(res){
+  if(typeof document === 'undefined' || !document.querySelectorAll) return;
+  var hosts = document.querySelectorAll('.ops-handover-body');
+  if(!hosts.length) return;
+  if(OPS_HANDOVER_MD_){
+    paintOpsHandoverHosts_(OPS_HANDOVER_MD_);
+    return;
+  }
+  if(OPS_HANDOVER_LOAD_) return;
+  OPS_HANDOVER_LOAD_ = fetch('docs/업무현황.md', { cache: 'no-store' }).then(function(res){
     if(!res.ok) throw new Error('load');
     return res.text();
   }).then(function(text){
-    var box = document.getElementById('ops-handover-body');
-    if(!box) return;
-    box.innerHTML = renderHandoverHtml_(text);
+    paintOpsHandoverHosts_(text);
   }).catch(function(){
-    var box = document.getElementById('ops-handover-body');
-    if(box) box.textContent = '문서를 불러오지 못했습니다.';
+    OPS_HANDOVER_LOAD_ = null;
+    var boxes = document.querySelectorAll('.ops-handover-body');
+    for(var i = 0; i < boxes.length; i++){
+      if(!boxes[i].getAttribute('data-loaded')) boxes[i].textContent = '문서를 불러오지 못했습니다.';
+    }
   });
+}
+function renderOpsHandoverHostHTML_(scope, expanded){
+  var title = scope === 'edu' ? '교육 운영' : (scope === 'branch' ? '지점 운영' : '업무 현황(인수인계)');
+  return '<section class="ops-share-card ops-handover-card"><h2>' + title + '</h2>' +
+    '<div class="ops-handover-body" data-handover-scope="' + scope + '" data-expanded="' + (expanded ? '1' : '0') + '">불러오는 중…</div></section>';
 }
 
 function opsBranchName_(branch){
@@ -413,7 +514,7 @@ function renderShareCafeNoteHTML_(){
     return '<p class="ops-share-note"><strong>' + escapeHtml(row.when || '') + '</strong> ' + escapeHtml(row.text || '') + '</p>';
   }).join('');
 }
-function renderOpsOperatingLinesHTML_(){
+function renderOpsOperatingLinesHTML_(part){
   var data = sharePublic_();
   if(!data){
     return '<section class="ops-share-card"><h2>운영 규칙</h2><p class="ops-share-note">share-data.js를 불러오지 못했습니다.</p></section>';
@@ -424,11 +525,15 @@ function renderOpsOperatingLinesHTML_(){
     return '<li><span>' + (i + 1) + '</span>' + escapeHtml(step) + '</li>';
   }).join('');
   var face = news.face ? (' 리얼페이스는 「' + escapeHtml(news.face) + '」만 씁니다.') : '';
-  return '<section class="ops-share-card" data-share-source="share-data.js"><h2>게시 시각</h2><p>' + escapeHtml(s.timeNote || '') + '</p></section>' +
-    '<section class="ops-share-card"><h2>인스타 공동 게시</h2><p>' + escapeHtml(data.instagram || '') + '</p></section>' +
-    '<section class="ops-share-card"><h2>소식 끝 줄</h2><p class="ops-share-news">' + escapeHtml(news.movement || '') + '</p><p class="ops-share-note">' + escapeHtml(news.note || '') + face + '</p></section>' +
-    '<section class="ops-share-card"><h2>콘텐츠 제작 흐름</h2><ol class="ops-share-flow">' + flow + '</ol>' +
+  var time = '<section class="ops-share-card" data-share-source="share-data.js"><h2>게시 시각</h2><p>' + escapeHtml(s.timeNote || '') + '</p></section>';
+  var insta = '<section class="ops-share-card"><h2>인스타 공동 게시</h2><p>' + escapeHtml(data.instagram || '') + '</p></section>';
+  var newsCard = '<section class="ops-share-card"><h2>소식 끝 줄</h2><p class="ops-share-news">' + escapeHtml(news.movement || '') + '</p><p class="ops-share-note">' + escapeHtml(news.note || '') + face + '</p></section>';
+  var flowCard = '<section class="ops-share-card"><h2>콘텐츠 제작 흐름</h2><ol class="ops-share-flow">' + flow + '</ol></section>';
+  var shareCard = '<section class="ops-share-card"><h2>지점 원장용 공유 페이지</h2><p class="ops-share-note">다른 지점 원장이 운영 방식을 보는 페이지입니다.</p>' +
     '<a class="ops-share-link" href="share.html" target="_blank" rel="noopener">지점 원장용 공유 페이지</a></section>';
+  if(part === 'common') return time + insta + flowCard;
+  if(part === 'branch') return newsCard + shareCard;
+  return time + insta + newsCard + flowCard.replace('</section>', '<a class="ops-share-link" href="share.html" target="_blank" rel="noopener">지점 원장용 공유 페이지</a></section>') ;
 }
 function renderOpsStatusExtrasHTML_(tab, filter){
   ensureOpsStatusStyles_();
@@ -437,11 +542,7 @@ function renderOpsStatusExtrasHTML_(tab, filter){
     var key = filter === 'yaksu' || filter === 'jakjeon' ? filter : 'mikadoc';
     return renderFactSheetHtml_(key) + renderKeywordSectionHtml_(key);
   }
-  if(tab === 'edu') return '';
-  var html = renderOpsOperatingLinesHTML_() +
-    opsFoldHtml_('handover', '업무 현황(인수인계)', '<div id="ops-handover-body">불러오는 중…</div>');
-  setTimeout(loadOpsHandoverDoc_, 0);
-  return html;
+  return '';
 }
 window.renderOpsStatusExtrasHTML_ = renderOpsStatusExtrasHTML_;
 
@@ -957,16 +1058,28 @@ function renderOpsChannelBoardHTML_(itemId, report, opts){
     if(task && care.tasks && (care.tasks[task.id] === 'done' || care.tasks[task.id] === 'skip')) task = null;
     return { ch: ch, care: care, stat: stat, input: input, light: light, owner: owner, task: task };
   });
-  if(!built.length) return '';
+  if(opts.attention) built = built.filter(opsChannelNeedsAttention_);
+  if(!built.length){
+    if(opts.attention) return '<p class="ops-share-note ops-attention-empty">주의 채널이 없습니다.</p>';
+    return '';
+  }
   function rowHTML_(row){
     var ch = row.ch;
     var color = OPS_CH_COLORS_[row.light.color] || '#9CA3AF';
     var mode = ch.botPost ? '봇 게시 가능' : (ch.manualPost ? '직접 게시' : '');
     var goal = ch.perWeek >= 1 ? '<span class="ops-ch-chip">주 ' + Math.round(ch.perWeek) + '회</span>' : '';
-    return '<div><button type="button" class="ops-ch-row" data-channel="' + escapeHtml(ch.id) + '" data-check-method="' + escapeHtml(ch.checkMethod || '') + '" onclick="toggleOpsChannelOpen_(\'' + ch.id + '\')">' +
+    var hot = opsChannelNeedsAttention_(row) ? ' ops-ch-hot' : '';
+    var runLabel = opsRunStatusLabel_(row.care && row.care.runStatus);
+    var runChip = runLabel ? ('<span class="ops-ch-chip">' + escapeHtml(runLabel) + '</span> ') : '';
+    var collabChip = '';
+    if(OPS_COLLAB_IDS_.indexOf(ch.id) >= 0 && row.care && (row.care.collab === 'pending' || row.care.collab === 'check')){
+      collabChip = '<span class="ops-ch-chip">공동 ' + escapeHtml(opsCollabLabel_(row.care.collab)) + '</span> ';
+    }
+    return '<div class="ops-ch-item' + hot + '"><button type="button" class="ops-ch-row" data-channel="' + escapeHtml(ch.id) + '" data-check-method="' + escapeHtml(ch.checkMethod || '') + '" onclick="toggleOpsChannelOpen_(\'' + ch.id + '\')">' +
       '<i class="ops-ch-dot" style="background:' + color + '"></i>' +
       '<span><span class="ops-ch-name">' + escapeHtml(ch.label) + '</span> ' +
       channelMethodBadge_(ch) + ' ' +
+      runChip + collabChip +
       channelWeekCountHTML_(row) + ' ' + goal +
       (mode ? ' <span class="ops-ch-chip">' + mode + '</span>' : '') +
       (row.light.color === 'prep' ? ' <span class="ops-ch-chip">준비 중</span>' : '') +
@@ -1004,6 +1117,12 @@ function renderChannelDetail_(row){
   }).join('');
   var href = channelHref_(ch);
   var link = href ? '<p><a href="' + escapeHtml(href) + '" target="_blank" rel="noopener">채널 열기</a></p>' : '<p class="ops-ch-reason">주소는 아직 없습니다.</p>';
+  var published = '';
+  if(ch.manualPost){
+    var weekOn = opsStatusWeekPublished_(care);
+    published = '<label class="ops-status-pub"><input type="checkbox"' + (weekOn ? ' checked' : '') + ' onchange="toggleOpsStatusPublished_(\'' + ch.id + '\', this.checked)"> 이번 주 발행 완료</label>' +
+      '<p class="ops-ch-reason">이 채널에 이번 주 올렸다고 남깁니다. 글 카드의 발행 완료와 같이 저장됩니다.</p>';
+  }
   var next = care.checkedAt ? PlannerStatusRules.ymdAdd(String(care.checkedAt).slice(0, 10), 7) : '';
   var when = channelActivityLine_(row) + (next ? (' · 다음 점검 ' + next.slice(5).replace('-', '/')) : '');
   var log = (care.lightLog || []).slice(-1)[0];
@@ -1025,7 +1144,7 @@ function renderChannelDetail_(row){
   }
   var prep = ch.enabled === false ? '<button type="button" class="ops-kw-btn" onclick="activateOpsChannel_(\'' + ch.id + '\',' + (care.activated ? 'false' : 'true') + ')">' + (care.activated ? '준비 중으로' : '활성화') + '</button>' : '';
   var note = ch.note ? '<p class="ops-ch-reason">' + escapeHtml(ch.note) + '</p>' : '';
-  return '<div class="ops-ch-detail">' + note + '<p class="ops-ch-reason">' + escapeHtml(when) + '</p>' + trend + link + owner + checks +
+  return '<div class="ops-ch-detail">' + note + '<p class="ops-ch-reason">' + escapeHtml(when) + '</p>' + trend + published + link + owner + checks +
     '<button type="button" class="ops-kw-btn ops-kw-btn-primary" onclick="completeOpsChannelCheck_(\'' + ch.id + '\')">점검 완료</button>' +
     copy + prep + memo + '</div>';
 }
@@ -1234,7 +1353,8 @@ function renderOpsFilteredBoard_(ids, opts){
     hideTasks: !!opts.hideTasks,
     branch: opts.branch || '',
     title: opts.title || '',
-    hint: opts.hint || ''
+    hint: opts.hint || '',
+    attention: !!opts.attention
   });
 }
 function renderOpsContentNumbersHTML_(channelIds, hideTips){
@@ -1243,17 +1363,401 @@ function renderOpsContentNumbersHTML_(channelIds, hideTips){
     return renderOpsMarketingPanelHTML_('ops-m-26', { skipBoard: true, hideTips: !!hideTips, channelIds: channelIds || [] });
   } catch(ePanel){ return ''; }
 }
+var OPS_COLLAB_IDS_ = ['ig_movement', 'ig_cmt', 'ig_face'];
+var OPS_BANNED_CONTEXTS_ = [
+  { id: 'bio', label: '소개·바이오' },
+  { id: 'place', label: '네이버 플레이스 소개' },
+  { id: 'news', label: '소식' },
+  { id: 'ads', label: '광고' },
+  { id: 'manual', label: '도수 건강 글' }
+];
+function opsScopeChannelIds_(scope){
+  if(scope === 'branch'){
+    var filter = typeof getOpsBranchFilter_ === 'function' ? getOpsBranchFilter_() : 'all';
+    return opsNewsChannelIds_(filter).concat(OPS_STATUS_CHANNELS_.ads);
+  }
+  if(scope === 'edu') return OPS_STATUS_CHANNELS_.edu.concat(OPS_STATUS_CHANNELS_.eduMore);
+  return OPS_STATUS_CHANNELS_.common.slice();
+}
+function opsAttentionOn_(scope){
+  var bag = readOpsStatusUi_();
+  return !!(bag.attention && bag.attention[scope]);
+}
+function opsRunStatusLabel_(status){
+  if(status === 'active') return '가동';
+  if(status === 'paused') return '일시중지';
+  if(status === 'check') return '확인 필요';
+  return '';
+}
+function opsCollabLabel_(status){
+  if(status === 'accepted') return '수락됨';
+  if(status === 'pending') return '미수락';
+  if(status === 'check') return '확인 필요';
+  return '수락 여부 미기록';
+}
+function opsLightLabel_(color){
+  if(color === 'green') return '초록';
+  if(color === 'yellow') return '노랑';
+  if(color === 'red') return '빨강';
+  if(color === 'idle') return '미확인';
+  if(color === 'prep') return '준비 중';
+  return '미설정';
+}
+function opsChannelNeedsAttention_(row){
+  if(!row || !row.light) return false;
+  var color = row.light.color;
+  if(color === 'red' || color === 'yellow' || color === 'idle') return true;
+  var run = row.care && row.care.runStatus;
+  if(run === 'paused' || run === 'check') return true;
+  var collab = row.care && row.care.collab;
+  if(collab === 'pending' || collab === 'check') return true;
+  if(/미수락|확인 필요/.test((row.care && row.care.memo) || '')) return true;
+  var per = row.ch && row.ch.perWeek;
+  var n7 = (row.input && row.input.n7) || 0;
+  return !!(per >= 1 && n7 < Math.round(per));
+}
+function opsCollectChannelRows_(ids){
+  var seed = typeof getOpsMarketingSeed_ === 'function' ? getOpsMarketingSeed_() : {};
+  var board = (seed && seed.channelBoard) || {};
+  var channels = board.channels || [];
+  if(ids && ids.length){
+    var allow = {};
+    ids.forEach(function(id){ allow[id] = true; });
+    channels = channels.filter(function(ch){ return !!(ch && allow[ch.id]); });
+  }
+  var statRows = (typeof window !== 'undefined' && window.__opsChannelRows_) || [];
+  var limits = (typeof PlannerStatusRules !== 'undefined' && PlannerStatusRules.LIGHT_LIMITS) || {};
+  return channels.map(function(ch){
+    var care = readChannelCare_(ch.id);
+    var stat = channelStat_(ch, statRows);
+    var input = buildChannelInput_(ch, care, stat);
+    var light = (typeof PlannerStatusRules !== 'undefined' && PlannerStatusRules.channelLight)
+      ? PlannerStatusRules.channelLight(input, limits)
+      : { color: 'unset', reason: '', reasonId: '' };
+    return { ch: ch, care: care, stat: stat, input: input, light: light };
+  });
+}
+function opsStatusWeekPublished_(care){
+  var marks = (care && care.marks) || [];
+  for(var i = marks.length - 1; i >= 0; i--){
+    var mark = marks[i];
+    if(!mark || mark.source !== 'status' || !mark.at) continue;
+    var days = opsDaysSince_(mark.at);
+    if(days != null && days < 7) return true;
+  }
+  return false;
+}
+function opsYmdInput_(value){
+  var m = String(value || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return m ? (m[1] + '-' + m[2] + '-' + m[3]) : '';
+}
+function applyOpsChannelAudit_(id, fields){
+  fields = fields || {};
+  var care = readChannelCare_(id);
+  var day = opsYmdInput_(fields.lastPublishedAt);
+  if(day) care.lastPublishedAt = day;
+  else delete care.lastPublishedAt;
+  if(fields.recent7dCount === '' || fields.recent7dCount == null) delete care.recent7dCount;
+  else {
+    var n = parseInt(fields.recent7dCount, 10);
+    if(isNaN(n) || n < 0) return { ok: false, error: '최근 7일 발행 수는 0 이상의 숫자입니다.' };
+    care.recent7dCount = n;
+  }
+  var memo = String(fields.memo == null ? '' : fields.memo).replace(/^\s+|\s+$/g, '');
+  if(memo) care.memo = memo;
+  else delete care.memo;
+  if(fields.runStatus === 'active' || fields.runStatus === 'paused' || fields.runStatus === 'check') care.runStatus = fields.runStatus;
+  else delete care.runStatus;
+  if(fields.collab === 'accepted' || fields.collab === 'pending' || fields.collab === 'check') care.collab = fields.collab;
+  else delete care.collab;
+  care.checkedAt = new Date().toISOString();
+  var ch = typeof findManualChannel_ === 'function' ? findManualChannel_(id) : null;
+  if(ch && typeof PlannerStatusRules !== 'undefined' && PlannerStatusRules.channelLight){
+    PlannerStatusRules.noteLightChange(care, PlannerStatusRules.channelLight(buildChannelInput_(ch, care, null), PlannerStatusRules.LIGHT_LIMITS).color, care.checkedAt);
+  }
+  writeChannelCare_(id, care);
+  return { ok: true, id: id, checkedAt: care.checkedAt };
+}
+function opsIsShortfall_(row){
+  var reason = row && row.light && row.light.reasonId;
+  if(reason === 'no-post' || reason === 'target' || reason === 'schedule') return true;
+  var per = row && row.ch && row.ch.perWeek;
+  var n7 = (row && row.input && row.input.n7) || 0;
+  return !!(per >= 1 && n7 < Math.round(per));
+}
+function opsCollabFlagged_(row){
+  if(!row || OPS_COLLAB_IDS_.indexOf(row.ch && row.ch.id) < 0) return false;
+  var status = row.care && row.care.collab;
+  if(status === 'pending' || status === 'check') return true;
+  if(/미수락|확인 필요/.test((row.care && row.care.memo) || '')) return true;
+  return status !== 'accepted';
+}
+function opsChannelSummaryLine_(row){
+  var ch = row.ch || {};
+  var per = ch.perWeek >= 1 ? Math.round(ch.perWeek) : 0;
+  var n7 = (row.input && row.input.n7) || 0;
+  var week = per ? ('이번 주 ' + n7 + '/' + per) : '주간 목표 없음';
+  var run = opsRunStatusLabel_(row.care && row.care.runStatus);
+  var method = ch.checkMethod === 'auto' ? '자동' : (ch.checkMethod === 'audit' ? '점검' : (ch.checkMethod === 'manual' ? '수동' : ''));
+  var bits = [ch.label, opsLightLabel_(row.light && row.light.color), (row.light && row.light.reason) || '', week, channelActivityLine_(row)];
+  if(run) bits.push('가동 ' + run);
+  if(OPS_COLLAB_IDS_.indexOf(ch.id) >= 0) bits.push('공동 게시 ' + opsCollabLabel_(row.care && row.care.collab));
+  if(method) bits.push(method);
+  if(row.care && row.care.memo) bits.push('메모 ' + String(row.care.memo).replace(/\s+/g, ' '));
+  return '- ' + bits.filter(function(bit){ return !!bit; }).join(' · ');
+}
+function opsAuditSummaryText_(scope){
+  var names = { common: '공통', branch: '지점', edu: '교육' };
+  var rows = opsCollectChannelRows_(opsScopeChannelIds_(scope || 'common'));
+  var lines = ['현황 점검 요약 · ' + (names[scope] || '공통'), opsTodayYmd_(), '', '[주간 목표 미달]'];
+  var short = rows.filter(opsIsShortfall_);
+  if(!short.length) lines.push('- 없음');
+  short.forEach(function(row){ lines.push(opsChannelSummaryLine_(row)); });
+  lines.push('', '[인스타 공동 게시 미수락 · 확인 필요]');
+  var collabRows = opsCollectChannelRows_(OPS_COLLAB_IDS_).filter(opsCollabFlagged_);
+  if(!collabRows.length) lines.push('- 없음');
+  collabRows.forEach(function(row){
+    var memo = row.care && row.care.memo ? (' · 메모 ' + String(row.care.memo).replace(/\s+/g, ' ')) : '';
+    lines.push('- ' + row.ch.label + ' · ' + opsCollabLabel_(row.care && row.care.collab) + memo);
+  });
+  lines.push('', '[채널 상태]');
+  rows.forEach(function(row){ lines.push(opsChannelSummaryLine_(row)); });
+  lines.push('', '발행이·원장 공유용. 신호등, 주간 목표, 공동 게시 수락을 함께 봅니다.');
+  return lines.join('\n');
+}
+function opsBannedScan_(text, context){
+  var t = String(text || '');
+  var hits = [];
+  var seen = {};
+  function push(word, kind, note){
+    var key = kind + ':' + word;
+    if(!word || seen[key]) return;
+    seen[key] = true;
+    hits.push({ word: word, kind: kind, note: note });
+  }
+  if(typeof PlannerBannedWords !== 'undefined' && PlannerBannedWords.findHits){
+    PlannerBannedWords.findHits(t).forEach(function(word){
+      push(word, 'forbidden', word === '교정' ? '과정·학회 이름이 아니면 쓰지 않습니다.' : '금지어');
+    });
+  }
+  if(context !== 'manual' && t.indexOf('도수치료') >= 0){
+    push('도수치료', 'caution', '도수 건강 글이 아닌 소개·소식·광고에는 도수치료를 홍보 문구로 쓰지 않습니다.');
+  }
+  var cautionChannel = '';
+  if(context === 'ads') cautionChannel = 'ads';
+  else if(context === 'news' || context === 'place' || context === 'bio') cautionChannel = 'news';
+  if(cautionChannel && typeof PlannerBannedWords !== 'undefined' && PlannerBannedWords.cautionList){
+    PlannerBannedWords.cautionList().forEach(function(row){
+      if(!PlannerBannedWords.channelAllowsCaution(cautionChannel, row)) return;
+      if(t.indexOf(row.word) < 0) return;
+      if(row.word === '치료' && t.split('도수치료').join('').indexOf('치료') < 0) return;
+      push(row.word, 'caution', '소식·광고에서 주의하는 표현');
+    });
+  }
+  return hits;
+}
+function opsBannedPreviewHTML_(text, hits){
+  var html = escapeHtml(String(text || ''));
+  var words = (hits || []).map(function(hit){ return hit.word; }).sort(function(a, b){ return b.length - a.length; });
+  words.forEach(function(word){
+    var kind = 'forbidden';
+    (hits || []).forEach(function(hit){ if(hit.word === word) kind = hit.kind; });
+    var safe = escapeHtml(word);
+    html = html.split(safe).join('<mark class="ops-banned-mark' + (kind === 'caution' ? ' is-caution' : '') + '">' + safe + '</mark>');
+  });
+  return html;
+}
+function parseBlogRss_(xml){
+  var posts = [];
+  var re = /<item\b[\s\S]*?<\/item>/gi;
+  var src = String(xml || '');
+  var m;
+  while((m = re.exec(src)) && posts.length < 40){
+    var block = m[0];
+    var title = (block.match(/<title>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?<\/title>/i) || [])[1] || '';
+    var date = (block.match(/<pubDate>([\s\S]*?)<\/pubDate>/i) || [])[1] || '';
+    var ms = Date.parse(date);
+    if(isNaN(ms)) continue;
+    posts.push({ at: new Date(ms).toISOString(), title: title.replace(/<[^>]+>/g, '').replace(/^\s+|\s+$/g, '') });
+  }
+  return posts;
+}
+function mergeBlogRssPosts_(posts){
+  if(!posts || !posts.length || typeof getOpsMarketingState_ !== 'function') return false;
+  var st = getOpsMarketingState_('ops-m-26');
+  if(!st.report || typeof st.report !== 'object') st.report = {};
+  st.report.blog = { posts: posts.slice(0, 40) };
+  if(!st.report.generatedAt) st.report.generatedAt = new Date().toISOString();
+  try { if(typeof save === 'function') save({ skipDriveUpload: true, skipGasPush: true }); } catch(eSave){}
+  return true;
+}
+function fetchBlogRssPosts_(){
+  if(typeof fetch !== 'function') return Promise.resolve(null);
+  return new Promise(function(resolve){
+    var done = false;
+    var timer = setTimeout(function(){ if(!done){ done = true; resolve(null); } }, 8000);
+    fetch('https://rss.blog.naver.com/allenjoy.xml', { cache: 'no-store' }).then(function(res){
+      if(!res.ok) throw new Error('rss');
+      return res.text();
+    }).then(function(xml){
+      if(done) return;
+      done = true;
+      clearTimeout(timer);
+      resolve(parseBlogRss_(xml));
+    }).catch(function(){
+      if(done) return;
+      done = true;
+      clearTimeout(timer);
+      resolve(null);
+    });
+  });
+}
+function opsAutoSignalStats_(scope){
+  var rows = [];
+  try { rows = opsCollectChannelRows_(opsScopeChannelIds_(scope)); } catch(eRows){ rows = []; }
+  var n7 = 0;
+  var scheduled = 0;
+  rows.forEach(function(row){
+    n7 += (row.input && row.input.n7) || 0;
+    scheduled += (row.input && row.input.scheduled) || 0;
+  });
+  return { channels: rows.length, n7: n7, scheduled: scheduled };
+}
+function copyOpsTextFallback_(text){
+  if(typeof document === 'undefined' || !document.body) return false;
+  var ta = document.createElement('textarea');
+  ta.value = text;
+  ta.setAttribute('readonly', 'readonly');
+  document.body.appendChild(ta);
+  ta.select();
+  var ok = false;
+  try { ok = document.execCommand('copy'); } catch(eCopy){ ok = false; }
+  ta.remove();
+  return !!ok;
+}
+function closeOpsOverlay_(id){
+  var overlay = typeof document !== 'undefined' ? document.getElementById(id) : null;
+  if(!overlay) return false;
+  overlay.remove();
+  if(typeof unlockBodyScroll_ === 'function') unlockBodyScroll_();
+  return true;
+}
+function openOpsOverlay_(id, html, onReady){
+  closeOpsOverlay_(id);
+  if(typeof document === 'undefined') return null;
+  var overlay = document.createElement('div');
+  overlay.id = id;
+  overlay.className = 'modal-overlay open';
+  overlay.setAttribute('role', 'presentation');
+  overlay.innerHTML = html;
+  overlay.addEventListener('click', function(ev){
+    if(ev.target === overlay) closeOpsOverlay_(id);
+  });
+  document.body.appendChild(overlay);
+  if(typeof lockBodyScroll_ === 'function') lockBodyScroll_();
+  if(onReady) onReady(overlay);
+  var btn = overlay.querySelector('[data-ops-modal-close]');
+  if(btn && btn.focus){ try { btn.focus(); } catch(eFocus){} }
+  return overlay;
+}
+function renderOpsChannelToolsHTML_(scope){
+  var on = opsAttentionOn_(scope);
+  var bag = readOpsStatusUi_();
+  var stamp = bag.autoSignalAt
+    ? ('최근 자동 점검 ' + formatOpsMd_(bag.autoSignalAt) + (bag.autoSignalNote ? (' · ' + bag.autoSignalNote) : ''))
+    : '자동 지표를 아직 다시 계산하지 않았습니다.';
+  return '<div class="ops-ch-tools" data-ops-tools="' + scope + '">' +
+    '<button type="button" class="ops-tool-btn" data-ops-tool="refresh" onclick="refreshOpsAutoSignals_(\'' + scope + '\')">자동 지표 점검</button>' +
+    '<button type="button" class="ops-tool-btn" data-ops-tool="audit" onclick="openOpsAuditForm_(\'' + scope + '\')">점검 기록</button>' +
+    '<button type="button" class="ops-tool-btn' + (on ? ' is-on' : '') + '" data-ops-tool="attention" aria-pressed="' + (on ? 'true' : 'false') + '" onclick="toggleOpsAttentionFilter_(\'' + scope + '\')">주의 채널만 보기</button>' +
+    '<button type="button" class="ops-tool-btn" data-ops-tool="copy" onclick="copyOpsAuditSummary_(\'' + scope + '\')">점검 요약 복사</button>' +
+    '<button type="button" class="ops-tool-btn" data-ops-tool="banned" onclick="openOpsBannedWordCheck_(\'' + scope + '\')">금지어 체크</button>' +
+    '<p class="ops-share-note ops-tool-status" data-ops-auto-status>' + escapeHtml(stamp) + '</p></div>';
+}
+function renderOpsScopeBoard_(ids, scope){
+  try {
+    return renderOpsFilteredBoard_(ids, { bare: true, attention: opsAttentionOn_(scope) });
+  } catch(eBoard){ return ''; }
+}
+function renderOpsWorkStatusModalHTML_(){
+  var numbers = '';
+  var more = '';
+  try { numbers = renderOpsContentNumbersHTML_(OPS_STATUS_CHANNELS_.common, false); } catch(eNum){ numbers = ''; }
+  try { more = renderOpsFilteredBoard_(OPS_STATUS_CHANNELS_.more, { bare: true }); } catch(eMore){ more = ''; }
+  return '<div class="modal-box upload-sched-box ops-work-box" role="dialog" aria-modal="true" aria-labelledby="ops-work-title" onclick="event.stopPropagation()">' +
+    '<div class="modal-header"><div class="modal-title" id="ops-work-title">업무 현황</div>' +
+    '<button type="button" class="prompt-modal-close" data-ops-modal-close onclick="closeOpsWorkStatusModal_()" aria-label="닫기">×</button></div>' +
+    '<div class="ops-work-scroll ops-share">' +
+    '<p class="ops-share-note">공통 운영만 펼쳐 둡니다. 지점 안내와 교육 운영은 각 탭에 있습니다.</p>' +
+    renderOpsOperatingLinesHTML_('common') +
+    renderOpsHandoverHostHTML_('common', true) +
+    opsFoldHtml_('channel-numbers', '게시 수 · 빠진 날 · 분석', numbers || '<p class="ops-share-note">게시 수를 불러오지 못했습니다.</p>', { expanded: true }) +
+    (more ? opsFoldHtml_('channels-more', '확장 후보', more, { expanded: true }) : '') +
+    '</div></div>';
+}
+function renderOpsAuditModalHTML_(scope){
+  var ids = opsScopeChannelIds_(scope);
+  var rows = opsCollectChannelRows_(ids);
+  var selected = '';
+  var openMap = (readOpsStatusUi_().openChannels) || {};
+  ids.forEach(function(id){ if(!selected && openMap[id]) selected = id; });
+  var anyHot = rows.some(opsChannelNeedsAttention_);
+  var body = rows.map(function(row){
+    var care = row.care || {};
+    var include = selected ? row.ch.id === selected : (anyHot ? opsChannelNeedsAttention_(row) : true);
+    var day = opsYmdInput_(care.lastPublishedAt);
+    var count = care.recent7dCount == null || care.recent7dCount === '' ? '' : String(care.recent7dCount);
+    var runOpts = [['', '기록 안 함'], ['active', '가동'], ['paused', '일시중지'], ['check', '확인 필요']].map(function(pair){
+      return '<option value="' + pair[0] + '"' + ((care.runStatus || '') === pair[0] ? ' selected' : '') + '>' + pair[1] + '</option>';
+    }).join('');
+    var collab = '';
+    if(OPS_COLLAB_IDS_.indexOf(row.ch.id) >= 0){
+      collab = '<label>공동 게시<select data-audit-collab>' +
+        [['', '기록 안 함'], ['accepted', '수락됨'], ['pending', '미수락'], ['check', '확인 필요']].map(function(pair){
+          return '<option value="' + pair[0] + '"' + ((care.collab || '') === pair[0] ? ' selected' : '') + '>' + pair[1] + '</option>';
+        }).join('') + '</select></label>';
+    }
+    return '<fieldset class="ops-audit-row" data-audit-id="' + escapeHtml(row.ch.id) + '">' +
+      '<legend><label><input type="checkbox" data-audit-include' + (include ? ' checked' : '') + '> ' + escapeHtml(row.ch.label) + '</label></legend>' +
+      '<div class="ops-audit-grid">' +
+      '<label>최근 게시일<input type="date" data-audit-date value="' + escapeHtml(day) + '"></label>' +
+      '<label>최근 7일 발행 수<input type="number" min="0" step="1" inputmode="numeric" data-audit-n7 value="' + escapeHtml(count) + '"></label>' +
+      '<label>가동 여부<select data-audit-run>' + runOpts + '</select></label>' +
+      collab +
+      '<label class="ops-audit-memo">점검 메모<textarea data-audit-memo rows="2">' + escapeHtml(care.memo || '') + '</textarea></label>' +
+      '</div></fieldset>';
+  }).join('');
+  var title = scope === 'branch' ? '지점 점검 기록' : (scope === 'edu' ? '교육 점검 기록' : '공통 점검 기록');
+  return '<div class="modal-box ops-audit-box" role="dialog" aria-modal="true" aria-labelledby="ops-audit-title" onclick="event.stopPropagation()">' +
+    '<div class="modal-header"><div class="modal-title" id="ops-audit-title">' + title + '</div>' +
+    '<button type="button" class="prompt-modal-close" data-ops-modal-close onclick="closeOpsAuditModal_()" aria-label="닫기">×</button></div>' +
+    '<p class="ops-share-note">체크한 채널만 저장하고, 최근 점검일을 오늘로 남깁니다. 날짜나 7일 건수를 비우면 자동 집계를 씁니다. 가동 여부는 아파트너·광고처럼 로그인이 필요한 채널에 적습니다.</p>' +
+    '<form id="ops-audit-form" class="ops-audit-form" onsubmit="return false;">' + (body || '<p class="ops-share-note">채널이 없습니다.</p>') + '</form>' +
+    '<div class="ops-audit-actions"><button type="button" class="ops-tool-btn" onclick="closeOpsAuditModal_()">닫기</button>' +
+    '<button type="button" class="ops-tool-btn is-on" onclick="saveOpsAuditForm_()">저장</button></div></div>';
+}
+function renderOpsBannedModalHTML_(scope){
+  var picked = scope === 'branch' ? 'place' : (scope === 'edu' ? 'news' : 'bio');
+  var options = OPS_BANNED_CONTEXTS_.map(function(row){
+    return '<option value="' + row.id + '"' + (row.id === picked ? ' selected' : '') + '>' + escapeHtml(row.label) + '</option>';
+  }).join('');
+  return '<div class="modal-box ops-banned-box" role="dialog" aria-modal="true" aria-labelledby="ops-banned-title" onclick="event.stopPropagation()">' +
+    '<div class="modal-header"><div class="modal-title" id="ops-banned-title">금지어 체크</div>' +
+    '<button type="button" class="prompt-modal-close" data-ops-modal-close onclick="closeOpsBannedWordModal_()" aria-label="닫기">×</button></div>' +
+    '<p class="ops-share-note">소개, 네이버 플레이스 소개, 소식 문안을 붙여 넣으면 금지어와 주의 표현을 표시합니다. 교정은 과정·학회 이름이면 빼 둡니다. 도수 건강 글이 아니면 도수치료 홍보 표현도 표시합니다.</p>' +
+    '<label class="ops-audit-label">검사 위치<select id="ops-banned-context">' + options + '</select></label>' +
+    '<textarea id="ops-banned-input" class="ops-banned-input" rows="6" placeholder="바이오, 플레이스 소개, 소식 문안"></textarea>' +
+    '<div class="ops-audit-actions"><button type="button" class="ops-tool-btn is-on" onclick="runOpsBannedWordCheck_()">검사</button></div>' +
+    '<div id="ops-banned-result" class="ops-banned-result" aria-live="polite"></div></div>';
+}
 function renderOpsCommonTabHTML_(){
-  var board = renderOpsFilteredBoard_(OPS_STATUS_CHANNELS_.common, { bare: true });
-  var more = renderOpsFilteredBoard_(OPS_STATUS_CHANNELS_.more, { bare: true });
-  var numbers = renderOpsContentNumbersHTML_(OPS_STATUS_CHANNELS_.common, false);
+  var board = renderOpsScopeBoard_(OPS_STATUS_CHANNELS_.common, 'common');
   var plan = '';
   try { plan = '<section class="ops-share-card ops-share-plan">' + renderOpsPlanStripHTML_() + '</section>'; } catch(ePlan){ plan = ''; }
   return plan +
-    '<section class="ops-share-card"><h2>대표 채널</h2><p class="ops-share-note">네이버 블로그, 인스타 @dr.park_dc.pt, 쓰레드 @dr.park_dc.pt, 프로필 링크 허브. 신호등은 최근 게시일과 최근 7일 발행 수입니다. 최근 점검일과 확인 방식은 따로 보입니다. 줄을 누르면 점검과 자세히가 열립니다.</p>' + board + '</section>' +
-    renderOpsStatusExtrasHTML_('common') +
-    opsFoldHtml_('channel-numbers', '게시 수 · 빠진 날 · 분석', numbers || '<p class="ops-share-note">게시 수를 불러오지 못했습니다.</p>') +
-    (more ? opsFoldHtml_('channels-more', '확장 후보', more) : '');
+    '<section class="ops-share-card"><h2>대표 채널</h2><p class="ops-share-note">네이버 블로그, 인스타 @dr.park_dc.pt, 쓰레드 @dr.park_dc.pt, 프로필 링크 허브. 신호등은 최근 게시일과 최근 7일 발행 수입니다. 최근 점검일과 확인 방식은 따로 보입니다. 줄을 누르면 점검과 자세히가 열립니다.</p>' +
+    renderOpsChannelToolsHTML_('common') +
+    (board || '<p class="ops-share-note">채널을 불러오지 못했습니다.</p>') + '</section>';
 }
 function opsAdsReportEmpty_(itemId){
   var rep = readKeywordAdsReport_(itemId);
@@ -1274,7 +1778,7 @@ function renderOpsAdsCompactHTML_(itemId, title){
   var om = typeof getOpsManualState_ === 'function' ? getOpsManualState_() : {};
   var manual = (om.keywordAds && om.keywordAds[itemId] && om.keywordAds[itemId].manual) || {};
   var google = adsManualLight_((manual.google || {}).status || '');
-  var naver = adsManualLight_('');
+  var naver = adsManualLight_((manual.naver || {}).status || '');
   function line(name, light){
     return '<div class="ops-ch-row" data-ads-compact="' + escapeHtml(itemId) + '">' +
       '<i class="ops-ch-dot" style="background:' + light.color + '"></i>' +
@@ -1304,11 +1808,18 @@ function renderOpsBranchTabHTML_(filter){
     var on = filter === pair[0];
     return '<button type="button" aria-pressed="' + (on ? 'true' : 'false') + '" onclick="setOpsBranchFilter_(\'' + pair[0] + '\')">' + pair[1] + '</button>';
   }).join('');
-  var board = renderOpsFilteredBoard_(opsNewsChannelIds_(filter), { bare: true });
-  var numbers = renderOpsContentNumbersHTML_(opsNewsContentIds_(filter), true);
-  var adLights = renderOpsFilteredBoard_(OPS_STATUS_CHANNELS_.ads, { bare: true });
+  var board = renderOpsScopeBoard_(opsNewsChannelIds_(filter), 'branch');
+  var numbers = '';
+  try { numbers = renderOpsContentNumbersHTML_(opsNewsContentIds_(filter), true); } catch(eNum){ numbers = ''; }
+  var adLights = '';
+  try { adLights = renderOpsFilteredBoard_(OPS_STATUS_CHANNELS_.ads, { bare: true }); } catch(eAds){ adLights = ''; }
+  setTimeout(loadOpsHandoverDoc_, 0);
   return '<div class="ops-share-filters" role="group" aria-label="지점 필터">' + filters + '</div>' +
-    '<section class="ops-share-card"><h2>지점 소식</h2><p class="ops-share-note">네이버 플레이스, 당근, 카카오 채널, 아파트너. 최근 게시일과 주간 목표, 신호등입니다. 줄을 누르면 발행 완료 체크와 자세히가 열립니다.</p>' + board + '</section>' +
+    '<section class="ops-share-card"><h2>지점 소식</h2><p class="ops-share-note">네이버 플레이스, 당근, 카카오 채널, 아파트너. 최근 게시일과 주간 목표, 신호등입니다. 줄을 누르면 이번 주 발행 완료와 자세히가 열립니다.</p>' +
+    renderOpsChannelToolsHTML_('branch') +
+    (board || '<p class="ops-share-note">소식 채널을 불러오지 못했습니다.</p>') + '</section>' +
+    renderOpsOperatingLinesHTML_('branch') +
+    renderOpsHandoverHostHTML_('branch', true) +
     opsFoldHtml_('news-numbers-' + filter, '소식 게시 수 · 빠진 날', numbers || '<p class="ops-share-note">소식 게시 수를 불러오지 못했습니다.</p>') +
     '<p class="ops-share-note">지점별 네이버·구글 광고 가동과 신호입니다. 수치 보고서가 있는 지점은 상세를 함께 보여 줍니다.</p>' +
     renderOpsBranchAdsHTML_(filter) +
@@ -1316,12 +1827,16 @@ function renderOpsBranchTabHTML_(filter){
     renderOpsStatusExtrasHTML_('branch', filter);
 }
 function renderOpsEduTabHTML_(){
-  var board = renderOpsFilteredBoard_(OPS_STATUS_CHANNELS_.edu, { bare: true });
-  var more = renderOpsFilteredBoard_(OPS_STATUS_CHANNELS_.eduMore, { bare: true });
+  var board = renderOpsScopeBoard_(OPS_STATUS_CHANNELS_.edu, 'edu');
+  var more = '';
+  try { more = renderOpsFilteredBoard_(OPS_STATUS_CHANNELS_.eduMore, { bare: true }); } catch(eMore){ more = ''; }
+  setTimeout(loadOpsHandoverDoc_, 0);
   return renderShareCoursesHTML_() +
     '<section class="ops-share-card"><h2>교육 채널</h2>' + renderShareCafeNoteHTML_() +
-    '<p class="ops-share-note">물작메 카페, 교육 카페 CMT·Re:Al·IFC, 인스타 공동 게시 @cmt_academy · @re.al_movement_official · @dr.face_ifc. 신호등과 이번 주 발행 수입니다.</p>' +
-    board + '</section>' +
+    '<p class="ops-share-note">물작메 카페, 교육 카페 CMT·Re:Al·IFC, 인스타 공동 게시 @cmt_academy · @re.al_movement_official · @dr.face_ifc. 신호등과 이번 주 발행 수입니다. 직접 게시 채널은 줄을 눌러 이번 주 발행 완료를 남깁니다.</p>' +
+    renderOpsChannelToolsHTML_('edu') +
+    (board || '<p class="ops-share-note">교육 채널을 불러오지 못했습니다.</p>') + '</section>' +
+    renderOpsHandoverHostHTML_('edu', true) +
     (more ? opsFoldHtml_('edu-more', '교육 홍보 · 유튜브', more) : '');
 }
 function renderOpsPromoLayoutHTML_(){
@@ -1337,12 +1852,150 @@ function renderOpsPromoLayoutHTML_(){
   }).join('') + '</div>';
   var label = tabs.filter(function(x){ return x.id === tab; })[0].label;
   var body = tab === 'branch' ? renderOpsBranchTabHTML_(filter) : (tab === 'edu' ? renderOpsEduTabHTML_() : renderOpsCommonTabHTML_());
-  var setup = '<button type="button" class="ops-setup-link" onclick="selectOpsBranchFromNav_(\'yaksu\')">지점 셋팅</button>';
+  var headBtn = '';
+  if(tab === 'common') headBtn = '<button type="button" class="ops-setup-link" onclick="openOpsWorkStatusModal_()">업무 현황</button>';
+  else if(tab === 'branch') headBtn = '<button type="button" class="ops-setup-link" onclick="selectOpsBranchFromNav_(\'yaksu\')">지점 셋팅</button>';
   return '<div class="ops-manual-wrap ops-share" data-ops-tab="' + tab + '" data-ops-branch="' + escapeHtml(filter) + '">' + tabHtml +
-    '<div class="ops-share-head"><div class="ops-manual-title">현황 · ' + escapeHtml(label) + '</div>' + setup + '</div>' +
+    '<div class="ops-share-head"><div class="ops-manual-title">현황 · ' + escapeHtml(label) + '</div>' + headBtn + '</div>' +
     body + '</div>';
 }
+window.refreshOpsAutoSignals_ = function(scope){
+  scope = scope || 'common';
+  if(typeof setAppToast === 'function') setAppToast('자동 지표를 다시 계산하는 중입니다.', { duration: 1600, variant: 'ok' });
+  return fetchBlogRssPosts_().then(function(posts){
+    var rssNote = (posts && posts.length) ? ('블로그 RSS ' + posts.length + '건') : '블로그 RSS는 이 브라우저에서 바로 받지 못해 플래너 발행 기록으로 계산';
+    if(posts && posts.length) mergeBlogRssPosts_(posts);
+    var stats = opsAutoSignalStats_(scope);
+    var bag = readOpsStatusUi_();
+    bag.autoSignalAt = new Date().toISOString();
+    bag.autoSignalNote = rssNote + ' · 최근 7일 ' + stats.n7 + ' · 예약 ' + stats.scheduled;
+    writeOpsStatusUi_(bag);
+    paintChannelBoard_();
+    if(typeof setAppToast === 'function'){
+      setAppToast('자동 지표를 다시 계산했습니다. 채널 ' + stats.channels + ' · 최근 7일 발행 ' + stats.n7 + ' · 예약 ' + stats.scheduled + ' · ' + rssNote, { duration: 4600, variant: 'ok' });
+    }
+    return stats;
+  });
+};
+window.toggleOpsAttentionFilter_ = function(scope){
+  var bag = readOpsStatusUi_();
+  if(!bag.attention || typeof bag.attention !== 'object') bag.attention = {};
+  bag.attention[scope] = !bag.attention[scope];
+  writeOpsStatusUi_(bag);
+  paintChannelBoard_();
+  if(typeof setAppToast === 'function') setAppToast(bag.attention[scope] ? '주의 채널만 봅니다.' : '전체 채널을 봅니다.', { duration: 2200, variant: 'ok' });
+};
+window.copyOpsAuditSummary_ = function(scope){
+  var text = opsAuditSummaryText_(scope || 'common');
+  function done(ok){
+    if(typeof setAppToast === 'function') setAppToast(ok ? '점검 요약을 복사했습니다.' : '복사하지 못했습니다.', { duration: 2800, variant: ok ? 'ok' : 'err' });
+  }
+  if(typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(function(){ done(true); }).catch(function(){ done(copyOpsTextFallback_(text)); });
+  } else done(copyOpsTextFallback_(text));
+  return text;
+};
+window.openOpsWorkStatusModal_ = function(){
+  openOpsOverlay_('ops-work-overlay', renderOpsWorkStatusModalHTML_(), function(){
+    loadOpsHandoverDoc_();
+  });
+};
+window.closeOpsWorkStatusModal_ = function(){ return closeOpsOverlay_('ops-work-overlay'); };
+window.openOpsAuditForm_ = function(scope){
+  openOpsOverlay_('ops-audit-overlay', renderOpsAuditModalHTML_(scope || 'common'));
+};
+window.closeOpsAuditModal_ = function(){ return closeOpsOverlay_('ops-audit-overlay'); };
+window.saveOpsAuditForm_ = function(){
+  var root = document.getElementById('ops-audit-form');
+  if(!root) return;
+  var rows = root.querySelectorAll('[data-audit-id]');
+  var n = 0;
+  var err = '';
+  for(var i = 0; i < rows.length; i++){
+    var row = rows[i];
+    var include = row.querySelector('[data-audit-include]');
+    if(include && !include.checked) continue;
+    function val(sel){
+      var el = row.querySelector(sel);
+      return el ? el.value : '';
+    }
+    var result = applyOpsChannelAudit_(row.getAttribute('data-audit-id'), {
+      lastPublishedAt: val('[data-audit-date]'),
+      recent7dCount: val('[data-audit-n7]'),
+      memo: val('[data-audit-memo]'),
+      runStatus: val('[data-audit-run]'),
+      collab: val('[data-audit-collab]')
+    });
+    if(result && result.ok) n += 1;
+    else if(result && result.error) err = result.error;
+  }
+  if(!n){
+    if(typeof setAppToast === 'function') setAppToast(err || '저장할 채널을 체크해 주세요.', { duration: 2600, variant: 'err' });
+    return;
+  }
+  closeOpsAuditModal_();
+  paintChannelBoard_();
+  if(typeof setAppToast === 'function') setAppToast('점검 기록을 저장했습니다. ' + n + '개 채널 · 최근 점검일을 오늘로 남겼습니다.', { duration: 3200, variant: 'ok' });
+};
+window.openOpsBannedWordCheck_ = function(scope){
+  openOpsOverlay_('ops-banned-overlay', renderOpsBannedModalHTML_(scope || 'common'));
+};
+window.closeOpsBannedWordModal_ = function(){ return closeOpsOverlay_('ops-banned-overlay'); };
+window.runOpsBannedWordCheck_ = function(){
+  var input = document.getElementById('ops-banned-input');
+  var ctxEl = document.getElementById('ops-banned-context');
+  var out = document.getElementById('ops-banned-result');
+  var text = input ? input.value : '';
+  if(!String(text).replace(/^\s+|\s+$/g, '')){
+    if(out) out.innerHTML = '<p class="ops-banned-bad">검사할 문안을 붙여 넣어 주세요.</p>';
+    if(typeof setAppToast === 'function') setAppToast('검사할 문안을 붙여 넣어 주세요.', { duration: 2400, variant: 'err' });
+    return [];
+  }
+  var hits = opsBannedScan_(text, ctxEl ? ctxEl.value : 'bio');
+  var preview = '<div class="ops-banned-preview">' + opsBannedPreviewHTML_(text, hits) + '</div>';
+  if(!hits.length){
+    if(out) out.innerHTML = '<p class="ops-banned-ok">금지어·주의 표현이 없습니다.</p>' + preview;
+    if(typeof setAppToast === 'function') setAppToast('금지어·주의 표현이 없습니다.', { duration: 2400, variant: 'ok' });
+    return hits;
+  }
+  var list = hits.map(function(hit){
+    return '<li><strong>' + escapeHtml(hit.word) + '</strong> · ' + (hit.kind === 'forbidden' ? '금지어' : '주의') + ' · ' + escapeHtml(hit.note) + '</li>';
+  }).join('');
+  if(out) out.innerHTML = '<p class="ops-banned-bad">' + hits.length + '곳을 찾았습니다.</p><ul class="ops-banned-list">' + list + '</ul>' + preview;
+  if(typeof setAppToast === 'function') setAppToast(hits.length + '곳을 표시했습니다.', { duration: 2800, variant: 'err' });
+  return hits;
+};
+window.toggleOpsStatusPublished_ = function(id, on){
+  var ch = typeof findManualChannel_ === 'function' ? findManualChannel_(id) : null;
+  var care = readChannelCare_(id);
+  if(!Array.isArray(care.marks)) care.marks = [];
+  if(on){
+    care.marks.push({ at: new Date().toISOString(), topic: '현황에서 발행 완료', source: 'status', confirmed: true });
+    if(care.marks.length > 40) care.marks = care.marks.slice(-40);
+  } else {
+    var removed = false;
+    var next = [];
+    for(var i = care.marks.length - 1; i >= 0; i--){
+      var mark = care.marks[i];
+      var days = mark && mark.at ? opsDaysSince_(mark.at) : null;
+      if(!removed && mark && mark.source === 'status' && days != null && days < 7){ removed = true; continue; }
+      next.unshift(mark);
+    }
+    care.marks = next;
+  }
+  if(ch && typeof PlannerStatusRules !== 'undefined' && PlannerStatusRules.channelLight){
+    PlannerStatusRules.noteLightChange(care, PlannerStatusRules.channelLight(buildChannelInput_(ch, care, null), PlannerStatusRules.LIGHT_LIMITS).color, new Date().toISOString());
+  }
+  writeChannelCare_(id, care);
+  paintChannelBoard_();
+  if(typeof setAppToast === 'function') setAppToast(on ? '이번 주 발행 완료로 남겼습니다.' : '이번 주 발행 완료 기록을 지웠습니다.', { duration: 2400, variant: 'ok' });
+};
 window.renderOpsPromoLayoutHTML_ = renderOpsPromoLayoutHTML_;
 window.opsNewsChannelIds_ = opsNewsChannelIds_;
 window.shareCycleWeekIndex_ = shareCycleWeekIndex_;
 window.shareDowIndexFromYmd_ = shareDowIndexFromYmd_;
+window.opsAuditSummaryText_ = opsAuditSummaryText_;
+window.opsBannedScan_ = opsBannedScan_;
+window.handoverSectionsFor_ = handoverSectionsFor_;
+window.applyOpsChannelAudit_ = applyOpsChannelAudit_;
+window.renderOpsWorkStatusModalHTML_ = renderOpsWorkStatusModalHTML_;

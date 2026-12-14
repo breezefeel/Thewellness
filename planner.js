@@ -31439,19 +31439,61 @@ function socialScheduleBlockHTML_(channelKey){
     '<button type="button" class="btn-save-draft" data-social-btn data-social-schedule onclick="PlannerSocial.schedule(\'' + platform + '\')">' + escapeHtml(label) + '</button>' +
     '</div>';
 }
+function newsExternalReserveKey_(ch){
+  ch = typeof normalizeNewsChannel_ === 'function' ? normalizeNewsChannel_(ch) : String(ch || 'naver');
+  if(ch === 'kakao') return 'newsKakao';
+  if(ch === 'karrot') return 'newsKarrot';
+  return 'newsNaver';
+}
+function externalReserveChannelLabel_(channelKey){
+  var names = {
+    blog: '블로그',
+    insta: '인스타',
+    threads: '쓰레드',
+    newsNaver: '네이버 소식',
+    newsKakao: '카카오 소식',
+    newsKarrot: '당근 소식'
+  };
+  return names[channelKey] || '이 채널';
+}
 function externalReserveSheetBlock_(channelKey){
   var draftId = state.selectedId;
   if(!draftId || !channelKey) return '';
   var cur = getExternalReserveAt_(draftId, channelKey);
   var localVal = cur ? isoToDatetimeLocalValue_(cur) : '';
+  var early = '';
+  if(cur && typeof reserveAtCountsForCard_ === 'function' && !reserveAtCountsForCard_(draftId, cur)){
+    early = '<div class="publish-field-help" style="margin:0 0 6px;line-height:1.45;">이 시간은 카드 날짜보다 이전이라 예약 완료로 세지 않아요. 적은 시간은 그대로 둡니다.</div>';
+  }
   return '<div class="cb external-reserve-block" style="margin-top:12px;">' +
-    '<div class="cb-label">외부 예약 일시</div>' +
-    '<div class="publish-field-help" style="margin:4px 0 6px;line-height:1.45;">네이버 에디터·Meta 등에서 직접 걸어 둔 예약만 적어요. 플래너가 자동으로 올리지 않고, 발행 상태도 바꾸지 않아요.</div>' +
+    '<div class="cb-label">직접 예약한 시간 · ' + escapeHtml(externalReserveChannelLabel_(channelKey)) + '</div>' +
+    '<div class="publish-field-help" style="margin:4px 0 6px;line-height:1.45;">네이버나 인스타·쓰레드 앱에서 직접 예약한 시간만 적어요. 클라우드가 대신 올리는 예약과는 달라요. 이 칸은 기록만 하고, 글을 올리거나 발행 완료로 바꾸지 않아요.</div>' +
+    early +
     '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">' +
       '<input type="datetime-local" class="sheet-edit" id="sheet-external-reserve-' + escapeHtml(channelKey) + '" value="' + escapeHtml(localVal) + '" ' +
         'onchange="onExternalReserveInput_(\'' + jsAttrString_(channelKey) + '\', this.value)" style="flex:1;min-width:180px;box-sizing:border-box;">' +
       '<button type="button" class="img-tool-copy-btn" onclick="onExternalReserveInput_(\'' + jsAttrString_(channelKey) + '\',\'\')">지우기</button>' +
     '</div></div>';
+}
+/** 카드 날짜보다 이전인 채널 예약은 지우지 않고, 예약 완료로 세지 않는다고만 알려 준다. */
+function staleChannelPlanNoteHTML_(channelKey){
+  var draftId = state.selectedId;
+  if(!draftId || !channelKey || typeof getChannelPlan_ !== 'function') return '';
+  var plan = getChannelPlan_(draftId, channelKey);
+  if(!plan || !plan.at) return '';
+  if(typeof reserveAtCountsForCard_ === 'function' && reserveAtCountsForCard_(draftId, plan.at)) return '';
+  var when = typeof opsPlanChipLabel_ === 'function' ? opsPlanChipLabel_(plan.at) : '';
+  var cardYmd = typeof draftCardDateOverride_ === 'function' ? draftCardDateOverride_(draftId) : '';
+  var cardLabel = '';
+  if(/^\d{4}-\d{2}-\d{2}$/.test(cardYmd)){
+    cardLabel = String(Number(cardYmd.slice(5, 7))) + '/' + String(Number(cardYmd.slice(8, 10)));
+  }
+  return '<div class="cb stale-channel-plan" style="margin-top:12px;">' +
+    '<div class="cb-label">예전 예약 기록 · ' + escapeHtml(externalReserveChannelLabel_(channelKey)) + '</div>' +
+    '<div class="publish-field-help" style="margin:4px 0 0;line-height:1.45;">' +
+    (when ? (escapeHtml(when) + ' 기록은 ') : '이 기록은 ') +
+    '이 카드 날짜' + (cardLabel ? ('(' + escapeHtml(cardLabel) + ')') : '') +
+    '보다 이전이라 예약 완료로 세지 않아요. 저장된 기록은 지우지 않았어요.</div></div>';
 }
 window.onExternalReserveInput_ = function(channelKey, value){
   var draftId = state.selectedId;
@@ -31557,18 +31599,40 @@ function draftSavedChannelKeys_(draft){
   }
   return keys;
 }
+/** 카드에 적어 둔 날짜(dateOverride). 없으면 빈 문자열 — 이때는 예전처럼 예약 시각만 있으면 예약으로 본다. */
+function draftCardDateOverride_(draftId){
+  var draft = null;
+  try {
+    draft = typeof findDraftByIdAnywhere_ === 'function' ? findDraftByIdAnywhere_(draftId) : null;
+  } catch(eCardDate){ draft = null; }
+  var ov = String(draft && draft.dateOverride || '');
+  return /^\d{4}-\d{2}-\d{2}$/.test(ov) ? ov : '';
+}
+/** 카드 날짜보다 이전인 예약 시각은 예약 완료 근거가 아니다. 저장값은 지우지 않는다. */
+function reserveAtCountsForCard_(draftId, at){
+  if(!at) return false;
+  var cardYmd = draftCardDateOverride_(draftId);
+  if(!cardYmd) return true;
+  var planYmd = typeof opsPlanYmd_ === 'function' ? opsPlanYmd_(at) : '';
+  if(!planYmd) return false;
+  return planYmd >= cardYmd;
+}
 function draftHasChannelSchedule_(draftId){
   var pub = draftId && state.published && state.published[draftId];
   var plan = pub && pub.channelPlan;
   if(!plan) return false;
-  return Object.keys(plan).some(function(k){ return !!(plan[k] && plan[k].at); });
+  return Object.keys(plan).some(function(k){
+    return !!(plan[k] && reserveAtCountsForCard_(draftId, plan[k].at));
+  });
 }
 function draftHasScheduleAt_(draftId){
   if(draftHasChannelSchedule_(draftId)) return true;
   var pub = draftId && state.published && state.published[draftId];
   var er = pub && pub.externalReserve;
   if(!er || typeof er !== 'object') return false;
-  return Object.keys(er).some(function(k){ return !!(er[k] && er[k].at); });
+  return Object.keys(er).some(function(k){
+    return !!(er[k] && reserveAtCountsForCard_(draftId, er[k].at));
+  });
 }
 function thumbLintFromContent_(content){
   var images = content && content.images;
@@ -31710,13 +31774,13 @@ function reviewMarkMs_(draft, reviewState){
     }
     if(plan){
       Object.keys(plan).forEach(function(k){
-        if(plan[k] && plan[k].at) considerAt_(plan[k].at);
+        if(plan[k] && plan[k].at && reserveAtCountsForCard_(draft.id, plan[k].at)) considerAt_(plan[k].at);
       });
     }
     var reserve = pub && pub.externalReserve;
     if(reserve){
       Object.keys(reserve).forEach(function(k){
-        if(reserve[k] && reserve[k].at) considerAt_(reserve[k].at);
+        if(reserve[k] && reserve[k].at && reserveAtCountsForCard_(draft.id, reserve[k].at)) considerAt_(reserve[k].at);
       });
     }
     if(best) return best;
@@ -32116,7 +32180,7 @@ function collectOpsPlanByDay_(){
         if(!isNaN(doneMs)) add(doneMs, { draftId: id, catId: catId, key: key, kind: 'done', topic: topic });
         return;
       }
-      if(plan && plan.at){
+      if(plan && plan.at && reserveAtCountsForCard_(id, plan.at)){
         var planMs = Date.parse(plan.at);
         if(!isNaN(planMs)) add(planMs, { draftId: id, catId: catId, key: key, kind: 'plan', topic: topic });
       }
@@ -33225,21 +33289,33 @@ function renderMain(opts) {
   }
 }
 
-/** 예약해 둔 채널(아직 발행 확인 전)이 있으면 목록에 「초안」 대신 예약 날짜를 보여 준다 */
+/** 예약해 둔 채널(아직 발행 확인 전)이 있으면 목록에 「초안」 대신 예약 날짜를 보여 준다.
+ *  카드 날짜보다 이전 기록은 지우지 않고, 예약 완료가 아닌 예전 기록으로만 보여 준다. */
 function getDraftPlanBadgeHTML_(draftId){
   var pub = state.published && state.published[draftId];
   if(!pub || !pub.channelPlan) return '';
   var labels = [];
+  var stale = [];
   Object.keys(pub.channelPlan).forEach(function(key){
     var plan = pub.channelPlan[key];
     if(!plan || !plan.at) return;
     if(pub.tabPublished && pub.tabPublished[key]) return;
     var name = ({ blog: '블로그', insta: '인스타', threads: '쓰레드' })[key] || '';
+    if(!reserveAtCountsForCard_(draftId, plan.at)){
+      stale.push((name ? name + ' ' : '') + '예전 예약 ' + opsPlanChipLabel_(plan.at));
+      return;
+    }
     var passed = (key === 'blog') && blogPlanDatePassed_(plan);
     labels.push((name ? name + ' ' : '') + '예약 ' + opsPlanChipLabel_(plan.at) + (passed ? ' · 확인 필요' : ''));
   });
-  if(!labels.length) return '';
-  return '<span class="badge badge-plan" title="네이버 등에 예약한 글이에요. 올라간 것을 확인하면 「발행 확인」을 눌러 주세요.">' + escapeHtml(labels.join(' / ')) + '</span>';
+  var html = '';
+  if(labels.length){
+    html += '<span class="badge badge-plan" title="네이버 등에 예약한 글이에요. 올라간 것을 확인하면 「발행 확인」을 눌러 주세요.">' + escapeHtml(labels.join(' / ')) + '</span>';
+  }
+  if(stale.length){
+    html += '<span class="badge badge-plan badge-plan-stale" title="카드 날짜보다 이전 기록이라 예약 완료로 세지 않아요. 저장된 값은 그대로 둡니다.">' + escapeHtml(stale.join(' / ')) + '</span>';
+  }
+  return html;
 }
 function draftCardHTML(d, cat, isRec, draftIndex, compactInSeries, cardOpts) {
   const pub = state.published[d.id];
@@ -43867,6 +43943,7 @@ function imageTabReviewZoomableUrl_(url){
  * 이미지 탭「검토 전 확인」.
  * 완성된 썸네일과 릴스가 있는지 한눈에 본다. 저장 필드(thumbMakerSaved·dailyPhotos·reelFile)와
  * 클라우드 목록은 읽기만 하고 아무것도 바꾸지 않는다.
+ * 카드 썸네일 판단은 thumbLintFromContent_와 같다. thumbMakerSaved가 없으면 dailyPhotos도 썸네일이다.
  * 썸네일 만들기 미리보기 바로 아래에 둔다.
  * cloud: PlannerSocial.mediaState 값 { list } | { failed } | null(아직 안 불러옴)
  */
@@ -43892,11 +43969,9 @@ function imageTabReviewTopModel_(content, catId, cloud){
   }
   var saved = images.thumbMakerSaved;
   if(saved && typeof saved === 'object' && (saved.dataUrl || saved.fileName)) model.thumb.card = cardOf_(saved);
-  if(isDailyShareCategory(catId)){
-    var daily = (Array.isArray(images.dailyPhotos) ? images.dailyPhotos : []).filter(function(p){ return p && (p.dataUrl || p.fileName); });
-    model.thumb.cardCount = daily.length;
-    if(!model.thumb.card && daily.length) model.thumb.card = cardOf_(daily[0]);
-  }
+  var daily = (Array.isArray(images.dailyPhotos) ? images.dailyPhotos : []).filter(function(p){ return p && (p.dataUrl || p.fileName); });
+  if(isDailyShareCategory(catId)) model.thumb.cardCount = daily.length;
+  if(!model.thumb.card && daily.length) model.thumb.card = cardOf_(daily[0]);
   if(social && cloud){
     if(cloud.failed){
       model.thumb.cloudState = 'error';
@@ -43963,6 +44038,8 @@ function imageTabReviewTopInnerHTML_(model){
     if(t.card){
       var when = imageTabReviewTimeLabel_(t.card.savedAt);
       h += '<div class="img-review-line">카드에 저장됨' + (when ? ' · ' + escapeHtml(when) : '') + '</div>';
+    } else if(t.cloud){
+      h += '<div class="img-review-line">올린 사진이 이 카드의 썸네일이에요</div>';
     } else {
       h += '<div class="img-review-line">카드에는 저장된 썸네일이 없어요</div>';
     }
@@ -44843,6 +44920,7 @@ function renderSheetContent(content, opts) {
         sheetEditField_('해시태그', 'sheet-blog-hashtags', (b.hashtags || []).join(' '), { rows: 2, regen: 'blog.hashtags', copy: true, copyHashtags: true })
       );
     }
+    if(bodyHTML) bodyHTML += externalReserveSheetBlock_('blog') + staleChannelPlanNoteHTML_('blog');
   } else if(tab==='insta'){
     const ig = content.insta;
     if(shouldShowInstaPending_(content, state.selectedId)){
@@ -44861,6 +44939,8 @@ function renderSheetContent(content, opts) {
         instagramCollabSheetHtml_(state.selectedCatId != null ? state.selectedCatId : getCatIdFromDraftId_(state.selectedId)) +
         '<div data-social-slot="insta"></div>' +
         socialScheduleBlockHTML_('insta') +
+        externalReserveSheetBlock_('insta') +
+        staleChannelPlanNoteHTML_('insta') +
         '<p class="empty-note" style="padding:8px 0 0;font-size:11px;color:#9CA3AF;line-height:1.55;">각 박스를 수정하거나 <strong>재생성</strong>으로 그 부분만 다시 만들 수 있어요. <strong>직접 올리기</strong>는 캡션을 복사하고 인스타로 이동한 뒤 발행 기록을 남깁니다. 그러면 수정된 인스타 최종본으로 쓰레드 초안이 만들어져요.</p>'
       );
     }
@@ -44883,6 +44963,8 @@ function renderSheetContent(content, opts) {
         sheetEditField_('댓글 (4개 · 빈 줄로 구분)', 'sheet-threads-comment', getThreadsCommentText_(ths), { rows: 12, regen: 'threads.comment', copy: true, help: '빈 줄로 나뉜 단락이 댓글 하나입니다(정확히 4개, 하나에 1~2문장). 빈 줄이 있으면 그 경계를 유지하고, 빈 줄이 없을 때만 마침표로 나눕니다.', paragraphs: true }) +
         '<div data-social-slot="threads"></div>' +
         socialScheduleBlockHTML_('threads') +
+        externalReserveSheetBlock_('threads') +
+        staleChannelPlanNoteHTML_('threads') +
         '<p class="empty-note" style="padding:8px 0 0;font-size:11px;color:#9CA3AF;line-height:1.55;"><strong>직접 올리기</strong>는 본문을 복사하고 쓰레드로 이동한 뒤 발행 기록을 남깁니다. 댓글은 댓글 박스의 <strong>빈 줄마다</strong> 이어 붙입니다.</p>';
     }
   } else if(tab==='news'){
@@ -44906,7 +44988,9 @@ function renderSheetContent(content, opts) {
         sheetEditField_('제목 · 첫 줄', 'sheet-news-title', newsItem.title || '', { rows: 2, title: true, regen: 'news.title', copy: true }) +
         sheetEditField_('본문', 'sheet-news-body', newsItem.body || '', { rows: 10, regen: 'news.body', copy: true, paragraphs: true, help: chLabel + ' 톤에 맞게 다듬으세요' }) +
         sheetEditField_('CTA', 'sheet-news-cta', newsItem.cta || '', { rows: 3, regen: 'news.cta', copy: true, paragraphs: true }) +
-        renderNewsPostLinksBarHTML_()
+        renderNewsPostLinksBarHTML_() +
+        externalReserveSheetBlock_(newsExternalReserveKey_(newsCh)) +
+        staleChannelPlanNoteHTML_(newsExternalReserveKey_(newsCh))
       );
     }
   } else if(tab==='community'){

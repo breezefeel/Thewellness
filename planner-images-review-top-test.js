@@ -60,6 +60,23 @@ assert(h.indexOf('카드에 저장됨') > 0 && h.indexOf('클라우드에는 아
 assert(h.indexOf('아직 없음') > 0 && h.indexOf('is-warn') > 0, '썸네일은 있고 릴스만 없으면 경고 수준');
 assert(h.indexOf('없음 · 작업 필요') < 0, '썸네일이 있으면 빨간 작업 필요 없음');
 
+// 3b) 블로그·인스타 카드도 올린 사진(dailyPhotos)을 카드 썸네일로 본다. thumbMakerSaved만 보지 않는다.
+m = model({ images: { dailyPhotos: [{ dataUrl: JPG, fileName: 'feed.jpg', savedAt: '2026-12-21T01:00:00.000Z' }, {}] } }, 1, { list: [] });
+h = html(m);
+assert(m.ready && m.thumb.card && m.thumb.card.name === 'feed.jpg' && m.thumb.cardCount === 0, '블로그 카드의 올린 사진도 썸네일');
+assert(h.indexOf('카드에 저장됨') > 0 && h.indexOf('<img class="img-review-thumb" src="' + JPG) > 0, '올린 사진은 카드 썸네일 미리보기');
+assert(h.indexOf('카드에는 저장된 썸네일이 없어요') < 0 && h.indexOf('올린 사진이 이 카드의 썸네일이에요') < 0, '카드에 사진이 있으면 없다고 하지 않음');
+m = model({ images: { thumbMakerSaved: { dataUrl: JPG, fileName: 'made.jpg' }, dailyPhotos: [{ dataUrl: 'data:image/jpeg;base64,BBBB', fileName: 'feed.jpg' }] } }, 1, { list: [] });
+assert(m.thumb.card && m.thumb.card.name === 'made.jpg', '만든 썸네일이 있으면 그걸 먼저 본다');
+
+// 3c) 클라우드에만 올린 사진(인스타·쓰레드에 올릴 사진)도 없다고 하지 않는다
+var uploaded = [{ name: '1_photo.jpg', url: 'https://x.test/1_photo.jpg', type: 'IMAGE', cover: false, thumb: true }];
+m = model({ images: {} }, 1, { list: uploaded });
+h = html(m);
+assert(m.ready && m.thumb.has && !m.thumb.card && m.thumb.cloud && m.thumb.cloud.url === 'https://x.test/1_photo.jpg', '올린 사진만 있어도 준비됨');
+assert(h.indexOf('올린 사진이 이 카드의 썸네일이에요') > 0 && h.indexOf('src="https://x.test/1_photo.jpg"') > 0, '올린 사진을 썸네일로 보여 줌');
+assert(h.indexOf('카드에는 저장된 썸네일이 없어요') < 0, '올린 사진을 없다고 하지 않음');
+
 // 4) 클라우드 썸네일·영상·릴스 파일
 var list = [
   { name: '0_thumb_1.jpg', url: 'https://x.test/0_thumb_1.jpg', type: 'IMAGE', cover: false, thumb: true },

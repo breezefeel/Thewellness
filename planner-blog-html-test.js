@@ -238,7 +238,31 @@ assert(sheetRender.indexOf("externalReserveSheetBlock_('blog')") >= 0 && sheetRe
 assert(sheetRender.indexOf("staleChannelPlanNoteHTML_('blog')") >= 0 && sheetRender.indexOf("staleChannelPlanNoteHTML_('insta')") >= 0 && sheetRender.indexOf("staleChannelPlanNoteHTML_('threads')") >= 0, '예전 예약 기록 안내를 예약 칸 옆에 둔다');
 assert(grab('setDraftEditorFormatChecked_').indexOf('editorFormatChecked') >= 0, '서식 확인 저장은 남긴다');
 assert(grab('applySheetBlogEdits_').indexOf('sheet-reel-caption') >= 0 && grab('readSheetInstaEdits_').indexOf('reelCaption') >= 0, '숨긴 칸이 없어도 저장된 릴스 캡션은 그대로 읽는다');
-assert(fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8').indexOf('planner-blog-html.js?v=1') >= 0, 'index가 서식 모듈을 불러온다');
+assert(fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8').indexOf('planner-blog-html.js?v=2') >= 0, 'index가 서식 모듈을 불러온다');
+var swapped = H.renderBlog({
+  structured: true,
+  problem: '문제문장',
+  selfCare: '케어문장',
+  explanation: '원리문장',
+  cta: '마무리문장',
+  sectionOrder: ['cta', 'problem', 'explanation', 'selfCare']
+});
+assert(swapped.plain.indexOf('마무리문장') < swapped.plain.indexOf('문제문장'), '저장한 순서로 본문을 붙인다');
+assert(swapped.plain.indexOf('문제문장') < swapped.plain.indexOf('원리문장') && swapped.plain.indexOf('원리문장') < swapped.plain.indexOf('케어문장'), '라벨과 내용이 한 칸으로 움직인다');
+var untouched = H.renderBlog({
+  structured: true,
+  problem: '문제문장',
+  selfCare: '케어문장',
+  explanation: '원리문장',
+  cta: '마무리문장'
+});
+assert(untouched.plain.indexOf('문제문장') < untouched.plain.indexOf('케어문장') && untouched.plain.indexOf('케어문장') < untouched.plain.indexOf('원리문장') && untouched.plain.indexOf('원리문장') < untouched.plain.indexOf('마무리문장'), '순서가 없으면 기본 순서');
+assert(H.sectionOrderToStore(['problem', 'selfCare', 'explanation', 'cta'], ['problem', 'selfCare', 'explanation', 'cta']) === null, '기본 순서는 저장하지 않는다');
+assert(JSON.stringify(H.sectionOrderToStore(['cta', 'problem'], ['problem', 'selfCare', 'explanation', 'cta'])) === JSON.stringify(['cta', 'problem', 'selfCare', 'explanation']), '빠진 칸은 뒤에 붙인다');
+assert(JSON.stringify(H.normalizeSectionOrder(undefined, ['problem', 'selfCare'])) === JSON.stringify(['problem', 'selfCare']), '없는 순서는 기본값');
+assert(editField.indexOf('data-blog-section') >= 0 && editField.indexOf('data-section-move="up"') >= 0 && editField.indexOf('▲') >= 0 && editField.indexOf('▼') >= 0, '문단 칸에 위아래 버튼');
+assert(sheetRender.indexOf('renderBlogBodyFieldsHTML_') >= 0, '블로그 본문 칸을 순서대로 그린다');
+assert(grab('applySheetBlogEdits_').indexOf('sectionOrder') >= 0 && grab('blogForSheet_').indexOf('sectionOrder') >= 0, '순서는 기존 블로그 저장에 남고 열 때도 유지한다');
 
 console.log(fail ? ('FAILED ' + fail) : 'ALL PASS');
 process.exit(fail ? 1 : 0);

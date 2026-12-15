@@ -1204,7 +1204,43 @@ margin-left: 4px;
 .card-review-row.is-badge-only { pointer-events: none; }
 .card-review-actions { margin: 0 0 8px; }
 body.review-actions-shielded [data-review-action],
+body.review-actions-shielded [data-action="mark-reviewed"],
 body.review-actions-shielded [data-inspect-action] { pointer-events: none; }
+.review-confirm-overlay {
+  position: fixed; inset: 0; z-index: 100010;
+  background: rgba(15, 23, 42, .45);
+  display: flex; align-items: center; justify-content: center; padding: 16px;
+}
+.review-confirm-dialog {
+  background: #fff; border-radius: 14px; max-width: 420px; width: 100%;
+  padding: 18px 18px 14px; box-shadow: 0 20px 50px rgba(0,0,0,.25);
+}
+.review-confirm-msg {
+  margin: 0 0 14px; font-size: 15px; line-height: 1.55; color: #1F2937; font-weight: 700;
+}
+.review-confirm-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.review-confirm-cancel, .review-confirm-ok {
+  font: inherit; font-size: 14px; font-weight: 800; min-height: 44px; padding: 8px 14px;
+  border-radius: 10px; cursor: pointer;
+}
+.review-confirm-cancel {
+  background: #fff; color: #1F2937; border: 1px solid #D1D5DB;
+}
+.review-confirm-cancel:focus { outline: 2px solid #1e3a6e; outline-offset: 2px; }
+.review-confirm-ok { background: #1e3a6e; color: #fff; border: 0; }
+.cb-label-main { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
+.sheet-section-move { display: inline-flex; align-items: center; gap: 2px; flex: 0 0 auto; }
+.sheet-section-move-btn, .sheet-section-drag {
+  font: inherit; font-size: 12px; font-weight: 800; line-height: 1;
+  width: 26px; height: 26px; padding: 0; border: 1px solid #E5E7EB;
+  border-radius: 6px; background: #fff; color: #374151;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.sheet-section-move-btn { cursor: pointer; }
+.sheet-section-move-btn:disabled { opacity: .35; cursor: default; }
+.sheet-section-drag { cursor: grab; letter-spacing: -1px; user-select: none; }
+.cb.is-section-dragging { opacity: .55; }
+.cb.is-section-drop { outline: 2px solid #2DD4BF; outline-offset: 2px; }
 .sheet-review-actions .ops-review-act.is-inspect {
   background: #F3F4F6; color: #374151; border: 1px solid #D1D5DB;
 }

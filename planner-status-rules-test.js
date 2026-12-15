@@ -112,6 +112,25 @@ var merged = R.resolveChannelPublish({
 assert(merged.n7 >= 2 && new Date(merged.lastMs).getDate() === 11, 'RSS 집계와 플래너 게시 중 늦은 날·유효 건수');
 var futureIgnored = R.resolveChannelPublish({ now: nowMs, posts: [{ ms: new Date(2026, 11, 20, 12).getTime(), key: 'future' }] });
 assert(futureIgnored.lastMs == null && futureIgnored.n7 === 0, '오늘 이후 예약은 게시 건수에 넣지 않음');
+var dec15 = new Date(2026, 11, 15, 12, 0, 0, 0).getTime();
+var best = R.mergePublishSources({
+  now: dec15,
+  lastPublishedAt: '2026-12-13',
+  recent7dCount: 7,
+  manualPosts: [new Date(2026, 10, 7, 12).getTime()],
+  reservePosts: [new Date(2026, 11, 20, 12).getTime(), new Date(2026, 11, 10, 12).getTime()],
+  autoPosts: [new Date(2026, 11, 8, 12).getTime()]
+});
+assert(best.dateSource === 'note' && new Date(best.lastMs).getDate() === 13, '점검 기록이 발행완료보다 늦으면 최근 게시일은 점검 기록');
+assert(best.n7 === 7 && best.countSource === 'note', '7일 건수는 점검 기록 건수를 쓴다');
+assert(best.n30 >= 7 && best.count30Source === 'note', '30일도 점검 건수를 포함한다');
+var reserveWins = R.mergePublishSources({
+  now: nowMs,
+  reservePosts: [new Date(2026, 11, 11, 9).getTime()],
+  manualPosts: [new Date(2026, 10, 7, 12).getTime()]
+});
+assert(reserveWins.dateSource === 'reserve' && reserveWins.n7 === 1 && new Date(reserveWins.lastMs).getDate() === 11, '지난 예약은 게시로 센다');
+assert(reserveWins.n7 === 1 && reserveWins.dateSource !== 'manual', '옛 발행완료가 더 이르면 예약이 최근 게시');
 assert(R.yaksuOpenChecklistStale('ops-y-6', '') === true, '갱신 없는 약수 오픈 항목');
 assert(R.yaksuOpenChecklistStale('ops-y-6', '2026-11-02T10:00:00.000Z') === true, '11/2 체크는 이후 갱신이 아님');
 assert(R.yaksuOpenChecklistStale('ops-y-6', '2026-11-03T00:00:00.000Z') === false, '11/3 이후 체크는 유지');

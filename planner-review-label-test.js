@@ -77,5 +77,25 @@ assert(queue.indexOf('재검수 필요 · 다시 확인해 주세요') >= 0, '�
 assert(queue.indexOf("'검수 요청'") >= 0, '목록 필터 검수 요청');
 assert(queue.indexOf('검수 완료 · 예약 대기') >= 0, '목록 필터 검수 완료');
 assert(queue.indexOf("'reviewed'") >= 0 && queue.indexOf('mark-reviewed') >= 0, '목록 버튼은 저장 코드 reviewed를 넘김');
+assert(queue.indexOf('listMarkReviewedButtonHTML_') >= 0 && queue.indexOf("nextStatus === 'reviewed'") >= 0 && queue.indexOf('setDraftReviewStatus_') < 0, '목록 줄 버튼은 확인 함수로 간다');
+var listBtn = grab('listMarkReviewedButtonHTML_');
+assert(listBtn.indexOf('data-action="mark-reviewed"') >= 0 && listBtn.indexOf('data-review-surface="list"') >= 0, '목록 검수 버튼은 data-action으로 구분한다');
+assert(listBtn.indexOf('requestListMarkReviewed_') >= 0 && listBtn.indexOf('setDraftReviewStatus_') < 0, '목록 버튼은 확인 없이 상태를 바꾸지 않는다');
+var cardAct = grab('renderDraftReviewActionHTML_');
+assert(cardAct.indexOf('listMarkReviewedButtonHTML_') >= 0 && cardAct.indexOf('stopPropagation') >= 0, '카드 목록 버튼은 카드 열기와 클릭이 겹치지 않는다');
+var sheetBtn = grab('sheetReviewButtonHTML_');
+assert(sheetBtn.indexOf('data-review-surface="sheet"') >= 0 && sheetBtn.indexOf('data-action=') < 0 && sheetBtn.indexOf('onSheetMarkReviewed_') >= 0, '카드 창 버튼은 목록 버튼과 속성이 다르다');
+var openAt = src.indexOf('window.onTopicCardClick_ = function');
+var openClick = src.slice(openAt, src.indexOf('function clearTopicDropHighlights_'));
+assert(openAt >= 0 && openClick.indexOf('openDetail(') >= 0 && openClick.indexOf('setDraftReviewStatus_') < 0 && openClick.indexOf('[data-action]') >= 0, '제목·본문을 눌러 열 때는 상태를 바꾸지 않는다');
+var hashOpen = grab('onPlannerHashChange_');
+assert(hashOpen.indexOf('open\\/([^/]+)\\/(\\d+)') >= 0 && hashOpen.indexOf('openDetail(') >= 0, 'open 해시로 카드를 여는 경로는 그대로다');
+assert(R.plannerReviewConfirmMessage('12/21', '거울 앞에서 내 자세 살펴보기') === '12/21 「거울 앞에서 내 자세 살펴보기」 카드를 검수 완료로 바꿀까요? 검수 완료가 되면 예약이 진행됩니다.', '확인 문구');
+assert(R.plannerReviewConfirmDateLabel(new Date(2026, 11, 21, 12).getTime()) === '12/21', '확인 날짜는 월/일');
+assert(R.plannerReviewConfirmMessage('', '') === '「제목 없는 글」 카드를 검수 완료로 바꿀까요? 검수 완료가 되면 예약이 진행됩니다.', '날짜·제목이 없어도 확인 문구');
+var confirmFn = grab('requestListMarkReviewed_');
+assert(confirmFn.indexOf('openReviewConfirmDialog_') >= 0 && confirmFn.indexOf('confirmed: true') >= 0 && confirmFn.indexOf('취소') < 0, '목록 검수는 확인 뒤에만 저장한다');
+var dialogFn = grab('openReviewConfirmDialog_');
+assert(dialogFn.indexOf('취소') >= 0 && dialogFn.indexOf('검수 완료로 바꾸기') >= 0 && dialogFn.indexOf('data-review-confirm="cancel"') >= 0, '확인창 버튼');
 
 process.exit(fail ? 1 : 0);

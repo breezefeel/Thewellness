@@ -4,7 +4,7 @@
  */
 var PlannerFieldSync = (function(){
   var TAB_PATHS = {
-    blog: ['blog.title', 'blog.problem', 'blog.selfCare', 'blog.explanation', 'blog.hook', 'blog.draft', 'blog.cta', 'blog.outline', 'blog.hashtags'],
+    blog: ['blog.title', 'blog.problem', 'blog.selfCare', 'blog.explanation', 'blog.hook', 'blog.draft', 'blog.cta', 'blog.outline', 'blog.hashtags', 'blog.sectionOrder'],
     insta: ['insta.hook', 'insta.caption', 'insta.hashtags'],
     threads: ['threads.body', 'threads.comment'],
     images: ['images.gptVisuals'],

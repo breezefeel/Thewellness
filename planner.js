@@ -7346,7 +7346,7 @@ function bindPlannerMainClickDelegation_(){
   if(!document._reviewActionPointerBound){
     document._reviewActionPointerBound = true;
     document.addEventListener('pointerdown', function(ev){
-      var btn = ev.target && ev.target.closest ? ev.target.closest('[data-review-action]') : null;
+      var btn = ev.target && ev.target.closest ? ev.target.closest('[data-review-action], [data-action="mark-reviewed"]') : null;
       reviewActionPointerKey_ = btn ? reviewActionPointerKeyFromEl_(btn) : '';
     }, true);
   }
@@ -14163,6 +14163,10 @@ function plannerOverlayIsOpen_(id){
 }
 /** Escape — z-index 높은 것부터 (누락 노드·순서 오류 방지) */
 function closeTopmostPlannerOverlay_(){
+  if(document.getElementById('review-confirm-overlay')){
+    closeReviewConfirmDialog_(false);
+    return true;
+  }
   if(typeof closeImageReviewLightbox_ === 'function' && closeImageReviewLightbox_()) return true;
   if(plannerOverlayIsOpen_('ops-banned-overlay')){
     if(typeof closeOpsBannedWordModal_ === 'function') closeOpsBannedWordModal_();
@@ -29458,6 +29462,60 @@ function opsMktScopedChannels_(scope){
   });
   return out;
 }
+function opsPublishSourceLabel_(source){
+  if(source === 'auto') return '자동';
+  if(source === 'note') return '점검 기록';
+  if(source === 'reserve') return '예약';
+  if(source === 'manual') return '수동';
+  return '';
+}
+function opsReadChannelNote_(rowKey){
+  if(!rowKey) return {};
+  if(typeof readChannelCare_ === 'function'){
+    try { return readChannelCare_(rowKey) || {}; } catch(eCare){ return {}; }
+  }
+  try {
+    var om = getOpsManualState_();
+    var raw = om && om.notes && om.notes['ch-' + rowKey];
+    if(!raw) return {};
+    var parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+  } catch(eNote){ return {}; }
+}
+function opsLocalDayKey_(ms){
+  var d = new Date(ms);
+  if(isNaN(d.getTime())) return '';
+  var p = function(n){ return (n < 10 ? '0' : '') + n; };
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+}
+/** 오늘까지의 직접 예약만. 앞으로 잡은 예약은 게시로 세지 않는다. */
+function opsPastExternalReserveMs_(ch, branchKey){
+  var out = [];
+  if(!ch || !state || !state.published) return out;
+  if(ch.branch && branchKey && branchKey !== 'yaksu') return out;
+  var keys = ch.keys || [];
+  if(!keys.length) return out;
+  var today = opsLocalDayKey_(Date.now());
+  Object.keys(state.published).forEach(function(id){
+    var pub = state.published[id];
+    if(!pub || !pub.externalReserve) return;
+    var catId = pub.catId != null ? Number(pub.catId) : null;
+    if((catId == null || isNaN(catId)) && typeof getCatIdFromDraftId_ === 'function'){
+      try { catId = Number(getCatIdFromDraftId_(id)); } catch(eCat){ catId = null; }
+    }
+    if(ch.cats && ch.cats.length && catId != null && !isNaN(catId) && ch.cats.indexOf(catId) < 0) return;
+    keys.forEach(function(key){
+      var er = pub.externalReserve[key];
+      var raw = er && er.at;
+      if(!raw) return;
+      var ms = Date.parse(raw);
+      if(isNaN(ms)) return;
+      var day = opsLocalDayKey_(ms);
+      if(day && today && day <= today) out.push(ms);
+    });
+  });
+  return out;
+}
 function buildOpsContentStatus_(branchKey, rep, tip, scope){
   var seed = getOpsMarketingSeed_();
   var now = Date.now();
@@ -29491,13 +29549,12 @@ function buildOpsContentStatus_(branchKey, rep, tip, scope){
     var manualEvents = opsMktManualPostDays_(rowKey).map(function(day){
       return PlannerSyncRules.plannerParsePublishStamp(day, NaN);
     }).filter(function(ms){ return !isNaN(ms); });
-    var primaryFromAccount = false;
+    var autoPosts = [];
     if(ch.source !== 'planner' && obs && Array.isArray(obs.posts) && obs.posts.length){
-      primaryFromAccount = true;
-      obs.posts.forEach(function(p){ var ms = Date.parse(p); if(!isNaN(ms)) events.push(ms); });
+      obs.posts.forEach(function(p){ var ms = Date.parse(p); if(!isNaN(ms)) autoPosts.push(ms); });
       ownLast = obs.ownLast ? Date.parse(obs.ownLast) : 0;
       var obsAt = obs.checkedAt ? String(obs.checkedAt).slice(5, 10).replace('-', '/') : obsDate;
-      source.push('계정 확인' + (obsAt ? ' ' + obsAt : ''));
+      source.push('자동' + (obsAt ? ' ' + obsAt : ''));
       if(obs.channelName && ch.id === 'kakao' && !/리얼\s*무브먼트/.test(obs.channelName)){
         tip('low', ch.label, '약수점으로 연결된 카카오 채널 이름이 「' + obs.channelName + '」입니다. 리얼무브먼트 약수점 채널이 맞는지 확인하세요.');
       }
@@ -29506,33 +29563,52 @@ function buildOpsContentStatus_(branchKey, rep, tip, scope){
       rss.forEach(function(p){
         if(rssRe && !rssRe.test((p.title || '') + ' ' + (p.category || ''))) return;
         var ms = Date.parse(p.at);
-        if(!isNaN(ms)) events.push(ms);
+        if(!isNaN(ms)) autoPosts.push(ms);
       });
-      primaryFromAccount = true;
-      source.push(rssRe ? '블로그 RSS (제목·카테고리)' : '블로그 RSS');
-    } else if(plannerEvents.length){
-      events = plannerEvents.slice();
-      source.push('플래너 발행완료');
+      source.push(rssRe ? '자동 · 블로그 RSS (제목·카테고리)' : '자동 · 블로그 RSS');
     }
-    // 계정·RSS 확인은 분석을 누른 때까지만 본다. 그 뒤 플래너에서 발행완료한 글과 직접 적은 날짜는 같은 날이 아닐 때만 더한다.
-    if(typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerMergePostEvents){
-      var mergedPosts = PlannerSyncRules.plannerMergePostEvents(events, primaryFromAccount ? [plannerEvents, manualEvents] : [manualEvents]);
-      events = mergedPosts.events;
-      if(primaryFromAccount && mergedPosts.added[0]) source.push('플래너 발행완료 +' + mergedPosts.added[0]);
-      var manualAdded = mergedPosts.added[primaryFromAccount ? 1 : 0];
-      if(manualAdded) source.push('직접 입력 ' + manualAdded);
+    var reservePosts = opsPastExternalReserveMs_(ch, chBranch);
+    var note = opsReadChannelNote_(rowKey);
+    var merged = null;
+    if(typeof PlannerStatusRules !== 'undefined' && PlannerStatusRules.mergePublishSources){
+      merged = PlannerStatusRules.mergePublishSources({
+        now: now,
+        lastPublishedAt: note.lastPublishedAt,
+        recent7dCount: note.recent7dCount,
+        memo: note.memo || '',
+        autoPosts: autoPosts,
+        reservePosts: reservePosts,
+        manualPosts: plannerEvents.concat(manualEvents)
+      });
+    }
+    if(merged){
+      if(merged.lastMs) events.push(merged.lastMs);
+      ['dateSource', 'countSource', 'count30Source'].forEach(function(key){
+        var label = opsPublishSourceLabel_(merged[key]);
+        if(label && source.indexOf(label) < 0) source.push(label);
+      });
+    } else {
+      events = autoPosts.concat(plannerEvents, manualEvents, reservePosts);
+      if(plannerEvents.length) source.push('수동');
     }
     if(undatedN) source.push('날짜 없는 발행 ' + undatedN + '건');
-    var last = events.length ? Math.max.apply(null, events) : 0;
-    var n7 = events.filter(function(ms){ return now - ms < 7 * DAY; }).length;
-    var n30 = events.filter(function(ms){ return now - ms < 30 * DAY; }).length;
+    var last = merged && merged.lastMs ? merged.lastMs : (events.length ? Math.max.apply(null, events) : 0);
+    var n7 = merged ? merged.n7 : events.filter(function(ms){ return now - ms < 7 * DAY && opsLocalDayKey_(ms) <= opsLocalDayKey_(now); }).length;
+    var n30 = merged ? merged.n30 : events.filter(function(ms){ return now - ms < 30 * DAY && opsLocalDayKey_(ms) <= opsLocalDayKey_(now); }).length;
     var days = last ? Math.floor((now - last) / DAY) : null;
     var interval = 7 / (ch.perWeek || 1);
     var weekTarget = ch.perWeek >= 1 ? Math.round(ch.perWeek) : 0;
     var level = 'good';
     if(!last || days >= interval * 1.5) level = 'high';
     else if(weekTarget ? n7 < weekTarget : days >= interval) level = 'mid';
-    rows.push({ id: ch.id, rowKey: rowKey, label: ch.label, last: last, days: days, n7: n7, n30: n30, perWeek: ch.perWeek, level: level, source: source.join(' + ') || '기록 없음' });
+    rows.push({
+      id: ch.id, rowKey: rowKey, label: ch.label, last: last, days: days, n7: n7, n30: n30, perWeek: ch.perWeek, level: level,
+      source: source.join(' · ') || '기록 없음',
+      dateSource: merged ? merged.dateSource : '',
+      countSource: merged ? merged.countSource : '',
+      count30Source: merged ? merged.count30Source : '',
+      checkedAt: note.checkedAt || ''
+    });
     if(ownLast && n30 && ch.id !== 'ig_park' && now - ownLast > 30 * DAY){
       tip('mid', ch.label, '피드에는 박준규 계정 콜라보 글이 올라오지만, 이 계정에서 직접 올린 글은 ' + Math.floor((now - ownLast) / DAY) + '일 전이 마지막입니다. 과정 공지·후기·고정 게시물은 이 계정에서 직접 올리세요.');
     }
@@ -30054,10 +30130,27 @@ function renderOpsMarketingPanelHTML_(itemId, opts){
     return '<span style="display:inline-block;min-width:52px;font-size:11px;font-weight:700;color:#fff;background:' + OPS_MKT_LEVEL_COLOR[level] + ';border-radius:999px;padding:1px 8px;text-align:center">' +
       (level === 'good' ? '정상' : OPS_MKT_LEVEL_LABEL[level]) + '</span>';
   };
+  function opsSrcBadge_(source){
+    var label = opsPublishSourceLabel_(source);
+    if(!label) return '';
+    return ' <span class="ops-src-badge" data-publish-source="' + escapeHtml(source) + '">' + escapeHtml(label) + '</span>';
+  }
+  function opsCheckLabel_(value){
+    var s = String(value || '');
+    var m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if(m) return Number(m[2]) + '/' + Number(m[3]);
+    var ms = Date.parse(s);
+    if(isNaN(ms)) return '미확인';
+    var d = new Date(ms);
+    return (d.getMonth() + 1) + '/' + d.getDate();
+  }
   var contentRowsHtml = (r.contentRows || []).map(function(c){
     var lastTxt = c.last ? (new Date(c.last).toLocaleDateString('ko-KR', { month: 'numeric', day: 'numeric' }) + (c.days === 0 ? ' (오늘)' : ' (' + c.days + '일 전)')) : '-';
-    return '<tr><td style="' + cell + ';text-align:left;font-weight:700">' + escapeHtml(c.label) + '<div style="font-weight:500;font-size:11px;opacity:.6">' + escapeHtml(c.source) + '</div></td>' +
-      '<td style="' + cell + '">' + escapeHtml(lastTxt) + '</td><td style="' + cell + '">' + c.n7 + '</td><td style="' + cell + '">' + c.n30 + '</td>' +
+    return '<tr data-content-channel="' + escapeHtml(c.rowKey || c.id) + '"><td style="' + cell + ';text-align:left;font-weight:700">' + escapeHtml(c.label) + '<div style="font-weight:500;font-size:11px;opacity:.6">' + escapeHtml(c.source) + '</div></td>' +
+      '<td style="' + cell + '" data-metric="last" data-publish-source="' + escapeHtml(c.dateSource || '') + '">' + escapeHtml(lastTxt) + opsSrcBadge_(c.dateSource) + '</td>' +
+      '<td style="' + cell + '" data-metric="checked">' + escapeHtml(opsCheckLabel_(c.checkedAt)) + '</td>' +
+      '<td style="' + cell + '" data-metric="n7" data-publish-source="' + escapeHtml(c.countSource || '') + '">' + c.n7 + opsSrcBadge_(c.countSource) + '</td>' +
+      '<td style="' + cell + '" data-metric="n30" data-publish-source="' + escapeHtml(c.count30Source || '') + '">' + c.n30 + opsSrcBadge_(c.count30Source) + '</td>' +
       '<td style="' + cell + '">주 ' + (c.perWeek >= 1 ? c.perWeek : c.perWeek.toFixed(1)) + '회</td><td style="' + cell + '">' + levelBadge(c.level) + '</td></tr>';
   }).join('');
   var scope = (seed.promoScopes || {})[r.branchKey] || null;
@@ -30065,7 +30158,7 @@ function renderOpsMarketingPanelHTML_(itemId, opts){
       '<button type="button" class="ops-kw-btn ops-kw-btn-dl ops-kw-btn-primary" onclick="runOpsMarketingAnalyze_(\'' + itemId + '\')">' + escapeHtml(opsMktAnalyzedLabel_(rep && rep.generatedAt)) + '</button>' +
       '<button type="button" class="ops-kw-btn" onclick="copyOpsMarketingReport_(\'' + itemId + '\')">커서용 보고서 복사</button>' +
     '</div>' +
-    '<p class="ops-kw-chip-hint">「분석하기」는 이 데스크탑에 네이버 광고 연결이 있으면 광고 연결을 켜고 바로 분석을 시작합니다. 약수·인천 어디서 눌러도 네이버·구글 광고, 블로그, 플레이스·카카오·당근 소식을 새로 확인해 브랜딩·약수·인천에 한 번에 넣습니다. 결과는 동기화로 핸드폰에서도 보입니다. 인스타·쓰레드는 플래너 「발행완료」로 셉니다. 버튼의 날짜는 마지막 분석 시각입니다. 「커서용 보고서 복사」는 제안마다 번호와 `->` 코멘트 칸이 있습니다. 칸에 답을 적고 커서에 붙여 넣으세요.</p>';
+    '<p class="ops-kw-chip-hint">「분석하기」는 이 데스크탑에 네이버 광고 연결이 있으면 광고 연결을 켜고 바로 분석을 시작합니다. 약수·인천 어디서 눌러도 네이버·구글 광고, 블로그, 플레이스·카카오·당근 소식을 새로 확인해 브랜딩·약수·인천에 한 번에 넣습니다. 결과는 동기화로 핸드폰에서도 보입니다. 인스타·쓰레드는 점검 기록·지난 예약·발행완료 중 더 최근 값을 씁니다. 버튼의 날짜는 마지막 분석 시각입니다. 「커서용 보고서 복사」는 제안마다 번호와 `->` 코멘트 칸이 있습니다. 칸에 답을 적고 커서에 붙여 넣으세요.</p>';
   var faceHtml = (r.faceCandidates || []).length
     ? ('<div class="ops-kw-preview-head" style="margin-top:12px">리얼페이스 키워드 <span>월 검색수 · 비어 있으면 확인 필요</span></div>' +
       '<table style="width:100%;border-collapse:collapse;font-size:12.5px"><tr><th style="' + head + ';text-align:left">키워드</th><th style="' + head + '">월 검색</th><th style="' + head + ';text-align:left">메모</th></tr>' +
@@ -30106,10 +30199,10 @@ function renderOpsMarketingPanelHTML_(itemId, opts){
       try { if(typeof renderOpsChannelBoardHTML_ === 'function') boardHtml = renderOpsChannelBoardHTML_(itemId, r); } catch(eBoard){ boardHtml = ''; }
     }
     var shownTips = opts.hideTips ? '' : tipsBlock;
-    var numberTable = '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px;margin-top:6px"><tr><th style="' + head + ';text-align:left">채널</th><th style="' + head + '">최근 게시</th><th style="' + head + '">7일</th><th style="' + head + '">30일</th><th style="' + head + '">목표</th><th style="' + head + '">상태</th></tr>' + contentRowsHtml + '</table></div>' +
-      '<p class="ops-kw-chip-hint">' + (rep && rep.channels
-        ? '블로그는 RSS, 지점 소식은 각 페이지에서 직접 확인한 결과입니다 (' + escapeHtml(String(rep.channels.checkedAt || '').slice(0, 16).replace('T', ' ')) + '). 인스타·쓰레드는 플래너 「발행완료」 기준입니다. 플래너 밖에서 올린 글은 세지 않습니다.'
-        : '아직 분석 결과가 없어 플래너 「발행완료」 기록으로만 셉니다. 「분석하기」를 누르면 블로그와 지점 소식을 직접 확인합니다.') + '</p>' +
+    var numberTable = '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px;margin-top:6px"><tr><th style="' + head + ';text-align:left">채널</th><th style="' + head + '">최근 게시</th><th style="' + head + '">최근 점검</th><th style="' + head + '">7일</th><th style="' + head + '">30일</th><th style="' + head + '">목표</th><th style="' + head + '">상태</th></tr>' + contentRowsHtml + '</table></div>' +
+      '<p class="ops-kw-chip-hint">최근 게시·7일·30일은 자동(분석·RSS), 점검 기록, 지난 예약, 수동(발행완료·직접 입력) 중 가장 늦은 날과 많은 건수를 씁니다. 앞으로 잡은 예약은 게시로 세지 않습니다. 최근 점검일은 점검 기록의 확인 시각이고 최근 게시일과 따로입니다. 배지는 그 칸이 어느 기록에서 왔는지 보여 줍니다.' +
+        (rep && rep.channels ? ' 마지막 분석 ' + escapeHtml(String(rep.channels.checkedAt || '').slice(0, 16).replace('T', ' ')) + '.' : ' 분석 결과가 없어도 점검 기록과 지난 예약을 함께 봅니다.') +
+        ' 「분석하기」는 이 컴퓨터에 네이버 광고 연결이 있을 때 블로그와 지점 소식을 다시 확인합니다.</p>' +
       manualPostHtml + reportButtons;
     var detailOpen = '';
     try { if(typeof opsStatusFoldOpen_ === 'function' && opsStatusFoldOpen_('channel-numbers')) detailOpen = ' open'; } catch(eOpen){}
@@ -31860,7 +31953,8 @@ var reviewActionShieldTimer_ = 0;
 var reviewActionPointerKey_ = '';
 function reviewActionPointerKeyFromEl_(el){
   if(!el) return '';
-  return String(el.getAttribute('data-draft-id') || '') + '|' + String(el.getAttribute('data-review-action') || '');
+  var action = el.getAttribute('data-review-action') || el.getAttribute('data-action') || '';
+  return String(el.getAttribute('data-draft-id') || '') + '|' + String(action);
 }
 /** 카드를 열거나 자세히·탭을 누르는 클릭이 검토 버튼까지 닿지 않게 잠시 막는다. */
 function shieldReviewActions_(ms){
@@ -31885,11 +31979,12 @@ function reviewActionEventIsDeliberate_(ev, draftId, status){
   }
   return reviewActionPointerKey_ === want;
 }
-function setDraftReviewStatus_(draftId, status, ev){
+function setDraftReviewStatus_(draftId, status, ev, opts){
+  opts = opts || {};
   if(ev){
     try { ev.preventDefault(); ev.stopPropagation(); } catch(eEv){}
   }
-  if(!reviewActionEventIsDeliberate_(ev, draftId, status)) return;
+  if(!opts.confirmed && !reviewActionEventIsDeliberate_(ev, draftId, status)) return;
   var draft = typeof findDraftByIdAnywhere_ === 'function' ? findDraftByIdAnywhere_(draftId) : null;
   if(!draft){
     if(typeof setAppToast === 'function') setAppToast('카드를 찾지 못했습니다.', { duration: 2500, variant: 'err' });
@@ -31930,6 +32025,118 @@ function setDraftReviewStatus_(draftId, status, ev){
   }
 }
 window.setDraftReviewStatus_ = setDraftReviewStatus_;
+function reviewConfirmMessageForDraft_(draft){
+  var ms = 0;
+  try {
+    var info = getDraftListDateInfo_(draft);
+    ms = info && info.ms ? info.ms : 0;
+  } catch(eDate){ ms = 0; }
+  var dateLabel = (typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerReviewConfirmDateLabel)
+    ? PlannerSyncRules.plannerReviewConfirmDateLabel(ms) : '';
+  var title = '';
+  try {
+    var named = '';
+    if(typeof blogTitleOfContent_ === 'function' && typeof getDraftContent_ === 'function'){
+      named = blogTitleOfContent_(getDraftContent_(draft.id)) || '';
+    }
+    title = stripClinicBlogTitlePrefix_(named || (draft && draft.topic) || '') || (draft && draft.topic) || '';
+  } catch(eTitle){
+    title = draft && draft.topic || '';
+  }
+  if(typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerReviewConfirmMessage){
+    return PlannerSyncRules.plannerReviewConfirmMessage(dateLabel, title);
+  }
+  var name = String(title || '').replace(/\s+/g, ' ').trim() || '제목 없는 글';
+  return (dateLabel ? dateLabel + ' ' : '') + '「' + name + '」 카드를 검수 완료로 바꿀까요? 검수 완료가 되면 예약이 진행됩니다.';
+}
+function closeReviewConfirmDialog_(apply){
+  var ov = document.getElementById('review-confirm-overlay');
+  if(!ov || ov._reviewConfirmClosed) return;
+  ov._reviewConfirmClosed = true;
+  var done = ov._reviewConfirmApply;
+  var prev = ov._reviewConfirmPrev;
+  ov.remove();
+  if(prev && prev.focus){ try { prev.focus(); } catch(eFocus){} }
+  if(apply && typeof done === 'function') done();
+}
+function openReviewConfirmDialog_(draft, onApply){
+  closeReviewConfirmDialog_(false);
+  var ov = document.createElement('div');
+  ov.id = 'review-confirm-overlay';
+  ov.className = 'review-confirm-overlay';
+  ov.setAttribute('role', 'presentation');
+  ov._reviewConfirmApply = onApply;
+  try { ov._reviewConfirmPrev = document.activeElement; } catch(ePrev){ ov._reviewConfirmPrev = null; }
+  var msg = reviewConfirmMessageForDraft_(draft);
+  ov.innerHTML =
+    '<div class="review-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="review-confirm-msg">' +
+      '<p id="review-confirm-msg" class="review-confirm-msg">' + escapeHtml(msg) + '</p>' +
+      '<div class="review-confirm-actions">' +
+        '<button type="button" class="review-confirm-cancel" data-review-confirm="cancel">취소</button>' +
+        '<button type="button" class="review-confirm-ok" data-review-confirm="apply">검수 완료로 바꾸기</button>' +
+      '</div>' +
+    '</div>';
+  document.body.appendChild(ov);
+  function cancel(){ closeReviewConfirmDialog_(false); }
+  function apply(){ closeReviewConfirmDialog_(true); }
+  ov.addEventListener('click', function(ev){
+    if(ev.target === ov){ cancel(); return; }
+    var btn = ev.target && ev.target.closest ? ev.target.closest('[data-review-confirm]') : null;
+    if(!btn) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    if(btn.getAttribute('data-review-confirm') === 'apply') apply();
+    else cancel();
+  });
+  ov.addEventListener('keydown', function(ev){
+    if(ev.key === 'Escape'){
+      ev.preventDefault();
+      ev.stopPropagation();
+      cancel();
+      return;
+    }
+    if(ev.key !== 'Tab') return;
+    var nodes = ov.querySelectorAll('button');
+    if(nodes.length < 2) return;
+    var first = nodes[0];
+    var last = nodes[nodes.length - 1];
+    if(ev.shiftKey && document.activeElement === first){
+      ev.preventDefault();
+      last.focus();
+    } else if(!ev.shiftKey && document.activeElement === last){
+      ev.preventDefault();
+      first.focus();
+    }
+  });
+  var cancelBtn = ov.querySelector('[data-review-confirm="cancel"]');
+  if(cancelBtn){
+    try { cancelBtn.focus(); } catch(eFocusBtn){}
+  }
+}
+/** 목록·날짜 고르기·검수 줄에서만. 카드 창 하단 버튼은 그대로 둔다. 취소하면 상태를 바꾸지 않는다. */
+function requestListMarkReviewed_(draftId, ev){
+  if(ev){
+    try { ev.preventDefault(); ev.stopPropagation(); } catch(eEv){}
+  }
+  if(!reviewActionEventIsDeliberate_(ev, draftId, 'reviewed')) return;
+  var draft = typeof findDraftByIdAnywhere_ === 'function' ? findDraftByIdAnywhere_(draftId) : null;
+  if(!draft){
+    if(typeof setAppToast === 'function') setAppToast('카드를 찾지 못했습니다.', { duration: 2500, variant: 'err' });
+    return;
+  }
+  var pick = ev && ev.target && ev.target.closest ? ev.target.closest('#ops-plan-pick') : null;
+  openReviewConfirmDialog_(draft, function(){
+    if(pick && pick.parentNode) pick.remove();
+    setDraftReviewStatus_(draftId, 'reviewed', null, { confirmed: true });
+  });
+}
+window.requestListMarkReviewed_ = requestListMarkReviewed_;
+function listMarkReviewedButtonHTML_(draftId, label, className, extraAttr){
+  return '<button type="button" class="' + className + '" data-action="mark-reviewed" data-review-surface="list" data-review-action="mark-reviewed" data-draft-id="' +
+    escapeHtml(draftId) + '"' + (extraAttr || '') +
+    ' onpointerdown="event.stopPropagation()" onclick="requestListMarkReviewed_(\'' + jsAttrString_(draftId) + '\', event)">' +
+    escapeHtml(label) + '</button>';
+}
 function openOpsReviewCard_(draftId){
   var draft = findDraftByIdAnywhere_(draftId);
   if(!draft) return;
@@ -32009,19 +32216,15 @@ function renderDraftReviewActionHTML_(draft){
   if(!draft) return '';
   var stateName = '';
   try { stateName = resolveDraftReviewState_(draft); } catch(eSt){ stateName = ''; }
-  var status = '';
-  var action = '';
   var label = '';
   var stored = '';
   try { stored = readStoredReviewStatus_(draft); } catch(eStored){ stored = ''; }
   if(stateName !== 'review' && stateName !== 'prep' && stateName !== 'rereview') return '';
-  status = 'reviewed';
-  action = 'mark-reviewed';
   label = (typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerReviewActionLabel)
     ? PlannerSyncRules.plannerReviewActionLabel(stateName, false, stored)
     : '검수 완료';
-  return '<div class="card-review-actions" onclick="event.stopPropagation()">' +
-    '<button type="button" class="card-review-act" data-review-action="' + action + '" data-draft-id="' + escapeHtml(draft.id) + '" onclick="setDraftReviewStatus_(\'' + jsAttrString_(draft.id) + '\',\'' + status + '\', event)">' + label + '</button></div>';
+  return '<div class="card-review-actions" data-review-surface="list" onpointerdown="event.stopPropagation()" onclick="event.stopPropagation()">' +
+    listMarkReviewedButtonHTML_(draft.id, label, 'card-review-act', '') + '</div>';
 }
 function renderDraftReviewControlsHTML_(draft){
   return renderDraftReviewBadgeHTML_(draft);
@@ -32137,11 +32340,11 @@ function renderOpsReviewQueueHTML_(days){
       var parts = String(it.ymd || '').split('-');
       var dateLabel = (parts.length === 3) ? (parseInt(parts[1], 10) + '/' + parseInt(parts[2], 10)) : it.ymd;
       var summary = dateLabel + ' · ' + (it.topic || '제목 없는 글') + (ch ? (' · ' + ch) : '');
-      var actBtn = action
-        ? '<button type="button" class="ops-review-act" data-review-action="' + action + '" data-draft-id="' + escapeHtml(it.draftId) + '" onclick="setDraftReviewStatus_(\'' + jsAttrString_(it.draftId) + '\',\'' + nextStatus + '\', event)">' + actionLabel + '</button>'
+      var actBtn = (action === 'mark-reviewed' && nextStatus === 'reviewed')
+        ? listMarkReviewedButtonHTML_(it.draftId, actionLabel, 'ops-review-act', '')
         : '';
       return '<li class="ops-review-queue-item" data-review-status="' + stateName + '" data-draft-id="' + escapeHtml(it.draftId) + '">' +
-        '<button type="button" class="ops-review-open" onclick="openOpsReviewCard_(\'' + jsAttrString_(it.draftId) + '\')">' + escapeHtml(summary) + '</button>' +
+        '<button type="button" class="ops-review-open" data-card-open="1" onclick="openOpsReviewCard_(\'' + jsAttrString_(it.draftId) + '\')">' + escapeHtml(summary) + '</button>' +
         actBtn +
       '</li>';
     }).join('');
@@ -32461,10 +32664,10 @@ function openOpsPlanDay_(ymd){
       var ch = it.keys.map(getPublishChannelBadgeLabel_).filter(Boolean).join(' · ');
       var action = '';
       if(it.reviewState === 'review' || it.reviewState === 'rereview' || it.reviewState === 'prep'){
-        action = '<button type="button" class="ops-review-act" data-act="' + i + '" data-review-action="mark-reviewed" data-draft-id="' + escapeHtml(it.draftId) + '">검수 완료</button>';
+        action = listMarkReviewedButtonHTML_(it.draftId, '검수 완료', 'ops-review-act', ' data-act="' + i + '"');
       }
       return '<div class="ops-plan-pick-row" data-review-status="' + escapeHtml(it.reviewState || '') + '" data-draft-id="' + escapeHtml(it.draftId) + '">' +
-        '<button type="button" class="ops-review-open" data-i="' + i + '">' +
+        '<button type="button" class="ops-review-open" data-card-open="1" data-i="' + i + '">' +
           escapeHtml(it.topic) + (ch ? (' · ' + ch) : '') + (status ? (' · ' + status) : '') + '</button>' +
         action + '</div>';
     }).join('');
@@ -32479,12 +32682,9 @@ function openOpsPlanDay_(ymd){
   box.querySelectorAll('[data-i]').forEach(function(btn){
     btn.onclick = function(){ var it = list[Number(btn.getAttribute('data-i'))]; box.remove(); go(it); };
   });
-  box.querySelectorAll('[data-act]').forEach(function(btn){
+  box.querySelectorAll('[data-action="mark-reviewed"]').forEach(function(btn){
     btn.onclick = function(ev){
-      var it = list[Number(btn.getAttribute('data-act'))];
-      var next = (it.reviewState === 'review' || it.reviewState === 'rereview' || it.reviewState === 'prep') ? 'reviewed' : 'scheduled';
-      box.remove();
-      setDraftReviewStatus_(it.draftId, next, ev);
+      requestListMarkReviewed_(btn.getAttribute('data-draft-id'), ev);
     };
   });
 }
@@ -33437,12 +33637,12 @@ function draftCardHTML(d, cat, isRec, draftIndex, compactInSeries, cardOpts) {
     reviewControls = renderDraftReviewBadgeHTML_(d);
     reviewAction = renderDraftReviewActionHTML_(d);
   } catch(eReview){}
-  return `<div class="draft-card topic-line plan-tier-topic${isPub?' published':''}${isPartialPub?' partial-published':''}${isRec?' recommended':''}" data-plan-tier="4" data-draft-id="${escapeHtml(d.id)}" data-cat-id="${cat.id}"${stepIdAttr}${reviewStateAttr} draggable="true" style="--cc:${color}" tabindex="0" role="button" aria-label="${escapeHtml(lineTitle)}" onclick="onTopicCardClick_(event,'${d.id}',${cat.id})" onkeydown="if((event.key==='Enter'||event.key===' ')&&event.target===this){event.preventDefault();openDetail('${d.id}',${cat.id});}">
+  return `<div class="draft-card topic-line plan-tier-topic${isPub?' published':''}${isPartialPub?' partial-published':''}${isRec?' recommended':''}" data-plan-tier="4" data-draft-id="${escapeHtml(d.id)}" data-cat-id="${cat.id}"${stepIdAttr}${reviewStateAttr} draggable="true" style="--cc:${color}" onclick="onTopicCardClick_(event,'${d.id}',${cat.id})">
     ${searchWhereHtml}
     <div class="topic-line-row">
       <span class="topic-drag-handle" title="끌어서 단계 이동" aria-hidden="true">⠿</span>
       ${branchHtml}
-      <div class="card-topic">${escapeHtml(lineTitle)}</div>
+      <div class="card-topic" data-card-open="1" role="button" tabindex="0" aria-label="${escapeHtml(lineTitle)}" onkeydown="if((event.key==='Enter'||event.key===' ')&&event.target===this){event.preventDefault();event.stopPropagation();openDetail('${d.id}',${cat.id});}">${escapeHtml(lineTitle)}</div>
       <div class="topic-line-meta">${badges}</div>
       <button type="button" class="topic-line-more" onclick="toggleTopicLineMore_(this,event)">자세히</button>
     </div>
@@ -36360,7 +36560,7 @@ window.onTopicCardClick_ = function(ev, draftId, catId){
     if(ev){ ev.preventDefault(); ev.stopPropagation(); }
     return;
   }
-  if(ev && ev.target && ev.target.closest && ev.target.closest('button, a, input, textarea, select, .card-more-body, [data-review-action]')) return;
+  if(ev && ev.target && ev.target.closest && ev.target.closest('button, a, input, textarea, select, .card-more-body, .card-review-actions, [data-action], [data-review-action], [data-inspect-action]')) return;
   openDetail(draftId, catId);
 };
 
@@ -37050,7 +37250,7 @@ function ensureTopicDragDropBound_(){
   mc.addEventListener('dragstart', function(ev){
     var card = ev.target && ev.target.closest ? ev.target.closest('.draft-card.topic-line[data-draft-id]') : null;
     if(!card || !mc.contains(card)) return;
-    if(ev.target && ev.target.closest && ev.target.closest('button, a, input, textarea, select')){
+    if(ev.target && ev.target.closest && ev.target.closest('button, a, input, textarea, select, [data-action], .card-review-actions')){
       ev.preventDefault();
       return;
     }
@@ -37946,6 +38146,7 @@ function blogForSheet_(blog, catId){
     evidenceFlags: Array.isArray(src.evidenceFlags) ? src.evidenceFlags.slice() : (Array.isArray(base.evidenceFlags) ? base.evidenceFlags.slice() : undefined),
     draft: src.draft != null ? String(src.draft) : (base.draft || '')
   };
+  if(Array.isArray(src.sectionOrder) && src.sectionOrder.length) copy.sectionOrder = src.sectionOrder.slice();
   distributeBlogSections_(copy);
   return copy;
 }
@@ -38051,12 +38252,18 @@ function stripStoredClinicBlogTitles_(){
   });
   return changed;
 }
+function copyBlogSectionOrder_(out, raw){
+  if(!out || !raw || !Array.isArray(raw.sectionOrder) || !raw.sectionOrder.length) return out;
+  out.sectionOrder = raw.sectionOrder.map(function(key){ return String(key || ''); }).filter(Boolean);
+  if(!out.sectionOrder.length) delete out.sectionOrder;
+  return out;
+}
 function normalizeBlogBlock(raw, catId){
   if(!raw || typeof raw !== 'object') return null;
   if(blogUsesStructuredGeneralFormat_(catId, raw)){
     var problem = raw.problem != null ? String(raw.problem).trim() : '';
     if(!problem) problem = getGeneralBlogProblemText_(raw);
-    return {
+    return copyBlogSectionOrder_({
       title: withClinicBlogTitle_(raw.title, catId),
       problem: problem,
       selfCare: raw.selfCare != null ? String(raw.selfCare).trim() : '',
@@ -38069,9 +38276,9 @@ function normalizeBlogBlock(raw, catId){
       references: raw.references != null ? String(raw.references).trim() : undefined,
       evidenceFlags: Array.isArray(raw.evidenceFlags) ? raw.evidenceFlags.filter(Boolean) : undefined,
       draft: raw.draft != null ? String(raw.draft) : ''
-    };
+    }, raw);
   }
-  return {
+  return copyBlogSectionOrder_({
     title: withClinicBlogTitle_(raw.title, catId),
     hook: raw.hook != null ? String(raw.hook) : '',
     outline: Array.isArray(raw.outline) ? raw.outline : [],
@@ -38081,7 +38288,7 @@ function normalizeBlogBlock(raw, catId){
     draft: raw.draft != null ? String(raw.draft) : '',
     cta: raw.cta != null ? String(raw.cta) : '',
     hashtags: Array.isArray(raw.hashtags) ? raw.hashtags.filter(Boolean) : []
-  };
+  }, raw);
 }
 function blogPasteModel_(b, catId){
   if(!b) return null;
@@ -38119,6 +38326,7 @@ function blogPasteModel_(b, catId){
     draft: structured ? '' : draft,
     cta: String(src.cta || ''),
     references: src.references != null ? String(src.references) : '',
+    sectionOrder: Array.isArray(src.sectionOrder) ? src.sectionOrder.slice() : undefined,
     footerText: footer
   };
 }
@@ -38131,19 +38339,20 @@ function formatGeneralBlogPostText(b, catId){
   if(pack) return pack.plain || '';
   if(!b) return '';
   var tags = (b.hashtags || []).map(function(h){ return '#' + String(h).replace(/^#/, ''); }).join(' ');
-  var body = [
-    withClinicBlogTitle_(b.title, catId),
-    '',
-    ensureProseParagraphBreaks_(getGeneralBlogProblemText_(b)),
-    '',
-    formatSelfCareStepsForCopy_(b.selfCare || ''),
-    '',
-    ensureProseParagraphBreaks_(b.explanation || ''),
-    '',
-    ensureProseParagraphBreaks_(b.cta || ''),
-    blogReferencesCopyText_(b),
-    tags
-  ].filter(function(p, i, arr){
+  var chunks = {
+    problem: ensureProseParagraphBreaks_(getGeneralBlogProblemText_(b)),
+    selfCare: formatSelfCareStepsForCopy_(b.selfCare || ''),
+    explanation: ensureProseParagraphBreaks_(b.explanation || ''),
+    cta: ensureProseParagraphBreaks_(b.cta || '')
+  };
+  var keys = ['problem', 'selfCare', 'explanation', 'cta'];
+  if(typeof PlannerBlogHtml !== 'undefined' && PlannerBlogHtml.normalizeSectionOrder){
+    keys = PlannerBlogHtml.normalizeSectionOrder(b.sectionOrder, keys);
+  }
+  var body = [withClinicBlogTitle_(b.title, catId), ''];
+  keys.forEach(function(key){ body.push(chunks[key], ''); });
+  body.push(blogReferencesCopyText_(b), tags);
+  body = body.filter(function(p, i, arr){
     if(i === 0) return true;
     return String(p || '').trim();
   }).join('\n').replace(/\n{3,}/g, '\n\n').trim();
@@ -44843,6 +45052,53 @@ function renderSheetEmpty(draft, cat) {
 }
 
 
+function blogBodySectionSpecs_(kind){
+  if(kind === 'structured'){
+    return [
+      { key: 'problem', label: '문제 제기', id: 'sheet-blog-problem', rows: 6, regen: 'blog.problem', paragraphs: true, markupPreview: true, value: function(b){ return getGeneralBlogProblemText_(b); } },
+      { key: 'selfCare', label: '셀프 케어', id: 'sheet-blog-selfcare', rows: 8, regen: 'blog.selfCare', stepPreview: true, value: function(b){ return b.selfCare || ''; } },
+      { key: 'explanation', label: '원리 설명', id: 'sheet-blog-explanation', rows: 8, regen: 'blog.explanation', paragraphs: true, markupPreview: true, value: function(b){ return b.explanation || ''; } },
+      { key: 'cta', label: '마무리 CTA', id: 'sheet-blog-cta', rows: 3, regen: 'blog.cta', paragraphs: true, markupPreview: true, value: function(b){ return b.cta; } }
+    ];
+  }
+  if(kind === 'expert'){
+    return [
+      { key: 'hook', label: '영상·사진 맥락', id: 'sheet-blog-hook', rows: 4, regen: 'blog.hook', paragraphs: true, markupPreview: true, value: function(b){ return b.hook; } },
+      { key: 'outline', label: '시연·핵심 포인트', id: 'sheet-blog-outline', rows: 5, regen: 'blog.outline', value: function(b){ return PlannerSyncRules.plannerOutlineDisplayText(b.outlineText, b.outline); } },
+      { key: 'draft', label: '원리 설명', id: 'sheet-blog-draft', rows: 12, regen: 'blog.draft', paragraphs: true, markupPreview: true, value: function(b){ return b.draft; } },
+      { key: 'cta', label: '마무리', id: 'sheet-blog-cta', rows: 3, regen: 'blog.cta', paragraphs: true, markupPreview: true, value: function(b){ return b.cta; } }
+    ];
+  }
+  return [
+    { key: 'hook', label: '후킹 오프닝', id: 'sheet-blog-hook', rows: 4, regen: 'blog.hook', paragraphs: true, markupPreview: true, value: function(b){ return b.hook; } },
+    { key: 'outline', label: '목차 구성', id: 'sheet-blog-outline', rows: 5, regen: 'blog.outline', value: function(b){ return PlannerSyncRules.plannerOutlineDisplayText(b.outlineText, b.outline); } },
+    { key: 'draft', label: '본문 초안', id: 'sheet-blog-draft', rows: 14, regen: 'blog.draft', paragraphs: true, markupPreview: true, value: function(b){ return b.draft; } },
+    { key: 'cta', label: '마무리 CTA', id: 'sheet-blog-cta', rows: 3, regen: 'blog.cta', paragraphs: true, markupPreview: true, value: function(b){ return b.cta; } }
+  ];
+}
+function blogBodySectionDefaults_(kind){
+  return blogBodySectionSpecs_(kind).map(function(spec){ return spec.key; });
+}
+function orderedBlogBodySpecs_(blog, kind){
+  var specs = blogBodySectionSpecs_(kind);
+  var defaults = specs.map(function(spec){ return spec.key; });
+  var saved = blog && blog.sectionOrder;
+  var order = (typeof PlannerBlogHtml !== 'undefined' && PlannerBlogHtml.normalizeSectionOrder)
+    ? PlannerBlogHtml.normalizeSectionOrder(saved, defaults)
+    : defaults.slice();
+  var byKey = {};
+  specs.forEach(function(spec){ byKey[spec.key] = spec; });
+  return order.map(function(key){ return byKey[key]; }).filter(Boolean);
+}
+function renderBlogBodyFieldsHTML_(blog, kind){
+  return orderedBlogBodySpecs_(blog, kind).map(function(spec){
+    var opts = { rows: spec.rows, regen: spec.regen, copy: true, sectionKey: spec.key };
+    if(spec.paragraphs) opts.paragraphs = true;
+    if(spec.markupPreview) opts.markupPreview = true;
+    if(spec.stepPreview) opts.stepPreview = true;
+    return sheetEditField_(spec.label, spec.id, spec.value(blog), opts);
+  }).join('');
+}
 function renderSheetContent(content, opts) {
   opts = opts || {};
   // 필드 재생성 중 동기화·백그라운드 반영이 시트를 다시 그려 칸을 비우지 않게 한다.
@@ -44883,27 +45139,25 @@ function renderSheetContent(content, opts) {
   } else if(tab==='blog'){
     const blogCatId = state.selectedCatId != null ? state.selectedCatId : getCatIdFromDraftId_(state.selectedId);
     const b = blogForSheet_(content.blog, blogCatId);
-    if(blogUsesStructuredGeneralFormat_(blogCatId, b)){
+    var pendingOrder = state._pendingSectionOrder && state.selectedId && state._pendingSectionOrder[state.selectedId];
+    if(pendingOrder && pendingOrder.length) b.sectionOrder = pendingOrder.slice();
+    var blogBodyKind = blogUsesStructuredGeneralFormat_(blogCatId, b) ? 'structured' : (isExpertCourseCategory(blogCatId) ? 'expert' : 'plain');
+    var blogBodyFields = renderBlogBodyFieldsHTML_(b, blogBodyKind);
+    if(blogBodyKind === 'structured'){
       bodyHTML = composeSheetTabLayout_(tab,
         addSourceHtml + sheetBlogReviewHead_(blogCatId, content) +
         sheetEditField_('제목', 'sheet-blog-title', b.title, { rows: 1, title: true, regen: 'blog.title', copy: true }) +
-        sheetEditField_('문제 제기', 'sheet-blog-problem', getGeneralBlogProblemText_(b), { rows: 6, regen: 'blog.problem', copy: true, paragraphs: true, markupPreview: true }) +
-        sheetEditField_('셀프 케어', 'sheet-blog-selfcare', b.selfCare || '', { rows: 8, regen: 'blog.selfCare', copy: true, stepPreview: true }) +
-        sheetEditField_('원리 설명', 'sheet-blog-explanation', b.explanation || '', { rows: 8, regen: 'blog.explanation', copy: true, paragraphs: true, markupPreview: true }) +
-        sheetEditField_('마무리 CTA', 'sheet-blog-cta', b.cta, { rows: 3, regen: 'blog.cta', copy: true, paragraphs: true, markupPreview: true }) +
+        blogBodyFields +
         sheetEditField_('참고 문헌', 'sheet-blog-references', b.references || '', { rows: 3, copy: true }) +
         sheetEditField_('해시태그', 'sheet-blog-hashtags', (b.hashtags || []).join(' '), { rows: 2, regen: 'blog.hashtags', copy: true, copyHashtags: true }) +
         (isBranchBookingBlogCategory_(blogCatId) ? realMovementBlogFooterSheetHtml_(blogCatId) : expertCourseBlogFooterSheetHtml_(blogCatId))
       );
-    } else if(isExpertCourseCategory(blogCatId)){
+    } else if(blogBodyKind === 'expert'){
       bodyHTML = composeSheetTabLayout_(tab,
         addSourceHtml + sheetBlogReviewHead_(blogCatId, content) +
         renderExpertEvidencePanelHTML_(sheetDraft, { catId: blogCatId }) +
         sheetEditField_('제목', 'sheet-blog-title', b.title, { rows: 1, title: true, regen: 'blog.title', copy: true }) +
-        sheetEditField_('영상·사진 맥락', 'sheet-blog-hook', b.hook, { rows: 4, regen: 'blog.hook', copy: true, paragraphs: true, markupPreview: true }) +
-        sheetEditField_('시연·핵심 포인트', 'sheet-blog-outline', PlannerSyncRules.plannerOutlineDisplayText(b.outlineText, b.outline), { rows: 5, regen: 'blog.outline', copy: true }) +
-        sheetEditField_('원리 설명', 'sheet-blog-draft', b.draft, { rows: 12, regen: 'blog.draft', copy: true, paragraphs: true, markupPreview: true }) +
-        sheetEditField_('마무리', 'sheet-blog-cta', b.cta, { rows: 3, regen: 'blog.cta', copy: true, paragraphs: true, markupPreview: true }) +
+        blogBodyFields +
         sheetEditField_('참고 문헌', 'sheet-blog-references', b.references || '', { rows: 3, copy: true }) +
         sheetEditField_('해시태그', 'sheet-blog-hashtags', (b.hashtags || []).join(' '), { rows: 2, regen: 'blog.hashtags', copy: true, copyHashtags: true }) +
         expertCourseBlogFooterSheetHtml_(blogCatId)
@@ -44912,10 +45166,7 @@ function renderSheetContent(content, opts) {
       bodyHTML = composeSheetTabLayout_(tab,
         addSourceHtml + sheetBlogReviewHead_(blogCatId, content) +
         sheetEditField_('제목', 'sheet-blog-title', b.title, { rows: 1, title: true, regen: 'blog.title', copy: true }) +
-        sheetEditField_('후킹 오프닝', 'sheet-blog-hook', b.hook, { rows: 4, regen: 'blog.hook', copy: true, paragraphs: true, markupPreview: true }) +
-        sheetEditField_('목차 구성', 'sheet-blog-outline', PlannerSyncRules.plannerOutlineDisplayText(b.outlineText, b.outline), { rows: 5, regen: 'blog.outline', copy: true }) +
-        sheetEditField_('본문 초안', 'sheet-blog-draft', b.draft, { rows: 14, regen: 'blog.draft', copy: true, paragraphs: true, markupPreview: true }) +
-        sheetEditField_('마무리 CTA', 'sheet-blog-cta', b.cta, { rows: 3, regen: 'blog.cta', copy: true, paragraphs: true, markupPreview: true }) +
+        blogBodyFields +
         sheetEditField_('참고 문헌', 'sheet-blog-references', b.references || '', { rows: 3, copy: true }) +
         sheetEditField_('해시태그', 'sheet-blog-hashtags', (b.hashtags || []).join(' '), { rows: 2, regen: 'blog.hashtags', copy: true, copyHashtags: true })
       );
@@ -45025,6 +45276,7 @@ function renderSheetContent(content, opts) {
   scheduleWorkshopTextareaGrow_(document.getElementById('sheet-body'));
   renderAllSelfCareStepPreviews_();
   try { renderAllBlogMarkupPreviews_(); } catch(eMarkupPrev){}
+  try { bindBlogSectionReorder_(); refreshBlogSectionMoveButtons_(); } catch(eSectionMove){}
   try { ensureBlogQualityNote_(); } catch(eQual){}
   scheduleThumbMakerInit_();
   bindSheetIntentFoldGrow_();
@@ -46070,7 +46322,17 @@ function sheetEditField_(label, id, value, opts){
     (opts.syncTopic ? ';onSheetTitleSyncTopic_(this)' : '');
   var onblur = ' onblur="onSheetFieldBlur_(event)' + (opts.syncTopic ? ';flushSheetTitleBackgroundWork_()' : '') + '"';
   var previewAttr = (opts.stepPreview ? ' data-selfcare-preview="1"' : '') + (opts.markupPreview ? ' data-blog-markup="1"' : '');
-  return '<div class="' + wrapCls + '"><div class="cb-label">' + escapeHtml(label) + tools + '</div>' + help +
+  var sectionAttr = '';
+  var labelHtml = escapeHtml(label);
+  if(opts.sectionKey){
+    sectionAttr = ' data-blog-section="' + escapeHtml(opts.sectionKey) + '"';
+    labelHtml = '<span class="cb-label-main"><span class="sheet-section-move">' +
+      '<span class="sheet-section-drag" draggable="true" data-section-drag="1" role="button" tabindex="0" aria-label="끌어서 순서 바꾸기" title="끌어서 순서 바꾸기">⋮⋮</span>' +
+      '<button type="button" class="sheet-section-move-btn" data-section-move="up" data-section-key="' + escapeHtml(opts.sectionKey) + '" aria-label="위로" title="이 칸을 위로">▲</button>' +
+      '<button type="button" class="sheet-section-move-btn" data-section-move="down" data-section-key="' + escapeHtml(opts.sectionKey) + '" aria-label="아래로" title="이 칸을 아래로">▼</button>' +
+      '</span><span class="cb-label-text">' + escapeHtml(label) + '</span></span>';
+  }
+  return '<div class="' + wrapCls + '"' + sectionAttr + '><div class="cb-label">' + labelHtml + tools + '</div>' + help +
     '<textarea class="' + cls + '" id="' + id + '" rows="' + rows + '"' + previewAttr + onblur + ' oninput="' + oninput + '">' + escapeHtml(displayValue) + '</textarea></div>';
 }
 function renderBlogMarkupPreview_(ta){
@@ -47734,12 +47996,30 @@ function sheetFieldText_(el){
   else raw = raw.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
   return raw.replace(/^[ \t\u00A0]+|[ \t\u00A0]+$/g, '');
 }
+function readBlogSectionOrderFromDom_(){
+  var box = document.getElementById('sheet-body');
+  if(!box) return [];
+  var out = [];
+  box.querySelectorAll('[data-blog-section]').forEach(function(el){
+    var key = el.getAttribute('data-blog-section');
+    if(key) out.push(key);
+  });
+  return out;
+}
+/** DOM에 칸이 있을 때만. 기본 순서면 null(저장하지 않음), 바뀐 순서면 키 배열. */
+function readBlogSectionOrderEdit_(){
+  var dom = readBlogSectionOrderFromDom_();
+  if(dom.length < 2 || typeof PlannerBlogHtml === 'undefined' || !PlannerBlogHtml.sectionOrderToStore) return undefined;
+  var kind = document.getElementById('sheet-blog-problem') ? 'structured' : 'plain';
+  return PlannerBlogHtml.sectionOrderToStore(dom, blogBodySectionDefaults_(kind));
+}
 function readSheetBlogEdits_(){
   function v(id){ return sheetFieldText_(document.getElementById(id)); }
   if(!document.getElementById('sheet-blog-title')) return null;
   var tags = parseHashtagInput_(v('sheet-blog-hashtags')).map(PlannerSyncRules.plannerNaverTag).filter(Boolean);
+  var sectionOrder = readBlogSectionOrderEdit_();
   if(document.getElementById('sheet-blog-problem')){
-    return {
+    var structured = {
       title: v('sheet-blog-title'),
       problem: v('sheet-blog-problem'),
       selfCare: v('sheet-blog-selfcare'),
@@ -47748,11 +48028,13 @@ function readSheetBlogEdits_(){
       references: document.getElementById('sheet-blog-references') ? PlannerSyncRules.plannerStripBodyUrls(v('sheet-blog-references')) : undefined,
       hashtags: tags
     };
+    if(sectionOrder !== undefined) structured.sectionOrder = sectionOrder;
+    return structured;
   }
   // 번호와 빈 줄은 지우지 않고 쓴 그대로 outlineText에 저장한다. outline 배열은 예전 코드 호환용.
   var outlineRaw = String((document.getElementById('sheet-blog-outline') || {}).value || '').replace(/\r\n?/g, '\n').replace(/\s+$/, '');
   var outline = PlannerSyncRules.plannerOutlineFromText(outlineRaw);
-  return {
+  var plain = {
     title: v('sheet-blog-title'),
     hook: v('sheet-blog-hook'),
     outline: outline,
@@ -47762,6 +48044,8 @@ function readSheetBlogEdits_(){
     references: document.getElementById('sheet-blog-references') ? PlannerSyncRules.plannerStripBodyUrls(v('sheet-blog-references')) : undefined,
     hashtags: tags
   };
+  if(sectionOrder !== undefined) plain.sectionOrder = sectionOrder;
+  return plain;
 }
 
 function applySheetBlogEdits_(content){
@@ -47772,6 +48056,10 @@ function applySheetBlogEdits_(content){
   var backup = rememberSectionBlob_(content.blog);
   var ctaCleared = Object.prototype.hasOwnProperty.call(edits, 'cta') && !String(edits.cta || '').trim();
   Object.assign(content.blog, edits);
+  if(Object.prototype.hasOwnProperty.call(edits, 'sectionOrder')){
+    if(edits.sectionOrder && edits.sectionOrder.length) content.blog.sectionOrder = edits.sectionOrder.slice();
+    else delete content.blog.sectionOrder;
+  }
   if(backup && !String(content.blog.draft || '').trim()) content.blog.draft = backup;
   if(distributeBlogSections_(content.blog)) sheetSectionLayoutChanged_ = true;
   if(ctaCleared) content.blog.cta = '';
@@ -47786,6 +48074,128 @@ function applySheetBlogEdits_(content){
     content.insta.reelCaption = sheetFieldText_(reelEl);
   }
   return content;
+}
+
+function refreshBlogSectionMoveButtons_(){
+  var box = document.getElementById('sheet-body');
+  if(!box) return;
+  var nodes = box.querySelectorAll('[data-blog-section]');
+  for(var i = 0; i < nodes.length; i++){
+    var up = nodes[i].querySelector('[data-section-move="up"]');
+    var down = nodes[i].querySelector('[data-section-move="down"]');
+    if(up) up.disabled = i === 0;
+    if(down) down.disabled = i === nodes.length - 1;
+  }
+}
+function rememberPendingBlogSectionOrder_(){
+  if(!state.selectedId) return;
+  if(!state._pendingSectionOrder) state._pendingSectionOrder = {};
+  state._pendingSectionOrder[state.selectedId] = readBlogSectionOrderFromDom_();
+  markSheetUserEdited_();
+  state._sheetDomDirty = true;
+  try { noteSheetEditedPaths_(state.selectedId, 'blog'); } catch(eNote){}
+  try { paintSheetFooter_(); } catch(eFoot){}
+  try { refreshBlogPastePreview_(); } catch(ePrev){}
+}
+function clearPendingBlogSectionOrder_(draftId){
+  if(!state._pendingSectionOrder || !draftId) return;
+  delete state._pendingSectionOrder[draftId];
+}
+function blogSectionNodes_(){
+  var box = document.getElementById('sheet-body');
+  if(!box) return [];
+  return Array.prototype.slice.call(box.querySelectorAll('[data-blog-section]'));
+}
+function moveBlogSectionByKey_(key, delta){
+  var nodes = blogSectionNodes_();
+  var idx = -1;
+  for(var i = 0; i < nodes.length; i++){
+    if(nodes[i].getAttribute('data-blog-section') === key){ idx = i; break; }
+  }
+  var next = idx + delta;
+  if(idx < 0 || next < 0 || next >= nodes.length) return;
+  var node = nodes[idx];
+  var other = nodes[next];
+  if(delta < 0) other.parentNode.insertBefore(node, other);
+  else other.parentNode.insertBefore(node, other.nextSibling);
+  refreshBlogSectionMoveButtons_();
+  rememberPendingBlogSectionOrder_();
+}
+function moveBlogSectionBefore_(fromKey, toKey, ev){
+  if(!fromKey || !toKey || fromKey === toKey) return;
+  var nodes = blogSectionNodes_();
+  var from = null;
+  var to = null;
+  nodes.forEach(function(node){
+    var key = node.getAttribute('data-blog-section');
+    if(key === fromKey) from = node;
+    if(key === toKey) to = node;
+  });
+  if(!from || !to || !to.parentNode) return;
+  var after = false;
+  if(ev && to.getBoundingClientRect){
+    var rect = to.getBoundingClientRect();
+    after = ev.clientY > rect.top + rect.height / 2;
+  }
+  if(after) to.parentNode.insertBefore(from, to.nextSibling);
+  else to.parentNode.insertBefore(from, to);
+  refreshBlogSectionMoveButtons_();
+  rememberPendingBlogSectionOrder_();
+}
+function bindBlogSectionReorder_(){
+  var box = document.getElementById('sheet-body');
+  if(!box || box._sectionReorderBound) return;
+  box._sectionReorderBound = true;
+  box.addEventListener('click', function(ev){
+    var btn = ev.target && ev.target.closest ? ev.target.closest('[data-section-move]') : null;
+    if(!btn || !box.contains(btn) || btn.disabled) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    moveBlogSectionByKey_(btn.getAttribute('data-section-key'), btn.getAttribute('data-section-move') === 'up' ? -1 : 1);
+  });
+  box.addEventListener('dragstart', function(ev){
+    var handle = ev.target && ev.target.closest ? ev.target.closest('[data-section-drag]') : null;
+    if(!handle || !box.contains(handle)) return;
+    var sec = handle.closest('[data-blog-section]');
+    if(!sec) return;
+    ev.stopPropagation();
+    box._sectionDragKey = sec.getAttribute('data-blog-section') || '';
+    sec.classList.add('is-section-dragging');
+    try {
+      ev.dataTransfer.effectAllowed = 'move';
+      ev.dataTransfer.setData('text/plain', box._sectionDragKey);
+    } catch(eDt){}
+  });
+  box.addEventListener('dragend', function(){
+    box._sectionDragKey = '';
+    box.querySelectorAll('.is-section-dragging, .is-section-drop').forEach(function(el){
+      el.classList.remove('is-section-dragging', 'is-section-drop');
+    });
+  });
+  box.addEventListener('dragover', function(ev){
+    if(!box._sectionDragKey) return;
+    var sec = ev.target && ev.target.closest ? ev.target.closest('[data-blog-section]') : null;
+    if(!sec || !box.contains(sec)) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    box.querySelectorAll('.is-section-drop').forEach(function(el){
+      if(el !== sec) el.classList.remove('is-section-drop');
+    });
+    sec.classList.add('is-section-drop');
+  });
+  box.addEventListener('drop', function(ev){
+    if(!box._sectionDragKey) return;
+    var sec = ev.target && ev.target.closest ? ev.target.closest('[data-blog-section]') : null;
+    if(!sec || !box.contains(sec)) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    var fromKey = box._sectionDragKey;
+    box._sectionDragKey = '';
+    moveBlogSectionBefore_(fromKey, sec.getAttribute('data-blog-section'), ev);
+    box.querySelectorAll('.is-section-dragging, .is-section-drop').forEach(function(el){
+      el.classList.remove('is-section-dragging', 'is-section-drop');
+    });
+  });
 }
 
 function reelCaptionSheetBlock_(){
@@ -48657,7 +49067,7 @@ function sheetReviewButtonHTML_(){
   var label = (typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerReviewActionLabel)
     ? PlannerSyncRules.plannerReviewActionLabel(stateName, dirty, stored)
     : '검수 완료';
-  return '<button type="button" class="btn-sheet-review" data-review-action="mark-reviewed" data-draft-id="' +
+  return '<button type="button" class="btn-sheet-review" data-review-surface="sheet" data-review-action="mark-reviewed" data-draft-id="' +
     escapeHtml(draft.id) + '" onclick="onSheetMarkReviewed_(event)">' + label + '</button>';
 }
 /** 글 탭 하단: 저장 · 검토 완료(필요할 때) · 직접 올리기. 예약하기·닫기·지금 올리기는 두지 않는다. */
@@ -48734,6 +49144,7 @@ function persistOpenSheetEdits_(){
     }
     var sectionChanged = sheetSectionLayoutChanged_;
     persistDraftContent_(draftId, content);
+    clearPendingBlogSectionOrder_(draftId);
     captureSheetBaseline_(draftId);
     state._sheetUserEdited = false;
     state._sheetDomDirty = false;
@@ -48861,6 +49272,7 @@ window.onSheetDraftSave_ = function(){
     } catch(eDropBlogTitle){}
   }
   persistDraftContent_(draftId, content);
+  clearPendingBlogSectionOrder_(draftId);
   captureSheetBaseline_(draftId);
   state._sheetUserEdited = false;
   state._sheetDomDirty = false;
@@ -48969,6 +49381,7 @@ window.onSheetPublishComplete = async function(opts){
       content = getDraftContent_(draftId);
       applySheetEditsForTab_(content, 'blog');
       persistDraftContent_(draftId, content);
+      clearPendingBlogSectionOrder_(draftId);
       var prevBlogPlan = getChannelPlan_(draftId, 'blog');
       setChannelPlan_(draftId, catId, 'blog', (prevBlogPlan && prevBlogPlan.at) || new Date().toISOString(), '');
       content = getDraftContent_(draftId) || content;
@@ -49449,6 +49862,7 @@ window.sheetLeaveDiscard_ = function(){
   state._sheetPendingTitle = null;
   state._sheetDomDirty = false;
   state._sheetUserEdited = false;
+  clearPendingBlogSectionOrder_(draftId);
   cancelSheetQuietSave_();
   closeSheet({ force: true });
 };

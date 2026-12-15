@@ -89,6 +89,13 @@ assert(eduPage.indexOf('data-ops-tools="edu"') >= 0 && eduPage.indexOf('전문�
 var modal = ctx.renderOpsWorkStatusModalHTML_();
 assert(modal.indexOf('게시 시각') >= 0 && modal.indexOf('인스타 공동 게시') >= 0 && modal.indexOf('콘텐츠 제작 흐름') >= 0, '모달 공통 운영');
 assert(modal.indexOf('업무 현황(인수인계)') >= 0 && modal.indexOf('게시 수 · 빠진 날 · 분석') >= 0, '모달 인수인계·게시 수');
+assert(modal.indexOf('id="ops-weekly-check"') >= 0 && modal.indexOf('data-weekly-check="1"') >= 0, '업무 현황에 주간 점검');
+['blog', 'ig_park', 'threads', 'place_yaksu', 'place_jakjeon', 'karrot_yaksu', 'karrot_jakjeon', 'kakao_yaksu', 'kakao_jakjeon', 'aptner', 'ads_naver_yaksu', 'ads_google_yaksu', 'ads_naver_jakjeon', 'ads_google_jakjeon', 'cafe_muljak', 'cafe_ifc', 'cafe_cmt', 'cafe_real', 'ig_face', 'ig_movement', 'ig_cmt'].forEach(function(id){
+  assert(modal.indexOf('data-weekly-channel="' + id + '"') >= 0, '점검 채널 ' + id);
+  assert(modal.indexOf('id="ops-weekly-date-' + id + '"') >= 0 && modal.indexOf('id="ops-weekly-n7-' + id + '"') >= 0 && modal.indexOf('id="ops-weekly-status-' + id + '"') >= 0 && modal.indexOf('id="ops-weekly-memo-' + id + '"') >= 0 && modal.indexOf('id="ops-weekly-method-' + id + '"') >= 0 && modal.indexOf('id="ops-weekly-save-' + id + '"') >= 0, '점검 입력 ' + id);
+});
+assert(modal.indexOf('id="ops-weekly-copy"') >= 0 && modal.indexOf('data-weekly-login=') >= 0, '요약 복사와 로그인 안내');
+assert(modal.indexOf('이번 주 미점검') >= 0, '이번 주 점검 상태');
 assert(modal.indexOf('ops-fold-static') >= 0, '모달 섹션은 펼친 상태');
 assert(modal.indexOf('소식 끝 줄') < 0 && modal.indexOf('share.html') < 0 && modal.indexOf('물작메 카페는 화요일') < 0, '모달에 지점·교육 전용 없음');
 assert(modal.indexOf('data-handover-scope="common"') >= 0 && modal.indexOf('data-expanded="1"') >= 0, '공통 인수인계 펼침');

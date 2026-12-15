@@ -332,22 +332,52 @@ var PlannerBlogHtml = (function(){
     return { blocks: blocks, html: html, plain: plain, previewHtml: html };
   }
 
+  function normalizeSectionOrder(saved, defaults){
+    defaults = (defaults || []).slice();
+    if(!Array.isArray(saved) || !saved.length) return defaults;
+    var known = {};
+    defaults.forEach(function(key){ known[key] = true; });
+    var out = [];
+    saved.forEach(function(key){
+      key = String(key || '');
+      if(!known[key] || out.indexOf(key) >= 0) return;
+      out.push(key);
+    });
+    if(!out.length) return defaults;
+    defaults.forEach(function(key){
+      if(out.indexOf(key) < 0) out.push(key);
+    });
+    return out;
+  }
+  function sameSectionOrder(a, b){
+    if(!a || !b || a.length !== b.length) return false;
+    for(var i = 0; i < a.length; i++) if(a[i] !== b[i]) return false;
+    return true;
+  }
+  // 기본 순서와 같으면 null. 저장된 카드에 순서를 새로 쓰지 않기 위함.
+  function sectionOrderToStore(saved, defaults){
+    var norm = normalizeSectionOrder(saved, defaults);
+    if(sameSectionOrder(norm, defaults)) return null;
+    return norm;
+  }
+  function pushBodyField(blocks, model, key){
+    if(key === 'problem') pushProse(blocks, model.problem, 'problem');
+    else if(key === 'selfCare') pushSelfCare(blocks, model.selfCare, 'selfCare');
+    else if(key === 'explanation') pushProse(blocks, model.explanation, 'explanation');
+    else if(key === 'hook') pushProse(blocks, model.hook, 'hook');
+    else if(key === 'outline') pushProse(blocks, model.outline, 'outline');
+    else if(key === 'draft') pushProse(blocks, model.draft, 'draft');
+    else if(key === 'cta') pushProse(blocks, model.cta, 'cta');
+  }
   function buildBlocks(model){
     model = model || {};
     var blocks = [];
-    if(model.structured){
-      pushProse(blocks, model.problem, 'problem');
-      pushSelfCare(blocks, model.selfCare, 'selfCare');
-      pushProse(blocks, model.explanation, 'explanation');
-      pushProse(blocks, model.cta, 'cta');
-    } else {
-      pushProse(blocks, model.hook, 'hook');
-      pushProse(blocks, model.outline, 'outline');
-      pushSelfCare(blocks, model.selfCare, 'selfCare');
-      pushProse(blocks, model.draft, 'draft');
-      pushProse(blocks, model.explanation, 'explanation');
-      pushProse(blocks, model.cta, 'cta');
-    }
+    var defaults = model.structured
+      ? ['problem', 'selfCare', 'explanation', 'cta']
+      : ['hook', 'outline', 'selfCare', 'draft', 'explanation', 'cta'];
+    normalizeSectionOrder(model.sectionOrder, defaults).forEach(function(key){
+      pushBodyField(blocks, model, key);
+    });
     pushReferences(blocks, model.references);
     return blocks;
   }
@@ -498,6 +528,9 @@ var PlannerBlogHtml = (function(){
     parseProse: parseProse,
     parseReferenceEntries: parseReferenceEntries,
     renderBlog: renderBlog,
+    normalizeSectionOrder: normalizeSectionOrder,
+    sameSectionOrder: sameSectionOrder,
+    sectionOrderToStore: sectionOrderToStore,
     renderField: renderField,
     lintPaste: lintPaste,
     representativeFileName: representativeFileName,

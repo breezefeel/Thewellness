@@ -903,6 +903,20 @@ var PlannerSyncRules = (function(){
     }
     return '검수 완료';
   }
+  // 목록에서 검수 완료를 누를 때 확인창. 날짜는 12/21처럼 월/일. 제목이 없으면 자리만 남긴다.
+  function plannerReviewConfirmDateLabel(ms){
+    var n = Number(ms);
+    if(!n) return '';
+    var d = new Date(n);
+    if(isNaN(d.getTime())) return '';
+    return (d.getMonth() + 1) + '/' + d.getDate();
+  }
+  function plannerReviewConfirmMessage(dateLabel, title){
+    var when = String(dateLabel || '').trim();
+    var name = String(title || '').replace(/\s+/g, ' ').trim() || '제목 없는 글';
+    var head = (when ? when + ' ' : '') + '「' + name + '」';
+    return head + ' 카드를 검수 완료로 바꿀까요? 검수 완료가 되면 예약이 진행됩니다.';
+  }
   // 저장값 검토 상태를 고른다. 카드 행과 override가 '검토 ↔ 검토 완료·예약 완료'로 갈리면 더 최근에 쓴 쪽을 따른다.
   // (카드 행만 review로 풀렸는데 override가 옛 reviewed로 남아 재검토 필요가 안 보이던 경우)
   // 그 밖에는 더 진행된 값을 남긴다.
@@ -2202,6 +2216,8 @@ var PlannerSyncRules = (function(){
     plannerReviewStateLabel: plannerReviewStateLabel,
     plannerFooterShowsReview: plannerFooterShowsReview,
     plannerReviewActionLabel: plannerReviewActionLabel,
+    plannerReviewConfirmDateLabel: plannerReviewConfirmDateLabel,
+    plannerReviewConfirmMessage: plannerReviewConfirmMessage,
     plannerPickStoredReviewStatus: plannerPickStoredReviewStatus,
     plannerReviewNotifyPlan: plannerReviewNotifyPlan,
     plannerPublishBodySnapshot: plannerPublishBodySnapshot,

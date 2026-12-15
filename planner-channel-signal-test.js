@@ -18,6 +18,9 @@ assert(uiSrc.indexOf('function renderFactSheetHtml_') >= 0, '사실표는 유지
 assert(uiSrc.indexOf('function setOpsMeasureWeek_') < 0, '측정 저장은 현황 UI에 없음');
 assert(planner.indexOf('function setOpsMeasureWeek_') >= 0, '측정 동기화 유틸은 유지');
 assert(planner.indexOf('yaksuOpenChecklistStale') >= 0, '약수 오픈 체크리스트를 걸러냄');
+assert(planner.indexOf('opsPastExternalReserveMs_') >= 0 && planner.indexOf('mergePublishSources') >= 0, '게시 표가 예약과 점검 기록을 합친다');
+assert(planner.indexOf('data-metric="checked"') >= 0 && planner.indexOf('data-publish-source') >= 0, '최근 점검일과 출처 배지');
+assert(uiSrc.indexOf('id="ops-weekly-check"') >= 0 && uiSrc.indexOf('data-weekly-save') >= 0 && uiSrc.indexOf('팀 로그인이 없습니다') >= 0, '주간 점검 폼과 로그인 안내');
 assert(shareHtml.indexOf('checkMethod') < 0, 'share.html 은 확인 방식을 출력하지 않음');
 
 var notes = {

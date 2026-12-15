@@ -1467,9 +1467,11 @@ function applyOpsChannelAudit_(id, fields){
   if(memo) care.memo = memo;
   else delete care.memo;
   if(fields.runStatus === 'active' || fields.runStatus === 'paused' || fields.runStatus === 'check') care.runStatus = fields.runStatus;
-  else delete care.runStatus;
+  else if(Object.prototype.hasOwnProperty.call(fields, 'runStatus')) delete care.runStatus;
   if(fields.collab === 'accepted' || fields.collab === 'pending' || fields.collab === 'check') care.collab = fields.collab;
-  else delete care.collab;
+  else if(Object.prototype.hasOwnProperty.call(fields, 'collab')) delete care.collab;
+  if(fields.verifyMethod === 'auto' || fields.verifyMethod === 'audit' || fields.verifyMethod === 'manual') care.verifyMethod = fields.verifyMethod;
+  else if(Object.prototype.hasOwnProperty.call(fields, 'verifyMethod')) delete care.verifyMethod;
   care.checkedAt = new Date().toISOString();
   var ch = typeof findManualChannel_ === 'function' ? findManualChannel_(id) : null;
   if(ch && typeof PlannerStatusRules !== 'undefined' && PlannerStatusRules.channelLight){
@@ -1506,9 +1508,17 @@ function opsChannelSummaryLine_(row){
   if(row.care && row.care.memo) bits.push('메모 ' + String(row.care.memo).replace(/\s+/g, ' '));
   return '- ' + bits.filter(function(bit){ return !!bit; }).join(' · ');
 }
+function opsUncheckedThisWeek_(row){
+  var at = row && row.care && row.care.checkedAt;
+  if(!at) return true;
+  var days = opsDaysSince_(at);
+  return days == null || days >= 7;
+}
 function opsAuditSummaryText_(scope){
-  var names = { common: '공통', branch: '지점', edu: '교육' };
-  var rows = opsCollectChannelRows_(opsScopeChannelIds_(scope || 'common'));
+  var names = { common: '공통', branch: '지점', edu: '교육', week: '주간 채널' };
+  var rows = scope === 'week'
+    ? opsWeeklyRows_()
+    : opsCollectChannelRows_(opsScopeChannelIds_(scope || 'common'));
   var lines = ['현황 점검 요약 · ' + (names[scope] || '공통'), opsTodayYmd_(), '', '[주간 목표 미달]'];
   var short = rows.filter(opsIsShortfall_);
   if(!short.length) lines.push('- 없음');
@@ -1520,6 +1530,10 @@ function opsAuditSummaryText_(scope){
     var memo = row.care && row.care.memo ? (' · 메모 ' + String(row.care.memo).replace(/\s+/g, ' ')) : '';
     lines.push('- ' + row.ch.label + ' · ' + opsCollabLabel_(row.care && row.care.collab) + memo);
   });
+  lines.push('', '[이번 주 미점검]');
+  var missed = rows.filter(opsUncheckedThisWeek_);
+  if(!missed.length) lines.push('- 없음');
+  missed.forEach(function(row){ lines.push('- ' + row.ch.label); });
   lines.push('', '[채널 상태]');
   rows.forEach(function(row){ lines.push(opsChannelSummaryLine_(row)); });
   lines.push('', '발행이·원장 공유용. 신호등, 주간 목표, 공동 게시 수락을 함께 봅니다.');
@@ -1679,6 +1693,148 @@ function renderOpsScopeBoard_(ids, scope){
     return renderOpsFilteredBoard_(ids, { bare: true, attention: opsAttentionOn_(scope) });
   } catch(eBoard){ return ''; }
 }
+var OPS_WEEKLY_CHECKS_ = [
+  { id: 'rep', title: '대표', channels: [
+    { id: 'blog' },
+    { id: 'ig_park' },
+    { id: 'threads' }
+  ]},
+  { id: 'branch', title: '지점', channels: [
+    { id: 'place_yaksu' },
+    { id: 'place_jakjeon' },
+    { id: 'karrot_yaksu' },
+    { id: 'karrot_jakjeon' },
+    { id: 'kakao_yaksu' },
+    { id: 'kakao_jakjeon' },
+    { id: 'aptner' },
+    { id: 'ads_naver_yaksu', label: '네이버 검색광고 · 약수', href: 'https://manage.searchad.naver.com/', perWeek: 0, checkMethod: 'manual', kind: 'ads' },
+    { id: 'ads_google_yaksu', label: '구글 검색광고 · 약수', href: 'https://ads.google.com/', perWeek: 0, checkMethod: 'manual', kind: 'ads' },
+    { id: 'ads_naver_jakjeon', label: '네이버 검색광고 · 인천', href: 'https://manage.searchad.naver.com/', perWeek: 0, checkMethod: 'manual', kind: 'ads' },
+    { id: 'ads_google_jakjeon', label: '구글 검색광고 · 인천', href: 'https://ads.google.com/', perWeek: 0, checkMethod: 'manual', kind: 'ads' }
+  ]},
+  { id: 'edu', title: '교육', channels: [
+    { id: 'cafe_muljak' },
+    { id: 'cafe_ifc' },
+    { id: 'cafe_cmt' },
+    { id: 'cafe_real' },
+    { id: 'ig_face' },
+    { id: 'ig_movement' },
+    { id: 'ig_cmt' }
+  ]}
+];
+function opsBoardChannel_(id){
+  var seed = typeof getOpsMarketingSeed_ === 'function' ? getOpsMarketingSeed_() : {};
+  var channels = (seed.channelBoard && seed.channelBoard.channels) || [];
+  for(var i = 0; i < channels.length; i++){
+    if(channels[i] && channels[i].id === id) return channels[i];
+  }
+  return null;
+}
+function opsWeeklyChannel_(def){
+  var board = opsBoardChannel_(def.id) || {};
+  return {
+    id: def.id,
+    label: def.label || board.label || def.id,
+    href: def.href || board.href || '',
+    perWeek: def.perWeek != null ? def.perWeek : (board.perWeek || 0),
+    keys: board.keys || [],
+    cats: board.cats || board.cardCats || [],
+    checkMethod: def.checkMethod || board.checkMethod || 'audit',
+    kind: def.kind || board.kind || '',
+    established: board.established !== false,
+    enabled: board.enabled !== false,
+    group: board.group || ''
+  };
+}
+function opsWeeklyRows_(){
+  var limits = (typeof PlannerStatusRules !== 'undefined' && PlannerStatusRules.LIGHT_LIMITS) || {};
+  var rows = [];
+  OPS_WEEKLY_CHECKS_.forEach(function(group){
+    (group.channels || []).forEach(function(def){
+      var ch = opsWeeklyChannel_(def);
+      var care = readChannelCare_(ch.id);
+      var input = buildChannelInput_(ch, care, null);
+      var light = (typeof PlannerStatusRules !== 'undefined' && PlannerStatusRules.channelLight)
+        ? PlannerStatusRules.channelLight(input, limits)
+        : { color: 'unset', reason: '' };
+      rows.push({ ch: ch, care: care, input: input, light: light, group: group.title });
+    });
+  });
+  return rows;
+}
+function opsCheckedThisWeek_(care){
+  var at = care && care.checkedAt;
+  if(!at) return false;
+  var days = opsDaysSince_(at);
+  return days != null && days < 7;
+}
+function opsTeamLoginState_(){
+  var ready = typeof PlannerSyncSupabase !== 'undefined' && PlannerSyncSupabase.configured && PlannerSyncSupabase.configured();
+  var email = '';
+  try { email = ready && PlannerSyncSupabase.cachedEmail ? (PlannerSyncSupabase.cachedEmail() || '') : ''; } catch(eMail){ email = ''; }
+  return { ready: !!ready, email: email };
+}
+function opsWeeklyLoginHTML_(){
+  var login = opsTeamLoginState_();
+  if(login.email){
+    return '<p id="ops-weekly-login" class="ops-share-note" data-weekly-login="ok">팀 로그인됨 · ' + escapeHtml(login.email) + '. 저장하면 서버 동기화 대기열에 넣습니다.</p>';
+  }
+  return '<p id="ops-weekly-login" class="ops-share-note" data-weekly-login="needed">팀 로그인이 없습니다. 저장하면 이 기기에만 남고 서버 점검 기록(ops:note)에는 올라가지 않습니다. 상단 동기화에서 팀 로그인한 뒤 다시 저장해 주세요.</p>';
+}
+function opsWeeklyField_(id, field){
+  return 'ops-weekly-' + field + '-' + id;
+}
+function renderOpsWeeklyCheckHTML_(){
+  var groups = OPS_WEEKLY_CHECKS_.map(function(group){
+    var forms = (group.channels || []).map(function(def){
+      var ch = opsWeeklyChannel_(def);
+      var care = readChannelCare_(ch.id);
+      var day = opsYmdInput_(care.lastPublishedAt);
+      var count = care.recent7dCount == null || care.recent7dCount === '' ? '' : String(care.recent7dCount);
+      var status = care.runStatus || '';
+      var method = care.verifyMethod || '';
+      var checked = opsCheckedThisWeek_(care);
+      var statusOpts = [['', '기록 안 함'], ['active', '정상'], ['check', '확인 필요'], ['paused', '일시중지']].map(function(pair){
+        return '<option value="' + pair[0] + '"' + (status === pair[0] ? ' selected' : '') + '>' + pair[1] + '</option>';
+      }).join('');
+      var methodOpts = [['', '기록 안 함'], ['auto', '자동'], ['audit', '점검'], ['manual', '수동']].map(function(pair){
+        return '<option value="' + pair[0] + '"' + (method === pair[0] ? ' selected' : '') + '>' + pair[1] + '</option>';
+      }).join('');
+      var collab = '';
+      if(OPS_COLLAB_IDS_.indexOf(ch.id) >= 0){
+        collab = '<label>공동 게시<select id="' + opsWeeklyField_(ch.id, 'collab') + '" data-weekly-field="collab">' +
+          [['', '기록 안 함'], ['accepted', '수락됨'], ['pending', '미수락'], ['check', '확인 필요']].map(function(pair){
+            return '<option value="' + pair[0] + '"' + ((care.collab || '') === pair[0] ? ' selected' : '') + '>' + pair[1] + '</option>';
+          }).join('') + '</select></label>';
+      }
+      var open = ch.href
+        ? '<a id="' + opsWeeklyField_(ch.id, 'open') + '" data-weekly-open="' + escapeHtml(ch.id) + '" href="' + escapeHtml(ch.href) + '" target="_blank" rel="noopener noreferrer">채널 열기</a>'
+        : '<span data-weekly-open="' + escapeHtml(ch.id) + '">열 주소 없음</span>';
+      return '<form id="ops-weekly-form-' + escapeHtml(ch.id) + '" class="ops-weekly-form" data-weekly-channel="' + escapeHtml(ch.id) + '" onsubmit="return false;">' +
+        '<div class="ops-weekly-head"><strong>' + escapeHtml(ch.label) + '</strong> ' + open +
+        ' <span id="ops-weekly-week-' + escapeHtml(ch.id) + '" data-weekly-checked="' + escapeHtml(ch.id) + '" data-checked="' + (checked ? 'true' : 'false') + '">' + (checked ? '이번 주 점검함' : '이번 주 미점검') + '</span></div>' +
+        '<div class="ops-weekly-grid">' +
+        '<label>최근 게시일<input type="date" id="' + opsWeeklyField_(ch.id, 'date') + '" data-weekly-field="date" value="' + escapeHtml(day) + '"></label>' +
+        '<label>7일 건수<input type="number" min="0" step="1" inputmode="numeric" id="' + opsWeeklyField_(ch.id, 'n7') + '" data-weekly-field="n7" value="' + escapeHtml(count) + '"></label>' +
+        '<label>상태<select id="' + opsWeeklyField_(ch.id, 'status') + '" data-weekly-field="status">' + statusOpts + '</select></label>' +
+        '<label>확인 방식<select id="' + opsWeeklyField_(ch.id, 'method') + '" data-weekly-field="method">' + methodOpts + '</select></label>' +
+        collab +
+        '<label class="ops-weekly-memo">메모<textarea id="' + opsWeeklyField_(ch.id, 'memo') + '" data-weekly-field="memo" rows="2">' + escapeHtml(care.memo || '') + '</textarea></label>' +
+        '</div>' +
+        '<button type="button" class="ops-tool-btn" id="ops-weekly-save-' + escapeHtml(ch.id) + '" data-weekly-save="' + escapeHtml(ch.id) + '" onclick="saveOpsWeeklyChannel_(\'' + ch.id + '\')">저장</button>' +
+        '</form>';
+    }).join('');
+    return '<section class="ops-weekly-group" data-weekly-group="' + escapeHtml(group.id) + '"><h3>' + escapeHtml(group.title) + '</h3>' + forms + '</section>';
+  }).join('');
+  return '<div class="ops-weekly-check">' +
+    '<h2 class="ops-share-h">주간 채널 점검</h2>' +
+    opsWeeklyLoginHTML_() +
+    '<p class="ops-share-note">채널마다 최근 게시일, 7일 건수, 상태, 메모, 확인 방식을 적고 저장하면 그 채널의 ops:note 기록에 남습니다. 저장하면 최근 점검일이 오늘이 되고 이번 주 점검으로 표시됩니다. 분석하기·자동 지표 점검·금지어 체크는 아래와 각 현황 탭에 그대로 있습니다.</p>' +
+    '<button type="button" class="ops-tool-btn" id="ops-weekly-copy" data-weekly-action="copy-summary" onclick="copyOpsAuditSummary_(\'week\')">점검 요약 복사</button>' +
+    groups +
+    '<p id="ops-weekly-save-status" class="ops-share-note" data-weekly-save-status=""></p>' +
+    '</div>';
+}
 function renderOpsWorkStatusModalHTML_(){
   var numbers = '';
   var more = '';
@@ -1688,7 +1844,8 @@ function renderOpsWorkStatusModalHTML_(){
     '<div class="modal-header"><div class="modal-title" id="ops-work-title">업무 현황</div>' +
     '<button type="button" class="prompt-modal-close" data-ops-modal-close onclick="closeOpsWorkStatusModal_()" aria-label="닫기">×</button></div>' +
     '<div class="ops-work-scroll ops-share">' +
-    '<p class="ops-share-note">공통 운영만 펼쳐 둡니다. 지점 안내와 교육 운영은 각 탭에 있습니다.</p>' +
+    '<p class="ops-share-note">주간 채널 점검은 이 창에서 기록합니다. 지점 안내와 교육 운영 설명은 각 탭에 있습니다.</p>' +
+    '<section id="ops-weekly-check" data-weekly-check="1">' + renderOpsWeeklyCheckHTML_() + '</section>' +
     renderOpsOperatingLinesHTML_('common') +
     renderOpsHandoverHostHTML_('common', true) +
     opsFoldHtml_('channel-numbers', '게시 수 · 빠진 날 · 분석', numbers || '<p class="ops-share-note">게시 수를 불러오지 못했습니다.</p>', { expanded: true }) +
@@ -1905,6 +2062,50 @@ window.openOpsAuditForm_ = function(scope){
   openOpsOverlay_('ops-audit-overlay', renderOpsAuditModalHTML_(scope || 'common'));
 };
 window.closeOpsAuditModal_ = function(){ return closeOpsOverlay_('ops-audit-overlay'); };
+window.saveOpsWeeklyChannel_ = function(id){
+  id = String(id || '');
+  function val(field){
+    var el = document.getElementById('ops-weekly-' + field + '-' + id);
+    return el ? el.value : '';
+  }
+  var fields = {
+    lastPublishedAt: val('date'),
+    recent7dCount: val('n7'),
+    memo: val('memo'),
+    runStatus: val('status'),
+    verifyMethod: val('method')
+  };
+  if(document.getElementById('ops-weekly-collab-' + id)) fields.collab = val('collab');
+  var result = applyOpsChannelAudit_(id, fields);
+  var status = document.getElementById('ops-weekly-save-status');
+  var login = opsTeamLoginState_();
+  var msg = '';
+  if(!result || !result.ok){
+    msg = (result && result.error) || '저장하지 못했습니다.';
+    if(status){
+      status.textContent = msg;
+      status.setAttribute('data-weekly-save-status', 'error');
+    }
+    if(typeof setAppToast === 'function') setAppToast(msg, { duration: 3200, variant: 'err' });
+    return result;
+  }
+  if(login.email){
+    msg = '저장했습니다. ' + id + ' · 서버 동기화 대기열에 넣었습니다. (' + login.email + ')';
+    if(status) status.setAttribute('data-weekly-save-status', 'queued');
+  } else {
+    msg = '이 기기에 저장했습니다. 팀 로그인이 없어 서버 점검 기록에는 올라가지 않습니다. 상단 동기화에서 팀 로그인한 뒤 다시 저장해 주세요.';
+    if(status) status.setAttribute('data-weekly-save-status', 'local-only');
+  }
+  if(status) status.textContent = msg;
+  var badge = document.getElementById('ops-weekly-week-' + id);
+  if(badge){
+    badge.textContent = '이번 주 점검함';
+    badge.setAttribute('data-checked', 'true');
+  }
+  try { paintChannelBoard_(); } catch(ePaint){}
+  if(typeof setAppToast === 'function') setAppToast(msg, { duration: 4200, variant: login.email ? 'ok' : 'err' });
+  return result;
+};
 window.saveOpsAuditForm_ = function(){
   var root = document.getElementById('ops-audit-form');
   if(!root) return;

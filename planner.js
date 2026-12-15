@@ -29462,6 +29462,60 @@ function opsMktScopedChannels_(scope){
   });
   return out;
 }
+function opsPublishSourceLabel_(source){
+  if(source === 'auto') return '자동';
+  if(source === 'note') return '점검 기록';
+  if(source === 'reserve') return '예약';
+  if(source === 'manual') return '수동';
+  return '';
+}
+function opsReadChannelNote_(rowKey){
+  if(!rowKey) return {};
+  if(typeof readChannelCare_ === 'function'){
+    try { return readChannelCare_(rowKey) || {}; } catch(eCare){ return {}; }
+  }
+  try {
+    var om = getOpsManualState_();
+    var raw = om && om.notes && om.notes['ch-' + rowKey];
+    if(!raw) return {};
+    var parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+  } catch(eNote){ return {}; }
+}
+function opsLocalDayKey_(ms){
+  var d = new Date(ms);
+  if(isNaN(d.getTime())) return '';
+  var p = function(n){ return (n < 10 ? '0' : '') + n; };
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+}
+/** 오늘까지의 직접 예약만. 앞으로 잡은 예약은 게시로 세지 않는다. */
+function opsPastExternalReserveMs_(ch, branchKey){
+  var out = [];
+  if(!ch || !state || !state.published) return out;
+  if(ch.branch && branchKey && branchKey !== 'yaksu') return out;
+  var keys = ch.keys || [];
+  if(!keys.length) return out;
+  var today = opsLocalDayKey_(Date.now());
+  Object.keys(state.published).forEach(function(id){
+    var pub = state.published[id];
+    if(!pub || !pub.externalReserve) return;
+    var catId = pub.catId != null ? Number(pub.catId) : null;
+    if((catId == null || isNaN(catId)) && typeof getCatIdFromDraftId_ === 'function'){
+      try { catId = Number(getCatIdFromDraftId_(id)); } catch(eCat){ catId = null; }
+    }
+    if(ch.cats && ch.cats.length && catId != null && !isNaN(catId) && ch.cats.indexOf(catId) < 0) return;
+    keys.forEach(function(key){
+      var er = pub.externalReserve[key];
+      var raw = er && er.at;
+      if(!raw) return;
+      var ms = Date.parse(raw);
+      if(isNaN(ms)) return;
+      var day = opsLocalDayKey_(ms);
+      if(day && today && day <= today) out.push(ms);
+    });
+  });
+  return out;
+}
 function buildOpsContentStatus_(branchKey, rep, tip, scope){
   var seed = getOpsMarketingSeed_();
   var now = Date.now();
@@ -29495,13 +29549,12 @@ function buildOpsContentStatus_(branchKey, rep, tip, scope){
     var manualEvents = opsMktManualPostDays_(rowKey).map(function(day){
       return PlannerSyncRules.plannerParsePublishStamp(day, NaN);
     }).filter(function(ms){ return !isNaN(ms); });
-    var primaryFromAccount = false;
+    var autoPosts = [];
     if(ch.source !== 'planner' && obs && Array.isArray(obs.posts) && obs.posts.length){
-      primaryFromAccount = true;
-      obs.posts.forEach(function(p){ var ms = Date.parse(p); if(!isNaN(ms)) events.push(ms); });
+      obs.posts.forEach(function(p){ var ms = Date.parse(p); if(!isNaN(ms)) autoPosts.push(ms); });
       ownLast = obs.ownLast ? Date.parse(obs.ownLast) : 0;
       var obsAt = obs.checkedAt ? String(obs.checkedAt).slice(5, 10).replace('-', '/') : obsDate;
-      source.push('계정 확인' + (obsAt ? ' ' + obsAt : ''));
+      source.push('자동' + (obsAt ? ' ' + obsAt : ''));
       if(obs.channelName && ch.id === 'kakao' && !/리얼\s*무브먼트/.test(obs.channelName)){
         tip('low', ch.label, '약수점으로 연결된 카카오 채널 이름이 「' + obs.channelName + '」입니다. 리얼무브먼트 약수점 채널이 맞는지 확인하세요.');
       }
@@ -29510,33 +29563,52 @@ function buildOpsContentStatus_(branchKey, rep, tip, scope){
       rss.forEach(function(p){
         if(rssRe && !rssRe.test((p.title || '') + ' ' + (p.category || ''))) return;
         var ms = Date.parse(p.at);
-        if(!isNaN(ms)) events.push(ms);
+        if(!isNaN(ms)) autoPosts.push(ms);
       });
-      primaryFromAccount = true;
-      source.push(rssRe ? '블로그 RSS (제목·카테고리)' : '블로그 RSS');
-    } else if(plannerEvents.length){
-      events = plannerEvents.slice();
-      source.push('플래너 발행완료');
+      source.push(rssRe ? '자동 · 블로그 RSS (제목·카테고리)' : '자동 · 블로그 RSS');
     }
-    // 계정·RSS 확인은 분석을 누른 때까지만 본다. 그 뒤 플래너에서 발행완료한 글과 직접 적은 날짜는 같은 날이 아닐 때만 더한다.
-    if(typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerMergePostEvents){
-      var mergedPosts = PlannerSyncRules.plannerMergePostEvents(events, primaryFromAccount ? [plannerEvents, manualEvents] : [manualEvents]);
-      events = mergedPosts.events;
-      if(primaryFromAccount && mergedPosts.added[0]) source.push('플래너 발행완료 +' + mergedPosts.added[0]);
-      var manualAdded = mergedPosts.added[primaryFromAccount ? 1 : 0];
-      if(manualAdded) source.push('직접 입력 ' + manualAdded);
+    var reservePosts = opsPastExternalReserveMs_(ch, chBranch);
+    var note = opsReadChannelNote_(rowKey);
+    var merged = null;
+    if(typeof PlannerStatusRules !== 'undefined' && PlannerStatusRules.mergePublishSources){
+      merged = PlannerStatusRules.mergePublishSources({
+        now: now,
+        lastPublishedAt: note.lastPublishedAt,
+        recent7dCount: note.recent7dCount,
+        memo: note.memo || '',
+        autoPosts: autoPosts,
+        reservePosts: reservePosts,
+        manualPosts: plannerEvents.concat(manualEvents)
+      });
+    }
+    if(merged){
+      if(merged.lastMs) events.push(merged.lastMs);
+      ['dateSource', 'countSource', 'count30Source'].forEach(function(key){
+        var label = opsPublishSourceLabel_(merged[key]);
+        if(label && source.indexOf(label) < 0) source.push(label);
+      });
+    } else {
+      events = autoPosts.concat(plannerEvents, manualEvents, reservePosts);
+      if(plannerEvents.length) source.push('수동');
     }
     if(undatedN) source.push('날짜 없는 발행 ' + undatedN + '건');
-    var last = events.length ? Math.max.apply(null, events) : 0;
-    var n7 = events.filter(function(ms){ return now - ms < 7 * DAY; }).length;
-    var n30 = events.filter(function(ms){ return now - ms < 30 * DAY; }).length;
+    var last = merged && merged.lastMs ? merged.lastMs : (events.length ? Math.max.apply(null, events) : 0);
+    var n7 = merged ? merged.n7 : events.filter(function(ms){ return now - ms < 7 * DAY && opsLocalDayKey_(ms) <= opsLocalDayKey_(now); }).length;
+    var n30 = merged ? merged.n30 : events.filter(function(ms){ return now - ms < 30 * DAY && opsLocalDayKey_(ms) <= opsLocalDayKey_(now); }).length;
     var days = last ? Math.floor((now - last) / DAY) : null;
     var interval = 7 / (ch.perWeek || 1);
     var weekTarget = ch.perWeek >= 1 ? Math.round(ch.perWeek) : 0;
     var level = 'good';
     if(!last || days >= interval * 1.5) level = 'high';
     else if(weekTarget ? n7 < weekTarget : days >= interval) level = 'mid';
-    rows.push({ id: ch.id, rowKey: rowKey, label: ch.label, last: last, days: days, n7: n7, n30: n30, perWeek: ch.perWeek, level: level, source: source.join(' + ') || '기록 없음' });
+    rows.push({
+      id: ch.id, rowKey: rowKey, label: ch.label, last: last, days: days, n7: n7, n30: n30, perWeek: ch.perWeek, level: level,
+      source: source.join(' · ') || '기록 없음',
+      dateSource: merged ? merged.dateSource : '',
+      countSource: merged ? merged.countSource : '',
+      count30Source: merged ? merged.count30Source : '',
+      checkedAt: note.checkedAt || ''
+    });
     if(ownLast && n30 && ch.id !== 'ig_park' && now - ownLast > 30 * DAY){
       tip('mid', ch.label, '피드에는 박준규 계정 콜라보 글이 올라오지만, 이 계정에서 직접 올린 글은 ' + Math.floor((now - ownLast) / DAY) + '일 전이 마지막입니다. 과정 공지·후기·고정 게시물은 이 계정에서 직접 올리세요.');
     }
@@ -30058,10 +30130,27 @@ function renderOpsMarketingPanelHTML_(itemId, opts){
     return '<span style="display:inline-block;min-width:52px;font-size:11px;font-weight:700;color:#fff;background:' + OPS_MKT_LEVEL_COLOR[level] + ';border-radius:999px;padding:1px 8px;text-align:center">' +
       (level === 'good' ? '정상' : OPS_MKT_LEVEL_LABEL[level]) + '</span>';
   };
+  function opsSrcBadge_(source){
+    var label = opsPublishSourceLabel_(source);
+    if(!label) return '';
+    return ' <span class="ops-src-badge" data-publish-source="' + escapeHtml(source) + '">' + escapeHtml(label) + '</span>';
+  }
+  function opsCheckLabel_(value){
+    var s = String(value || '');
+    var m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if(m) return Number(m[2]) + '/' + Number(m[3]);
+    var ms = Date.parse(s);
+    if(isNaN(ms)) return '미확인';
+    var d = new Date(ms);
+    return (d.getMonth() + 1) + '/' + d.getDate();
+  }
   var contentRowsHtml = (r.contentRows || []).map(function(c){
     var lastTxt = c.last ? (new Date(c.last).toLocaleDateString('ko-KR', { month: 'numeric', day: 'numeric' }) + (c.days === 0 ? ' (오늘)' : ' (' + c.days + '일 전)')) : '-';
-    return '<tr><td style="' + cell + ';text-align:left;font-weight:700">' + escapeHtml(c.label) + '<div style="font-weight:500;font-size:11px;opacity:.6">' + escapeHtml(c.source) + '</div></td>' +
-      '<td style="' + cell + '">' + escapeHtml(lastTxt) + '</td><td style="' + cell + '">' + c.n7 + '</td><td style="' + cell + '">' + c.n30 + '</td>' +
+    return '<tr data-content-channel="' + escapeHtml(c.rowKey || c.id) + '"><td style="' + cell + ';text-align:left;font-weight:700">' + escapeHtml(c.label) + '<div style="font-weight:500;font-size:11px;opacity:.6">' + escapeHtml(c.source) + '</div></td>' +
+      '<td style="' + cell + '" data-metric="last" data-publish-source="' + escapeHtml(c.dateSource || '') + '">' + escapeHtml(lastTxt) + opsSrcBadge_(c.dateSource) + '</td>' +
+      '<td style="' + cell + '" data-metric="checked">' + escapeHtml(opsCheckLabel_(c.checkedAt)) + '</td>' +
+      '<td style="' + cell + '" data-metric="n7" data-publish-source="' + escapeHtml(c.countSource || '') + '">' + c.n7 + opsSrcBadge_(c.countSource) + '</td>' +
+      '<td style="' + cell + '" data-metric="n30" data-publish-source="' + escapeHtml(c.count30Source || '') + '">' + c.n30 + opsSrcBadge_(c.count30Source) + '</td>' +
       '<td style="' + cell + '">주 ' + (c.perWeek >= 1 ? c.perWeek : c.perWeek.toFixed(1)) + '회</td><td style="' + cell + '">' + levelBadge(c.level) + '</td></tr>';
   }).join('');
   var scope = (seed.promoScopes || {})[r.branchKey] || null;
@@ -30069,7 +30158,7 @@ function renderOpsMarketingPanelHTML_(itemId, opts){
       '<button type="button" class="ops-kw-btn ops-kw-btn-dl ops-kw-btn-primary" onclick="runOpsMarketingAnalyze_(\'' + itemId + '\')">' + escapeHtml(opsMktAnalyzedLabel_(rep && rep.generatedAt)) + '</button>' +
       '<button type="button" class="ops-kw-btn" onclick="copyOpsMarketingReport_(\'' + itemId + '\')">커서용 보고서 복사</button>' +
     '</div>' +
-    '<p class="ops-kw-chip-hint">「분석하기」는 이 데스크탑에 네이버 광고 연결이 있으면 광고 연결을 켜고 바로 분석을 시작합니다. 약수·인천 어디서 눌러도 네이버·구글 광고, 블로그, 플레이스·카카오·당근 소식을 새로 확인해 브랜딩·약수·인천에 한 번에 넣습니다. 결과는 동기화로 핸드폰에서도 보입니다. 인스타·쓰레드는 플래너 「발행완료」로 셉니다. 버튼의 날짜는 마지막 분석 시각입니다. 「커서용 보고서 복사」는 제안마다 번호와 `->` 코멘트 칸이 있습니다. 칸에 답을 적고 커서에 붙여 넣으세요.</p>';
+    '<p class="ops-kw-chip-hint">「분석하기」는 이 데스크탑에 네이버 광고 연결이 있으면 광고 연결을 켜고 바로 분석을 시작합니다. 약수·인천 어디서 눌러도 네이버·구글 광고, 블로그, 플레이스·카카오·당근 소식을 새로 확인해 브랜딩·약수·인천에 한 번에 넣습니다. 결과는 동기화로 핸드폰에서도 보입니다. 인스타·쓰레드는 점검 기록·지난 예약·발행완료 중 더 최근 값을 씁니다. 버튼의 날짜는 마지막 분석 시각입니다. 「커서용 보고서 복사」는 제안마다 번호와 `->` 코멘트 칸이 있습니다. 칸에 답을 적고 커서에 붙여 넣으세요.</p>';
   var faceHtml = (r.faceCandidates || []).length
     ? ('<div class="ops-kw-preview-head" style="margin-top:12px">리얼페이스 키워드 <span>월 검색수 · 비어 있으면 확인 필요</span></div>' +
       '<table style="width:100%;border-collapse:collapse;font-size:12.5px"><tr><th style="' + head + ';text-align:left">키워드</th><th style="' + head + '">월 검색</th><th style="' + head + ';text-align:left">메모</th></tr>' +
@@ -30110,10 +30199,10 @@ function renderOpsMarketingPanelHTML_(itemId, opts){
       try { if(typeof renderOpsChannelBoardHTML_ === 'function') boardHtml = renderOpsChannelBoardHTML_(itemId, r); } catch(eBoard){ boardHtml = ''; }
     }
     var shownTips = opts.hideTips ? '' : tipsBlock;
-    var numberTable = '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px;margin-top:6px"><tr><th style="' + head + ';text-align:left">채널</th><th style="' + head + '">최근 게시</th><th style="' + head + '">7일</th><th style="' + head + '">30일</th><th style="' + head + '">목표</th><th style="' + head + '">상태</th></tr>' + contentRowsHtml + '</table></div>' +
-      '<p class="ops-kw-chip-hint">' + (rep && rep.channels
-        ? '블로그는 RSS, 지점 소식은 각 페이지에서 직접 확인한 결과입니다 (' + escapeHtml(String(rep.channels.checkedAt || '').slice(0, 16).replace('T', ' ')) + '). 인스타·쓰레드는 플래너 「발행완료」 기준입니다. 플래너 밖에서 올린 글은 세지 않습니다.'
-        : '아직 분석 결과가 없어 플래너 「발행완료」 기록으로만 셉니다. 「분석하기」를 누르면 블로그와 지점 소식을 직접 확인합니다.') + '</p>' +
+    var numberTable = '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px;margin-top:6px"><tr><th style="' + head + ';text-align:left">채널</th><th style="' + head + '">최근 게시</th><th style="' + head + '">최근 점검</th><th style="' + head + '">7일</th><th style="' + head + '">30일</th><th style="' + head + '">목표</th><th style="' + head + '">상태</th></tr>' + contentRowsHtml + '</table></div>' +
+      '<p class="ops-kw-chip-hint">최근 게시·7일·30일은 자동(분석·RSS), 점검 기록, 지난 예약, 수동(발행완료·직접 입력) 중 가장 늦은 날과 많은 건수를 씁니다. 앞으로 잡은 예약은 게시로 세지 않습니다. 최근 점검일은 점검 기록의 확인 시각이고 최근 게시일과 따로입니다. 배지는 그 칸이 어느 기록에서 왔는지 보여 줍니다.' +
+        (rep && rep.channels ? ' 마지막 분석 ' + escapeHtml(String(rep.channels.checkedAt || '').slice(0, 16).replace('T', ' ')) + '.' : ' 분석 결과가 없어도 점검 기록과 지난 예약을 함께 봅니다.') +
+        ' 「분석하기」는 이 컴퓨터에 네이버 광고 연결이 있을 때 블로그와 지점 소식을 다시 확인합니다.</p>' +
       manualPostHtml + reportButtons;
     var detailOpen = '';
     try { if(typeof opsStatusFoldOpen_ === 'function' && opsStatusFoldOpen_('channel-numbers')) detailOpen = ' open'; } catch(eOpen){}

@@ -351,6 +351,135 @@ var PlannerStatusRules = (function(){
     if(!isNaN(last) && now - last < windowMs && n7 < 1) n7 = 1;
     return { lastMs: isNaN(last) ? null : last, n7: n7, hasPublish: !isNaN(last) || n7 > 0 };
   }
+  var PUBLISH_SOURCE_RANK_ = { note: 4, auto: 3, reserve: 2, manual: 1 };
+  function publishDayKey_(ms){
+    var d = new Date(ms);
+    if(isNaN(d.getTime())) return '';
+    var p = function(n){ return (n < 10 ? '0' : '') + n; };
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+  }
+  /**
+   * 최근 게시일·7일·30일. 출처별 건수의 최댓값과 가장 늦은 날을 고른다.
+   * 오늘보다 늦은 시각은 예약으로만 보고 게시 건수에 넣지 않는다.
+   * dateSource·countSource: auto 자동 · note 점검 기록 · reserve 예약 · manual 수동(발행완료·직접 입력)
+   */
+  function mergePublishSources(spec){
+    spec = spec || {};
+    var now = typeof spec.now === 'number' && isFinite(spec.now) ? spec.now : Date.now();
+    var today = publishDayKey_(now);
+    function listOf(name){
+      var raw = spec[name];
+      return Array.isArray(raw) ? raw : [];
+    }
+    function takeMs(value){
+      if(typeof value === 'number') return isFinite(value) ? value : NaN;
+      return parsePublishMs_(value, now);
+    }
+    function countPast(list, windowMs){
+      var n = 0;
+      var seen = {};
+      list.forEach(function(value, i){
+        var ms = takeMs(value && value.ms != null ? value.ms : (value && value.at != null ? value.at : value));
+        if(typeof ms !== 'number' || isNaN(ms)) return;
+        var day = publishDayKey_(ms);
+        if(!day || (today && day > today)) return;
+        if(windowMs && now - ms >= windowMs) return;
+        var key = day + ':' + i;
+        if(seen[key]) return;
+        seen[key] = true;
+        n += 1;
+      });
+      return n;
+    }
+    function latest(list){
+      var best = NaN;
+      list.forEach(function(value){
+        var ms = takeMs(value && value.ms != null ? value.ms : (value && value.at != null ? value.at : value));
+        if(typeof ms !== 'number' || isNaN(ms)) return;
+        var day = publishDayKey_(ms);
+        if(!day || (today && day > today)) return;
+        if(isNaN(best) || ms > best) best = ms;
+      });
+      return best;
+    }
+    var noteDate = parsePublishMs_(spec.lastPublishedAt, now);
+    var noteFromMemo = false;
+    if(isNaN(noteDate)){
+      noteDate = memoPublishMs_(spec.memo, now);
+      noteFromMemo = !isNaN(noteDate);
+    }
+    if(!isNaN(noteDate)){
+      var noteDay = publishDayKey_(noteDate);
+      if(noteDay && today && noteDay > today) noteDate = NaN;
+    }
+    var buckets = {
+      auto: listOf('autoPosts'),
+      reserve: listOf('reservePosts'),
+      manual: listOf('manualPosts')
+    };
+    var last = NaN;
+    var dateSource = '';
+    ['note', 'auto', 'reserve', 'manual'].forEach(function(source){
+      var ms = source === 'note' ? noteDate : latest(buckets[source]);
+      if(typeof ms !== 'number' || isNaN(ms)) return;
+      var rank = PUBLISH_SOURCE_RANK_[source] || 0;
+      var cur = PUBLISH_SOURCE_RANK_[dateSource] || 0;
+      if(isNaN(last) || ms > last || (ms === last && rank > cur)){
+        last = ms;
+        dateSource = source;
+      }
+    });
+    var window7 = 7 * 86400000;
+    var window30 = 30 * 86400000;
+    var counts7 = {
+      auto: countPast(buckets.auto, window7),
+      reserve: countPast(buckets.reserve, window7),
+      manual: countPast(buckets.manual, window7),
+      note: 0
+    };
+    var counts30 = {
+      auto: countPast(buckets.auto, window30),
+      reserve: countPast(buckets.reserve, window30),
+      manual: countPast(buckets.manual, window30),
+      note: 0
+    };
+    var explicit = countOrNull_(spec.recent7dCount);
+    if(explicit != null) counts7.note = explicit;
+    else if(!isNaN(noteDate) && now - noteDate < window7) counts7.note = 1;
+    if(!isNaN(noteDate) && now - noteDate < window30){
+      counts30.note = Math.max(counts7.note, 1);
+    }
+    var autoN7 = countOrNull_(spec.autoN7);
+    if(autoN7 != null && autoN7 > counts7.auto) counts7.auto = autoN7;
+    var n7 = 0;
+    var n30 = 0;
+    var countSource = '';
+    var count30Source = '';
+    ['note', 'auto', 'reserve', 'manual'].forEach(function(source){
+      if(counts7[source] > n7){
+        n7 = counts7[source];
+        countSource = source;
+      }
+      if(counts30[source] > n30){
+        n30 = counts30[source];
+        count30Source = source;
+      }
+    });
+    if(!isNaN(last) && now - last < window7 && n7 < 1){
+      n7 = 1;
+      if(!countSource) countSource = dateSource;
+    }
+    return {
+      lastMs: isNaN(last) ? null : last,
+      n7: n7,
+      n30: n30,
+      dateSource: dateSource,
+      countSource: n7 ? countSource : '',
+      count30Source: n30 ? count30Source : '',
+      hasPublish: !isNaN(last) || n7 > 0,
+      noteFromMemo: noteFromMemo && dateSource === 'note'
+    };
+  }
   /** 약수 오픈 초기 항목. 2026-11-03 이후 체크가 없으면 현황 운영 화면에서 뺀다. 광고 운영 항목은 대상이 아니다. */
   function yaksuOpenChecklistStale(itemId, checkedAt){
     var ids = { 'ops-y-7': 1, 'ops-y-6': 1, 'ops-y-21': 1, 'ops-y-24': 1, 'ops-y-17': 1, 'ops-y-20': 1, 'ops-y-22': 1 };
@@ -461,6 +590,7 @@ var PlannerStatusRules = (function(){
     noteLightChange: noteLightChange,
     ymdAdd: ymdAdd_,
     resolveChannelPublish: resolveChannelPublish,
+    mergePublishSources: mergePublishSources,
     yaksuOpenChecklistStale: yaksuOpenChecklistStale
   };
 })();

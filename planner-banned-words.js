@@ -42,8 +42,9 @@ var PlannerBannedWords = (function(){
     if(list.indexOf('news') >= 0 && /^news/i.test(ch)) return true;
     return false;
   }
-  /** 텍스트에서 걸린 금지어 목록(교정 포함). import·점검 공통. */
-  function findHits(text){
+  /** 텍스트에서 걸린 금지어 목록(교정 포함). import·점검 공통.
+   *  channel 이 'cafe' 일 때만 치료·통증을 더 본다. 다른 채널 판정은 그대로다. */
+  function findHits(text, channel){
     var t = String(text == null ? '' : text);
     var found = [];
     var seen = {};
@@ -56,6 +57,11 @@ var PlannerBannedWords = (function(){
     FORBIDDEN.forEach(function(w){
       if(t.indexOf(w) >= 0) push(w);
     });
+    if(String(channel || '') === 'cafe'){
+      ['치료', '통증'].forEach(function(w){
+        if(t.indexOf(w) >= 0) push(w);
+      });
+    }
     return found;
   }
 

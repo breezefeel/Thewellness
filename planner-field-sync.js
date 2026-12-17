@@ -10,7 +10,8 @@ var PlannerFieldSync = (function(){
     images: ['images.gptVisuals'],
     thread: ['thread.topicTitle', 'thread.summary'],
     community: ['community.title', 'community.problem', 'community.selfCare', 'community.explanation', 'community.empathy', 'community.empathyLead'],
-    news: ['news.naver.title', 'news.naver.body', 'news.naver.cta', 'news.kakao.title', 'news.kakao.body', 'news.kakao.cta', 'news.karrot.title', 'news.karrot.body', 'news.karrot.cta']
+    news: ['news.naver.title', 'news.naver.body', 'news.naver.cta', 'news.kakao.title', 'news.kakao.body', 'news.kakao.cta', 'news.karrot.title', 'news.karrot.body', 'news.karrot.cta'],
+    cafe: ['cafe.target', 'cafe.postDate', 'cafe.title', 'cafe.outline', 'cafe.researchNote', 'cafe.body18', 'cafe.body19', 'cafe.media', 'cafe.checks', 'cafe.captures', 'cafe.ownerOk', 'cafe.postedUrl', 'cafe.postedAt', 'cafe.updatedAt']
   };
 
   function allPaths(){
@@ -338,7 +339,7 @@ var PlannerFieldSync = (function(){
   }
   function historySnapshot(content){
     var body = {};
-    ['blog', 'insta', 'threads', 'thread', 'community', 'news'].forEach(function(k){
+    ['blog', 'insta', 'threads', 'thread', 'community', 'news', 'cafe'].forEach(function(k){
       if(content && content[k] != null) body[k] = clone(content[k]);
     });
     var fp = '';

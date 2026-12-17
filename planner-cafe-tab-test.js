@@ -216,6 +216,37 @@ var rows = Cafe.postRows(3, [
 assert(rows.length === 1 && rows[0].id === 'tue', '이번 주 화요일 CMT 카드만 카페 목록에 오른다');
 assert(Cafe.isWeekCafeDay(5, '2026-12-17') === true && Cafe.isWeekCafeDay(5, '2026-12-15') === false, 'Re:Al 카페 요일은 목요일');
 
+var cardHtml = Cafe.courseCardHTML(3, info, []);
+assert(cardHtml.indexOf('혜택·이벤트 마감일') >= 0 && cardHtml.indexOf('data-course-key="benefitDeadline"') >= 0, '과정 정보 카드에 혜택·이벤트 마감일 칸이 있다');
+assert(cardHtml.indexOf('placeholder="12월 31일(목)"') >= 0, '마감일 칸은 예시만 보여주고 비워 둘 수 있다');
+assert(Cafe.defaultCourseInfo(3).benefitDeadline === '' && Cafe.defaultCourseInfo(4).benefitDeadline === '' && Cafe.defaultCourseInfo(5).benefitDeadline === '', '마감일 초기값은 빈칸');
+
+function withBody(extra){
+  var row = JSON.parse(JSON.stringify(benchmark));
+  row.body18 += '\n' + extra;
+  return row;
+}
+function codesOf(row, course){
+  return Cafe.validateCafe(row, course || info, 3).map(function(item){ return item.code; });
+}
+var benefitLine = '[2027 연말 사전 신청 혜택] 12월 31일(목)까지 신청해 주세요.';
+assert(codesOf(withBody(benefitLine)).indexOf('date') < 0, '연말 혜택 마감 12월 31일은 과정 일정 불일치가 아니다');
+var deadlineInfo = JSON.parse(JSON.stringify(info));
+deadlineInfo.benefitDeadline = '12월 31일(목)';
+assert(codesOf(withBody(benefitLine), deadlineInfo).indexOf('date') < 0 && codesOf(withBody(benefitLine), deadlineInfo).indexOf('benefitDate') < 0, '마감일 칸과 같은 12월 31일은 경고하지 않는다');
+deadlineInfo.benefitDeadline = '1월 5일';
+assert(codesOf(withBody(benefitLine), deadlineInfo).indexOf('benefitDate') >= 0, '마감일 칸과 다른 혜택 날짜는 경고한다');
+assert(codesOf(withBody(benefitLine), deadlineInfo).indexOf('date') < 0, '혜택 마감일이 과정 일정 경고로 섞이지 않는다');
+var prewait = '2차 사전 대기는 9월, 2월에 우선 안내합니다. 9월 1차, 2월 2차.';
+assert(codesOf(withBody(prewait)).indexOf('date') < 0 && codesOf(withBody(prewait), deadlineInfo).indexOf('benefitDate') < 0, '사전 대기 월 9월·2월과 차수는 날짜 오탐이 아니다');
+var wrongDay = withBody('일정은 3월 8일입니다.\n' + benefitLine);
+var wrongCodes = codesOf(wrongDay);
+assert(wrongCodes.indexOf('date') >= 0, '과정 수업 날짜가 틀리면 여전히 경고한다');
+assert(wrongCodes.indexOf('benefitDate') < 0, '빈 마감일 칸은 혜택 문장의 날짜를 경고하지 않는다');
+var sameLine = withBody('개강은 3월 8일입니다. 연말 혜택은 12월 31일(목)까지입니다.');
+var sameCodes = codesOf(sameLine, JSON.parse(JSON.stringify(info)));
+assert(sameCodes.indexOf('date') >= 0, '같은 줄의 수업 날짜가 틀리면 혜택 문장과 나눠 잡는다');
+
 if(fail){
   console.error(fail + ' assertion(s) failed');
   process.exit(1);

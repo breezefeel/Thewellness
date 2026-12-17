@@ -31,6 +31,7 @@ var PlannerCafe = (function(){
     ['price', '정가'],
     ['companionPrice', '신졸·동반가'],
     ['subsidy', '교육비 지원'],
+    ['benefitDeadline', '혜택·이벤트 마감일', '12월 31일(목)'],
     ['applyNote', '신청 안내 (17번)'],
     ['eduCafe', '교육 카페'],
     ['academyUrl', '아카데미 링크'],
@@ -65,6 +66,7 @@ var PlannerCafe = (function(){
         price: '150만 원',
         companionPrice: '120만 원',
         subsidy: '',
+        benefitDeadline: '',
         applyNote: '신청은 17번 문의처로 남겨 주세요.',
         eduCafe: 'cafe.naver.com/ksnim',
         academyUrl: 'https://breezefeel.github.io/academy/#cmt',
@@ -85,6 +87,7 @@ var PlannerCafe = (function(){
         price: '300,000원',
         companionPrice: '',
         subsidy: '교육비 지원 최대 50,000원',
+        benefitDeadline: '',
         applyNote: '신청은 17번 문의처로 남겨 주세요. PAR 정규반은 일정 확정 뒤 추가.',
         eduCafe: 'cafe.naver.com/koreaposture',
         academyUrl: 'https://breezefeel.github.io/academy/#real',
@@ -104,6 +107,7 @@ var PlannerCafe = (function(){
       price: '',
       companionPrice: '',
       subsidy: '',
+      benefitDeadline: '',
       applyNote: '',
       eduCafe: 'cafe.naver.com/ifc',
       academyUrl: '',
@@ -268,14 +272,76 @@ var PlannerCafe = (function(){
       ymd[m[1] + '-' + pad2(parseInt(m[2], 10)) + '-' + pad2(parseInt(m[3], 10))] = true;
       md[parseInt(m[2], 10) + '/' + parseInt(m[3], 10)] = true;
     }
-    var reM = /(?:^|[^\d])(\d{1,2})\s*[\/월]\s*(\d{1,2})(?:일)?/g;
+    // 「9월 1차」「2월 2차」의 차수는 날짜가 아니다. 「12월 31일」「3/7」만 날짜로 본다.
+    var reM = /(?:^|[^\d])(\d{1,2})\s*[\/월]\s*(\d{1,2})(일)?/g;
     while((m = reM.exec(s))){
       var month = parseInt(m[1], 10);
       var day = parseInt(m[2], 10);
       if(month < 1 || month > 12 || day < 1 || day > 31) continue;
+      if(!m[3] && s.charAt(reM.lastIndex) === '차') continue;
       md[month + '/' + day] = true;
     }
     return { ymd: ymd, md: md };
+  }
+  var BENEFIT_CONTEXT_RE = /연말|혜택|마감|사전\s*신청|까지|사전\s*대기|우선\s*안내/;
+  function dateClauses(text){
+    var clauses = [];
+    String(text || '').split(/\r?\n/).forEach(function(line){
+      var buf = '';
+      for(var i = 0; i < line.length; i++){
+        var ch = line.charAt(i);
+        buf += ch;
+        var boundary = ch === '。' || ch === '!' || ch === '?' || ch === '！' || ch === '？';
+        if(ch === '.'){
+          var prev = line.charAt(i - 1);
+          var next = line.charAt(i + 1);
+          var dotDate = /\d/.test(prev) && /\d/.test(next);
+          boundary = !dotDate && (next === '' || /\s/.test(next));
+        }
+        if(boundary){
+          if(trim(buf)) clauses.push(buf);
+          buf = '';
+        }
+      }
+      if(trim(buf)) clauses.push(buf);
+    });
+    return clauses;
+  }
+  function emptyDateBag(){
+    return { ymd: {}, md: {} };
+  }
+  function copyDateBag(src, dest){
+    Object.keys(src.ymd).forEach(function(k){ dest.ymd[k] = true; });
+    Object.keys(src.md).forEach(function(k){ dest.md[k] = true; });
+  }
+  function mergeDateBags(a, b){
+    var out = emptyDateBag();
+    copyDateBag(a || emptyDateBag(), out);
+    copyDateBag(b || emptyDateBag(), out);
+    return out;
+  }
+  function scopeBodyDates(text){
+    var course = emptyDateBag();
+    var benefit = emptyDateBag();
+    dateClauses(text).forEach(function(clause){
+      var bag = BENEFIT_CONTEXT_RE.test(clause) ? benefit : course;
+      copyDateBag(dateTokens(clause), bag);
+    });
+    return { course: course, benefit: benefit };
+  }
+  function datesDisagree(found, allowed){
+    var bad = false;
+    if(Object.keys(allowed.ymd).length){
+      Object.keys(found.ymd || {}).forEach(function(token){
+        if(!allowed.ymd[token]) bad = true;
+      });
+    }
+    if(Object.keys(allowed.md).length){
+      Object.keys(found.md || {}).forEach(function(token){
+        if(!allowed.md[token]) bad = true;
+      });
+    }
+    return bad;
   }
   function moneyValues(text){
     var found = {};
@@ -359,22 +425,17 @@ var PlannerCafe = (function(){
       warnings.push({ code: 'plain', message: '18번이 서식 표시 없는 평문입니다. 굵게·구분선·인용구·미디어 자리가 필요합니다.' });
     }
     var info = courseInfo || {};
-    var courseDates = dateTokens([info.cohort, info.sessions, info.time].join('\n'));
-    var bodyDates = dateTokens(body18);
-    var courseYmd = Object.keys(courseDates.ymd);
-    var courseMd = Object.keys(courseDates.md);
-    var dateBad = false;
-    if(courseYmd.length){
-      Object.keys(bodyDates.ymd).forEach(function(token){
-        if(!courseDates.ymd[token]) dateBad = true;
-      });
+    var scheduleDates = dateTokens([info.cohort, info.sessions, info.time].join('\n'));
+    var deadlineDates = dateTokens(info.benefitDeadline || '');
+    var allowedCourse = mergeDateBags(scheduleDates, deadlineDates);
+    var scoped = scopeBodyDates(body18);
+    if(datesDisagree(scoped.course, allowedCourse)){
+      warnings.push({ code: 'date', message: '18번의 날짜가 과정 정보와 다릅니다.' });
     }
-    if(courseMd.length){
-      Object.keys(bodyDates.md).forEach(function(token){
-        if(!courseDates.md[token]) dateBad = true;
-      });
+    var deadlineParsed = Object.keys(deadlineDates.ymd).length || Object.keys(deadlineDates.md).length;
+    if(trim(info.benefitDeadline) && deadlineParsed && datesDisagree(scoped.benefit, deadlineDates)){
+      warnings.push({ code: 'benefitDate', message: '18번의 혜택·이벤트 마감일이 과정 정보와 다릅니다.' });
     }
-    if(dateBad) warnings.push({ code: 'date', message: '18번의 날짜가 과정 정보와 다릅니다.' });
     var allowedMoney = moneyValues([info.price, info.companionPrice, info.subsidy].join('\n'));
     var bodyMoney = moneyValues(body18);
     var priceBad = false;
@@ -505,8 +566,9 @@ var PlannerCafe = (function(){
   function courseCardHTML(catId, info, posts){
     info = info || defaultCourseInfo(catId);
     var fields = COURSE_FIELDS.map(function(pair){
+      var placeholder = pair[2] ? ' placeholder="' + esc(pair[2]) + '"' : '';
       return '<label class="course-cafe-field"><span>' + esc(pair[1]) + '</span>' +
-        '<input type="text" data-course-key="' + esc(pair[0]) + '" value="' + esc(info[pair[0]] || '') + '" onchange="saveCourseInfoField_(' + catId + ',\'' + pair[0] + '\',this.value)"></label>';
+        '<input type="text" data-course-key="' + esc(pair[0]) + '" value="' + esc(info[pair[0]] || '') + '"' + placeholder + ' onchange="saveCourseInfoField_(' + catId + ',\'' + pair[0] + '\',this.value)"></label>';
     }).join('');
     var list = (posts || []).map(function(row){
       var when = row.date ? esc(row.date) + ' · ' : '';

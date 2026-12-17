@@ -19093,13 +19093,93 @@ function conflictKeyIsSnoozed_(key){
   return !!(state._conflictSnoozeKeys && state._conflictSnoozeKeys[String(key || '')]);
 }
 var dividedToastLast_ = null;
+var dividedSaveToastOn_ = false;
+var dividedSaveShownAt_ = 0;
+function dividedSaveToastText_(){
+  var el = document.getElementById('app-toast');
+  if(!el || !el.classList.contains('show')) return '';
+  return String(el.textContent || '');
+}
+function dividedSaveToastVisible_(){
+  return dividedSaveToastText_().indexOf('나눠 저장 중') >= 0;
+}
+function otherAppToastShowing_(){
+  var text = dividedSaveToastText_();
+  return !!text && text.indexOf('나눠 저장 중') < 0;
+}
+function hideDividedSaveToastEl_(){
+  if(!dividedSaveToastVisible_()) return false;
+  try { clearTimeout(appToastTimer); } catch(eClr){}
+  var el = document.getElementById('app-toast');
+  if(el) el.classList.remove('show');
+  return true;
+}
 function clearDividedSaveToast_(){
   dividedToastLast_ = null;
-  var el = document.getElementById('app-toast');
-  if(!el || !el.classList.contains('show')) return;
-  if(String(el.textContent || '').indexOf('나눠 저장 중') !== 0) return;
-  try { clearTimeout(appToastTimer); } catch(eClr){}
-  el.classList.remove('show');
+  dividedSaveToastOn_ = false;
+  dividedSaveShownAt_ = 0;
+  hideDividedSaveToastEl_();
+}
+/** 이번 묶음 안내는 숨기되, 같은 남은 건수를 다음 라운드에서 다시 말하지 않도록 숫자는 유지한다. */
+function pauseDividedSaveToast_(){
+  hideDividedSaveToastEl_();
+}
+function settleDividedSaveStatus_(opts){
+  opts = opts || {};
+  var sendable = 0;
+  var held = 0;
+  try { sendable = sendableSyncOutboxCount_(); } catch(eS){}
+  try { held = countSnoozedHeldOps_(); } catch(eH){}
+  var finishing = !!opts.finishing;
+  if(otherAppToastShowing_() && !(finishing && dividedSaveToastOn_ && sendable < 1 && held < 1)){
+    dividedSaveToastOn_ = false;
+    dividedSaveShownAt_ = 0;
+    if(sendable < 1) dividedToastLast_ = null;
+    return;
+  }
+  var active = !!(dividedSaveToastOn_ || dividedSaveToastVisible_());
+  var failMessage = '';
+  if(active && (sendable > 0 || held > 0)){
+    try {
+      failMessage = describeSyncFailureReason_({
+        stalled: sendable > 0,
+        remain: sendable,
+        heldOnly: held > 0 && sendable < 1
+      });
+    } catch(eFail){ failMessage = ''; }
+  }
+  var plan = (typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerDividedSaveSettle)
+    ? PlannerSyncRules.plannerDividedSaveSettle({
+        active: active,
+        sendable: sendable,
+        held: held,
+        lastCount: dividedToastLast_,
+        failMessage: failMessage
+      })
+    : { action: active ? (sendable < 1 && held < 1 ? 'complete' : 'fail') : 'idle', message: active && sendable < 1 && held < 1 ? '저장했어요.' : failMessage, lastCount: sendable < 1 ? null : dividedToastLast_ };
+  if(plan.action === 'complete' && typeof setAppToast === 'function'){
+    dividedSaveToastOn_ = false;
+    dividedSaveShownAt_ = 0;
+    dividedToastLast_ = null;
+    setAppToast(plan.message || '저장했어요.', { duration: 2200, variant: 'ok' });
+    return;
+  }
+  if(plan.action === 'fail'){
+    dividedSaveToastOn_ = false;
+    dividedSaveShownAt_ = 0;
+    dividedToastLast_ = plan.lastCount;
+    if(typeof setAppToast === 'function' && plan.message){
+      setAppToast(plan.message, { duration: 4200, variant: 'err' });
+    } else {
+      hideDividedSaveToastEl_();
+    }
+    return;
+  }
+  dividedToastLast_ = plan.lastCount;
+  if(!active){
+    dividedSaveToastOn_ = false;
+    dividedSaveShownAt_ = 0;
+  }
 }
 /** 대기열이 비면 「서버 반영 N건」안내를 바로 지운다. 끝난 뒤에도 숫자를 남기지 않는다. */
 function dismissFlushedSyncToast_(){
@@ -20768,7 +20848,6 @@ async function plannerGasPushNow_(){
     if(!mutations.length && !state.syncNeedsSnapshot && (state.syncOutbox || []).length && !hasSendableOutboxOps_()){
       clearPlannerGasRetry_();
       _syncTransferStartedAt_ = 0;
-      try { clearDividedSaveToast_(); } catch(eHeldToast){}
       var heldMsg = describeSyncFailureReason_({ heldOnly: true });
       plannerLastSyncError_ = heldMsg;
       try { updateSyncStatusUI_(); } catch(eHeldUi){}
@@ -20830,16 +20909,29 @@ async function plannerGasPushNow_(){
         var stillQueued = eligibleOutbox.length;
         // 남은 건수가 지난 안내보다 줄었을 때만 다시 알린다. 줄지 않았는데 last 를 비우면 같은 숫자가 반복된다.
         var queueShrank = (typeof dividedToastLast_ !== 'number') || stillQueued < dividedToastLast_;
-        if(stillQueued > mutations.length && queueShrank && typeof setAppToast === 'function'){
-          dividedToastLast_ = stillQueued;
+        var notice = (typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerDividedSaveNotice)
+          ? PlannerSyncRules.plannerDividedSaveNotice({
+              stillQueued: stillQueued,
+              batchSize: mutations.length,
+              lastCount: dividedToastLast_
+            })
+          : {
+              action: (stillQueued > mutations.length && queueShrank) ? 'show' : (stillQueued <= mutations.length ? 'hold' : 'keep'),
+              message: '나눠 저장 중이에요. 남은 ' + stillQueued + '건…',
+              lastCount: (stillQueued > mutations.length && queueShrank) ? stillQueued : dividedToastLast_
+            };
+        if(notice.action === 'show' && stillQueued > mutations.length && queueShrank && typeof setAppToast === 'function'){
+          dividedToastLast_ = notice.lastCount;
           if(!isSheetFieldRegenHoldActive_()){
-            setAppToast(
-              '나눠 저장 중이에요. 남은 ' + stillQueued + '건…',
-              { duration: 2800, variant: 'ok' }
-            );
+            dividedSaveToastOn_ = true;
+            dividedSaveShownAt_ = Date.now();
+            setAppToast(notice.message, { duration: 2800, variant: 'ok' });
           }
         } else if(stillQueued <= mutations.length){
-          clearDividedSaveToast_();
+          if(typeof notice.lastCount === 'number') dividedToastLast_ = notice.lastCount;
+          pauseDividedSaveToast_();
+        } else if(typeof notice.lastCount === 'number'){
+          dividedToastLast_ = notice.lastCount;
         }
       }
     noteSyncSending_(usePatch ? mutations.length : Math.max(1, countPendingSyncItems_()), !usePatch);
@@ -21133,8 +21225,8 @@ async function plannerGasPushNow_(){
     return { ok: false, error: err, slow: slow, message: friendly };
   } finally {
     clearSyncSending_();
-    // 나눠 저장 안내는 전송 중에만 맞는 말이다. 끝난 뒤에는 남기지 않는다.
-    try { clearDividedSaveToast_(); } catch(eFinToast){}
+    // 나눠 저장 안내는 전송 중에만 맞는 말이다. 끝난 뒤에는 완료 또는 실패 문구로 바꾼다.
+    try { settleDividedSaveStatus_({ finishing: true }); } catch(eFinToast){}
     try { if(sendableSyncOutboxCount_() < 1) dismissFlushedSyncToast_(); } catch(eFinPend){}
     try { updateSyncStatusUI_(); } catch(eFinUi){}
   }
@@ -22210,7 +22302,9 @@ function updateSyncStatusUI_(){
   btn.classList.add(info.overall);
   if(label) label.textContent = '동기화';
   if(sub) sub.textContent = formatSyncHeaderSub_(info);
-  if(info.overall === 'ok' || info.phase === 'held') clearDividedSaveToast_();
+  if(info.overall === 'ok' || info.phase === 'held' || (dividedSaveToastVisible_() && !isPlannerSyncTransferring_())){
+    settleDividedSaveStatus_();
+  }
   btn.title = '동기화 및 설정\n' + info.summary +
     (info.actionHint ? '\n\n할 일: ' + info.actionHint : '');
   var generalUpBtn = document.getElementById('btn-sync-general-up');

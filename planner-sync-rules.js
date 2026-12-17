@@ -2164,6 +2164,49 @@ var PlannerSyncRules = (function(){
     return out;
   }
 
+  // 나눠 저장 안내. 같은 남은 건수는 다시 말하지 않고, 이번 묶음이 남은 건을 모두 담으면 지난 숫자를 지우지 않는다.
+  function plannerDividedSaveNotice(spec){
+    spec = spec || {};
+    var still = parseInt(spec.stillQueued, 10) || 0;
+    var batch = parseInt(spec.batchSize, 10) || 0;
+    var last = spec.lastCount;
+    var hasLast = typeof last === 'number' && !isNaN(last);
+    if(batch > 0 && still <= batch){
+      return { action: 'hold', message: '', lastCount: hasLast ? last : null };
+    }
+    var shrank = !hasLast || still < last;
+    if(still > batch && shrank){
+      return {
+        action: 'show',
+        message: '나눠 저장 중이에요. 남은 ' + still + '건…',
+        lastCount: still
+      };
+    }
+    return { action: 'keep', message: '', lastCount: hasLast ? last : null };
+  }
+
+  // 전송이 끝났을 때. 남은 변경이 없으면 완료 문구, 남았거나 실패면 진행 중 문구를 걷어 낸다.
+  function plannerDividedSaveSettle(spec){
+    spec = spec || {};
+    var sendable = parseInt(spec.sendable, 10) || 0;
+    var held = parseInt(spec.held, 10) || 0;
+    var hasLast = typeof spec.lastCount === 'number' && !isNaN(spec.lastCount);
+    if(!spec.active){
+      return {
+        action: 'idle',
+        message: '',
+        lastCount: sendable < 1 ? null : (hasLast ? spec.lastCount : null)
+      };
+    }
+    if(sendable < 1 && held < 1){
+      return { action: 'complete', message: '저장했어요.', lastCount: null };
+    }
+    var message = spec.failMessage || (held > 0 && sendable < 1
+      ? ('선택 대기 ' + held + '건이 있어요.')
+      : ('전송이 멈췄어요 (' + sendable + '건).'));
+    return { action: 'fail', message: message, lastCount: hasLast ? spec.lastCount : null };
+  }
+
   return {
     plannerIsAuthFailure: plannerIsAuthFailure,
     plannerShouldPersistView: plannerShouldPersistView,
@@ -2242,6 +2285,8 @@ var PlannerSyncRules = (function(){
     plannerImportNeedsMove: plannerImportNeedsMove,
     plannerKeysLeftBehind: plannerKeysLeftBehind,
     plannerSameKeyList: plannerSameKeyList,
+    plannerDividedSaveNotice: plannerDividedSaveNotice,
+    plannerDividedSaveSettle: plannerDividedSaveSettle,
     plannerStripClinicTitlePrefix: plannerStripClinicTitlePrefix,
     plannerCleanBlogCopyText: plannerCleanBlogCopyText,
     plannerStripBlogMarkup: plannerStripBlogMarkup,

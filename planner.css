@@ -6755,3 +6755,123 @@ a.ops-kw-btn {
   #draft-import-overlay.open { align-items: center; padding: 24px; }
   .draft-import-box { border-radius: 16px; max-height: 90dvh; }
 }
+
+.course-cafe-card {
+  margin: 0 10px 12px;
+  border: 1px solid #CBD5E1;
+  border-radius: 12px;
+  background: #F8FAFC;
+  padding: 0 12px 12px;
+}
+.course-cafe-card[data-cat="3"] { border-color: #1D3E99; background: #E0E7FF; }
+.course-cafe-card[data-cat="5"] { border-color: #0F6D67; background: #CCFBF1; }
+.course-cafe-card[data-cat="4"] { border-color: #C81F47; background: #FFF1F2; }
+.course-cafe-card > summary {
+  cursor: pointer;
+  font-weight: 800;
+  font-size: 14px;
+  padding: 12px 0;
+  list-style: none;
+}
+.course-cafe-card > summary::-webkit-details-marker { display: none; }
+.course-cafe-note, .cafe-help, .cafe-status-note {
+  margin: 0 0 8px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #374151;
+}
+.course-cafe-grid { display: grid; grid-template-columns: 1fr; gap: 8px; }
+@media (min-width: 720px) {
+  .course-cafe-grid { grid-template-columns: 1fr 1fr; }
+}
+.course-cafe-field, .cafe-field, .cafe-cap, .cafe-publish-meta label, .cafe-target-row label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #1F2937;
+}
+.course-cafe-field input, .cafe-field textarea, .cafe-cap input, .cafe-publish-meta input,
+.cafe-target-row select, .cafe-target-row input, .cafe-check-row input[type="text"], .cafe-media-row input, .cafe-media-row select {
+  font: inherit;
+  font-weight: 500;
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid #D1D5DB;
+  border-radius: 8px;
+  padding: 8px 10px;
+  background: #fff;
+  color: #111827;
+}
+.course-cafe-actions, .cafe-field-hd, .cafe-target-row, .cafe-publish-meta { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.course-cafe-btn, .cafe-field-hd button, .cafe-media .cafe-field-hd button {
+  border: 0;
+  border-radius: 8px;
+  background: #111827;
+  color: #fff;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 8px 10px;
+  cursor: pointer;
+}
+.course-cafe-quote, .cafe-course-sum pre {
+  white-space: pre-wrap;
+  background: #fff;
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 12px;
+  line-height: 1.5;
+  margin: 0 0 10px;
+}
+.course-cafe-h { font-size: 12px; font-weight: 800; margin: 8px 0; }
+.course-cafe-post, .ops-cafe-progress-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  margin: 0 0 6px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: #fff;
+  cursor: pointer;
+  font: inherit;
+}
+.course-cafe-post em { display: block; font-style: normal; color: #4B5563; font-size: 12px; }
+.course-cafe-rules { font-size: 12px; line-height: 1.5; }
+.course-cafe-rules ul { margin: 6px 0 0; padding-left: 18px; }
+.course-cafe-empty, .ops-cafe-progress-empty { font-size: 12px; color: #4B5563; }
+.cafe-sheet { display: flex; flex-direction: column; gap: 8px; padding-bottom: 12px; }
+.cafe-status-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.cafe-status {
+  display: inline-block;
+  border-radius: 999px;
+  background: #111827;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  padding: 4px 10px;
+}
+.cafe-status[data-cafe-status="waitOwner"] { background: #B45309; }
+.cafe-status[data-cafe-status="posted"] { background: #047857; }
+.cafe-stale { margin: 0; padding: 8px 10px; border-radius: 8px; background: #FEF3C7; color: #92400E; font-size: 12px; font-weight: 700; }
+.cafe-media-row, .cafe-check-row {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 6px;
+}
+@media (min-width: 720px) {
+  .cafe-media-row { grid-template-columns: 24px 88px 1fr 1fr; }
+  .cafe-check-row { grid-template-columns: 1.4fr auto 120px 1fr auto; }
+}
+.cafe-check-list { margin: 0; padding-left: 18px; }
+.cafe-check-owner { font-size: 11px; color: #4B5563; }
+.cafe-warn-list { margin: 0; padding-left: 18px; color: #B45309; font-size: 13px; line-height: 1.45; }
+.cafe-warn-ok { margin: 0; color: #047857; font-size: 13px; font-weight: 700; }
+.cafe-owner-row { background: #FFF7ED; border-radius: 8px; padding: 6px; }
+.ops-cafe-progress { margin: 0 0 12px; font-size: 13px; line-height: 1.5; }
+.ops-cafe-progress strong { margin-right: 6px; }
+.ops-cafe-progress-item { display: inline-block; width: auto; margin: 4px 6px 0 0; }

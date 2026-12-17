@@ -1983,12 +1983,30 @@ function renderOpsBranchTabHTML_(filter){
     (adLights ? opsFoldHtml_('ads-lights', '광고 채널 신호', adLights) : '') +
     renderOpsStatusExtrasHTML_('branch', filter);
 }
+function renderOpsCafeProgressHTML_(){
+  if(typeof PlannerCafe === 'undefined' || !state) return '';
+  var today = '';
+  try { today = shareKstYmd_(new Date()); } catch(eDay){ today = ''; }
+  var rows = [];
+  [3, 5, 4].forEach(function(catId){
+    var cat = (typeof CATEGORIES !== 'undefined') ? CATEGORIES[catId] : null;
+    var drafts = cat && cat.drafts ? cat.drafts : [];
+    var part = PlannerCafe.postRows(catId, drafts, function(draftId){
+      var content = null;
+      try { content = (typeof getDraftContent_ === 'function') ? getDraftContent_(draftId) : null; } catch(eContent){ content = null; }
+      return content && content.cafe;
+    }, today);
+    rows = rows.concat(part);
+  });
+  return PlannerCafe.opsProgressHTML(rows);
+}
 function renderOpsEduTabHTML_(){
   var board = renderOpsScopeBoard_(OPS_STATUS_CHANNELS_.edu, 'edu');
   var more = '';
   try { more = renderOpsFilteredBoard_(OPS_STATUS_CHANNELS_.eduMore, { bare: true }); } catch(eMore){ more = ''; }
   setTimeout(loadOpsHandoverDoc_, 0);
   return renderShareCoursesHTML_() +
+    renderOpsCafeProgressHTML_() +
     '<section class="ops-share-card"><h2>교육 채널</h2>' + renderShareCafeNoteHTML_() +
     '<p class="ops-share-note">물작메 카페, 교육 카페 CMT·Re:Al·IFC, 인스타 공동 게시 @cmt_academy · @re.al_movement_official · @dr.face_ifc. 신호등과 이번 주 발행 수입니다. 직접 게시 채널은 줄을 눌러 이번 주 발행 완료를 남깁니다.</p>' +
     renderOpsChannelToolsHTML_('edu') +

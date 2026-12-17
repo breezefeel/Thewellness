@@ -197,10 +197,10 @@ assert(grab('setDraftInspectDone_').indexOf('reviewStatus') < 0 && grab('setDraf
 assert(/data-inspect-action/.test(grab('inspectDoneButtonHTML_')), '검수 완료는 카드 창 버튼');
 assert(/'inspectDone'/.test(grab('normalizeDraftRowForSync_')), '검수 완료는 카드 행 필드');
 assert(css.indexOf('.ops-review-badge.is-prep') >= 0, '준비 중 배지는 회색');
-assert(index.indexOf('planner.js?v=497') >= 0, 'planner.js 버전');
+assert(index.indexOf('planner.js?v=498') >= 0, 'planner.js 버전');
 assert(index.indexOf('planner-blog-html.js?v=2') >= 0, '블로그 서식 스크립트 버전');
 assert(index.indexOf('planner-sync-rules.js?v=438') >= 0, '상태 규칙 스크립트 버전');
-assert(index.indexOf('planner.css?v=449') >= 0, '스타일 버전');
+assert(index.indexOf('planner.css?v=450') >= 0, '스타일 버전');
 assert(sw.indexOf("var PLANNER_CACHE = 'planner-static-v470'") >= 0, '정적 캐시 버전');
 assert(src.indexOf("planner-sw.js?v=450") >= 0, '서비스워커 스크립트 버전');
 assert(grab('paintSheetReviewBar_').indexOf('inspectDoneButtonHTML_') < 0 && grab('paintSheetReviewBar_').indexOf('editorFormatCheckHTML_') < 0, '상단 바는 검수 요청 버튼과 서식 체크를 그리지 않는다');

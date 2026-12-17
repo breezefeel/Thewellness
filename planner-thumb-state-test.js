@@ -39,6 +39,8 @@ var names = [
   'thumbCardStateIsUsable_',
   'pickThumbRestoreSource_',
   'thumbMakerEditsUnsaved_',
+  'thumbCloseNeedsConfirm_',
+  'settleThumbDirtyOnSheetSave_',
   'attachThumbMakerCardState_',
   'keepExplicitThumbSaveOnDiscard_'
 ];
@@ -162,6 +164,40 @@ assert(cloudBody.indexOf('persistThumbMakerToDraft_') < 0, 'cloud save does not 
 assert(src.indexOf("if(norm === 'reviewed' && thumbMakerEditsUnsavedForOpenDraft_(draftId))") >= 0, '검토 완료 warns and still continues only after confirm');
 assert(src.indexOf('reviewActionEventIsDeliberate_') >= 0, '검토 완료 still requires a deliberate press');
 assert(src.indexOf("confirmThumbUnsaved_('저장하지 않고 닫을까요?')") >= 0, 'closing warns when thumbnail edits are unsaved');
+assert(src.indexOf('return thumbCloseNeedsConfirm_') >= 0, 'close and review use the thumbnail user-edit gate');
+assert(src.indexOf('settleThumbDirtyOnSheetSave_(draftId)') >= 0, '저장 clears a spurious thumbnail warning');
+
+var drifted = JSON.parse(JSON.stringify(editor));
+drifted.draftId = 'd1';
+drifted.fileName = '자동 복원.jpg';
+drifted._thumbUserEdited = false;
+assert(ctx.thumbCloseNeedsConfirm_(drifted, card, ctx.thumbMakerEditFingerprint_(editor), 1) === false, '복원만 된 썸네일은 닫기 경고를 내지 않는다');
+drifted._thumbUserEdited = true;
+assert(ctx.thumbCloseNeedsConfirm_(drifted, card, ctx.thumbMakerEditFingerprint_(editor), 1) === true, '실제로 고친 썸네일은 저장 없이 닫으면 경고한다');
+var untouched = JSON.parse(JSON.stringify(editor));
+untouched.draftId = 'd1';
+untouched._thumbUserEdited = false;
+assert(ctx.thumbCloseNeedsConfirm_(untouched, null, ctx.thumbMakerEditFingerprint_(editor), 1) === false, '썸네일을 열기만 한 카드는 경고하지 않는다');
+
+ctx.paintThumbMakerSaveStatus_ = function(){};
+ctx.currentThumbCardState_ = function(){ return card; };
+ctx.st = JSON.parse(JSON.stringify(editor));
+ctx.st.draftId = 'd-news';
+ctx.st.fileName = '자동 복원.jpg';
+ctx.st._thumbUserEdited = false;
+ctx.st._thumbGeneratedFp = ctx.thumbMakerEditFingerprint_(editor);
+ctx.ensureThumbMakerState_ = function(){ return ctx.st; };
+ctx.thumbSaves = 0;
+ctx.saveOpenThumbToDraftIfNeeded_ = function(){
+  ctx.thumbSaves++;
+  return Promise.resolve({ ok: true, saved: true });
+};
+ctx.settleThumbDirtyOnSheetSave_('d-news');
+assert(ctx.thumbSaves === 0 && ctx.st._thumbUserEdited === false, '저장은 고치지 않은 썸네일 경고만 지우고 다시 쓰지 않는다');
+ctx.st._thumbUserEdited = true;
+ctx.st.fileName = '자동 복원.jpg';
+ctx.settleThumbDirtyOnSheetSave_('d-news');
+assert(ctx.thumbSaves === 1, '저장은 실제로 고친 썸네일을 카드에 남긴다');
 
 if(fail){
   console.log(fail + ' failed');

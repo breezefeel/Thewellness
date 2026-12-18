@@ -150,7 +150,7 @@ var sw = fs.readFileSync(path.join(dir, 'planner-sw.js'), 'utf8');
 var index = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
 var css = fs.readFileSync(path.join(dir, 'planner.css'), 'utf8');
 assert(sw.indexOf("planner-static-v470") >= 0, '서비스워커 캐시 버전');
-assert(index.indexOf('planner.js?v=498') >= 0, 'planner.js 쿼리 버전');
+assert(index.indexOf('planner.js?v=499') >= 0, 'planner.js 쿼리 버전');
 assert(src.indexOf("planner-sw.js?v=450") >= 0, '서비스워커 스크립트 쿼리');
 assert(index.indexOf('planner.css?v=450') >= 0 && css.indexOf('.ops-upload-sched-btn') >= 0, '스타일 쿼리와 버튼 스타일');
 assert(/\.ops-plan-label\s*\{[^}]*color:\s*var\(--ops-plan-color,\s*#1f2937\)/.test(css), '날짜 카드 프로그램 이름은 브랜드 색');

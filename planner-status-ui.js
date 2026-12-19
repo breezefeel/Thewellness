@@ -933,6 +933,7 @@ window.completeOpsChannelCheck_ = function(id){
   var ch = (board.channels || []).filter(function(row){ return row.id === id; })[0];
   if(!ch) return;
   var care = readChannelCare_(id);
+  opsArchivePriorWeek_(care, new Date().toISOString());
   care.checks = opsChannelChecks_[id] || care.checks || {};
   care.checkedAt = new Date().toISOString();
   var stat = channelStat_(ch, window.__opsChannelRows_ || []);
@@ -1357,10 +1358,16 @@ function renderOpsFilteredBoard_(ids, opts){
     attention: !!opts.attention
   });
 }
-function renderOpsContentNumbersHTML_(channelIds, hideTips){
+function renderOpsContentNumbersHTML_(channelIds, hideTips, opts){
   if(typeof renderOpsMarketingPanelHTML_ !== 'function') return '';
+  opts = opts || {};
   try {
-    return renderOpsMarketingPanelHTML_('ops-m-26', { skipBoard: true, hideTips: !!hideTips, channelIds: channelIds || [] });
+    return renderOpsMarketingPanelHTML_('ops-m-26', {
+      skipBoard: true,
+      hideTips: !!hideTips,
+      channelIds: channelIds || [],
+      wideAlert: !!opts.wideAlert
+    });
   } catch(ePanel){ return ''; }
 }
 var OPS_COLLAB_IDS_ = ['ig_movement', 'ig_cmt', 'ig_face'];
@@ -1454,6 +1461,7 @@ function opsYmdInput_(value){
 function applyOpsChannelAudit_(id, fields){
   fields = fields || {};
   var care = readChannelCare_(id);
+  opsArchivePriorWeek_(care, new Date().toISOString());
   var day = opsYmdInput_(fields.lastPublishedAt);
   if(day) care.lastPublishedAt = day;
   else delete care.lastPublishedAt;
@@ -1472,6 +1480,18 @@ function applyOpsChannelAudit_(id, fields){
   else if(Object.prototype.hasOwnProperty.call(fields, 'collab')) delete care.collab;
   if(fields.verifyMethod === 'auto' || fields.verifyMethod === 'audit' || fields.verifyMethod === 'manual') care.verifyMethod = fields.verifyMethod;
   else if(Object.prototype.hasOwnProperty.call(fields, 'verifyMethod')) delete care.verifyMethod;
+  if(fields.metrics && typeof fields.metrics === 'object'){
+    var nextMetrics = opsCopyMetrics_(fields.metrics);
+    if(Object.keys(nextMetrics).length) care.metrics = nextMetrics;
+    else delete care.metrics;
+  }
+  if(fields.checks && typeof fields.checks === 'object'){
+    if(!care.checks || typeof care.checks !== 'object' || Array.isArray(care.checks)) care.checks = {};
+    Object.keys(fields.checks).forEach(function(key){
+      if(fields.checks[key]) care.checks[key] = true;
+      else delete care.checks[key];
+    });
+  }
   care.checkedAt = new Date().toISOString();
   var ch = typeof findManualChannel_ === 'function' ? findManualChannel_(id) : null;
   if(ch && typeof PlannerStatusRules !== 'undefined' && PlannerStatusRules.channelLight){
@@ -1536,6 +1556,13 @@ function opsAuditSummaryText_(scope){
   missed.forEach(function(row){ lines.push('- ' + row.ch.label); });
   lines.push('', '[채널 상태]');
   rows.forEach(function(row){ lines.push(opsChannelSummaryLine_(row)); });
+  lines.push('', '[직전 주 대비]');
+  var deltaIds = scope === 'week'
+    ? opsWeekDeltaChannelIds_({ wide: true })
+    : opsScopeChannelIds_(scope || 'common');
+  var deltaLines = opsWeekDeltaText_(deltaIds);
+  if(!deltaLines.length) lines.push('- 없음');
+  deltaLines.forEach(function(line){ lines.push(line); });
   lines.push('', '발행이·원장 공유용. 신호등, 주간 목표, 공동 게시 수락을 함께 봅니다.');
   return lines.join('\n');
 }
@@ -1722,6 +1749,276 @@ var OPS_WEEKLY_CHECKS_ = [
     { id: 'ig_cmt' }
   ]}
 ];
+var OPS_WEEKLY_GOALS_ = {
+  blog: '검색과 AI 브리핑 노출',
+  ig_park: '저장·공유와 도달',
+  ig_movement: '저장·공유와 도달',
+  ig_cmt: '저장·공유와 도달',
+  ig_face: '저장·공유와 도달',
+  threads: '댓글과 프로필 유입',
+  link_hub: '외부 링크·온라인 문진 유입',
+  youtube: '재생과 과정 소개',
+  place_yaksu: '검색 노출과 예약',
+  place_jakjeon: '검색 노출과 예약',
+  karrot_yaksu: '동네 노출과 채팅',
+  karrot_jakjeon: '동네 노출과 채팅',
+  kakao_yaksu: '재방문과 문의',
+  kakao_jakjeon: '재방문과 문의',
+  aptner: '주간 소식 도달',
+  cafe_muljak: '공지 노출과 댓글',
+  cafe_ifc: '공지 노출과 댓글',
+  cafe_cmt: '공지 노출과 댓글',
+  cafe_real: '공지 노출과 댓글',
+  ads_naver_yaksu: '클릭과 문의',
+  ads_google_yaksu: '클릭과 문의',
+  ads_naver_jakjeon: '클릭과 문의',
+  ads_google_jakjeon: '클릭과 문의'
+};
+var OPS_WEEKLY_METRICS_ = {
+  blog: [{ id: 'search', label: '검색 노출' }, { id: 'aiBrief', label: 'AI 브리핑 노출' }],
+  ig_park: [{ id: 'saves', label: '저장·공유' }, { id: 'reach', label: '도달' }],
+  ig_movement: [{ id: 'saves', label: '저장·공유' }, { id: 'reach', label: '도달' }],
+  ig_cmt: [{ id: 'saves', label: '저장·공유' }, { id: 'reach', label: '도달' }],
+  ig_face: [{ id: 'saves', label: '저장·공유' }, { id: 'reach', label: '도달' }],
+  threads: [{ id: 'comments', label: '댓글' }, { id: 'profile', label: '프로필 유입' }]
+};
+function opsWeeklyGoal_(id){
+  return OPS_WEEKLY_GOALS_[id] || '이번 주 게시와 점검';
+}
+function opsWeeklyMetricDefs_(id){
+  return [{ id: 'n7', label: '7일 건수' }].concat(OPS_WEEKLY_METRICS_[id] || []);
+}
+function opsParseCount_(v){
+  if(v == null || v === '' || typeof v === 'boolean') return null;
+  var n = typeof v === 'number' ? v : Number(String(v).trim());
+  if(!isFinite(n) || n < 0) return null;
+  return Math.round(n);
+}
+function opsCopyMetrics_(metrics){
+  var out = {};
+  if(!metrics || typeof metrics !== 'object') return out;
+  Object.keys(metrics).forEach(function(key){
+    var n = opsParseCount_(metrics[key]);
+    if(n != null) out[key] = n;
+  });
+  return out;
+}
+/** 이번 주 저장 전에, 지난 주 수치만 weekLog 에 남긴다. 이번 주 값과 기존 필드는 건드리지 않는다. */
+function opsArchivePriorWeek_(care, nowIso){
+  if(!care || !care.checkedAt || typeof PlannerStatusRules === 'undefined' || !PlannerStatusRules.weekKeyOf) return care;
+  var prevWeek = PlannerStatusRules.weekKeyOf(care.checkedAt);
+  var nowWeek = PlannerStatusRules.weekKeyOf(nowIso || Date.now());
+  if(!prevWeek || !nowWeek || prevWeek >= nowWeek) return care;
+  var n7 = opsParseCount_(care.recent7dCount);
+  var metrics = opsCopyMetrics_(care.metrics);
+  if(n7 == null && !Object.keys(metrics).length) return care;
+  var log = Array.isArray(care.weekLog) ? care.weekLog.slice() : [];
+  var snap = { at: care.checkedAt, week: prevWeek, recent7dCount: n7, metrics: metrics };
+  var dup = log.some(function(entry){ return entry && entry.at === snap.at && entry.week === snap.week; });
+  if(!dup) log.push(snap);
+  if(log.length > 16) log = log.slice(-16);
+  care.weekLog = log;
+  return care;
+}
+function opsPriorWeekSnapshot_(care, now){
+  if(typeof PlannerStatusRules === 'undefined' || !PlannerStatusRules.weekKeyOf) return null;
+  var nowWeek = PlannerStatusRules.weekKeyOf(now || Date.now());
+  var best = null;
+  function consider(entry){
+    if(!entry) return;
+    var week = entry.week || PlannerStatusRules.weekKeyOf(entry.at);
+    if(!week || (nowWeek && week >= nowWeek)) return;
+    var at = String(entry.at || '');
+    if(!best || at > String(best.at || '')){
+      best = { at: entry.at || '', week: week, recent7dCount: entry.recent7dCount, metrics: opsCopyMetrics_(entry.metrics) };
+    }
+  }
+  var log = care && Array.isArray(care.weekLog) ? care.weekLog : [];
+  log.forEach(consider);
+  if(care && care.checkedAt){
+    consider({ at: care.checkedAt, week: PlannerStatusRules.weekKeyOf(care.checkedAt), recent7dCount: care.recent7dCount, metrics: care.metrics || {} });
+  }
+  return best;
+}
+function opsReadWeeklyCount_(id, key, source){
+  var el = null;
+  if(source !== 'care' && typeof document !== 'undefined' && document.getElementById){
+    el = key === 'n7'
+      ? document.getElementById('ops-weekly-n7-' + id)
+      : document.getElementById('ops-weekly-metric-' + key + '-' + id);
+  }
+  if(el) return opsParseCount_(el.value);
+  var care = readChannelCare_(id);
+  if(key === 'n7') return opsParseCount_(care.recent7dCount);
+  return opsParseCount_(care.metrics && care.metrics[key]);
+}
+function opsWeekDeltaLines_(id, source){
+  if(typeof PlannerStatusRules === 'undefined' || !PlannerStatusRules.weekMetricTrend) return [];
+  var care = readChannelCare_(id);
+  var now = Date.now();
+  var savedThisWeek = PlannerStatusRules.weekKeyOf(care.checkedAt) === PlannerStatusRules.weekKeyOf(now);
+  var prior = opsPriorWeekSnapshot_(care, now);
+  var lines = [];
+  opsWeeklyMetricDefs_(id).forEach(function(metric){
+    var current = opsReadWeeklyCount_(id, metric.id, source);
+    if(current == null) return;
+    var previous = null;
+    if(prior) previous = metric.id === 'n7' ? opsParseCount_(prior.recent7dCount) : opsParseCount_(prior.metrics && prior.metrics[metric.id]);
+    var changed = previous == null || current !== previous;
+    if(!savedThisWeek && !changed) return;
+    var cmp = PlannerStatusRules.weekMetricTrend(current, previous);
+    var line = PlannerStatusRules.formatWeekMetricTrend(metric.label, cmp);
+    if(line) lines.push(line);
+  });
+  return lines;
+}
+function opsWeekDeltaChannelIds_(opts){
+  opts = opts || {};
+  var ids = [];
+  var seen = {};
+  function add(id){
+    if(!id || seen[id]) return;
+    seen[id] = true;
+    ids.push(id);
+  }
+  if(opts.wide){
+    OPS_WEEKLY_CHECKS_.forEach(function(group){
+      (group.channels || []).forEach(function(def){ add(def.id); });
+    });
+  }
+  (opts.channelIds || []).forEach(add);
+  return ids;
+}
+function opsWeeklyLabel_(id){
+  var label = '';
+  OPS_WEEKLY_CHECKS_.forEach(function(group){
+    (group.channels || []).forEach(function(def){
+      if(def.id === id && def.label) label = def.label;
+    });
+  });
+  var ch = opsWeeklyChannel_({ id: id, label: label });
+  return (ch && ch.label) || label || id;
+}
+function opsWeekDeltaText_(ids){
+  var lines = [];
+  (ids || []).forEach(function(id){
+    var parts = opsWeekDeltaLines_(id, 'auto');
+    if(!parts.length) return;
+    lines.push('- ' + opsWeeklyLabel_(id) + ' · ' + parts.join(' · '));
+  });
+  return lines;
+}
+function renderOpsWeekDeltaHTML_(opts){
+  var ids = opsWeekDeltaChannelIds_(opts);
+  var lines = opsWeekDeltaText_(ids);
+  var body = lines.length
+    ? ('<ul class="ops-week-delta-list">' + lines.map(function(line){ return '<li>' + escapeHtml(line.replace(/^- /, '')) + '</li>'; }).join('') + '</ul>')
+    : '<p class="ops-share-note">이번 주 수치를 넣으면 직전 주 기록과 비교해 증감과 상승·유지·하락을 여기에 적습니다.</p>';
+  return '<div id="ops-analyze-delta" class="ops-week-delta" data-analyze-delta="1" data-wide="' + (opts && opts.wide ? '1' : '0') + '" data-channel-ids="' + escapeHtml(ids.join(',')) + '">' +
+    '<div class="ops-kw-preview-head">직전 주 대비 <span>주간 점검에 넣은 수치 · 분석하기와 같은 비교</span></div>' + body + '</div>';
+}
+function paintOpsWeeklyDelta_(id){
+  var lines = opsWeekDeltaLines_(id, 'auto');
+  var el = typeof document !== 'undefined' ? document.getElementById('ops-weekly-delta-' + id) : null;
+  if(el) el.textContent = lines.length ? lines.join(' · ') : '이번 주 수치를 넣으면 직전 주와 비교합니다.';
+  if(typeof document === 'undefined' || !document.querySelectorAll) return lines;
+  var blocks = document.querySelectorAll('[data-analyze-delta]');
+  for(var i = 0; i < blocks.length; i++){
+    var block = blocks[i];
+    var ids = String(block.getAttribute('data-channel-ids') || '').split(',').filter(Boolean);
+    if(ids.indexOf(id) < 0 && block.getAttribute('data-wide') !== '1') continue;
+    var useIds = block.getAttribute('data-wide') === '1' ? opsWeekDeltaChannelIds_({ wide: true, channelIds: ids }) : ids;
+    var next = opsWeekDeltaText_(useIds);
+    var list = block.querySelector('.ops-week-delta-list');
+    var note = block.querySelector('.ops-share-note');
+    if(!next.length){
+      if(list) list.remove();
+      if(!note){
+        var p = document.createElement('p');
+        p.className = 'ops-share-note';
+        p.textContent = '이번 주 수치를 넣으면 직전 주 기록과 비교해 증감과 상승·유지·하락을 여기에 적습니다.';
+        block.appendChild(p);
+      }
+      continue;
+    }
+    if(note) note.remove();
+    if(!list){
+      list = document.createElement('ul');
+      list.className = 'ops-week-delta-list';
+      block.appendChild(list);
+    }
+    list.innerHTML = next.map(function(line){ return '<li>' + escapeHtml(line.replace(/^- /, '')) + '</li>'; }).join('');
+  }
+  return lines;
+}
+function opsChannelActive_(ch, care){
+  if(care && care.runStatus === 'paused') return false;
+  if(ch && ch.enabled === false && !(care && care.activated)) return false;
+  return true;
+}
+function opsContentRowAlert_(row){
+  var id = row && (row.rowKey || row.id) || '';
+  var ch = opsBoardChannel_(id);
+  var care = readChannelCare_(id);
+  var active = opsChannelActive_(ch || { enabled: true }, care);
+  var checked = (row && row.checkedAt) || care.checkedAt || '';
+  var stale = !!(active && typeof PlannerStatusRules !== 'undefined' && PlannerStatusRules.checkPastLimit && PlannerStatusRules.checkPastLimit(checked, Date.now(), 7));
+  return { reserve: !!(row && row.reserveOverdue), stale: stale };
+}
+function opsPostAlertItems_(rows, opts){
+  opts = opts || {};
+  var map = {};
+  var order = [];
+  function slot(id, label){
+    if(!id) return null;
+    if(!map[id]){
+      map[id] = { id: id, label: label || id, reserve: false, stale: false };
+      order.push(id);
+    } else if(label && map[id].label === id) map[id].label = label;
+    return map[id];
+  }
+  (rows || []).forEach(function(row){
+    if(!row) return;
+    var flags = opsContentRowAlert_(row);
+    if(!flags.reserve && !flags.stale) return;
+    var item = slot(row.rowKey || row.id, row.label);
+    if(!item) return;
+    if(flags.reserve) item.reserve = true;
+    if(flags.stale) item.stale = true;
+  });
+  if(opts.wide){
+    OPS_WEEKLY_CHECKS_.forEach(function(group){
+      (group.channels || []).forEach(function(def){
+        var ch = opsWeeklyChannel_(def);
+        var care = readChannelCare_(ch.id);
+        if(!opsChannelActive_(ch, care)) return;
+        if(typeof PlannerStatusRules === 'undefined' || !PlannerStatusRules.checkPastLimit || !PlannerStatusRules.checkPastLimit(care.checkedAt, Date.now(), 7)) return;
+        var item = slot(ch.id, ch.label);
+        if(item) item.stale = true;
+      });
+    });
+  }
+  return order.map(function(id){ return map[id]; });
+}
+function renderOpsPostTableAlertHTML_(rows, opts){
+  var items = opsPostAlertItems_(rows, opts);
+  if(!items.length){
+    return '<div class="ops-post-alert" data-ops-post-alert="clear"><p>예약일이 지난 예약 출처와, 최근 점검일이 7일을 넘은 활성 채널이 없습니다.</p></div>';
+  }
+  var lis = items.map(function(item){
+    var bits = [];
+    if(item.reserve) bits.push('출처 예약 · 예정일이 지남');
+    if(item.stale) bits.push('최근 점검일이 7일을 넘음');
+    return '<li data-post-alert-item="' + escapeHtml(item.id) + '"><strong>' + escapeHtml(item.label) + '</strong> · ' + escapeHtml(bits.join(' · ')) +
+      ' <button type="button" class="ops-tool-btn" data-weekly-jump="' + escapeHtml(item.id) + '" onclick="focusOpsWeeklyChannel_(\'' + String(item.id).replace(/'/g, '') + '\')">채널별 빠른 기록</button></li>';
+  }).join('');
+  return '<div class="ops-post-alert" data-ops-post-alert="warn" role="status">' +
+    '<h3>확인할 항목 ' + items.length + '</h3>' +
+    '<p>출처 배지가 예약인데 예정일이 지난 게시와, 최근 점검일이 7일을 넘은 활성 채널입니다.</p>' +
+    '<ul>' + lis + '</ul>' +
+    '<button type="button" class="ops-tool-btn" id="ops-post-alert-filter" data-post-alert-filter="1" aria-pressed="false" onclick="toggleOpsPostAlertFilter_(this)">경고 항목만 보기</button>' +
+    '</div>';
+}
 function opsBoardChannel_(id){
   var seed = typeof getOpsMarketingSeed_ === 'function' ? getOpsMarketingSeed_() : {};
   var channels = (seed.channelBoard && seed.channelBoard.channels) || [];
@@ -1810,17 +2107,36 @@ function renderOpsWeeklyCheckHTML_(){
       var open = ch.href
         ? '<a id="' + opsWeeklyField_(ch.id, 'open') + '" data-weekly-open="' + escapeHtml(ch.id) + '" href="' + escapeHtml(ch.href) + '" target="_blank" rel="noopener noreferrer">채널 열기</a>'
         : '<span data-weekly-open="' + escapeHtml(ch.id) + '">열 주소 없음</span>';
+      var goal = opsWeeklyGoal_(ch.id);
+      var metricFields = (OPS_WEEKLY_METRICS_[ch.id] || []).map(function(metric){
+        var savedMetric = care.metrics && care.metrics[metric.id];
+        var metricValue = savedMetric == null || savedMetric === '' ? '' : String(savedMetric);
+        return '<label>' + escapeHtml(metric.label) + '<input type="number" min="0" step="1" inputmode="numeric" id="' + opsWeeklyField_(ch.id, 'metric-' + metric.id) + '" data-weekly-field="metric" data-weekly-metric="' + escapeHtml(metric.id) + '" value="' + escapeHtml(metricValue) + '" oninput="paintOpsWeeklyDelta_(\'' + ch.id + '\')"></label>';
+      }).join('');
+      var checkLines = '';
+      if(ch.kind !== 'ads'){
+        var checks = care.checks || {};
+        checkLines = '<div class="ops-weekly-checkline">' +
+          '<label><input type="checkbox" id="' + opsWeeklyField_(ch.id, 'intake') + '" data-weekly-field="intake"' + (checks.intake ? ' checked' : '') + '> 외부 링크·온라인 문진 유입 확인</label>' +
+          '<label><input type="checkbox" id="' + opsWeeklyField_(ch.id, 'reserve') + '" data-weekly-field="reserve"' + (checks.reserveLive ? ' checked' : '') + '> 예약 게시가 실제로 올라갔는지 확인</label>' +
+          '</div>';
+      }
+      var deltaText = opsWeekDeltaLines_(ch.id, 'care').join(' · ');
       return '<form id="ops-weekly-form-' + escapeHtml(ch.id) + '" class="ops-weekly-form" data-weekly-channel="' + escapeHtml(ch.id) + '" onsubmit="return false;">' +
+        '<p class="ops-weekly-goal" id="' + opsWeeklyField_(ch.id, 'goal') + '" data-weekly-goal="' + escapeHtml(ch.id) + '">1차 목표 · ' + escapeHtml(goal) + '</p>' +
         '<div class="ops-weekly-head"><strong>' + escapeHtml(ch.label) + '</strong> ' + open +
         ' <span id="ops-weekly-week-' + escapeHtml(ch.id) + '" data-weekly-checked="' + escapeHtml(ch.id) + '" data-checked="' + (checked ? 'true' : 'false') + '">' + (checked ? '이번 주 점검함' : '이번 주 미점검') + '</span></div>' +
         '<div class="ops-weekly-grid">' +
         '<label>최근 게시일<input type="date" id="' + opsWeeklyField_(ch.id, 'date') + '" data-weekly-field="date" value="' + escapeHtml(day) + '"></label>' +
-        '<label>7일 건수<input type="number" min="0" step="1" inputmode="numeric" id="' + opsWeeklyField_(ch.id, 'n7') + '" data-weekly-field="n7" value="' + escapeHtml(count) + '"></label>' +
+        '<label>7일 건수<input type="number" min="0" step="1" inputmode="numeric" id="' + opsWeeklyField_(ch.id, 'n7') + '" data-weekly-field="n7" value="' + escapeHtml(count) + '" oninput="paintOpsWeeklyDelta_(\'' + ch.id + '\')"></label>' +
+        metricFields +
         '<label>상태<select id="' + opsWeeklyField_(ch.id, 'status') + '" data-weekly-field="status">' + statusOpts + '</select></label>' +
         '<label>확인 방식<select id="' + opsWeeklyField_(ch.id, 'method') + '" data-weekly-field="method">' + methodOpts + '</select></label>' +
         collab +
+        checkLines +
         '<label class="ops-weekly-memo">메모<textarea id="' + opsWeeklyField_(ch.id, 'memo') + '" data-weekly-field="memo" rows="2">' + escapeHtml(care.memo || '') + '</textarea></label>' +
         '</div>' +
+        '<p class="ops-weekly-delta" id="' + opsWeeklyField_(ch.id, 'delta') + '" data-weekly-delta="' + escapeHtml(ch.id) + '">' + (deltaText ? escapeHtml(deltaText) : '이번 주 수치를 넣으면 직전 주와 비교합니다.') + '</p>' +
         '<button type="button" class="ops-tool-btn" id="ops-weekly-save-' + escapeHtml(ch.id) + '" data-weekly-save="' + escapeHtml(ch.id) + '" onclick="saveOpsWeeklyChannel_(\'' + ch.id + '\')">저장</button>' +
         '</form>';
     }).join('');
@@ -1838,7 +2154,7 @@ function renderOpsWeeklyCheckHTML_(){
 function renderOpsWorkStatusModalHTML_(){
   var numbers = '';
   var more = '';
-  try { numbers = renderOpsContentNumbersHTML_(OPS_STATUS_CHANNELS_.common, false); } catch(eNum){ numbers = ''; }
+  try { numbers = renderOpsContentNumbersHTML_(OPS_STATUS_CHANNELS_.common, false, { wideAlert: true }); } catch(eNum){ numbers = ''; }
   try { more = renderOpsFilteredBoard_(OPS_STATUS_CHANNELS_.more, { bare: true }); } catch(eMore){ more = ''; }
   return '<div class="modal-box upload-sched-box ops-work-box" role="dialog" aria-modal="true" aria-labelledby="ops-work-title" onclick="event.stopPropagation()">' +
     '<div class="modal-header"><div class="modal-title" id="ops-work-title">업무 현황</div>' +
@@ -2094,6 +2410,20 @@ window.saveOpsWeeklyChannel_ = function(id){
     verifyMethod: val('method')
   };
   if(document.getElementById('ops-weekly-collab-' + id)) fields.collab = val('collab');
+  var metrics = {};
+  var metricEls = document.querySelectorAll ? document.querySelectorAll('#ops-weekly-form-' + id + ' [data-weekly-metric]') : [];
+  for(var mi = 0; mi < metricEls.length; mi++){
+    var key = metricEls[mi].getAttribute('data-weekly-metric');
+    if(key) metrics[key] = metricEls[mi].value;
+  }
+  if(metricEls.length) fields.metrics = metrics;
+  var intakeEl = document.getElementById('ops-weekly-intake-' + id);
+  var reserveEl = document.getElementById('ops-weekly-reserve-' + id);
+  if(intakeEl || reserveEl){
+    fields.checks = {};
+    if(intakeEl) fields.checks.intake = !!intakeEl.checked;
+    if(reserveEl) fields.checks.reserveLive = !!reserveEl.checked;
+  }
   var result = applyOpsChannelAudit_(id, fields);
   var status = document.getElementById('ops-weekly-save-status');
   var login = opsTeamLoginState_();
@@ -2121,8 +2451,39 @@ window.saveOpsWeeklyChannel_ = function(id){
     badge.setAttribute('data-checked', 'true');
   }
   try { paintChannelBoard_(); } catch(ePaint){}
+  try { paintOpsWeeklyDelta_(id); } catch(eDelta){}
   if(typeof setAppToast === 'function') setAppToast(msg, { duration: 4200, variant: login.email ? 'ok' : 'err' });
   return result;
+};
+window.focusOpsWeeklyChannel_ = function(id){
+  id = String(id || '');
+  var form = document.getElementById('ops-weekly-form-' + id);
+  if(!form && typeof openOpsWorkStatusModal_ === 'function'){
+    openOpsWorkStatusModal_();
+    form = document.getElementById('ops-weekly-form-' + id);
+  }
+  if(!form) return false;
+  var boxes = document.querySelectorAll('.ops-weekly-form.is-focus');
+  for(var i = 0; i < boxes.length; i++) boxes[i].classList.remove('is-focus');
+  form.classList.add('is-focus');
+  try { form.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch(eScroll){ try { form.scrollIntoView(true); } catch(eScroll2){} }
+  var field = document.getElementById('ops-weekly-n7-' + id);
+  if(field && field.focus){ try { field.focus(); } catch(eFocus){} }
+  return true;
+};
+window.toggleOpsPostAlertFilter_ = function(btn){
+  var alertBox = btn && btn.closest ? btn.closest('.ops-post-alert') : null;
+  var block = alertBox && alertBox.parentNode;
+  var tableWrap = block ? block.querySelector('.ops-post-table-wrap') : null;
+  if(!tableWrap && typeof document !== 'undefined') tableWrap = document.querySelector('.ops-post-table-wrap');
+  if(!tableWrap) return false;
+  var on = tableWrap.getAttribute('data-alert-filter') !== '1';
+  tableWrap.setAttribute('data-alert-filter', on ? '1' : '0');
+  if(btn){
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    btn.textContent = on ? '전체 게시 보기' : '경고 항목만 보기';
+  }
+  return on;
 };
 window.saveOpsAuditForm_ = function(){
   var root = document.getElementById('ops-audit-form');

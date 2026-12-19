@@ -29895,6 +29895,8 @@ function buildOpsContentStatus_(branchKey, rep, tip, scope){
       source.push(rssRe ? '자동 · 블로그 RSS (제목·카테고리)' : '자동 · 블로그 RSS');
     }
     var reservePosts = opsPastExternalReserveMs_(ch, chBranch);
+    var todayKey = opsLocalDayKey_(now);
+    var reserveOverdue = false;
     var note = opsReadChannelNote_(rowKey);
     var merged = null;
     if(typeof PlannerStatusRules !== 'undefined' && PlannerStatusRules.mergePublishSources){
@@ -29918,6 +29920,12 @@ function buildOpsContentStatus_(branchKey, rep, tip, scope){
       events = autoPosts.concat(plannerEvents, manualEvents, reservePosts);
       if(plannerEvents.length) source.push('수동');
     }
+    if(merged && (merged.dateSource === 'reserve' || merged.countSource === 'reserve' || merged.count30Source === 'reserve')){
+      reserveOverdue = reservePosts.some(function(ms){
+        var day = opsLocalDayKey_(ms);
+        return !!(day && todayKey && day < todayKey);
+      });
+    }
     if(undatedN) source.push('날짜 없는 발행 ' + undatedN + '건');
     var last = merged && merged.lastMs ? merged.lastMs : (events.length ? Math.max.apply(null, events) : 0);
     var n7 = merged ? merged.n7 : events.filter(function(ms){ return now - ms < 7 * DAY && opsLocalDayKey_(ms) <= opsLocalDayKey_(now); }).length;
@@ -29934,7 +29942,8 @@ function buildOpsContentStatus_(branchKey, rep, tip, scope){
       dateSource: merged ? merged.dateSource : '',
       countSource: merged ? merged.countSource : '',
       count30Source: merged ? merged.count30Source : '',
-      checkedAt: note.checkedAt || ''
+      checkedAt: note.checkedAt || '',
+      reserveOverdue: reserveOverdue
     });
     if(ownLast && n30 && ch.id !== 'ig_park' && now - ownLast > 30 * DAY){
       tip('mid', ch.label, '피드에는 박준규 계정 콜라보 글이 올라오지만, 이 계정에서 직접 올린 글은 ' + Math.floor((now - ownLast) / DAY) + '일 전이 마지막입니다. 과정 공지·후기·고정 게시물은 이 계정에서 직접 올리세요.');
@@ -30473,7 +30482,10 @@ function renderOpsMarketingPanelHTML_(itemId, opts){
   }
   var contentRowsHtml = (r.contentRows || []).map(function(c){
     var lastTxt = c.last ? (new Date(c.last).toLocaleDateString('ko-KR', { month: 'numeric', day: 'numeric' }) + (c.days === 0 ? ' (오늘)' : ' (' + c.days + '일 전)')) : '-';
-    return '<tr data-content-channel="' + escapeHtml(c.rowKey || c.id) + '"><td style="' + cell + ';text-align:left;font-weight:700">' + escapeHtml(c.label) + '<div style="font-weight:500;font-size:11px;opacity:.6">' + escapeHtml(c.source) + '</div></td>' +
+    var rowAlert = (typeof opsContentRowAlert_ === 'function') ? opsContentRowAlert_(c) : { reserve: !!c.reserveOverdue, stale: false };
+    var alertName = [rowAlert.reserve ? 'reserve' : '', rowAlert.stale ? 'stale' : ''].filter(Boolean).join(' ');
+    var alertAttr = alertName ? (' data-post-alert="' + escapeHtml(alertName) + '"') : '';
+    return '<tr data-content-channel="' + escapeHtml(c.rowKey || c.id) + '"' + alertAttr + '><td style="' + cell + ';text-align:left;font-weight:700">' + escapeHtml(c.label) + '<div style="font-weight:500;font-size:11px;opacity:.6">' + escapeHtml(c.source) + '</div></td>' +
       '<td style="' + cell + '" data-metric="last" data-publish-source="' + escapeHtml(c.dateSource || '') + '">' + escapeHtml(lastTxt) + opsSrcBadge_(c.dateSource) + '</td>' +
       '<td style="' + cell + '" data-metric="checked">' + escapeHtml(opsCheckLabel_(c.checkedAt)) + '</td>' +
       '<td style="' + cell + '" data-metric="n7" data-publish-source="' + escapeHtml(c.countSource || '') + '">' + c.n7 + opsSrcBadge_(c.countSource) + '</td>' +
@@ -30526,11 +30538,21 @@ function renderOpsMarketingPanelHTML_(itemId, opts){
       try { if(typeof renderOpsChannelBoardHTML_ === 'function') boardHtml = renderOpsChannelBoardHTML_(itemId, r); } catch(eBoard){ boardHtml = ''; }
     }
     var shownTips = opts.hideTips ? '' : tipsBlock;
-    var numberTable = '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px;margin-top:6px"><tr><th style="' + head + ';text-align:left">채널</th><th style="' + head + '">최근 게시</th><th style="' + head + '">최근 점검</th><th style="' + head + '">7일</th><th style="' + head + '">30일</th><th style="' + head + '">목표</th><th style="' + head + '">상태</th></tr>' + contentRowsHtml + '</table></div>' +
+    var postAlertHtml = (typeof renderOpsPostTableAlertHTML_ === 'function')
+      ? renderOpsPostTableAlertHTML_(r.contentRows || [], { wide: !!opts.wideAlert, channelIds: opts.channelIds || [] })
+      : '';
+    var weekDeltaHtml = (typeof renderOpsWeekDeltaHTML_ === 'function')
+      ? renderOpsWeekDeltaHTML_({
+          wide: !!opts.wideAlert,
+          channelIds: (opts.channelIds && opts.channelIds.length) ? opts.channelIds : (r.contentRows || []).map(function(c){ return c.rowKey || c.id; })
+        })
+      : '';
+    var numberTable = '<div class="ops-post-block">' + postAlertHtml +
+      '<div class="ops-post-table-wrap" data-alert-filter="0"><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px;margin-top:6px"><tr><th style="' + head + ';text-align:left">채널</th><th style="' + head + '">최근 게시</th><th style="' + head + '">최근 점검</th><th style="' + head + '">7일</th><th style="' + head + '">30일</th><th style="' + head + '">목표</th><th style="' + head + '">상태</th></tr>' + contentRowsHtml + '</table></div></div></div>' +
       '<p class="ops-kw-chip-hint">최근 게시·7일·30일은 자동(분석·RSS), 점검 기록, 지난 예약, 수동(발행완료·직접 입력) 중 가장 늦은 날과 많은 건수를 씁니다. 앞으로 잡은 예약은 게시로 세지 않습니다. 최근 점검일은 점검 기록의 확인 시각이고 최근 게시일과 따로입니다. 배지는 그 칸이 어느 기록에서 왔는지 보여 줍니다.' +
         (rep && rep.channels ? ' 마지막 분석 ' + escapeHtml(String(rep.channels.checkedAt || '').slice(0, 16).replace('T', ' ')) + '.' : ' 분석 결과가 없어도 점검 기록과 지난 예약을 함께 봅니다.') +
         ' 「분석하기」는 이 컴퓨터에 네이버 광고 연결이 있을 때 블로그와 지점 소식을 다시 확인합니다.</p>' +
-      manualPostHtml + reportButtons;
+      manualPostHtml + weekDeltaHtml + reportButtons;
     var detailOpen = '';
     try { if(typeof opsStatusFoldOpen_ === 'function' && opsStatusFoldOpen_('channel-numbers')) detailOpen = ' open'; } catch(eOpen){}
     return '<div class="ops-kw-panel ops-mkt-panel" data-ops-mkt="' + escapeHtml(itemId) + '">' +

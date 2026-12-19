@@ -178,6 +178,25 @@ assert(board.channels.filter(function(ch){ return ch.label === '유튜브 @dr.fa
 var yt = board.channels.filter(function(ch){ return ch.id === 'youtube'; })[0];
 var ytItems = R.CHECKLISTS[yt.checklist].map(function(item){ return item.label; });
 assert(ytItems.indexOf('전문가 과정 소개 영상') >= 0 && ytItems.indexOf('재생목록') >= 0, '유튜브 점검에 과정 영상·재생목록');
+assert(ytItems.indexOf('외부 링크·온라인 문진 유입 확인') >= 0, '유튜브 점검에 외부 링크·온라인 문진');
+['sns', 'news', 'community'].forEach(function(list){
+  var labels = R.CHECKLISTS[list].map(function(item){ return item.label; });
+  assert(labels.indexOf('외부 링크·온라인 문진 유입 확인') >= 0, list + ' 체크리스트에 유입 확인');
+  assert(labels.indexOf('예약 게시가 실제로 올라갔는지 확인') >= 0, list + ' 체크리스트에 예약 게시 확인');
+});
+var up = R.weekMetricTrend(5, 3);
+var flat = R.weekMetricTrend(10, 10);
+var down = R.weekMetricTrend(2, 4);
+var none = R.weekMetricTrend(4, null);
+assert(up.delta === 2 && up.label === '상승' && R.formatWeekMetricTrend('7일 건수', up) === '7일 건수 5 (직전 주 3, +2, 상승)', '상승 증감');
+assert(flat.delta === 0 && flat.label === '유지', '유지');
+assert(down.delta === -2 && down.label === '하락' && R.formatWeekMetricTrend('AI 브리핑 노출', down).indexOf('-2, 하락') >= 0, '하락 증감');
+assert(none.label === '직전 주 기록 없음' && R.weekMetricTrend('', 3) == null, '빈 수치와 직전 주 없음');
+var nowMs = new Date(2026, 11, 19, 12).getTime();
+assert(R.checkPastLimit('2026-12-11T12:00:00', nowMs, 7) === true, '8일은 7일을 넘음');
+assert(R.checkPastLimit(new Date(2026, 11, 12, 12).toISOString(), nowMs, 7) === false, '딱 7일은 넘지 않음');
+assert(R.checkPastLimit('', nowMs, 7) === false, '점검일이 없으면 경과로 보지 않음');
+assert(R.weekKeyOf('2026-12-19') === R.weekKeyOf('2026-12-14') && R.weekKeyOf('2026-12-13') !== R.weekKeyOf('2026-12-14'), '주는 월요일부터');
 edu.forEach(function(ch){
   assert(ch.botPost === false && ch.established === false, ch.id + ' 는 직접 게시·미설정 시작');
   assert(ch.enabled === true && ch.manualPost === true && ch.href, ch.id + ' 링크와 직접 게시');

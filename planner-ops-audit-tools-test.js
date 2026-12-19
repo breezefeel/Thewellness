@@ -95,6 +95,12 @@ assert(modal.indexOf('id="ops-weekly-check"') >= 0 && modal.indexOf('data-weekly
   assert(modal.indexOf('id="ops-weekly-date-' + id + '"') >= 0 && modal.indexOf('id="ops-weekly-n7-' + id + '"') >= 0 && modal.indexOf('id="ops-weekly-status-' + id + '"') >= 0 && modal.indexOf('id="ops-weekly-memo-' + id + '"') >= 0 && modal.indexOf('id="ops-weekly-method-' + id + '"') >= 0 && modal.indexOf('id="ops-weekly-save-' + id + '"') >= 0, '점검 입력 ' + id);
 });
 assert(modal.indexOf('id="ops-weekly-copy"') >= 0 && modal.indexOf('data-weekly-login=') >= 0, '요약 복사와 로그인 안내');
+assert(modal.indexOf('data-weekly-goal="ig_park"') >= 0 && modal.indexOf('저장·공유와 도달') >= 0, '인스타 1차 목표');
+assert(modal.indexOf('data-weekly-goal="blog"') >= 0 && modal.indexOf('검색과 AI 브리핑 노출') >= 0, '블로그 1차 목표');
+assert(modal.indexOf('data-weekly-goal="threads"') >= 0 && modal.indexOf('댓글과 프로필 유입') >= 0, '쓰레드 1차 목표');
+assert(modal.indexOf('id="ops-weekly-intake-blog"') >= 0 && modal.indexOf('외부 링크·온라인 문진 유입 확인') >= 0, '유입 확인 항목');
+assert(modal.indexOf('id="ops-weekly-reserve-blog"') >= 0 && modal.indexOf('예약 게시가 실제로 올라갔는지 확인') >= 0, '예약 게시 확인 항목');
+assert(modal.indexOf('id="ops-weekly-intake-ads_naver_yaksu"') < 0, '광고 폼에는 게시 체크를 넣지 않음');
 assert(modal.indexOf('이번 주 미점검') >= 0, '이번 주 점검 상태');
 assert(modal.indexOf('ops-fold-static') >= 0, '모달 섹션은 펼친 상태');
 assert(modal.indexOf('소식 끝 줄') < 0 && modal.indexOf('share.html') < 0 && modal.indexOf('물작메 카페는 화요일') < 0, '모달에 지점·교육 전용 없음');
@@ -166,6 +172,58 @@ var filtered = ctx.renderOpsCommonTabHTML_();
 assert(filtered.indexOf('aria-pressed="true"') >= 0, '주의 채널 필터가 켜짐');
 ctx.toggleOpsAttentionFilter_('common');
 assert(ctx.renderOpsCommonTabHTML_().indexOf('aria-pressed="false"') >= 0, '필터를 끄면 전체');
+
+ctx.notes['ch-blog'] = JSON.stringify({
+  lastPublishedAt: '2026-12-10',
+  recent7dCount: 3,
+  memo: '지난주',
+  checkedAt: new Date(Date.now() - 8 * 86400000).toISOString(),
+  metrics: { search: 8 }
+});
+var weekSaved = ctx.applyOpsChannelAudit_('blog', {
+  lastPublishedAt: '2026-12-18',
+  recent7dCount: '6',
+  memo: '이번주',
+  runStatus: '',
+  verifyMethod: 'audit',
+  metrics: { search: 8, aiBrief: 1 }
+});
+var blogNote = JSON.parse(ctx.notes['ch-blog']);
+assert(weekSaved.ok === true && blogNote.memo === '이번주' && blogNote.recent7dCount === 6 && blogNote.lastPublishedAt === '2026-12-18', '이번 주 수치 저장');
+assert(blogNote.weekLog && blogNote.weekLog.length === 1 && blogNote.weekLog[0].recent7dCount === 3 && blogNote.weekLog[0].metrics.search === 8, '직전 주 기록은 남김');
+assert(blogNote.metrics.search === 8 && blogNote.metrics.aiBrief === 1, '이번 주 지표');
+ctx.applyOpsChannelAudit_('blog', {
+  lastPublishedAt: '2026-12-18',
+  recent7dCount: '7',
+  memo: '이번주',
+  metrics: { search: 9, aiBrief: 1 }
+});
+var blogAgain = JSON.parse(ctx.notes['ch-blog']);
+assert(blogAgain.weekLog.length === 1 && blogAgain.recent7dCount === 7 && blogAgain.metrics.search === 9, '같은 주 다시 저장은 직전 주를 덮지 않음');
+var delta = ctx.opsWeekDeltaText_(['blog']).join('\n');
+assert(delta.indexOf('7일 건수 7 (직전 주 3, +4, 상승)') >= 0, '분석·요약에 쓸 상승 증감');
+assert(delta.indexOf('검색 노출 9 (직전 주 8, +1, 상승)') >= 0, '검색 노출 증감');
+assert(delta.indexOf('AI 브리핑 노출 1 (직전 주 기록 없음)') >= 0, '직전 주가 없는 수치');
+var weekSummary = ctx.opsAuditSummaryText_('week');
+assert(weekSummary.indexOf('[직전 주 대비]') >= 0 && weekSummary.indexOf('7일 건수 7 (직전 주 3, +4, 상승)') >= 0, '점검 요약 복사 본문에 비교');
+
+var oldCheck = new Date(Date.now() - 10 * 86400000).toISOString();
+ctx.notes['ch-threads'] = JSON.stringify({ checkedAt: oldCheck, recent7dCount: 2 });
+var alert = ctx.renderOpsPostTableAlertHTML_([
+  { id: 'ig_park', rowKey: 'ig_park', label: '인스타 @dr.park_dc.pt', reserveOverdue: true, checkedAt: new Date().toISOString() },
+  { id: 'threads', rowKey: 'threads', label: '쓰레드 @dr.park_dc.pt', reserveOverdue: false, checkedAt: oldCheck }
+], { wide: false });
+assert(alert.indexOf('data-ops-post-alert="warn"') >= 0 && alert.indexOf('id="ops-post-alert-filter"') >= 0, '상단 경고와 필터');
+assert(alert.indexOf('예정일이 지남') >= 0 && alert.indexOf('7일을 넘음') >= 0, '예약 경과와 점검 경과');
+assert(alert.indexOf("focusOpsWeeklyChannel_('ig_park')") >= 0 && alert.indexOf('채널별 빠른 기록') >= 0, '채널별 빠른 기록으로 이동');
+ctx.notes['ch-karrot_yaksu'] = JSON.stringify({ checkedAt: oldCheck, runStatus: 'paused' });
+var pausedAlert = ctx.renderOpsPostTableAlertHTML_([
+  { id: 'karrot_yaksu', rowKey: 'karrot_yaksu', label: '당근 · 약수점', reserveOverdue: false, checkedAt: oldCheck }
+], { wide: false });
+assert(pausedAlert.indexOf('data-ops-post-alert="clear"') >= 0, '일시중지 채널은 점검 지연에서 뺌');
+ctx.notes['ch-cafe_ifc'] = JSON.stringify({ checkedAt: oldCheck, recent7dCount: 0 });
+var wideAlert = ctx.renderOpsPostTableAlertHTML_([], { wide: true });
+assert(wideAlert.indexOf('data-post-alert-item="cafe_ifc"') >= 0 && wideAlert.indexOf("focusOpsWeeklyChannel_('cafe_ifc')") >= 0, '표 밖 활성 채널도 경고에 모음');
 
 if(failed){
   console.error(failed + ' failed');

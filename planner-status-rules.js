@@ -200,19 +200,25 @@ var PlannerStatusRules = (function(){
       { id: 'link', label: '링크' },
       { id: 'pin', label: '고정 글·하이라이트' },
       { id: 'post', label: '이번 주 게시' },
-      { id: 'reply', label: '댓글·DM 응대' }
+      { id: 'reply', label: '댓글·DM 응대' },
+      { id: 'intake', label: '외부 링크·온라인 문진 유입 확인' },
+      { id: 'reserveLive', label: '예약 게시가 실제로 올라갔는지 확인' }
     ],
     news: [
       { id: 'photo', label: '프로필 사진' },
       { id: 'bio', label: '소개' },
       { id: 'image', label: '소식 이미지' },
       { id: 'post', label: '이번 주 소식' },
-      { id: 'review', label: '리뷰 확인' }
+      { id: 'review', label: '리뷰 확인' },
+      { id: 'intake', label: '외부 링크·온라인 문진 유입 확인' },
+      { id: 'reserveLive', label: '예약 게시가 실제로 올라갔는지 확인' }
     ],
     community: [
       { id: 'draft', label: '이번 주 문안' },
       { id: 'reply', label: '댓글 응대' },
-      { id: 'pin', label: '고정 안내' }
+      { id: 'pin', label: '고정 안내' },
+      { id: 'intake', label: '외부 링크·온라인 문진 유입 확인' },
+      { id: 'reserveLive', label: '예약 게시가 실제로 올라갔는지 확인' }
     ],
     ads: [
       { id: 'on', label: '캠페인 상태' },
@@ -226,6 +232,8 @@ var PlannerStatusRules = (function(){
       { id: 'pin', label: '고정 글·하이라이트' },
       { id: 'post', label: '이번 주 게시' },
       { id: 'reply', label: '댓글·DM 응대' },
+      { id: 'intake', label: '외부 링크·온라인 문진 유입 확인' },
+      { id: 'reserveLive', label: '예약 게시가 실제로 올라갔는지 확인' },
       { id: 'edu-video', label: '전문가 과정 소개 영상' },
       { id: 'playlist', label: '재생목록' }
     ],
@@ -559,6 +567,63 @@ var PlannerStatusRules = (function(){
       evidence: light.reason
     };
   }
+  /** 월요일 시작 주. YYYY-MM-DD 는 이 기기의 날짜로, 시각 문자열은 로컬 달력으로 읽는다. */
+  function weekKeyOf(value){
+    var ms = NaN;
+    if(typeof value === 'number') ms = value;
+    else if(value instanceof Date) ms = value.getTime();
+    else {
+      var s = String(value || '');
+      var ymd = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if(ymd) ms = new Date(Number(ymd[1]), Number(ymd[2]) - 1, Number(ymd[3]), 12, 0, 0, 0).getTime();
+      else ms = Date.parse(s);
+    }
+    if(typeof ms !== 'number' || !isFinite(ms)) return '';
+    var d = new Date(ms);
+    var monday = new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7), 12, 0, 0, 0);
+    var p = function(n){ return (n < 10 ? '0' : '') + n; };
+    return monday.getFullYear() + '-' + p(monday.getMonth() + 1) + '-' + p(monday.getDate());
+  }
+  /**
+   * 이번 주 수치와 직전 주 수치. current 가 비어 있으면 null.
+   * previous 가 없으면 trend 는 none, label 은 직전 주 기록 없음.
+   */
+  function weekMetricTrend(current, previous){
+    if(current == null || current === '') return null;
+    var cur = typeof current === 'number' ? current : Number(String(current).trim());
+    if(!isFinite(cur)) return null;
+    var prev = null;
+    if(previous != null && previous !== ''){
+      prev = typeof previous === 'number' ? previous : Number(String(previous).trim());
+      if(!isFinite(prev)) prev = null;
+    }
+    if(prev == null) return { current: cur, previous: null, delta: null, trend: 'none', label: '직전 주 기록 없음' };
+    var delta = cur - prev;
+    var trend = delta > 0 ? 'up' : (delta < 0 ? 'down' : 'flat');
+    var label = delta > 0 ? '상승' : (delta < 0 ? '하락' : '유지');
+    return { current: cur, previous: prev, delta: delta, trend: trend, label: label };
+  }
+  function formatWeekMetricTrend(name, cmp){
+    if(!cmp) return '';
+    if(cmp.previous == null) return name + ' ' + cmp.current + ' (직전 주 기록 없음)';
+    var sign = cmp.delta > 0 ? '+' : '';
+    return name + ' ' + cmp.current + ' (직전 주 ' + cmp.previous + ', ' + sign + cmp.delta + ', ' + cmp.label + ')';
+  }
+  /** 확인 시각이 limitDays(기본 7)일을 넘었으면 true. 날짜가 없으면 false. */
+  function checkPastLimit(checkedAt, nowMs, limitDays){
+    if(checkedAt == null || checkedAt === '') return false;
+    var limit = limitDays == null ? 7 : limitDays;
+    var ms;
+    if(typeof checkedAt === 'number') ms = checkedAt;
+    else {
+      var s = String(checkedAt);
+      var ymd = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      ms = ymd ? new Date(Number(ymd[1]), Number(ymd[2]) - 1, Number(ymd[3]), 12, 0, 0, 0).getTime() : Date.parse(s);
+    }
+    if(typeof ms !== 'number' || !isFinite(ms)) return false;
+    var now = typeof nowMs === 'number' && isFinite(nowMs) ? nowMs : Date.now();
+    return (now - ms) > limit * 86400000;
+  }
   function noteLightChange(care, color, nowIso){
     care = care && typeof care === 'object' ? care : {};
     var log = Array.isArray(care.lightLog) ? care.lightLog.slice() : [];
@@ -591,7 +656,11 @@ var PlannerStatusRules = (function(){
     ymdAdd: ymdAdd_,
     resolveChannelPublish: resolveChannelPublish,
     mergePublishSources: mergePublishSources,
-    yaksuOpenChecklistStale: yaksuOpenChecklistStale
+    yaksuOpenChecklistStale: yaksuOpenChecklistStale,
+    weekKeyOf: weekKeyOf,
+    weekMetricTrend: weekMetricTrend,
+    formatWeekMetricTrend: formatWeekMetricTrend,
+    checkPastLimit: checkPastLimit
   };
 })();
 if(typeof module !== 'undefined' && module.exports){

@@ -919,12 +919,15 @@ var PlannerSyncRules = (function(){
   }
   // 저장값 검토 상태를 고른다. 카드 행과 override가 '검토 ↔ 검토 완료·예약 완료'로 갈리면 더 최근에 쓴 쪽을 따른다.
   // (카드 행만 review로 풀렸는데 override가 옛 reviewed로 남아 재검토 필요가 안 보이던 경우)
+  // 카드 행이 검토 완료·예약 완료인데 override에 옛 review가 남아 있으면, override 시각이 더 최신으로
+  // 보여도 카드 행이 같거나 더 최근이면 카드 행을 따른다. 검수 완료가 override 시각을 못 올린 경우를 막는다.
   // 그 밖에는 더 진행된 값을 남긴다.
   function plannerPickStoredReviewStatus(draftStatus, draftMs, overrideStatus, overrideMs){
     var d = plannerNormalizeReviewStatus(draftStatus);
     var o = plannerNormalizeReviewStatus(overrideStatus);
     if(d && o && d !== o && (d === 'review' || o === 'review')){
       var dm = Number(draftMs) || 0, om = Number(overrideMs) || 0;
+      if(d !== 'review' && o === 'review' && dm && (!om || dm >= om)) return d;
       if(dm && om && dm !== om) return dm > om ? d : o;
     }
     return plannerPreferReviewStatus(d, o);

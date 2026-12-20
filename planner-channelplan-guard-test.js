@@ -17,8 +17,23 @@ function grab(name){
   }
   throw new Error('unterminated ' + name);
 }
-var code = ['publishedLocalLacksServerContent_', 'setChannelPlan_', 'publishedWouldBlankServer_'].map(grab).join('\n');
-var ctx = { console: console, CATEGORIES: [], paintReviewSurfaces_: function(){}, getCatIdFromDraftId_: function(){ return 1; }, saves: 0 };
+var code = [
+  'publishedLocalLacksServerContent_',
+  'publishedHasPendingContentWrite_',
+  'rebasePublishedContentFromServer_',
+  'withPublishedMetaOnlyWrite_',
+  'setChannelPlan_',
+  'publishedWouldBlankServer_'
+].map(grab).join('\n');
+var ctx = {
+  console: console,
+  CATEGORIES: [],
+  paintReviewSurfaces_: function(){},
+  getCatIdFromDraftId_: function(){ return 1; },
+  saves: 0,
+  cloneSyncValue_: function(v){ return JSON.parse(JSON.stringify(v)); },
+  syncFieldBaseFromServer_: function(){ return false; }
+};
 ctx.save = function(){ ctx.saves++; };
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(path.join(__dirname, 'planner-field-sync.js'), 'utf8'), ctx);

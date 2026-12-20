@@ -273,6 +273,22 @@ var PlannerFieldSync = (function(){
     }
     return { mode: 'unchanged', dropOutbox: true, value: localValue, fieldPatch: null };
   }
+  /** 예약 시각처럼 본문 밖 칸만 보낼 때. 로컬 본문이 서버와 달라도 content 패치는 만들지 않는다. */
+  function planPublishedMetaSend(serverBase, localValue, key){
+    if(String(key || '').indexOf('published:') !== 0){
+      return planOutboxSend(serverBase, localValue, key);
+    }
+    if(!serverBase || typeof serverBase !== 'object'){
+      return { mode: 'full', dropOutbox: false, value: localValue, fieldPatch: null };
+    }
+    var localMeta = clone(localValue) || {};
+    if(serverBase.content && typeof serverBase.content === 'object'){
+      localMeta.content = clone(serverBase.content);
+    } else {
+      delete localMeta.content;
+    }
+    return planOutboxSend(serverBase, localMeta, key);
+  }
   function collapseSharedConflicts(rows){
     var groups = {};
     var order = [];
@@ -638,6 +654,7 @@ var PlannerFieldSync = (function(){
     buildFieldPatch: buildFieldPatch,
     buildValuePatch: buildValuePatch,
     planOutboxSend: planOutboxSend,
+    planPublishedMetaSend: planPublishedMetaSend,
     preserveProseBreaks: preserveProseBreaks,
     baseForContentSend: baseForContentSend,
     collapseSharedConflicts: collapseSharedConflicts,

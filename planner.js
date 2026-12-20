@@ -19697,7 +19697,10 @@ function shapeSyncedContentValue_(key, localValue){
     serverRevision: parseInt((state.syncEntityRevisions || {})[key], 10) || 0
   }) : ownBase;
   var cleared = state._clearedPaths && state._clearedPaths[key];
-  var plan = PlannerFieldSync.planOutboxSend(base, localValue, key, cleared);
+  var metaOnly = !!(state._publishedMetaOnlyWrite && key === ('published:' + state._publishedMetaOnlyWrite) && PlannerFieldSync.planPublishedMetaSend);
+  var plan = metaOnly
+    ? PlannerFieldSync.planPublishedMetaSend(base, localValue, key)
+    : PlannerFieldSync.planOutboxSend(base, localValue, key, cleared);
   if(plan.mode === 'patch'){
     try { console.info('[칸 저장]', key, plan.fieldPatch.paths.join(',')); } catch(eLog2){}
     return { value: localValue, fieldPatch: plan.fieldPatch };
@@ -31773,6 +31776,46 @@ function publishedLocalLacksServerContent_(draftId){
   if(typeof PlannerFieldSync === 'undefined' || !PlannerFieldSync.publishedValueLacksContent) return !local;
   return PlannerFieldSync.publishedValueLacksContent(local);
 }
+function publishedHasPendingContentWrite_(draftId){
+  var key = 'published:' + draftId;
+  var op = (state.syncOutbox || []).find(function(row){ return row && row.key === key && !row.deleted; });
+  if(!op) return false;
+  var paths = op.fieldPatch && op.fieldPatch.paths;
+  if(paths && paths.length){
+    return paths.some(function(p){
+      p = String(p || '');
+      return p === 'content' || p.indexOf('content.') === 0;
+    });
+  }
+  return true;
+}
+/** 상태·예약 기록만 바꿀 때, 이 기기 published 본문이 서버보다 오래됐으면 서버 본문으로 맞춘다.
+ *  아직 올리지 않은 본문 수정이 있으면 그대로 둔다. */
+function rebasePublishedContentFromServer_(draftId){
+  if(!draftId || publishedHasPendingContentWrite_(draftId)) return false;
+  var key = 'published:' + draftId;
+  if(!syncFieldBaseFromServer_(key)) return false;
+  var base = state.syncFieldBase[key];
+  if(!base || typeof base !== 'object' || !base.content || typeof base.content !== 'object') return false;
+  if(!state.published) state.published = {};
+  if(!state.published[draftId]) state.published[draftId] = {};
+  var local = state.published[draftId];
+  var same = false;
+  try {
+    same = typeof PlannerFieldSync !== 'undefined' && PlannerFieldSync.historySnapshot
+      ? PlannerFieldSync.historySnapshot(local.content || {}).fp === PlannerFieldSync.historySnapshot(base.content).fp
+      : JSON.stringify(local.content || {}) === JSON.stringify(base.content);
+  } catch(eSame){ same = false; }
+  if(same) return false;
+  local.content = cloneSyncValue_(base.content);
+  return true;
+}
+function withPublishedMetaOnlyWrite_(draftId, fn){
+  var prev = state._publishedMetaOnlyWrite;
+  state._publishedMetaOnlyWrite = draftId || '';
+  try { return fn(); }
+  finally { state._publishedMetaOnlyWrite = prev; }
+}
 /** @returns {boolean} 저장했으면 true. 이 기기에 서버 카드의 본문이 아직 없으면 false (빈 카드를 만들어 서버를 덮어쓰지 않는다). */
 function setChannelPlan_(draftId, catId, key, iso, postId){
   if(!draftId || !key || !iso) return false;
@@ -31780,6 +31823,7 @@ function setChannelPlan_(draftId, catId, key, iso, postId){
     try { console.warn('[예약 기록] 서버 카드의 본문을 아직 받지 못해 건너뜀', draftId); } catch(eWarn){}
     return false;
   }
+  try { rebasePublishedContentFromServer_(draftId); } catch(eRebasePlan){}
   if(!state.published[draftId]) state.published[draftId] = {};
   var pub = state.published[draftId];
   if(!pub.channelPlan) pub.channelPlan = {};
@@ -31791,7 +31835,9 @@ function setChannelPlan_(draftId, catId, key, iso, postId){
     var draft = cat && cat.drafts && cat.drafts.find(function(d){ return d.id === draftId; });
     if(draft && draft.topic) pub.topic = draft.topic;
   }
-  save({ skipDriveUpload: true, skipGasPush: true });
+  withPublishedMetaOnlyWrite_(draftId, function(){
+    save({ skipDriveUpload: true, skipGasPush: true });
+  });
   paintReviewSurfaces_(draftId);
   return true;
 }
@@ -31842,6 +31888,7 @@ function setExternalReserveAt_(draftId, catId, channelKey, isoOrEmpty){
     try { setAppToast('이 기기에 카드 본문이 아직 없어요. 새로고침 후 다시 해 주세요.', { duration: 5000, variant: 'err' }); } catch(eToast){}
     return;
   }
+  try { rebasePublishedContentFromServer_(draftId); } catch(eRebaseReserve){}
   if(!state.published[draftId]) state.published[draftId] = {};
   var pub = state.published[draftId];
   if(!pub.externalReserve) pub.externalReserve = {};
@@ -31858,11 +31905,14 @@ function setExternalReserveAt_(draftId, catId, channelKey, isoOrEmpty){
     if(draft && draft.topic) pub.topic = draft.topic;
   }
   // 발행 상태·channelPlan·자동 예약은 건드리지 않는다. 기록만 저장.
+  // 본문 칸은 올리지 않아, 이 기기 캐시의 옛 글이 서버 최신 published 를 덮지 않게 한다.
   state._sessionUserEdit = true;
-  try {
-    enqueueSyncOutboxChanges_(['published:' + draftId], getPersistPayload());
-  } catch(eEnq){}
-  save({ skipDriveUpload: true, skipGasPush: false });
+  withPublishedMetaOnlyWrite_(draftId, function(){
+    try {
+      enqueueSyncOutboxChanges_(['published:' + draftId], getPersistPayload());
+    } catch(eEnq){}
+    save({ skipDriveUpload: true, skipGasPush: false });
+  });
   paintReviewSurfaces_(draftId);
 }
 /** 인스타·쓰레드 탭의 서버 예약 버튼. 하단은 검토 완료·직접 올리기만 두고, 예약은 본문 아래에 둔다.
@@ -31962,6 +32012,9 @@ function readStoredReviewStatus_(draft){
   var fromOv = PlannerSyncRules.plannerNormalizeReviewStatus(ov && ov.reviewStatus);
   if(PlannerSyncRules.plannerPickStoredReviewStatus){
     var draftMs = Date.parse(draft.activityAt || draft.updatedAt || '') || 0;
+    var draftEntMs = Date.parse(((state.syncEntityUpdatedAt || {})['draft:' + draft.id]) || '') || 0;
+    if(draftEntMs > draftMs) draftMs = draftEntMs;
+    // override 행 시각은 inspectDone 등 다른 칸 저장에도 올라가므로, 검토 상태 비교에는 JSON updatedAt 만 쓴다.
     var ovMs = Date.parse((ov && ov.updatedAt) || '') || 0;
     return PlannerSyncRules.plannerPickStoredReviewStatus(fromDraft, draftMs, fromOv, ovMs);
   }
@@ -32354,9 +32407,11 @@ function setDraftReviewStatus_(draftId, status, ev, opts){
     : { notify: false };
   if(prev !== norm){
     draft.reviewStatus = norm;
+    try { stampDraftActivity_(draft); } catch(eAct){}
     try { stampDraftBrandOverride_(draftId, { reviewStatus: norm }); } catch(eOv){}
+    try { rebasePublishedContentFromServer_(draftId); } catch(eRebaseReview){}
     state._reviewLockSync = true;
-    try { saveFocusedDraftChange_(draftId); }
+    try { saveFocusedReviewStatus_(draftId); }
     finally { state._reviewLockSync = false; }
   }
   try { paintSheetReviewBar_(); } catch(eBar){}
@@ -32548,6 +32603,7 @@ function reopenReviewIfBodyChanged_(draftId, content){
   var nextReview = PlannerSyncRules.plannerClearReviewOnBodyEdit(readStoredReviewStatus_(draft), beforeBody, content, { scheduled: scheduledNow });
   if(nextReview !== 'review') return false;
   draft.reviewStatus = 'review';
+  try { stampDraftActivity_(draft); } catch(eReviewAct){}
   try { stampDraftBrandOverride_(draftId, { reviewStatus: 'review' }); } catch(eReviewOv){}
   armReviewReopenedNotice_();
   return true;
@@ -47928,6 +47984,35 @@ function saveFocusedDraftChange_(draftId){
   try { save({ driveImmediate: true, gasImmediate: true, skipGasPush: true }); }
   finally {
     try { ensureDraftSyncKeysQueued_(draftId); } catch(eQueue){}
+    state._syncFocusDraftIds = null;
+  }
+}
+/** 검수 완료처럼 상태만 바꿀 때. published·generated 본문은 올리지 않는다. */
+function saveFocusedReviewStatus_(draftId){
+  if(!draftId) return;
+  focusSyncOutboxOnDraft_(draftId);
+  try {
+    withPublishedMetaOnlyWrite_(draftId, function(){
+      save({ driveImmediate: true, gasImmediate: true, skipGasPush: true });
+    });
+  }
+  finally {
+    try {
+      var payload = getPersistPayload();
+      var entities = {};
+      try { entities = collectSyncEntities_(payload, { skipEnsureIds: true }) || {}; } catch(eEnt){ entities = {}; }
+      var keys = ['draft:' + draftId, 'override:' + draftId].filter(function(key){
+        return Object.prototype.hasOwnProperty.call(entities, key);
+      });
+      if(keys.length){
+        enqueueSyncOutboxChanges_(keys, payload);
+        state.syncDirty = true;
+        state._sessionUserEdit = true;
+        if(!state._holdSheetSavePush && plannerSyncBootstrapReady_ && !plannerSyncConflictPending_ && !plannerBootstrapChoicePending_){
+          try { schedulePlannerGasPush_(true); } catch(ePush){}
+        }
+      }
+    } catch(eQueue){}
     state._syncFocusDraftIds = null;
   }
 }

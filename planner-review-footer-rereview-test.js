@@ -49,6 +49,8 @@ assert(!R.plannerFooterShowsReview('published', false, 'scheduled'), '발행된 
 // 카드 행과 override 저장값이 갈릴 때(12/6: 행은 review, override는 옛 reviewed)
 assert(R.plannerPickStoredReviewStatus('review', 200, 'reviewed', 100) === 'review', '행이 더 최근에 review로 풀렸으면 override의 옛 reviewed를 따르지 않는다');
 assert(R.plannerPickStoredReviewStatus('reviewed', 100, 'review', 200) === 'review', 'override가 더 최근이면 override');
+assert(R.plannerPickStoredReviewStatus('reviewed', 200, 'review', 100) === 'reviewed', '카드 행이 더 최근에 검수 완료면 override의 옛 review를 따르지 않는다');
+assert(R.plannerPickStoredReviewStatus('reviewed', 200, 'review', 200) === 'reviewed', '같은 시각이면 카드 행의 검수 완료를 따른다');
 assert(R.plannerPickStoredReviewStatus('review', 100, 'reviewed', 200) === 'reviewed', '검토 완료를 나중에 눌렀으면 reviewed');
 assert(R.plannerPickStoredReviewStatus('review', 0, 'reviewed', 100) === 'reviewed', '시각을 모르면 기존처럼 더 진행된 값');
 assert(R.plannerPickStoredReviewStatus('scheduled', 200, 'reviewed', 100) === 'scheduled', 'review가 없는 조합은 더 진행된 값');

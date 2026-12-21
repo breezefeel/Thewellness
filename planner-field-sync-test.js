@@ -275,6 +275,22 @@ var withImages = { content: { blog: { problem: '새 문제' }, images: { gptVisu
 var combined = S.planOutboxSend(publishedBase, withImages, key);
 assert(combined.mode === 'patch', 'blog and image edits are one patch');
 assert(combined.fieldPatch.paths.indexOf('content.blog.problem') >= 0, 'the combined patch includes the blog field');
+var staleLocal = {
+  catId: 0,
+  topic: '제목',
+  content: { blog: { problem: '이전 문제', selfCare: '이전 셀프' } },
+  externalReserve: { blog: { at: '2026-12-21T10:30:00.000Z' } }
+};
+var latestBase = {
+  catId: 0,
+  topic: '제목',
+  content: { blog: { problem: '최신 문제', selfCare: '최신 셀프' } }
+};
+var metaOnly = S.planPublishedMetaSend(latestBase, staleLocal, key);
+assert(metaOnly.mode === 'patch', '예약 기록만 바뀌면 칸 패치');
+assert(metaOnly.fieldPatch.paths.indexOf('externalReserve') >= 0, '직접 예약한 시간만 패치에 넣는다');
+assert(metaOnly.fieldPatch.paths.join(',').indexOf('content.') < 0 && metaOnly.fieldPatch.paths.indexOf('content') < 0, '예약 기록 저장은 본문 칸을 보내지 않는다');
+assert(S.planOutboxSend(latestBase, staleLocal, key).fieldPatch.paths.indexOf('content.blog.problem') >= 0, '일반 저장은 본문 차이를 그대로 패치한다');
 assert(combined.fieldPatch.paths.join(',').indexOf('images') >= 0, 'the combined patch includes the image field');
 var borrowed = S.baseForContentSend(null, publishedBase, 'generated:' + cardId, { baseEntityRevision: 4 });
 var follow = S.planOutboxSend(borrowed, withImages.content, 'generated:' + cardId);

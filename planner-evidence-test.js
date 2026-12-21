@@ -33,6 +33,7 @@ assert(PlannerEvidence.filterReferencesToVerified('anything', []) === '', 'empty
 
 var block = PlannerEvidence.buildEvidencePromptBlock([paper]);
 assert(block.indexOf('검증된 근거 목록') >= 0 && block.indexOf('지어내지') >= 0, 'prompt block forbids invented papers');
+assert(block.indexOf('핵심 결과') >= 0 && block.indexOf('연구 설계') >= 0, 'prompt block requires study results, not design only');
 
 var pack = PlannerEvidence.buildNotebookLmPack({
   blog: { title: '호흡이 먼저', hook: '장면', draft: '원리', outline: ['포인트 1'] },
@@ -41,6 +42,7 @@ var pack = PlannerEvidence.buildNotebookLmPack({
   linkedImages: [{ name: 'fig1.png', paperId: paper.id }],
   imagePrompt: 'flat vector evidence'
 });
+assert(pack.indexOf('핵심 결과') >= 0, 'notebook pack asks for study results');
 assert(pack.indexOf('NotebookLM 자료 묶음') >= 0, 'notebook pack title');
 assert(pack.indexOf('원리 설명 2문단 아래') >= 0, 'placement included');
 assert(pack.indexOf(paper.url) >= 0, 'doi/url included for notebook');
@@ -51,6 +53,7 @@ assert(/renderExpertEvidencePanelHTML_/.test(plannerSrc), 'evidence panel wired'
 assert(/appendVerifiedEvidenceToPrompt_/.test(plannerSrc), 'prompt injection wired');
 assert(/applyVerifiedEvidenceReferences_/.test(plannerSrc), 'post-gen reference filter wired');
 assert(/근거를 먼저 찾을까요/.test(plannerSrc), 'empty evidence confirm before gen');
+assert(/본문에 인용할 때는 연구 설계만 적지 말고/.test(plannerSrc), 'evidence panel help asks for study results');
 assert(/copyNotebookLmEvidencePack_/.test(plannerSrc) && /openNotebookLm_/.test(plannerSrc), 'notebooklm pack + open buttons');
 assert(/plannerShouldPersistView/.test(plannerSrc), 'tab open persist guard remains');
 assert(!/FORBID\s*=\s*\[/.test(plannerSrc), 'banned words not redefined in planner.js');

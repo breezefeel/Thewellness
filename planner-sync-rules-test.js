@@ -519,6 +519,11 @@ assert(R.plannerBlogLengthState(1500, false).state === 'short', 'under 1700 is s
 assert(R.plannerBlogLengthState(1900, false).state === 'ok', '1900 is ok');
 assert(R.plannerBlogLengthState(5000, true).state === 'long' && R.plannerBlogLengthState(1900, true).state === 'ok', 'expert posts use the same 1,900 guide');
 assert(R.plannerStrongClaimWords('대부분 항상 그래요').join('|') === '대부분|항상', 'strong claim words found');
+assert(R.plannerLintStudyCiteMissingResult('WalkBack 연구는 요통이 있는 성인을 대상으로 걷기와 교육을 비교했습니다.'), 'study design without results is flagged');
+assert(!R.plannerLintStudyCiteMissingResult('WalkBack 연구는 요통이 있는 성인을 대상으로 걷기와 교육을 비교했고, 재발까지 기간이 더 길었습니다.'), 'study citation with a conclusion is not flagged');
+assert(!R.plannerLintStudyCiteMissingResult('의자에 앉아 손을 엉덩이 아래에 넣어 보세요.'), 'ordinary copy is not treated as a study citation');
+assert(R.plannerLintContent({ catId: 0, blog: { explanation: '한 논문은 성인 요통 환자를 대상으로 걷기와 교육을 비교했습니다.' }, visible: { blog: ['explanation'] } }).some(function(i){ return i.code === 'info' && /핵심 결과/.test(i.msg || ''); }), 'lint asks for study results when only design is written');
+assert(!R.plannerLintContent({ catId: 0, blog: { explanation: '한 논문은 성인 요통 환자를 대상으로 걷기와 교육을 비교했고, 걷기 그룹의 재발이 줄었습니다.' }, visible: { blog: ['explanation'] } }).some(function(i){ return /핵심 결과/.test(i.msg || ''); }), 'lint stays quiet when the study conclusion is present');
 
 // 카드에서 직접 정한 날짜
 var ovInfo = R.plannerDraftListDate({ id: 'd5-c1793629850222', createdAt: '2026-11-02T01:00:00.000Z', activityAt: '2026-11-02T05:00:00.000Z', dateOverride: '2026-11-07' });

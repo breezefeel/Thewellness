@@ -73,6 +73,9 @@ assert(plannerSrc.indexOf("promptN = applyCardNotePriority_") >= 0, 'news genera
 
 assert(plannerSrc.indexOf('「~이 아닙니다」「~가 아닙니다」「~없습니다」') >= 0, 'shared generation rules ban negative definitions');
 assert(guideSrc.indexOf('「~이 아닙니다」「~가 아닙니다」「~없습니다」') >= 0, 'content guide bans negative definitions');
+assert(plannerSrc.indexOf('해당 논문의 실제 핵심 결과') >= 0, 'shared generation rules require study results with citations');
+assert(guideSrc.indexOf('해당 논문의 실제 핵심 결과') >= 0, 'content guide requires study results with citations');
+assert(plannerSrc.indexOf('19. 논문·연구 인용') >= 0, 'content rules v2 include the citation-results rule');
 assert(plannerSrc.indexOf('직군 제한 없음') < 0, 'audience lines no longer say there is no job limit');
 assert(/function plannerShouldPersistView/.test(fs.readFileSync(path.join(__dirname, 'planner-sync-rules.js'), 'utf8')), 'open and tab switch still do not persist');
 assert(plannerSrc.indexOf('plannerShouldPersistView') >= 0, 'planner still gates view-only saves');

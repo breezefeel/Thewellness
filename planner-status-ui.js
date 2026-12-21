@@ -1609,6 +1609,7 @@ function opsBannedPreviewHTML_(text, hits){
   return html;
 }
 function parseBlogRss_(xml){
+  if(typeof PlannerBlogRss !== 'undefined' && PlannerBlogRss.parseBlogRss) return PlannerBlogRss.parseBlogRss(xml);
   var posts = [];
   var re = /<item\b[\s\S]*?<\/item>/gi;
   var src = String(xml || '');
@@ -1623,6 +1624,27 @@ function parseBlogRss_(xml){
   }
   return posts;
 }
+function blogRssProxyUrl_(){
+  var base = (typeof PLANNER_SUPABASE_URL === 'string') ? PLANNER_SUPABASE_URL : '';
+  if(typeof PlannerBlogRss !== 'undefined' && PlannerBlogRss.proxyUrl) return PlannerBlogRss.proxyUrl(base, 'allenjoy');
+  base = String(base || '').replace(/\/+$/, '');
+  return base ? (base + '/functions/v1/blog-rss?blog=allenjoy') : '';
+}
+function blogRssRequestHeaders_(){
+  var headers = {};
+  if(typeof PLANNER_SUPABASE_ANON_KEY === 'string' && PLANNER_SUPABASE_ANON_KEY){
+    headers.apikey = PLANNER_SUPABASE_ANON_KEY;
+  }
+  return headers;
+}
+function postsFromBlogRssResponse_(payload){
+  if(typeof PlannerBlogRss !== 'undefined' && PlannerBlogRss.postsFromProxyPayload){
+    return PlannerBlogRss.postsFromProxyPayload(payload);
+  }
+  if(typeof payload === 'string') return parseBlogRss_(payload);
+  if(payload && Array.isArray(payload.posts)) return payload.posts;
+  return null;
+}
 function mergeBlogRssPosts_(posts){
   if(!posts || !posts.length || typeof getOpsMarketingState_ !== 'function') return false;
   var st = getOpsMarketingState_('ops-m-26');
@@ -1634,23 +1656,49 @@ function mergeBlogRssPosts_(posts){
 }
 function fetchBlogRssPosts_(){
   if(typeof fetch !== 'function') return Promise.resolve(null);
+  var url = blogRssProxyUrl_();
+  if(!url) return Promise.resolve(null);
   return new Promise(function(resolve){
     var done = false;
     var timer = setTimeout(function(){ if(!done){ done = true; resolve(null); } }, 8000);
-    fetch('https://rss.blog.naver.com/allenjoy.xml', { cache: 'no-store' }).then(function(res){
+    fetch(url, { cache: 'no-store', headers: blogRssRequestHeaders_() }).then(function(res){
       if(!res.ok) throw new Error('rss');
-      return res.text();
-    }).then(function(xml){
+      var ct = '';
+      try { ct = (res.headers && res.headers.get) ? String(res.headers.get('content-type') || '') : ''; } catch(eCt){ ct = ''; }
+      if(ct.indexOf('json') >= 0 && typeof res.json === 'function') return res.json();
+      if(typeof res.text === 'function') return res.text();
+      throw new Error('rss');
+    }).then(function(payload){
       if(done) return;
       done = true;
       clearTimeout(timer);
-      resolve(parseBlogRss_(xml));
+      var posts = postsFromBlogRssResponse_(payload);
+      resolve(posts && posts.length ? posts : null);
     }).catch(function(){
       if(done) return;
       done = true;
       clearTimeout(timer);
       resolve(null);
     });
+  });
+}
+var BLOG_RSS_STATUS_LOAD_ = '';
+function loadBlogRssForStatus_(){
+  if(typeof document === 'undefined') return Promise.resolve(null);
+  if(BLOG_RSS_STATUS_LOAD_ === 'loading' || BLOG_RSS_STATUS_LOAD_ === 'done' || BLOG_RSS_STATUS_LOAD_ === 'failed') return Promise.resolve(null);
+  BLOG_RSS_STATUS_LOAD_ = 'loading';
+  return fetchBlogRssPosts_().then(function(posts){
+    if(posts && posts.length){
+      mergeBlogRssPosts_(posts);
+      BLOG_RSS_STATUS_LOAD_ = 'done';
+      try { paintChannelBoard_(); } catch(ePaint){}
+      return posts;
+    }
+    BLOG_RSS_STATUS_LOAD_ = 'failed';
+    return null;
+  }).catch(function(){
+    BLOG_RSS_STATUS_LOAD_ = 'failed';
+    return null;
   });
 }
 function opsAutoSignalStats_(scope){
@@ -2227,6 +2275,7 @@ function renderOpsCommonTabHTML_(){
   var board = renderOpsScopeBoard_(OPS_STATUS_CHANNELS_.common, 'common');
   var plan = '';
   try { plan = '<section class="ops-share-card ops-share-plan">' + renderOpsPlanStripHTML_() + '</section>'; } catch(ePlan){ plan = ''; }
+  try { setTimeout(loadBlogRssForStatus_, 0); } catch(eRssLoad){}
   return plan +
     '<section class="ops-share-card"><h2>대표 채널</h2><p class="ops-share-note">네이버 블로그, 인스타 @dr.park_dc.pt, 쓰레드 @dr.park_dc.pt, 프로필 링크 허브. 신호등은 최근 게시일과 최근 7일 발행 수입니다. 최근 점검일과 확인 방식은 따로 보입니다. 줄을 누르면 점검과 자세히가 열립니다.</p>' +
     renderOpsChannelToolsHTML_('common') +
@@ -2354,7 +2403,7 @@ window.refreshOpsAutoSignals_ = function(scope){
   scope = scope || 'common';
   if(typeof setAppToast === 'function') setAppToast('자동 지표를 다시 계산하는 중입니다.', { duration: 1600, variant: 'ok' });
   return fetchBlogRssPosts_().then(function(posts){
-    var rssNote = (posts && posts.length) ? ('블로그 RSS ' + posts.length + '건') : '블로그 RSS는 이 브라우저에서 바로 받지 못해 플래너 발행 기록으로 계산';
+    var rssNote = (posts && posts.length) ? ('블로그 RSS ' + posts.length + '건') : '블로그 RSS를 받지 못해 플래너 발행 기록으로 계산';
     if(posts && posts.length) mergeBlogRssPosts_(posts);
     var stats = opsAutoSignalStats_(scope);
     var bag = readOpsStatusUi_();

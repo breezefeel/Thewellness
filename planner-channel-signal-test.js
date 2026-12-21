@@ -23,26 +23,44 @@ assert(planner.indexOf('data-metric="checked"') >= 0 && planner.indexOf('data-pu
 assert(uiSrc.indexOf('id="ops-weekly-check"') >= 0 && uiSrc.indexOf('data-weekly-save') >= 0 && uiSrc.indexOf('팀 로그인이 없습니다') >= 0, '주간 점검 폼과 로그인 안내');
 assert(shareHtml.indexOf('checkMethod') < 0, 'share.html 은 확인 방식을 출력하지 않음');
 
+function ymdOffset_(days){
+  var d = new Date();
+  d.setHours(12, 0, 0, 0);
+  d.setDate(d.getDate() + days);
+  var p = function(n){ return (n < 10 ? '0' : '') + n; };
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+}
+function mdOffset_(days){
+  var d = new Date();
+  d.setHours(12, 0, 0, 0);
+  d.setDate(d.getDate() + days);
+  return (d.getMonth() + 1) + '/' + d.getDate();
+}
+var todayYmd = ymdOffset_(0);
+var todayMd = mdOffset_(0);
+var yesterdayYmd = ymdOffset_(-1);
+var twoDaysAgoYmd = ymdOffset_(-2);
+var threeDaysAgoYmd = ymdOffset_(-3);
 var notes = {
-  'ch-blog': JSON.stringify({ lastPublishedAt: '2026-12-11', recent7dCount: 5, checkedAt: '2026-12-09T12:00:00.000Z', memo: '최신 12/01' }),
-  'ch-ig_park': JSON.stringify({ memo: '인스타 최신 12/11' }),
-  'ch-threads': JSON.stringify({ lastPublishedAt: '2026-12-11', recent7dCount: 7, checkedAt: '2026-12-11T01:00:00.000Z' }),
-  'ch-aptner': JSON.stringify({ lastPublishedAt: '2026-12-11', recent7dCount: 1 })
+  'ch-blog': JSON.stringify({ lastPublishedAt: todayYmd, recent7dCount: 5, checkedAt: twoDaysAgoYmd + 'T12:00:00.000Z', memo: '최신 ' + mdOffset_(-10) }),
+  'ch-ig_park': JSON.stringify({ memo: '인스타 최신 ' + todayMd }),
+  'ch-threads': JSON.stringify({ lastPublishedAt: todayYmd, recent7dCount: 7, checkedAt: todayYmd + 'T01:00:00.000Z' }),
+  'ch-aptner': JSON.stringify({ lastPublishedAt: todayYmd, recent7dCount: 1 })
 };
 var keywordAds = {
   'ops-m-26': { report: { blog: { posts: [
-    { at: '2026-12-08', title: '옛 글' },
-    { at: '2026-12-11', title: '오늘 글' }
+    { at: threeDaysAgoYmd, title: '옛 글' },
+    { at: todayYmd, title: '오늘 글' }
   ] } } }
 };
 var published = {
   d1: {
     catId: 0,
-    tabPublished: { insta: '2026-12-10' },
-    externalReserve: { insta: { at: '2026-12-18T03:00:00.000Z' } },
-    channelPlan: { threads: { at: '2026-12-11' } }
+    tabPublished: { insta: yesterdayYmd },
+    externalReserve: { insta: { at: ymdOffset_(3) + 'T03:00:00.000Z' } },
+    channelPlan: { threads: { at: todayYmd } }
   },
-  d2: { catId: 0, externalReserve: { insta: { at: '2026-12-16T03:00:00.000Z' } } }
+  d2: { catId: 0, externalReserve: { insta: { at: ymdOffset_(2) + 'T03:00:00.000Z' } } }
 };
 var ctx = {
   console: console,
@@ -87,32 +105,32 @@ function rowHtml(ids){
 }
 var blog = rowHtml(['blog']);
 assert(blog.indexOf('ops-ch-method-auto') >= 0 && blog.indexOf('>자동<') >= 0, '블로그 자동 배지');
-assert(blog.indexOf('최근 게시일 12/11') >= 0, '블로그 최근 게시일');
-assert(blog.indexOf('최근 점검일 12/9') >= 0, '블로그 최근 점검일');
+assert(blog.indexOf('최근 게시일 ' + todayMd) >= 0, '블로그 최근 게시일');
+assert(blog.indexOf('최근 점검일 ' + mdOffset_(-2)) >= 0, '블로그 최근 점검일');
 assert(blog.indexOf('이번 주 5/7') >= 0, '노트 7일 건수');
 assert(blog.indexOf('점검 기록 없음') < 0 && blog.indexOf('미설정') < 0, '게시가 있는 블로그는 빨강 미점검·미설정이 아님');
 
 ctx.notes['ch-blog'] = JSON.stringify({});
 var rssOnly = rowHtml(['blog']);
-assert(rssOnly.indexOf('최근 게시일 12/11') >= 0, 'RSS 최신 게시일');
+assert(rssOnly.indexOf('최근 게시일 ' + todayMd) >= 0, 'RSS 최신 게시일');
 assert(rssOnly.indexOf('최근 점검일 미확인') >= 0, '점검 기록이 없으면 미확인');
 assert(rssOnly.indexOf('이번 주 2/7') >= 0 || rssOnly.indexOf('이번 주 1/7') >= 0, 'RSS 7일 건수');
 ctx.notes['ch-blog'] = notes['ch-blog'];
 
 var insta = rowHtml(['ig_park']);
 assert(insta.indexOf('ops-ch-method-audit') >= 0 && insta.indexOf('>점검<') >= 0, '인스타 점검 배지');
-assert(insta.indexOf('최근 게시일 12/11') >= 0, '메모 날짜가 최근 게시일');
+assert(insta.indexOf('최근 게시일 ' + todayMd) >= 0, '메모 날짜가 최근 게시일');
 assert(insta.indexOf('최근 점검일 미확인') >= 0, '인스타 점검일 없음');
 assert(insta.indexOf('점검 기록 없음') < 0, '메모 게시가 있으면 점검 없음으로 빨갛지 않음');
 
 var threads = rowHtml(['threads']);
-assert(threads.indexOf('최근 게시일 12/11') >= 0 && threads.indexOf('최근 점검일 12/11') >= 0, '쓰레드 게시일과 점검일');
+assert(threads.indexOf('최근 게시일 ' + todayMd) >= 0 && threads.indexOf('최근 점검일 ' + todayMd) >= 0, '쓰레드 게시일과 점검일');
 assert(threads.indexOf('이번 주 7/7') >= 0, '쓰레드 7일 건수');
 assert(threads.indexOf('#047857') >= 0, '목표를 채우면 초록');
 
 var aptner = rowHtml(['aptner']);
 assert(aptner.indexOf('ops-ch-method-manual') >= 0 && aptner.indexOf('>수동<') >= 0, '아파트너 수동 배지');
-assert(aptner.indexOf('최근 게시일 12/11') >= 0, '수동 채널도 확인된 게시일은 표시');
+assert(aptner.indexOf('최근 게시일 ' + todayMd) >= 0, '수동 채널도 확인된 게시일은 표시');
 assert(aptner.indexOf('>미설정<') < 0, '게시가 있는 수동 채널은 미설정이 아님');
 
 ctx.notes['ch-aptner'] = JSON.stringify({});
@@ -133,7 +151,7 @@ assert(ads.indexOf('약수점') >= 0 && ads.indexOf('인천점') >= 0, '지점 �
 assert(ads.indexOf('가동 여부 미확인') >= 0, '빈 광고는 가동 미확인');
 assert(ads.indexOf('네이버 노출 키워드') < 0 && ads.indexOf('직접 입력') < 0, '빈 광고 상세 표는 없음');
 ctx.renderOpsMarketingPanelHTML_ = function(id){ return '<div class="full-report">' + id + '</div>'; };
-ctx.keywordAds['ops-y-26'] = { report: { generatedAt: '2026-12-11T00:00:00.000Z', naver: { campaign: { on: true, name: '약수' }, stats7: { imp: 3, clk: 1, cost: 100 } } } };
+ctx.keywordAds['ops-y-26'] = { report: { generatedAt: todayYmd + 'T00:00:00.000Z', naver: { campaign: { on: true, name: '약수' }, stats7: { imp: 3, clk: 1, cost: 100 } } } };
 var mixed = ctx.renderOpsBranchAdsHTML_('all');
 assert(mixed.indexOf('full-report') >= 0 && mixed.indexOf('ops-y-26') >= 0, '수치가 있으면 상세를 유지');
 assert(mixed.indexOf('data-ads-item="ops-j-26"') >= 0, '수치 없는 인천은 요약만');

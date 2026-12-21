@@ -1,0 +1,3 @@
+# Edge Function 설정. blog-rss 는 공개 RSS만 중계하므로 JWT 확인을 끈다.
+[functions.blog-rss]
+verify_jwt = false

@@ -1768,6 +1768,17 @@ var PlannerSyncRules = (function(){
     return words.filter(function(w){ return src.indexOf(w) >= 0; });
   }
 
+  /** 논문·연구를 설계만 적고 핵심 결과가 빠졌는지. 숫자가 있거나 결과·결론 표현이 있으면 통과. */
+  function plannerLintStudyCiteMissingResult(text){
+    var t = String(text == null ? '' : text);
+    if(!t.trim()) return false;
+    var cites = /(논문|RCT|메타분석|무작위\s*대조|대조군|비교군)/.test(t)
+      || (/(연구|WalkBack)/i.test(t) && /(대상|비교군|대조군|설계|참가|모집|지표|무작위|배정)/.test(t));
+    if(!cites) return false;
+    var hasResult = /\d/.test(t) || /(핵심\s*결과|연구\s*결과|결론|나타났|줄었|늘었|감소|증가|길었|짧았|높았|낮았|개선|차이가|유의하)/.test(t);
+    return !hasResult;
+  }
+
   /**
    * 생성 뒤 자동 검사. 고칠 곳 목록을 돌려준다(빈 배열 = 문제 없음).
    * input.visible 이 있으면 그 채널·칸만 본다(숨은 draft·예전 칸·말미 고정문 오탐 방지).
@@ -1852,6 +1863,9 @@ var PlannerSyncRules = (function(){
         if(/회원/.test(t)) add(channel, field, 'honorific', '이 카테고리는 「환자」를 써요(「회원」이 남아 있어요)', findExcerpt_(t, '회원'));
       } else if(catId === 1 || catId === 2 || catId === 4 || catId === 5){
         if(/환자/.test(t)) add(channel, field, 'honorific', '이 카테고리는 「회원」을 써요(「환자」가 남아 있어요)', findExcerpt_(t, '환자'));
+      }
+      if(plannerLintStudyCiteMissingResult(t)){
+        add(channel, field, 'info', '논문·연구를 인용했다면 핵심 결과(주요 수치·결론)도 함께 적어 주세요', t.slice(0, 80));
       }
     }
     var b = input.blog;
@@ -2301,6 +2315,7 @@ var PlannerSyncRules = (function(){
     plannerBlogBodyLength: plannerBlogBodyLength,
     plannerBlogLengthState: plannerBlogLengthState,
     plannerStrongClaimWords: plannerStrongClaimWords,
+    plannerLintStudyCiteMissingResult: plannerLintStudyCiteMissingResult,
     plannerLintContent: plannerLintContent,
     plannerOutlineFromText: plannerOutlineFromText,
     plannerOutlineDisplayText: plannerOutlineDisplayText,

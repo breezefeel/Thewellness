@@ -126,6 +126,18 @@ P.polishContent({ threads: { body: '강사 긴장', comment: '방법 하나.' } 
 var edu = { body: '강사 긴장', comment: '방법 하나.' };
 P.polishContent({ threads: edu }, { catId: 3 });
 assert(edu.body.indexOf('멈춰') < 0 && edu.comment.indexOf('멈춰') < 0, 'education threads skip 멈춰');
+var single = { body: '좌골이 닿아?', comment: '' };
+P.polishContent({ threads: single }, { catId: 1 });
+assert(single.comment === '' && single.body.indexOf('멈춰') < 0, 'a single threads post keeps comments empty and does not add 멈춰');
+var singleKeep = { body: '숨을 내쉬면서 허리를 풀어 봐.\n\n멈춰.', comment: '' };
+P.polishContent({ threads: singleKeep }, { catId: 1 });
+assert(singleKeep.comment === '' && singleKeep.body.indexOf('멈춰') >= 0, 'a single threads post keeps an existing 멈춰 on the body when the quota allows');
+var singleOver = { body: '숨을 내쉬면서 허리를 풀어 봐.\n\n멈춰.', comment: '' };
+P.polishContent({ threads: singleOver }, { catId: 1, allowSafetyPhrase: false });
+assert(singleOver.comment === '' && singleOver.body.indexOf('멈춰') < 0, 'a single threads post drops 멈춰 when the two-week quota is full');
+var linked = { body: '자세한 내용은 https://example.com/p?utm_source=threads&utm_medium=social&utm_content=main_link', comment: '링크 https://example.com/r?utm_source=threads&utm_medium=social&utm_content=reply_link\n\n둘째' };
+P.polishContent({ threads: linked }, { catId: 3 });
+assert(linked.body.indexOf('utm_content=main_link') >= 0 && linked.comment.indexOf('utm_content=reply_link') >= 0, 'threads polish keeps UTM links');
 
 var news = { naver: { title: '앉기', body: '약수역에서 3분, 작전역에서 2분입니다. https://example.com', cta: '프로필 링크에서 온라인 문진' }, kakao: { title: '', body: '', cta: '' }, karrot: { title: '', body: '병원 진료', cta: '예약 URL https://booking.naver.com/x' } };
 P.polishContent({ news: news }, { catId: 1 });

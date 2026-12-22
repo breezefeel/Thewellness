@@ -1768,15 +1768,49 @@ var PlannerSyncRules = (function(){
     return words.filter(function(w){ return src.indexOf(w) >= 0; });
   }
 
+  function plannerStudyCiteLooksLikeCitation(text){
+    var t = String(text == null ? '' : text);
+    return /(논문|RCT|메타분석|무작위\s*대조|대조군|비교군)/.test(t)
+      || (/(연구|WalkBack)/i.test(t) && /(대상|비교군|대조군|설계|참가|모집|지표|무작위|배정)/.test(t));
+  }
+
+  function plannerStudyCiteHasResult(text){
+    var t = String(text == null ? '' : text);
+    return /\d/.test(t) || /(핵심\s*결과|연구\s*결과|결론|나타났|줄었|늘었|감소|증가|길었|짧았|높았|낮았|개선|차이가|유의하)/.test(t);
+  }
+
   /** 논문·연구를 설계만 적고 핵심 결과가 빠졌는지. 숫자가 있거나 결과·결론 표현이 있으면 통과. */
   function plannerLintStudyCiteMissingResult(text){
     var t = String(text == null ? '' : text);
     if(!t.trim()) return false;
-    var cites = /(논문|RCT|메타분석|무작위\s*대조|대조군|비교군)/.test(t)
-      || (/(연구|WalkBack)/i.test(t) && /(대상|비교군|대조군|설계|참가|모집|지표|무작위|배정)/.test(t));
-    if(!cites) return false;
-    var hasResult = /\d/.test(t) || /(핵심\s*결과|연구\s*결과|결론|나타났|줄었|늘었|감소|증가|길었|짧았|높았|낮았|개선|차이가|유의하)/.test(t);
-    return !hasResult;
+    if(!plannerStudyCiteLooksLikeCitation(t)) return false;
+    return !plannerStudyCiteHasResult(t);
+  }
+
+  /**
+   * 인스타·쓰레드에서 연구 설계와 핵심 결과가 한 긴 문단에 붙어 결론이 묻히는지.
+   * 짧은 인용(4줄 이하·180자 미만)과, 빈 줄로 나눈 [연구 결과] 블록은 통과.
+   */
+  function plannerLintStudyCiteBuriedResult(text){
+    var t = String(text == null ? '' : text).replace(/\r\n?/g, '\n');
+    if(!t.trim()) return false;
+    if(!plannerStudyCiteLooksLikeCitation(t) || !plannerStudyCiteHasResult(t)) return false;
+    var paras = t.split(/\n\s*\n/).map(function(p){ return p.trim(); }).filter(Boolean);
+    return paras.some(function(p){
+      if(!plannerStudyCiteLooksLikeCitation(p) || !plannerStudyCiteHasResult(p)) return false;
+      var lines = p.split('\n').filter(function(line){ return line.trim(); });
+      var compact = p.replace(/\s+/g, ' ').trim();
+      var headed = /^\[?\s*연구\s*결과\s*\]?/.test(p);
+      if(headed && lines.length <= 4 && compact.length < 180) return false;
+      return lines.length >= 5 || compact.length >= 180;
+    });
+  }
+
+  /** 일반인 인스타·쓰레드에 통계 약어가 그대로 남았는지. 중앙값·HR 0.72처럼 눈에 띄는 표기만 본다. */
+  function plannerLintStudyCiteHardStats(text){
+    var t = String(text == null ? '' : text);
+    if(!t.trim()) return false;
+    return /(중앙값|중위수|\bHR\s*[=:]?\s*\d*\.\d+|hazard\s*ratio|위험비|\bOR\s*[=:]\s*\d+(?:\.\d+)?|odds\s*ratio|95%\s*CI|\bp\s*[=<]\s*0?\.\d+)/i.test(t);
   }
 
   /**
@@ -1867,6 +1901,16 @@ var PlannerSyncRules = (function(){
       if(plannerLintStudyCiteMissingResult(t)){
         add(channel, field, 'info', '논문·연구를 인용했다면 핵심 결과(주요 수치·결론)도 함께 적어 주세요', t.slice(0, 80));
       }
+      var snsPlain = (channel === 'insta' && field === 'caption')
+        || (channel === 'threads' && (field === 'comment' || field === 'body'))
+        || (channel === 'reel' && field === 'caption');
+      if(snsPlain && plannerLintStudyCiteBuriedResult(t)){
+        add(channel, field, 'info', '연구 설계와 핵심 결과를 한 긴 문단에 붙이지 말고, 빈 줄로 나눈 [연구 결과] 블록에 적어 주세요', t.slice(0, 80));
+      }
+      var generalAudience = !(catId === 3 || catId === 4 || catId === 5);
+      if(snsPlain && generalAudience && plannerLintStudyCiteHardStats(t)){
+        add(channel, field, 'info', '일반인 글에서는 중앙값·HR 같은 통계 약어를 쉬운 말과 핵심 수치로 풀어 주세요', t.slice(0, 80));
+      }
     }
     var b = input.blog;
     if(b){
@@ -1886,6 +1930,7 @@ var PlannerSyncRules = (function(){
       }
       checkText('insta', 'hook', hook.replace(/\p{Extended_Pictographic}️?\s*$/u, ''), {});
       checkText('insta', 'caption', ig.caption, {});
+      if(typeof ig.reelCaption === 'string') checkText('reel', 'caption', ig.reelCaption, {});
       if(fieldVisible('insta', 'hashtags')){
         var tags = Array.isArray(ig.hashtags) ? ig.hashtags.filter(Boolean) : [];
         var inline = (String(ig.caption || '').match(/#[^\s#]+/g) || []);
@@ -2370,6 +2415,8 @@ var PlannerSyncRules = (function(){
     plannerBlogLengthState: plannerBlogLengthState,
     plannerStrongClaimWords: plannerStrongClaimWords,
     plannerLintStudyCiteMissingResult: plannerLintStudyCiteMissingResult,
+    plannerLintStudyCiteBuriedResult: plannerLintStudyCiteBuriedResult,
+    plannerLintStudyCiteHardStats: plannerLintStudyCiteHardStats,
     plannerLintContent: plannerLintContent,
     plannerOutlineFromText: plannerOutlineFromText,
     plannerOutlineDisplayText: plannerOutlineDisplayText,

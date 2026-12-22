@@ -559,7 +559,7 @@ var lint = R.plannerLintContent({
   catId: 5,
   blog: { title: '강사가 먼저', draft: '대부분 환자가 교정을 원해요 https://a.com', closing: '강사가 먼저 이완되어야 회원도 이완합니다. 시작은 항상 나로부터!' },
   insta: { hook: '스트레칭 시 회원이 버티는 건 테크닉 문제가 아닐 수 있습니다 🤲', caption: '손을 대는 순간 회원이 긴장한다면 😀', hashtags: ['a', 'b'] },
-  threads: { body: '스트레칭 시 회원이 긴장하며 버티는 이유, 테크닉의 문제일까?', comment: '하나\n\n둘\n\n셋' }
+  threads: { body: '스트레칭 시 회원이 긴장하며 버티는 이유, 테크닉의 문제일까?', comment: '하나' }
 });
 var codes = lint.map(function(i){ return i.channel + ':' + i.code; }).join(',');
 assert(/blog:strong/.test(codes), 'lint finds 대부분');
@@ -568,7 +568,7 @@ assert(/blog:url/.test(codes), 'lint finds a url');
 assert(/blog:honorific/.test(codes), 'lint finds 환자 in a 회원 category');
 assert(/insta:emoji/.test(codes), 'lint finds the extra emoji in the caption');
 assert(/insta:hashtag/.test(codes), 'lint finds too few hashtags');
-assert(/threads:count/.test(codes), 'lint finds 3 comments instead of 4');
+assert(/threads:count/.test(codes), 'lint finds 1 comment instead of 2-4');
 assert(!/blog:strong.*title/.test(JSON.stringify(lint.filter(function(i){ return i.field === 'closing'; }))), 'fixed slogan 시작은 항상 나로부터 is not flagged');
 var clean = R.plannerLintContent({ catId: 5, insta: { hook: '스트레칭 시 회원이 긴장해요 🤲', caption: '본문입니다.', hashtags: ['1','2','3','4','5','6','7'] }, threads: { body: '한 줄?', comment: 'a\n\nb\n\nc\n\nd' } });
 assert(clean.length === 0, 'clean content has no issues (got ' + JSON.stringify(clean) + ')');
@@ -887,6 +887,24 @@ assert(plannerSrc.indexOf('noteServerDeletionIndex_') >= 0, 'the pull result is 
 assert(socialSrc.indexOf('예: 파일이름.mp4') >= 0, 'reel placeholder is an example filename');
 assert(socialSrc.indexOf('1031_인스타_고관절릴스.mp4') < 0, 'the old reel filename is not a placeholder');
 assert(supaSrc.indexOf("loadPrefixIndex('deleted:')") >= 0, 'every pull reads the full deleted: index');
+
+assert(!hasCode(lintCodes({ catId: 1, threads: { body: '앉아 있을 때 좌골이 의자에 닿아 있어?', comment: '' }, visible: { threads: ['body', 'comment'] } }), 'count'), 'empty comments are a single post, not a count error');
+assert(!hasCode(lintCodes({ catId: 5, threads: { body: '한 줄?', comment: 'a\n\nb\n\nc' }, visible: { threads: ['body', 'comment'] } }), 'count'), '3 thread comments are inside 2-4');
+assert(hasCode(lintCodes({ catId: 5, threads: { body: '한 줄?', comment: 'a\n\nb\n\nc\n\nd\n\ne' }, visible: { threads: ['body', 'comment'] } }), 'count'), '5 thread comments are outside 2-4');
+assert(hasCode(lintCodes({ catId: 5, threads: { body: '한 줄?', comment: new Array(502).join('가') + '\n\n둘째' }, visible: { threads: ['body', 'comment'] } }), 'comment-len'), 'a comment over 500 chars is flagged');
+assert(!hasCode(lintCodes({ catId: 5, threads: { body: '한 줄?', comment: new Array(501).join('가') + '\n\n둘째' }, visible: { threads: ['body', 'comment'] } }), 'comment-len'), 'a 500-char comment is allowed');
+assert(hasCode(lintCodes({ catId: 5, threads: { body: '한 줄? [댓글]', comment: 'a\n\nb' }, visible: { threads: ['body', 'comment'] } }), 'comment-label'), 'a [댓글] label in the body is flagged');
+assert(!hasCode(lintCodes({ catId: 1, threads: { body: '걷기만 하면 허리가 다시 편해질까?', comment: '[연구 결과]\n다시 불편해지기까지 거의 2배 걸렸어.\n\n둘째' }, visible: { threads: ['comment'] } }), 'comment-label'), '[연구 결과] is not treated as a [댓글] label');
+assert(R.plannerThreadsUrlHasUtm('https://example.com/x?utm_source=threads&utm_medium=social&utm_content=main_link', 'main_link'), 'main link UTM is recognized');
+assert(!R.plannerThreadsUrlHasUtm('https://example.com/x?utm_source=threads&utm_medium=social&utm_content=reply_link', 'main_link'), 'reply UTM does not satisfy a main link');
+assert(hasCode(lintCodes({ catId: 1, draftDate: '2026-12-26', threads: { body: '자세한 내용은 https://example.com/post', comment: '' }, visible: { threads: ['body', 'comment'] } }), 'utm'), 'a new threads body link without UTM is flagged');
+assert(!hasCode(lintCodes({ catId: 1, draftDate: '2026-12-26', threads: { body: '자세한 내용은 https://example.com/post?utm_source=threads&utm_medium=social&utm_content=main_link', comment: '' }, visible: { threads: ['body', 'comment'] } }), 'utm'), 'a main-link UTM on the body passes');
+assert(hasCode(lintCodes({ catId: 1, draftDate: '2026-12-27', threads: { body: '한 줄?', comment: '링크 https://example.com/r\n\n둘째' }, visible: { threads: ['body', 'comment'] } }), 'utm'), 'a new threads reply link without UTM is flagged');
+assert(!hasCode(lintCodes({ catId: 1, draftDate: '2026-12-27', threads: { body: '한 줄?', comment: '링크 https://example.com/r?utm_source=threads&utm_medium=social&utm_content=reply_link\n\n둘째' }, visible: { threads: ['body', 'comment'] } }), 'utm'), 'a reply-link UTM on the comment passes');
+assert(!hasCode(lintCodes({ catId: 1, draftDate: '2026-12-20', threads: { body: '예전 글 https://example.com/old', comment: '' }, visible: { threads: ['body', 'comment'] } }), 'utm'), 'posts before 12/26 are not asked for the new UTM');
+assert(!hasCode(lintCodes({ catId: 1, threads: { body: '한 줄?', comment: 'a\n\nb\n\nc\n\nd' }, visible: { threads: ['body', 'comment'] } }), 'url'), 'threads without a URL stay quiet');
+assert(plannerSrc.indexOf('댓글 2~4개') >= 0 && plannerSrc.indexOf('utm_content=reply_link') >= 0, 'generation prompts carry the split format and reply UTM');
+assert(plannerSrc.indexOf('migrateThreadsFormatSplitPrompts_') >= 0, 'saved threads prompts pick up the split format');
 
 if(failed){
   console.error(failed + ' assertion(s) failed');

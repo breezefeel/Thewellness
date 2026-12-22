@@ -397,12 +397,13 @@ var PlannerDraftPolish = (function(){
   }
   function polishThreads(th, opts){
     var id = catIdOf(opts);
-    if(typeof th.body === 'string') th.body = rewriteRedFlag(stripUrls(applyCommonText(th.body, opts)), 'drop');
-    if(typeof th.comment === 'string') th.comment = rewriteRedFlag(stripUrls(applyCommonText(th.comment, opts)), 'drop');
+    if(typeof th.body === 'string') th.body = rewriteRedFlag(applyCommonText(th.body, opts), 'drop');
+    if(typeof th.comment === 'string') th.comment = rewriteRedFlag(applyCommonText(th.comment, opts), 'drop');
     if(usesMovementSafety(id)){
       var blob = (th.body || '') + '\n' + (th.comment || '');
       if(blob.indexOf(THREAD_STOP) < 0){
-        th.comment = ensureEndingLine(th.comment || '', THREAD_STOP);
+        if(String(th.comment || '').trim()) th.comment = ensureEndingLine(th.comment || '', THREAD_STOP);
+        else th.body = ensureEndingLine(th.body || '', THREAD_STOP);
       }
     }
     return th;

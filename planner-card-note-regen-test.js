@@ -77,6 +77,8 @@ assert(plannerSrc.indexOf('해당 논문의 실제 핵심 결과') >= 0, 'shared
 assert(guideSrc.indexOf('해당 논문의 실제 핵심 결과') >= 0, 'content guide requires study results with citations');
 assert(plannerSrc.indexOf('19. 논문·연구 인용') >= 0, 'content rules v2 include the citation-results rule');
 assert(plannerSrc.indexOf('[연구 결과]') >= 0 && plannerSrc.indexOf('통계 약어') >= 0, 'generation prompts separate study results and ask for plain language');
+assert(plannerSrc.indexOf('타래 댓글은 2~4개') >= 0 && guideSrc.indexOf('타래 댓글은 2~4개') >= 0, 'threads comments are 2-4 and study results stay in a separate comment');
+assert(guideSrc.indexOf('Attach text') >= 0 && guideSrc.indexOf('utm_content=main_link') >= 0, 'content guide holds attach-text and requires link-position UTM');
 assert(guideSrc.indexOf('[연구 결과]') >= 0 && guideSrc.indexOf('중앙값') >= 0, 'content guide separates study results and asks for plain language');
 assert(plannerSrc.indexOf('입력·메모·검증된 근거에 없는 수치나 결론은 만들지 않는다') >= 0, 'citation rules still forbid invented numbers');
 assert(plannerSrc.indexOf('직군 제한 없음') < 0, 'audience lines no longer say there is no job limit');

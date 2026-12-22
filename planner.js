@@ -13920,7 +13920,7 @@ function getContentRulesV2Text_(catId){
       : (id === 1
         ? '6. 리얼무브먼트 셀프 케어는 인스타·소식에 「하다가 불편하면 바로 멈추세요」, 쓰레드에 「멈춰」를 둡니다. 블로그 적신호는 「이럴 땐 병원에 가 보세요」 한 줄입니다.'
         : '6. 「하다가 불편하면 바로 멈추세요」와 「온라인 문진」은 넣지 않습니다. 블로그 적신호가 필요할 때만 「이럴 땐 병원에 가 보세요」 한 줄입니다.'),
-    '7. 본문·캡션에 URL을 넣지 않습니다. 링크는 말미 링크 칸에만 있습니다.',
+    '7. 블로그·인스타·소식 본문·캡션에 URL을 넣지 않습니다. 링크는 말미 링크 칸에만 있습니다. 쓰레드 외부 링크는 2026-12-26부터 위치 구분 UTM을 붙입니다. 본문은 utm_source=threads&utm_medium=social&utm_content=main_link, 댓글은 utm_content=reply_link.',
     '8. **, ---, > 금지. 이모지는 인스타 훅 끝 1개만 허용하고 그 밖에는 쓰지 않습니다.',
     '9. 덜어내기: 「현장에서 자주 봅니다」류 반복, 과정 홍보 문장 반복(본문 1회까지)을 쓰지 않습니다.',
     '10. 용어 통일: 한 글 안에서 같은 개념은 한 단어로 씁니다(기술/테크닉 혼용 금지 → 「테크닉」). 훅·쓰레드 본문은 상황(「스트레칭 시」)을 맨 앞에 둡니다.',
@@ -13938,7 +13938,7 @@ function getContentRulesV2Text_(catId){
         : (id === 1
           ? '18. 끝 행동은 채널당 하나. 리얼무브먼트 인스타와 소식은 「프로필 링크에서 온라인 문진으로 확인해 보세요.」 톡톡·채팅·DM으로 바꾸지 마세요. 블로그는 예약. 소식에는 URL이 없습니다.'
           : '18. 끝 행동은 채널당 하나. 「온라인 문진」은 넣지 마세요. 블로그는 예약. 소식에는 URL이 없습니다.')),
-    '19. 논문·연구 인용: 논문이나 연구를 인용할 때는 연구 설계(대상·비교군·지표 등)만 적고 끝내지 마세요. 해당 논문의 실제 핵심 결과(주요 수치·결론)까지 반드시 함께 적어 독자가 만족할 수 있게 마무리하세요. 입력·메모·검증된 근거에 없는 수치나 결론은 만들지 마세요. 인스타·쓰레드처럼 굵게 서식이 없는 채널에서는 연구 설계와 핵심 결과를 한 긴 문단에 이어 붙이지 말고, 빈 줄로 문단을 나눠 별도 결론 블록([연구 결과] 소제목 + 짧은 줄바꿈 또는 • 불릿 2줄 안팎)으로 핵심 결론과 수치가 한눈에 들어오게 구성하세요. 일반인 대상(도수·리얼무브먼트·리얼페이스) 인스타·쓰레드에서는 중앙값, HR 0.72 같은 통계 약어를 그대로 옮기지 말고, 쉬운 말과 핵심 수치로 풀어 쓰세요. 전문가 과정(CMT·Re:Al·IFC)은 필요하면 학술 지표를 함께 써도 되고, 결론 블록은 마찬가지로 띄워 쓰세요. 쓰레드 댓글은 빈 줄이 댓글 구분이므로, 설계와 결과는 서로 다른 댓글에 두고 댓글 4개는 유지하세요.'
+    '19. 논문·연구 인용: 논문이나 연구를 인용할 때는 연구 설계(대상·비교군·지표 등)만 적고 끝내지 마세요. 해당 논문의 실제 핵심 결과(주요 수치·결론)까지 반드시 함께 적어 독자가 만족할 수 있게 마무리하세요. 입력·메모·검증된 근거에 없는 수치나 결론은 만들지 마세요. 인스타·쓰레드처럼 굵게 서식이 없는 채널에서는 연구 설계와 핵심 결과를 한 긴 문단에 이어 붙이지 말고, 빈 줄로 문단을 나눠 별도 결론 블록([연구 결과] 소제목 + 짧은 줄바꿈 또는 • 불릿 2줄 안팎)으로 핵심 결론과 수치가 한눈에 들어오게 구성하세요. 일반인 대상(도수·리얼무브먼트·리얼페이스) 인스타·쓰레드에서는 중앙값, HR 0.72 같은 통계 약어를 그대로 옮기지 말고, 쉬운 말과 핵심 수치로 풀어 쓰세요. 전문가 과정(CMT·Re:Al·IFC)은 필요하면 학술 지표를 함께 써도 되고, 결론 블록은 마찬가지로 띄워 쓰세요. 쓰레드 댓글은 빈 줄이 댓글 구분이므로, 설계와 결과는 서로 다른 댓글에 두세요. 타래 댓글은 2~4개이고, 단일 글은 댓글 칸을 비우세요.'
   ];
   return lines.join('\n');
 }
@@ -15118,9 +15118,9 @@ const BLOG_UNIVERSAL_QUALITY_RULE = `[블로그 공통 완성도 — 주제와 �
 - 번호 목록을 쓰면 **1번 제목 다음에 바로 내용**이 오게 하고, 개요만 두고 2번부터 본문을 시작하지 마세요.`;
 
 const THREADS_UNIVERSAL_QUALITY_RULE = `[Threads 댓글 완성도 보강]
-목소리는 [목소리와 원칙]. 댓글은 빈 줄로 나눈 4개, 각 한 가지. 긴 글을 옮기지 않는다.`;
+목소리는 [목소리와 원칙]. 단일 글은 댓글 칸을 비운다. 타래 댓글은 빈 줄로 나눈 2~4개, 각 500자 이내, 단독으로 읽혀도 이해되게 주어를 살린다. 각 한 가지. 긴 글을 옮기지 않는다. [댓글] 라벨은 넣지 않는다.`;
 
-const CHANNEL_THREADS_FEWSHOT = `[쓰레드 본보기 — 반말 4댓글. 모양만 따르고 주제의 사실만 바꾼다]
+const CHANNEL_THREADS_FEWSHOT = `[쓰레드 본보기 — 반말 타래. 모양만 따르고 주제의 사실만 바꾼다]
 body:
 목만 늘리면 자세가 돌아온다? 앉아 있을 때 좌골이 의자에 닿아 있어?
 
@@ -15131,14 +15131,26 @@ comment:
 
 바른 자세의 출발점은 밑에서 부터인 거지. 그래서 목만 늘리면 유지가 잘 안돼.
 
-의자 바닥에서 뼈 끝이 닿는지 먼저 확인해.`;
+의자 바닥에서 뼈 끝이 닿는지 먼저 확인해.
+
+[쓰레드 본보기 — 짧은 단일 글. 댓글 칸은 비운다]
+body:
+앉아 있을 때 좌골이 의자에 닿아 있어? 살만 느껴지면 앞으로 빠진 걸 수도 있어.
+
+comment:
+`;
 
 const THREADS_BODY_COMMENT_RULES = `목소리는 기본 지침의 [목소리와 원칙]을 따른다. 여기에는 이 채널의 형식과 본보기만 둔다.
 
 [쓰레드 형식]
 반말. 인스타 문장을 베끼지 않는다.
-body: 한 줄만. 「[상황] 시 회원이 [현상]하는 이유, 테크닉의 문제일까?」처럼 상황을 맨 앞에 두고 인스타 훅과 같은 상황·같은 용어를 쓴다. 해설은 넣지 않는다. 일반인 글은 자가 점검 질문으로 끝낸다.
-comment: **정확히 4개**, 빈 줄로만 구분. 각 1~2문장, 주어(강사/회원) 명시. 1 원리(원인→회원 반응) 2 방법 1: 동작 → 회원이 얻는 결과까지 3 방법 2: 방법 이름 먼저(「강사가 체중을 이용하는 방법,」) → 권유 → 동작 4 자가 확인 3가지. 적신호·병원·「10초면 돼」 같은 시간 약속 댓글, 슬로건·CTA·링크는 넣지 않는다. 논문·연구를 인용하면 설계만 적지 말고 핵심 결과까지 적는다. 설계와 결과는 한 댓글에 길게 이어 붙이지 않고, 결과 댓글은 [연구 결과]로 띄워 쓴다. 댓글 4개는 유지한다. 일반인 글은 통계 약어를 쉬운 말로 풀어 쓴다.
+포맷은 두 가지. 짧은 단일 글(200자 안팎, 질문·공감형)은 댓글 칸을 비운다. 주 2~3회(월 도수 건강상식, 일 리얼무브먼트 일상·회원 변화 등).
+본문 훅 + 독립 완결 댓글 타래는 주 3~4회(수 셀프케어, 금 리얼페이스, 화·목·토 CMT·Re:Al·IFC).
+body: 타래는 한 줄 훅. 「[상황] 시 회원이 [현상]하는 이유, 테크닉의 문제일까?」처럼 상황을 맨 앞에 두고 인스타 훅과 같은 상황·같은 용어를 쓴다. 해설은 넣지 않는다. 일반인 글은 자가 점검 질문으로 끝낸다. 단일 글은 본문 200자 안팎.
+comment: 타래는 **2~4개**, 빈 줄로만 구분. 각 500자 이내, 단독으로 노출돼도 이해되게 주어(강사/회원)를 살린다. 각 한 가지. 1 원리(원인→회원 반응) 2 방법과 결과 3 필요하면 다른 방법 4 자가 확인. 적신호·병원·「10초면 돼」 같은 시간 약속 댓글, 슬로건·CTA는 넣지 않는다. [댓글] 라벨은 넣지 않는다. 논문·연구를 인용하면 설계만 적지 말고 핵심 결과까지 적는다. 설계와 결과는 한 댓글에 길게 이어 붙이지 않고, 서로 다른 댓글에 두며 결과 댓글은 [연구 결과]로 띄워 쓴다. 일반인 글은 통계 약어를 쉬운 말로 풀어 쓴다.
+외부 링크를 넣을 때는 위치 구분 UTM을 붙인다. 본문 링크는 utm_source=threads&utm_medium=social&utm_content=main_link, 댓글 링크는 utm_content=reply_link.
+하단 안내·링크·사전 대기·해시태그 블록 사이는 빈 줄 1줄.
+텍스트 첨부(Attach text)는 주간 예약에서 쓰지 않는다.
 해시태그·불릿 없음.
 
 ${CHANNEL_THREADS_FEWSHOT}`;
@@ -15227,7 +15239,7 @@ function buildExpertCourseThreadsPrompt_(opts){
     '[전문가 과정 맥락]\n' +
     '- 독자: ' + roleReaders + '\n' +
     '- 본문: 현장에서 흔히 틀리는 전제 하나를 한 줄로 뒤집기. 자가 점검 질문을 억지로 넣지 않는다\n' +
-    '- 댓글 4개도 인스타·영상 범위 안. 수강 유도 금지. 없는 내용 추가 금지. 일반인 앉기 본보기의 문장은 옮기지 않는다. 논문·연구를 인용하면 설계만 적지 말고 핵심 결과까지 적는다. 설계와 결과는 한 댓글에 길게 이어 붙이지 않고, 결과 댓글은 [연구 결과]로 띄워 쓴다. 댓글 4개는 유지한다' +
+    '- 타래 댓글 2~4개도 인스타·영상 범위 안. 각 500자 이내, 단독으로 읽혀도 이해되게. 수강 유도 금지. 없는 내용 추가 금지. 일반인 앉기 본보기의 문장은 옮기지 않는다. 논문·연구를 인용하면 설계만 적지 말고 핵심 결과까지 적는다. 설계와 결과는 한 댓글에 길게 이어 붙이지 않고, 서로 다른 댓글에 두며 결과 댓글은 [연구 결과]로 띄워 쓴다' +
     (programBlock ? '\n' + programBlock : '');
 }
 
@@ -16282,7 +16294,7 @@ const VOICE_AND_PRINCIPLES = `${VOICE_CORE_MARKER}
 서비스: 브랜드 이름을 넣고, 실제로 하는 일만. 불편이 반복되지 않게 생활습관과 바른 자세를 같이 코칭한다. 「10분 순서를 남겨 드립니다」처럼 없는 약속, 메모에 없는 일화·회원·숫자·오늘 세션은 만들지 않는다. 포스터 틀의 예시 문장을 초안에 가져오지 않는다.
 단어: 도수·CMT가 아니면 통증·메디컬·재활·치료를 쓰지 않는다. 불편·뻐근함. 우리가 치료했다는 서술 금지. 도수·CMT만 임상 서술이 가능하다. 「완치」「처방」「수술 대신」 금지.
 의료법: 완치나 효과 보장, 비교·최상급, 환자 후기를 만들지 않는다.
-논문·연구: 논문이나 연구를 인용할 때는 연구 설계(대상·비교군·지표 등)만 적고 끝내지 않는다. 해당 논문의 실제 핵심 결과(주요 수치·결론)까지 반드시 함께 적어 독자가 만족할 수 있게 마무리한다. 입력·메모·검증된 근거에 없는 수치나 결론은 만들지 않는다. 인스타·쓰레드처럼 굵게 서식이 없는 채널에서는 연구 설계와 핵심 결과를 한 긴 문단에 이어 붙이지 않고, 빈 줄로 문단을 나눠 별도 결론 블록([연구 결과] 소제목 + 짧은 줄바꿈 또는 • 불릿 2줄 안팎)으로 핵심 결론과 수치가 한눈에 들어오게 구성한다. 일반인 대상(도수·리얼무브먼트·리얼페이스) 인스타·쓰레드에서는 중앙값, HR 0.72 같은 통계 약어를 그대로 옮기지 않고, 쉬운 말과 핵심 수치로 풀어 쓴다. 예: 재발까지 걸린 기간이 거의 2배 길었고 (208일 vs 112일), 재발 위험도 28% 낮았습니다. 전문가 과정(CMT·Re:Al·IFC)은 필요하면 학술 지표를 함께 써도 되고, 결론 블록은 마찬가지로 띄워 쓴다. 쓰레드 댓글은 빈 줄이 댓글 구분이므로, 설계와 결과는 서로 다른 댓글에 두고 댓글 4개는 유지한다.
+논문·연구: 논문이나 연구를 인용할 때는 연구 설계(대상·비교군·지표 등)만 적고 끝내지 않는다. 해당 논문의 실제 핵심 결과(주요 수치·결론)까지 반드시 함께 적어 독자가 만족할 수 있게 마무리한다. 입력·메모·검증된 근거에 없는 수치나 결론은 만들지 않는다. 인스타·쓰레드처럼 굵게 서식이 없는 채널에서는 연구 설계와 핵심 결과를 한 긴 문단에 이어 붙이지 않고, 빈 줄로 문단을 나눠 별도 결론 블록([연구 결과] 소제목 + 짧은 줄바꿈 또는 • 불릿 2줄 안팎)으로 핵심 결론과 수치가 한눈에 들어오게 구성한다. 일반인 대상(도수·리얼무브먼트·리얼페이스) 인스타·쓰레드에서는 중앙값, HR 0.72 같은 통계 약어를 그대로 옮기지 않고, 쉬운 말과 핵심 수치로 풀어 쓴다. 예: 재발까지 걸린 기간이 거의 2배 길었고 (208일 vs 112일), 재발 위험도 28% 낮았습니다. 전문가 과정(CMT·Re:Al·IFC)은 필요하면 학술 지표를 함께 써도 되고, 결론 블록은 마찬가지로 띄워 쓴다. 쓰레드 댓글은 빈 줄이 댓글 구분이므로, 설계와 결과는 서로 다른 댓글에 둔다. 타래 댓글은 2~4개이고, 단일 글은 댓글 칸을 비운다.
 끝 행동: 하나. 저장·공유·팔로우 금지. 일반 인스타와 소식은 「프로필 링크에서 온라인 문진으로 확인해 보세요.」(소식에 URL 없음). 교육 소식은 「과정 신청으로 이어가 주세요.」 교육 인스타에는 문의 문구를 넣지 않는다. 블로그는 네이버 예약(일반은 약수·인천, 리얼페이스는 인천만, 교육은 과정 신청). 블로그 말미 링크는 시스템이 붙인다.
 지점: 지점 줄은 그대로 「약수역 3분 · 작전역 2분 · 1:1 예약제」. 리얼페이스는 「작전역 2분 · 1:1 예약제」만. 쉼표 문장으로 풀어 쓰지 않는다.
 적신호: 블로그에만 「이럴 땐 병원에 가 보세요」. 「진료」는 쓰지 않는다. 인스타·쓰레드·릴스·소식에는 넣지 않는다.
@@ -16730,6 +16742,27 @@ function migrateUniversalContentFlowPrompts_(){
   });
   return changed;
 }
+function migrateThreadsFormatSplitPrompts_(){
+  if(!state.prompts || !state.prompts.categories) return false;
+  var marker = '[쓰레드 포맷 이원화]';
+  var addendum =
+    marker + '\n' +
+    '- 짧은 단일 글(200자 안팎, 질문·공감형)은 댓글 칸을 비웁니다. 주 2~3회.\n' +
+    '- 본문 훅 + 타래는 댓글 2~4개, 각 500자 이내, 주어를 살려 단독으로 읽히게. 빈 줄로 구분. [댓글] 라벨 금지.\n' +
+    '- 논문·연구 인용 시 설계와 [연구 결과]는 서로 다른 댓글. 핵심 결과(주요 수치·결론)는 유지.\n' +
+    '- 외부 링크는 본문 utm_content=main_link, 댓글 utm_content=reply_link. utm_source=threads&utm_medium=social.\n' +
+    '- 텍스트 첨부(Attach text)는 주간 예약에서 쓰지 않습니다.';
+  var changed = false;
+  Object.keys(state.prompts.categories).forEach(function(catId){
+    var cat = state.prompts.categories[catId];
+    if(!cat || typeof cat !== 'object' || !cat.threads) return;
+    var cur = String(cat.threads);
+    if(cur.indexOf(marker) >= 0) return;
+    cat.threads = cur.trim() + '\n\n' + addendum;
+    changed = true;
+  });
+  return changed;
+}
 
 /** 저장 프롬프트: 병원 안내를 셀프 케어 1회로 제한 */
 function migrateHospitalGuidanceOnceInSelfCare_(){
@@ -16983,7 +17016,7 @@ function migrateDraftShapePrompts_(){
     if(cat.threads && !promptHasVoiceCore_(cat.threads) && String(cat.threads).indexOf(shape) < 0 && id >= 0 && id <= 5){
       var thAdd = shape + '\n' +
         '- 일반인 글의 본문은 자가 점검 질문으로 끝냅니다. 전문가 과정은 전제를 뒤집는 한 줄.\n' +
-        '- 댓글은 빈 줄로 구분된 정확히 4개, 각 1~2문장. 마침표마다 쪼개지 마세요.\n' +
+        '- 단일 글은 댓글 칸을 비웁니다. 타래 댓글은 빈 줄로 구분된 2~4개, 각 500자 이내, 주어를 살립니다. 마침표마다 쪼개지 마세요. [댓글] 라벨은 넣지 마세요.\n' +
         '- 일반인 글의 마지막 댓글만 적신호(팔 저림 등)면 병원 먼저. 교육 글에는 넣지 마세요.\n' +
         '- 메모에 없는 일화·회원 사례·숫자를 만들지 마세요.\n' +
         '- 비유는 1개 이내. 메커니즘 문장 우선.\n' +
@@ -26212,6 +26245,7 @@ function applyPersistPayload(s, opts){
   if(migrateLegacyExpertCoursePrompts_()) promptMigrated = true;
   if(migrateRealMovementExpertBlogPrompt_()) promptMigrated = true;
   if(migrateUniversalContentFlowPrompts_()) promptMigrated = true;
+  if(migrateThreadsFormatSplitPrompts_()) promptMigrated = true;
   if(migrateSpeechStylePromptDefaults_()){ promptMigrated = true; touchPromptsUpdatedAt_(); }
   if(migrateHospitalGuidanceOnceInSelfCare_()){ promptMigrated = true; touchPromptsUpdatedAt_(); }
   if(migrateAntiAiPainSafetyPrompts_()){ promptMigrated = true; touchPromptsUpdatedAt_(); }
@@ -27774,6 +27808,7 @@ function runDeferredBootMigrations_(){
     if(migrateLegacyExpertCoursePrompts_()) touchPromptsUpdatedAt_();
     if(migrateRealMovementExpertBlogPrompt_()) touchPromptsUpdatedAt_();
     if(migrateUniversalContentFlowPrompts_()) touchPromptsUpdatedAt_();
+    if(migrateThreadsFormatSplitPrompts_()) touchPromptsUpdatedAt_();
     if(migrateSpeechStylePromptDefaults_()) touchPromptsUpdatedAt_();
     if(migrateHospitalGuidanceOnceInSelfCare_()) touchPromptsUpdatedAt_();
     if(migrateAntiAiPainSafetyPrompts_()) touchPromptsUpdatedAt_();
@@ -28058,7 +28093,7 @@ function setupPlannerServiceWorker_(){
   } catch(eOff){}
   // 첫 화면 이후에만 등록 — URL 이동 자체가 SW에 막히지 않게
   var registerLater_ = function(){
-    navigator.serviceWorker.register('planner-sw.js?v=453').then(function(reg){
+    navigator.serviceWorker.register('planner-sw.js?v=455').then(function(reg){
       try { reg.update(); } catch(eUp){}
       if(reg.waiting) suggestPlannerSwRefresh_('waiting');
       reg.addEventListener('updatefound', function(){
@@ -32358,7 +32393,12 @@ function lintPayloadForContent_(draft, catId, content, visible){
     thumb: thumbLintFromContent_(content),
     reviewStatus: draft && typeof readStoredReviewStatus_ === 'function' ? readStoredReviewStatus_(draft) : '',
     hasScheduleAt: !!(draft && draftHasScheduleAt_(draft.id)),
-    expectedComments: 4
+    draftDate: (function(){
+      var ov = String(draft && draft.dateOverride || '');
+      if(/^\d{4}-\d{2}-\d{2}$/.test(ov)) return ov;
+      var sch = String(draft && (draft.scheduledDate || draft.plannedDate) || '');
+      return /^\d{4}-\d{2}-\d{2}$/.test(sch) ? sch : '';
+    })()
   };
 }
 function draftLintIssues_(draft, catId, content, visible){
@@ -34948,7 +34988,7 @@ function applyCardNotePriority_(prompt, draft){
 function cardNoteRewriteReminder_(draft, channel){
   if(!buildCardNotePriorityBlock_(draft)) return '';
   if(channel === 'insta') return '\n\n다시 확인: 카드 메모가 최우선입니다. 캡션은 기존 글 끝에 덧붙인 문장이 아니라, 메모 방향으로 처음부터 다시 쓴 글입니다. 끝 행동·지점 줄 형식은 유지합니다.';
-  if(channel === 'threads') return '\n\n다시 확인: 카드 메모가 최우선입니다. 본글과 댓글 4개를 메모 방향으로 처음부터 다시 씁니다. 예전 댓글을 유지하거나 본글 끝에만 덧붙이지 마세요.';
+  if(channel === 'threads') return '\n\n다시 확인: 카드 메모가 최우선입니다. 본글과 댓글(단일 글이면 댓글 칸은 비움, 타래면 2~4개)을 메모 방향으로 처음부터 다시 씁니다. 예전 댓글을 유지하거나 본글 끝에만 덧붙이지 마세요.';
   if(channel === 'blog') return '\n\n다시 확인: 카드 메모가 최우선입니다. 블로그 본문과 마무리(cta)를 메모 방향으로 처음부터 다시 씁니다. cta는 메모 방향의 문장 다음에, 마지막 한 줄만 채널의 끝 행동입니다.';
   if(channel === 'news') return '\n\n다시 확인: 카드 메모가 최우선입니다. 소식 본문과 CTA를 메모 방향으로 처음부터 다시 씁니다. CTA 마지막 한 줄만 채널의 끝 행동입니다.';
   return '';
@@ -45869,13 +45909,13 @@ function renderSheetContent(content, opts) {
     } else {
       bodyHTML = tabsHTML + addSourceHtml +
         sheetFullCopyBar_() +
-        sheetEditField_('본문 (한 줄)', 'sheet-threads-body', getThreadsBodyText_(ths), { rows: 5, regen: 'threads.body', copy: true, help: '첫 훅 한 줄만. 일반인 글은 자가 점검 질문으로 끝내세요. 해설은 댓글로.', paragraphs: true }) +
-        sheetEditField_('댓글 (4개 · 빈 줄로 구분)', 'sheet-threads-comment', getThreadsCommentText_(ths), { rows: 12, regen: 'threads.comment', copy: true, help: '빈 줄로 나뉜 단락이 댓글 하나입니다(정확히 4개, 하나에 1~2문장). 빈 줄이 있으면 그 경계를 유지하고, 빈 줄이 없을 때만 마침표로 나눕니다.', paragraphs: true }) +
+        sheetEditField_('본문', 'sheet-threads-body', getThreadsBodyText_(ths), { rows: 5, regen: 'threads.body', copy: true, help: '타래는 첫 훅 한 줄. 단일 글은 200자 안팎의 질문·공감형이고 댓글 칸을 비웁니다. 일반인 글은 자가 점검 질문으로 끝내세요. 외부 링크는 본문 utm_content=main_link.', paragraphs: true }) +
+        sheetEditField_('댓글 (단일 글은 비움 · 타래 2~4개)', 'sheet-threads-comment', getThreadsCommentText_(ths), { rows: 12, regen: 'threads.comment', copy: true, help: '단일 글이면 비워 두세요. 타래는 빈 줄로 나뉜 단락이 댓글 하나(2~4개, 각 500자 이내, 주어를 살려 단독으로 읽히게). [댓글] 라벨은 넣지 마세요. 외부 링크는 댓글 utm_content=reply_link. 빈 줄이 있으면 그 경계를 유지하고, 빈 줄이 없을 때만 마침표로 나눕니다.', paragraphs: true }) +
         '<div data-social-slot="threads"></div>' +
         socialScheduleBlockHTML_('threads') +
         externalReserveSheetBlock_('threads') +
         staleChannelPlanNoteHTML_('threads') +
-        '<p class="empty-note" style="padding:8px 0 0;font-size:11px;color:#9CA3AF;line-height:1.55;"><strong>직접 올리기</strong>는 본문을 복사하고 쓰레드로 이동한 뒤 발행 기록을 남깁니다. 댓글은 댓글 박스의 <strong>빈 줄마다</strong> 이어 붙입니다.</p>';
+        '<p class="empty-note" style="padding:8px 0 0;font-size:11px;color:#9CA3AF;line-height:1.55;"><strong>직접 올리기</strong>는 본문을 복사하고 쓰레드로 이동한 뒤 발행 기록을 남깁니다. 댓글은 댓글 박스의 <strong>빈 줄마다</strong> 이어 붙입니다. 주간 예약에서는 텍스트 첨부(Attach text)를 쓰지 않습니다. 하단 안내·링크 블록 사이는 빈 줄 1줄입니다.</p>';
     }
   } else if(tab==='news'){
     ensureNewsBlock_(content);
@@ -46719,27 +46759,54 @@ function tryNotifyThreadsReady_(topic, draftId, catId, ok, errMsg){
     n.onclick = function(){ n.close(); onClick(); };
   } catch(e){}
 }
+function threadsDraftDateYmd_(draft){
+  var ov = String(draft && draft.dateOverride || '');
+  if(/^\d{4}-\d{2}-\d{2}$/.test(ov)) return ov;
+  var sch = String(draft && (draft.scheduledDate || draft.plannedDate) || '');
+  return /^\d{4}-\d{2}-\d{2}$/.test(sch) ? sch : '';
+}
+function threadsFormatForDraft_(draft, catId){
+  var ymd = threadsDraftDateYmd_(draft);
+  if(ymd){
+    var day = new Date(ymd + 'T12:00:00').getDay();
+    if(day === 0 || day === 1) return 'single';
+    return 'thread';
+  }
+  return parseInt(catId, 10) === 0 ? 'single' : 'thread';
+}
+function threadsFormatPromptHint_(draft, catId){
+  var format = threadsFormatForDraft_(draft, catId);
+  if(format === 'single'){
+    return '\n- 이번 글 포맷: **짧은 단일 글**. 본문 200자 안팎, 질문·공감형. comment는 빈 문자열. 일반인 셀프 케어의 「멈춰」는 본문 끝에.\n';
+  }
+  return '\n- 이번 글 포맷: **본문 훅 + 독립 완결 댓글 타래**. 댓글 2~4개, 각 500자 이내, 주어를 살려 단독으로 읽히게. [댓글] 라벨 금지. 설계와 [연구 결과]는 서로 다른 댓글.\n';
+}
 async function generateThreadsFromInsta_(catId, insta, topic, draft){
   var threadsGuide = getCatPromptForGeneration_(catId, 'threads') || DEFAULT_THREADS_SNS_PROMPT;
   var baseInfo = getBasePrompt();
   var hasCardNote = !!buildCardNotePriorityBlock_(draft);
+  var formatHint = threadsFormatPromptHint_(draft, catId);
+  var singleFormat = threadsFormatForDraft_(draft, catId) === 'single';
   var expertScope = isExpertCourseCategory(catId)
     ? (hasCardNote
       ? '\n- 전문가 과정: 사실·숫자·일화는 인스타와 카드 메모 안에만. 방향은 카드 메모가 우선입니다. 본글과 댓글을 그 방향으로 처음부터 다시 쓰세요.\n'
       : '\n- 전문가 과정: 인스타 캡션 범위 **밖** 내용 추가 금지. 본문 훅·댓글 해설 모두 인스타 근거 안에서.\n')
     : '';
   var generalHint = isGeneralAudienceCategory(catId)
-    ? '\n- 일반인 글: 반말. 본문은 한 줄만, 자가 점검 질문으로 끝. 댓글은 정확히 4개(빈 줄로 구분), 하나에 1~2문장. 마지막은 행동. 적신호·병원·시간 약속 댓글 없음. 논문·연구를 인용하면 설계와 결과를 한 댓글에 길게 이어 붙이지 말고, 결과 댓글은 [연구 결과]로 띄워 쓰며 통계 약어는 쉬운 말로 풀어 쓰세요. 댓글 4개는 유지하세요.\n'
+    ? '\n- 일반인 글: 반말. 타래는 본문 한 줄, 자가 점검 질문으로 끝. 댓글은 2~4개(빈 줄로 구분), 각 500자 이내. 단일 글은 댓글 칸을 비움. 마지막은 행동. 적신호·병원·시간 약속 댓글 없음. 논문·연구를 인용하면 설계와 결과를 한 댓글에 길게 이어 붙이지 말고, 서로 다른 댓글에 두며 결과 댓글은 [연구 결과]로 띄워 쓰며 통계 약어는 쉬운 말로 풀어 쓰세요.\n'
     : '';
+  var jsonHint = singleFormat
+    ? '{"threads":{"body":"200자 안팎. 질문·공감형. 일반인 글은 자가 점검 질문으로 끝","comment":""}}'
+    : '{"threads":{"body":"한 줄만. 상황을 맨 앞에. 일반인 글은 자가 점검 질문으로 끝","comment":"댓글1\\n\\n댓글2\\n\\n댓글3(2~4개, 각 500자 이내, 주어를 살림). 적신호·슬로건·CTA 없음. [댓글] 라벨 없음. 빈 줄로만 구분"}}';
   var prompt = baseInfo + '\n\n' +
     '카테고리: ' + (CATEGORIES[catId] ? CATEGORIES[catId].name : '') + '\n' +
     '주제: "' + (topic || '') + '"\n\n' +
-    '[쓰레드 작성 지침]\n' + threadsGuide + expertScope + generalHint + '\n' +
+    '[쓰레드 작성 지침]\n' + threadsGuide + expertScope + generalHint + formatHint + '\n' +
     getContentRulesV2Text_(catId) + '\n' + getSnsV2SpecificRules_(catId, 'threads') + '\n\n' +
-    '아래는 **확정·수정된 인스타 최종본**입니다. 인스타 문장을 그대로 옮기지 말고, **본문(훅)+댓글(해설)** 2단으로 **새로** 작성하세요.\n' +
-    (hasCardNote ? '카드 메모가 있으면 인스타 문장을 유지한 채 뒤에 덧붙이지 말고, 본글과 댓글 4개를 메모 방향으로 처음부터 다시 쓰세요.\n' : '') +
+    '아래는 **확정·수정된 인스타 최종본**입니다. 인스타 문장을 그대로 옮기지 말고, 이번 포맷에 맞게 **새로** 작성하세요.\n' +
+    (hasCardNote ? '카드 메모가 있으면 인스타 문장을 유지한 채 뒤에 덧붙이지 말고, 본글과 댓글을 메모 방향으로 처음부터 다시 쓰세요. 단일 글이면 댓글 칸은 비우세요.\n' : '') +
     '\n' +
-    'JSON만:\n{"threads":{"body":"한 줄만. 상황을 맨 앞에. 일반인 글은 자가 점검 질문으로 끝","comment":"댓글1\\n\\n댓글2\\n\\n댓글3\\n\\n댓글4(정확히 4개, 각 1~2문장). 적신호·슬로건·CTA 없음. 빈 줄로만 구분"}}\n\n' +
+    'JSON만:\n' + jsonHint + '\n\n' +
     '[인스타 최종본]\n' + buildInstaSourceText_(insta) +
     cardNoteRewriteReminder_(draft, 'threads');
   prompt = applyCardNotePriority_(prompt, draft);
@@ -47342,8 +47409,8 @@ var SHEET_FIELD_META_ = {
   'insta.hook':     { block: 'insta', label: '첫 줄 후킹', instr: '스크롤을 멈추게 하는 인스타 첫 줄 후킹 한 문장. **존댓말(해요체)**.' },
   'insta.caption':  { block: 'insta', label: '캡션', instr: '자가 점검으로 시작. ' + INSTA_BULLET_GROUP_RULE + ' 빈 줄로 나눈 블록: 느껴지는 변화 / 브랜드 코칭 / 지점 줄. 「하다가 불편하면 바로 멈추세요」와 「프로필 링크에서 온라인 문진으로 확인해 보세요.」는 리얼무브먼트 셀프 케어에만. 도수·날씨에는 넣지 마세요. 리얼페이스 지점 줄은 작전역 2분 · 1:1 예약제만. 그 외는 약수역 3분 · 작전역 2분 · 1:1 예약제를 한 번만. 논문·연구를 인용하면 설계만 적지 말고 핵심 결과까지. 설계와 결과는 한 긴 문단에 이어 붙이지 말고 [연구 결과] 블록으로 띄워 쓰세요. 일반인 글은 통계 약어를 쉬운 말로 풀어 쓰세요. 톡톡·DM·저장·공유·적신호 금지. 존댓말.' },
   'insta.hashtags': { block: 'insta', label: '해시태그', array: true, instr: '해시태그 6~8개. 리얼무브먼트·도수는 약수역운동·작전역운동 포함. 리얼페이스는 작전역운동 등 인천. 약수 태그는 넣지 말 것.' },
-  'threads.body':    { block: 'threads', label: '본문 (한 줄)', instr: '한 줄만. 「[상황] 시 회원이 [현상]하는 이유, 테크닉의 문제일까?」처럼 상황을 맨 앞에. 일반인 글은 자가 점검 질문으로 끝내 댓글을 유도. 해설·근거는 쓰지 마세요. **반말(구어체)**.' },
-  'threads.comment': { block: 'threads', label: '댓글 (4개)', instr: '정확히 4개, 빈 줄로 나눈다. 각 1~2문장, 주어(강사/회원)를 밝힌다. 1 원리 2 방법1(동작→회원이 얻는 결과) 3 방법2(방법 이름 먼저→권유→동작) 4 자가 확인 3가지. 논문·연구를 인용하면 설계만 적지 말고 핵심 결과까지. 설계와 결과는 한 댓글에 길게 이어 붙이지 말고, 결과 댓글은 [연구 결과]로 띄워 쓰세요. 댓글 4개는 유지하세요. 일반인 글은 통계 약어를 쉬운 말로 풀어 쓰세요. 슬로건·CTA·링크 금지. 적신호·병원·시간 약속 댓글 금지. 반말.' },
+  'threads.body':    { block: 'threads', label: '본문', instr: '타래는 한 줄 훅. 「[상황] 시 회원이 [현상]하는 이유, 테크닉의 문제일까?」처럼 상황을 맨 앞에. 단일 글은 200자 안팎의 질문·공감형이고 댓글 칸은 비운 채로 둔다. 일반인 글은 자가 점검 질문으로 끝내 댓글을 유도. 해설·근거는 쓰지 마세요. 외부 링크는 utm_source=threads&utm_medium=social&utm_content=main_link. [댓글] 라벨 금지. **반말(구어체)**.' },
+  'threads.comment': { block: 'threads', label: '댓글 (단일 글은 비움 · 타래 2~4개)', instr: '단일 글이면 빈 문자열. 타래는 2~4개, 빈 줄로 나눈다. 각 500자 이내, 주어(강사/회원)를 밝혀 단독으로 읽히게. 1 원리 2 방법과 결과 3 필요하면 다른 방법 4 자가 확인. 논문·연구를 인용하면 설계만 적지 말고 핵심 결과까지. 설계와 결과는 한 댓글에 길게 이어 붙이지 말고, 서로 다른 댓글에 두며 결과 댓글은 [연구 결과]로 띄워 쓰세요. 일반인 글은 통계 약어를 쉬운 말로 풀어 쓰세요. 외부 링크는 utm_source=threads&utm_medium=social&utm_content=reply_link. [댓글] 라벨 금지. 슬로건·CTA 금지. 적신호·병원·시간 약속 댓글 금지. 반말.' },
   'thread.topicTitle': { block: 'thread', label: '오늘의 한 줄', threadNorm: true, instr: '담백한 관찰·장면 한 줄. 짧은 감탄 가능. 따뜻한 위로·과한 감성 금지.' },
   'thread.summary':    { block: 'thread', label: '본문 (일상 나눔)', threadNorm: true, instr: '관찰 → 핵심 한 가지 → (선택) 짧은 감탄·철학 1문장. 담백·구어체. 과한 감성·설교 금지.' },
   'news.title': { block: 'news', label: '제목 · 첫 줄', instr: '소식용 제목 한 줄. 존댓말·질문형 권장. 과장 금지. 원데이면 일정 힌트, 정규면 적합성·변화 힌트.' },
@@ -47613,7 +47680,7 @@ window.regenSheetField_ = async function(key, btn){
   var rewriteHint;
   if(cardNoteBlock){
     rewriteHint = '「' + meta.label + '」만 카드 메모 방향에 맞춰 처음부터 다시 쓰세요. 이전 초안 끝에 덧붙이지 마세요. 다른 부분은 출력하지 마세요.';
-    if(meta.block === 'threads' && meta.__field === 'comment') rewriteHint += ' 댓글 4개 모두 메모 방향으로 새로 씁니다. 예전 댓글을 유지하지 마세요.';
+    if(meta.block === 'threads' && meta.__field === 'comment') rewriteHint += ' 타래면 댓글 2~4개를 메모 방향으로 새로 씁니다. 단일 글이면 댓글 칸을 비웁니다. 예전 댓글을 유지하지 마세요.';
     if(meta.block === 'blog' && meta.__field === 'cta') rewriteHint += ' 마무리의 앞 문장은 메모 방향이고, 마지막 한 줄만 채널의 끝 행동입니다.';
     if(meta.block === 'insta' && (meta.__field === 'caption' || meta.__field === 'hook')) rewriteHint += ' 기존 캡션 뒤에 몇 줄만 붙이지 말고 전체를 다시 쓰세요.';
     if(meta.block === 'threads' && meta.__field === 'body') rewriteHint += ' 본글 전체를 메모 방향으로 다시 쓰세요.';
@@ -49573,8 +49640,8 @@ function getSnsV2SpecificRules_(catId, channel){
     lines.push('[쓰레드 구조 — Re:Al, 반말]');
     lines.push('- 처음부터 끝까지 반말. 존댓말을 섞지 않습니다.');
     lines.push('- body: 한 줄. 이번 글의 상황만. 「테크닉의 문제일까」 고정 틀은 쓰지 마세요. 해설 금지.');
-    lines.push('- comments: 정확히 4개. 1) 원리(근방추 + 강사가 긴장한 채로 접촉하면 회원 몸이 먼저 저항 신호로 받게 되는 것) 2) 방법1(호흡): 동작 → 회원이 얻는 결과까지 3) 방법2(체중): 방법 이름 먼저(「강사가 체중을 이용하는 방법,」) → 권유(~고려해봐) → 동작(뒷발→앞발, 팔은 연결만) 4) 자가 확인 3가지(「손 대기 전에 확인해.」).');
-    lines.push('- 슬로건·CTA·링크 없음.');
+    lines.push('- comments: 2~4개. 각 500자 이내, 주어를 살려 단독으로 읽히게. 1) 원리(근방추 + 강사가 긴장한 채로 접촉하면 회원 몸이 먼저 저항 신호로 받게 되는 것) 2) 방법1(호흡): 동작 → 회원이 얻는 결과까지 3) 방법2(체중): 방법 이름 먼저(「강사가 체중을 이용하는 방법,」) → 권유(~고려해봐) → 동작(뒷발→앞발, 팔은 연결만) 4) 자가 확인 3가지(「손 대기 전에 확인해.」). 네 칸을 모두 채울 필요는 없고 2~4개로 압축한다.');
+    lines.push('- 슬로건·CTA 없음. 외부 링크를 넣을 때만 위치 구분 UTM.');
   }
   return lines.join('\n');
 }

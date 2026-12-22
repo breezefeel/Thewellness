@@ -1828,7 +1828,15 @@ var OPS_WEEKLY_METRICS_ = {
   ig_movement: [{ id: 'saves', label: '저장·공유' }, { id: 'reach', label: '도달' }],
   ig_cmt: [{ id: 'saves', label: '저장·공유' }, { id: 'reach', label: '도달' }],
   ig_face: [{ id: 'saves', label: '저장·공유' }, { id: 'reach', label: '도달' }],
-  threads: [{ id: 'comments', label: '댓글' }, { id: 'profile', label: '프로필 유입' }]
+  threads: [
+    { id: 'comments', label: '댓글' },
+    { id: 'profile', label: '프로필 유입' },
+    { id: 'viewsMed', label: '조회 중앙값' },
+    { id: 'viewsMax', label: '조회 최댓값' },
+    { id: 'extReplies', label: '외부 답글(자답 제외)' },
+    { id: 'reposts', label: '재게시' },
+    { id: 'utmIn', label: 'UTM 유입' }
+  ]
 };
 function opsWeeklyGoal_(id){
   return OPS_WEEKLY_GOALS_[id] || '이번 주 게시와 점검';
@@ -2166,8 +2174,16 @@ function renderOpsWeeklyCheckHTML_(){
         var checks = care.checks || {};
         checkLines = '<div class="ops-weekly-checkline">' +
           '<label><input type="checkbox" id="' + opsWeeklyField_(ch.id, 'intake') + '" data-weekly-field="intake"' + (checks.intake ? ' checked' : '') + '> 외부 링크·온라인 문진 유입 확인</label>' +
-          '<label><input type="checkbox" id="' + opsWeeklyField_(ch.id, 'reserve') + '" data-weekly-field="reserve"' + (checks.reserveLive ? ' checked' : '') + '> 예약 게시가 실제로 올라갔는지 확인</label>' +
-          '</div>';
+          '<label><input type="checkbox" id="' + opsWeeklyField_(ch.id, 'reserve') + '" data-weekly-field="reserve"' + (checks.reserveLive ? ' checked' : '') + '> 예약 게시가 실제로 올라갔는지 확인</label>';
+        if(ch.id === 'threads'){
+          checkLines +=
+            '<label><input type="checkbox" id="' + opsWeeklyField_(ch.id, 'format') + '" data-weekly-field="format"' + (checks.threadsFormat ? ' checked' : '') + '> 포맷(단일/타래)·링크 위치(본문/댓글) 기록</label>' +
+            '<label><input type="checkbox" id="' + opsWeeklyField_(ch.id, 'utm') + '" data-weekly-field="utm"' + (checks.threadsUtm ? ' checked' : '') + '> 신규 외부 링크 UTM 적용 확인</label>';
+        }
+        checkLines += '</div>';
+        if(ch.id === 'threads'){
+          checkLines += '<p class="ops-share-note">시험 2~4주: 글마다 포맷(단일/타래)과 링크 위치(본문/댓글)를 메모에 적고, 조회수 중앙값·최댓값, 순수 외부 답글(자답 제외)·재게시, UTM 적용 여부·유입 수를 위 칸에 넣습니다. 12/26부터 댓글 링크 2~3건과 본문 링크 2~3건을 비교합니다.</p>';
+        }
       }
       var deltaText = opsWeekDeltaLines_(ch.id, 'care').join(' · ');
       return '<form id="ops-weekly-form-' + escapeHtml(ch.id) + '" class="ops-weekly-form" data-weekly-channel="' + escapeHtml(ch.id) + '" onsubmit="return false;">' +
@@ -2468,10 +2484,14 @@ window.saveOpsWeeklyChannel_ = function(id){
   if(metricEls.length) fields.metrics = metrics;
   var intakeEl = document.getElementById('ops-weekly-intake-' + id);
   var reserveEl = document.getElementById('ops-weekly-reserve-' + id);
-  if(intakeEl || reserveEl){
+  var formatEl = document.getElementById('ops-weekly-format-' + id);
+  var utmEl = document.getElementById('ops-weekly-utm-' + id);
+  if(intakeEl || reserveEl || formatEl || utmEl){
     fields.checks = {};
     if(intakeEl) fields.checks.intake = !!intakeEl.checked;
     if(reserveEl) fields.checks.reserveLive = !!reserveEl.checked;
+    if(formatEl) fields.checks.threadsFormat = !!formatEl.checked;
+    if(utmEl) fields.checks.threadsUtm = !!utmEl.checked;
   }
   var result = applyOpsChannelAudit_(id, fields);
   var status = document.getElementById('ops-weekly-save-status');

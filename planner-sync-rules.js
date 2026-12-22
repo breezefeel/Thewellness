@@ -1813,6 +1813,31 @@ var PlannerSyncRules = (function(){
     return /(중앙값|중위수|\bHR\s*[=:]?\s*\d*\.\d+|hazard\s*ratio|위험비|\bOR\s*[=:]\s*\d+(?:\.\d+)?|odds\s*ratio|95%\s*CI|\bp\s*[=<]\s*0?\.\d+)/i.test(t);
   }
 
+  var PLANNER_THREADS_UTM_START = '2026-12-26';
+  var PLANNER_THREADS_COMMENT_MAX = 500;
+  var PLANNER_THREADS_SINGLE_MAX = 280;
+
+  function plannerThreadsCommentParts(text){
+    return String(text == null ? '' : text).split(/\n\s*\n/).map(function(x){ return x.trim(); }).filter(Boolean);
+  }
+  function plannerThreadsExtractUrls(text){
+    return String(text == null ? '' : text).match(/https?:\/\/[^\s)）]+/gi) || [];
+  }
+  function plannerThreadsUrlHasUtm(url, contentKey){
+    var u = String(url || '');
+    return /(?:^|[?&])utm_source=threads(?:&|$)/i.test(u)
+      && /(?:^|[?&])utm_medium=social(?:&|$)/i.test(u)
+      && new RegExp('(?:^|[?&])utm_content=' + contentKey + '(?:&|$)', 'i').test(u);
+  }
+  function plannerThreadsUtmRequired(draftDate){
+    var d = String(draftDate || '').trim();
+    if(/^\d{4}-\d{2}-\d{2}$/.test(d) && d < PLANNER_THREADS_UTM_START) return false;
+    return true;
+  }
+  function plannerThreadsHasCommentLabel(text){
+    return /\[댓글(?:\s*\d+)?\]/.test(String(text == null ? '' : text));
+  }
+
   /**
    * 생성 뒤 자동 검사. 고칠 곳 목록을 돌려준다(빈 배열 = 문제 없음).
    * input.visible 이 있으면 그 채널·칸만 본다(숨은 draft·예전 칸·말미 고정문 오탐 방지).
@@ -1941,15 +1966,42 @@ var PlannerSyncRules = (function(){
     }
     var th = input.threads;
     if(th){
-      checkText('threads', 'body', th.body, {});
-      checkText('threads', 'comment', th.comment, {});
-      var expected = parseInt(input.expectedComments, 10) || 4;
-      var n = String(th.comment || '').split(/\n\s*\n/).filter(function(x){ return x.trim(); }).length;
-      if(fieldVisible('threads', 'comment') && String(th.comment || '').trim() && n !== expected){
-        add('threads', 'comment', 'count', '댓글이 ' + expected + '개여야 하는데 ' + n + '개예요');
+      checkText('threads', 'body', th.body, { allowUrl: true });
+      checkText('threads', 'comment', th.comment, { allowUrl: true });
+      var commentParts = plannerThreadsCommentParts(th.comment);
+      var n = commentParts.length;
+      var singlePost = fieldVisible('threads', 'comment') && !String(th.comment || '').trim() && String(th.body || '').trim();
+      if(fieldVisible('threads', 'comment') && String(th.comment || '').trim() && (n < 2 || n > 4)){
+        add('threads', 'comment', 'count', '타래 댓글은 2~4개여야 하는데 ' + n + '개예요. 단일 글이면 댓글 칸을 비워 주세요');
       }
-      if(fieldVisible('threads', 'body') && String(th.body || '').trim() && String(th.body).trim().split('\n').filter(function(x){ return x.trim(); }).length > 1){
+      commentParts.forEach(function(part, idx){
+        if(part.length > PLANNER_THREADS_COMMENT_MAX){
+          add('threads', 'comment', 'comment-len', '댓글 ' + (idx + 1) + '이 500자를 넘어요(지금 ' + part.length + '자)', part.slice(0, 80));
+        }
+      });
+      if(fieldVisible('threads', 'body') && plannerThreadsHasCommentLabel(th.body)){
+        add('threads', 'body', 'comment-label', '본문에 [댓글] 라벨을 넣지 마세요', findExcerpt_(th.body, '[댓글'));
+      }
+      if(fieldVisible('threads', 'comment') && plannerThreadsHasCommentLabel(th.comment)){
+        add('threads', 'comment', 'comment-label', '댓글에 [댓글] 라벨을 넣지 마세요', findExcerpt_(th.comment, '[댓글'));
+      }
+      if(singlePost && String(th.body).trim().length > PLANNER_THREADS_SINGLE_MAX){
+        add('threads', 'body', 'info', '단일 글 본문은 200자 안팎이에요(지금 ' + String(th.body).trim().length + '자)', String(th.body).trim().slice(0, 80));
+      }
+      if(!singlePost && fieldVisible('threads', 'body') && String(th.body || '').trim() && String(th.body).trim().split('\n').filter(function(x){ return x.trim(); }).length > 1){
         add('threads', 'body', 'body-lines', '본문은 한 줄이어야 해요', String(th.body).trim().slice(0, 80));
+      }
+      if(plannerThreadsUtmRequired(input.draftDate)){
+        plannerThreadsExtractUrls(th.body).forEach(function(url){
+          if(!plannerThreadsUrlHasUtm(url, 'main_link')){
+            add('threads', 'body', 'utm', '본문 외부 링크에는 utm_source=threads&utm_medium=social&utm_content=main_link 를 붙여 주세요', url.slice(0, 80));
+          }
+        });
+        plannerThreadsExtractUrls(th.comment).forEach(function(url){
+          if(!plannerThreadsUrlHasUtm(url, 'reply_link')){
+            add('threads', 'comment', 'utm', '댓글 외부 링크에는 utm_source=threads&utm_medium=social&utm_content=reply_link 를 붙여 주세요', url.slice(0, 80));
+          }
+        });
       }
     }
     var news = input.news;
@@ -2417,6 +2469,9 @@ var PlannerSyncRules = (function(){
     plannerLintStudyCiteMissingResult: plannerLintStudyCiteMissingResult,
     plannerLintStudyCiteBuriedResult: plannerLintStudyCiteBuriedResult,
     plannerLintStudyCiteHardStats: plannerLintStudyCiteHardStats,
+    plannerThreadsCommentParts: plannerThreadsCommentParts,
+    plannerThreadsUrlHasUtm: plannerThreadsUrlHasUtm,
+    plannerThreadsUtmRequired: plannerThreadsUtmRequired,
     plannerLintContent: plannerLintContent,
     plannerOutlineFromText: plannerOutlineFromText,
     plannerOutlineDisplayText: plannerOutlineDisplayText,

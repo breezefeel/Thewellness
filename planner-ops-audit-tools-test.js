@@ -101,6 +101,11 @@ assert(modal.indexOf('data-weekly-goal="threads"') >= 0 && modal.indexOf('댓글
 assert(modal.indexOf('id="ops-weekly-intake-blog"') >= 0 && modal.indexOf('외부 링크·온라인 문진 유입 확인') >= 0, '유입 확인 항목');
 assert(modal.indexOf('id="ops-weekly-reserve-blog"') >= 0 && modal.indexOf('예약 게시가 실제로 올라갔는지 확인') >= 0, '예약 게시 확인 항목');
 assert(modal.indexOf('id="ops-weekly-intake-ads_naver_yaksu"') < 0, '광고 폼에는 게시 체크를 넣지 않음');
+assert(modal.indexOf('id="ops-weekly-metric-viewsMed-threads"') >= 0 && modal.indexOf('조회 중앙값') >= 0, '쓰레드 조회 중앙값');
+assert(modal.indexOf('id="ops-weekly-metric-extReplies-threads"') >= 0 && modal.indexOf('외부 답글(자답 제외)') >= 0, '쓰레드 외부 답글');
+assert(modal.indexOf('id="ops-weekly-format-threads"') >= 0 && modal.indexOf('포맷(단일/타래)') >= 0, '쓰레드 포맷 기록 체크');
+assert(modal.indexOf('id="ops-weekly-utm-threads"') >= 0 && modal.indexOf('UTM 적용 확인') >= 0, '쓰레드 UTM 확인 체크');
+assert(modal.indexOf('id="ops-weekly-format-blog"') < 0, '블로그 폼에는 쓰레드 포맷 체크를 넣지 않음');
 assert(modal.indexOf('이번 주 미점검') >= 0, '이번 주 점검 상태');
 assert(modal.indexOf('ops-fold-static') >= 0, '모달 섹션은 펼친 상태');
 assert(modal.indexOf('소식 끝 줄') < 0 && modal.indexOf('share.html') < 0 && modal.indexOf('물작메 카페는 화요일') < 0, '모달에 지점·교육 전용 없음');

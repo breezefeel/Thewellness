@@ -660,6 +660,9 @@ var PlannerSyncSupabase = (function(){
       });
     }
     var action = request && request.action;
+    if(action === 'plannerCaps'){
+      return Promise.resolve({ result: 'success', syncCapabilities: CAPS });
+    }
     abortActive();
     activeAbort = typeof AbortController !== 'undefined' ? new AbortController() : null;
     return sessionClient().then(function(client){

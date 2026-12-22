@@ -1979,6 +1979,57 @@ var PlannerSyncRules = (function(){
     return issues;
   }
 
+  function plannerMapHasTeamContent_(map){
+    if(!map || typeof map !== 'object') return false;
+    return Object.keys(map).some(function(k){
+      var v = map[k];
+      if(v == null || v === '' || v === false) return false;
+      if(typeof v === 'object'){
+        try {
+          var dumped = JSON.stringify(v);
+          return dumped !== '{}' && dumped !== '[]' && dumped !== 'null';
+        } catch(eDump){ return true; }
+      }
+      return true;
+    });
+  }
+  // 운영 매뉴얼에서 탭·접힘 같은 화면 상태를 뺀 팀 기록만 본다.
+  function plannerOpsManualHasTeamContent(ops){
+    if(ops && typeof ops === 'object' && ops.value && typeof ops.value === 'object' && !ops.notes && !ops.checked){
+      ops = ops.value;
+    }
+    if(!ops || typeof ops !== 'object') return false;
+    return plannerMapHasTeamContent_(ops.notes) ||
+      plannerMapHasTeamContent_(ops.checked) ||
+      plannerMapHasTeamContent_(ops.review) ||
+      plannerMapHasTeamContent_(ops.keywordAds) ||
+      plannerMapHasTeamContent_(ops.measure);
+  }
+  function plannerOpsManualTeamSnapshot(ops){
+    if(ops && typeof ops === 'object' && ops.value && typeof ops.value === 'object' && !ops.notes && !ops.checked){
+      ops = ops.value;
+    }
+    ops = ops && typeof ops === 'object' ? ops : {};
+    return {
+      notes: ops.notes || {},
+      notesAt: ops.notesAt || {},
+      checked: ops.checked || {},
+      checkedAt: ops.checkedAt || {},
+      review: ops.review || {},
+      keywordAds: ops.keywordAds || {},
+      measure: ops.measure || {},
+      newBranchMeta: ops.newBranchMeta || {}
+    };
+  }
+  // 로컬이 비었거나 화면 상태만 다르면 서버 최신본을 받는다. 양쪽이 실제로 고친 경우만 묻는다.
+  function plannerConflictAdoptServer(spec){
+    spec = spec || {};
+    if(spec.equivalent) return true;
+    if(spec.uiOnly) return true;
+    if(spec.localBlank && !spec.serverBlank) return true;
+    return false;
+  }
+
   // 카드를 열거나 탭만 바꾼 경우에는 저장하지 않는다. 칸을 직접 고쳤고 내용이 달라질 때만 저장한다.
   function plannerShouldPersistView(opts){
     opts = opts || {};
@@ -2227,6 +2278,9 @@ var PlannerSyncRules = (function(){
   return {
     plannerIsAuthFailure: plannerIsAuthFailure,
     plannerShouldPersistView: plannerShouldPersistView,
+    plannerOpsManualHasTeamContent: plannerOpsManualHasTeamContent,
+    plannerOpsManualTeamSnapshot: plannerOpsManualTeamSnapshot,
+    plannerConflictAdoptServer: plannerConflictAdoptServer,
     plannerSuggestKeywordLines: plannerSuggestKeywordLines,
     plannerLayoutFileListed: plannerLayoutFileListed,
     plannerExplicitPublishText: plannerExplicitPublishText,

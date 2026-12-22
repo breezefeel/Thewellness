@@ -28093,7 +28093,7 @@ function setupPlannerServiceWorker_(){
   } catch(eOff){}
   // 첫 화면 이후에만 등록 — URL 이동 자체가 SW에 막히지 않게
   var registerLater_ = function(){
-    navigator.serviceWorker.register('planner-sw.js?v=454').then(function(reg){
+    navigator.serviceWorker.register('planner-sw.js?v=455').then(function(reg){
       try { reg.update(); } catch(eUp){}
       if(reg.waiting) suggestPlannerSwRefresh_('waiting');
       reg.addEventListener('updatefound', function(){
@@ -32393,7 +32393,6 @@ function lintPayloadForContent_(draft, catId, content, visible){
     thumb: thumbLintFromContent_(content),
     reviewStatus: draft && typeof readStoredReviewStatus_ === 'function' ? readStoredReviewStatus_(draft) : '',
     hasScheduleAt: !!(draft && draftHasScheduleAt_(draft.id)),
-    expectedComments: 4,
     draftDate: (function(){
       var ov = String(draft && draft.dateOverride || '');
       if(/^\d{4}-\d{2}-\d{2}$/.test(ov)) return ov;

@@ -34,6 +34,7 @@ assert(PlannerEvidence.filterReferencesToVerified('anything', []) === '', 'empty
 var block = PlannerEvidence.buildEvidencePromptBlock([paper]);
 assert(block.indexOf('검증된 근거 목록') >= 0 && block.indexOf('지어내지') >= 0, 'prompt block forbids invented papers');
 assert(block.indexOf('핵심 결과') >= 0 && block.indexOf('연구 설계') >= 0, 'prompt block requires study results, not design only');
+assert(block.indexOf('[연구 결과]') >= 0, 'prompt block asks to separate study results on instagram and threads');
 
 var pack = PlannerEvidence.buildNotebookLmPack({
   blog: { title: '호흡이 먼저', hook: '장면', draft: '원리', outline: ['포인트 1'] },

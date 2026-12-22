@@ -525,6 +525,30 @@ assert(!R.plannerLintStudyCiteMissingResult('의자에 앉아 손을 엉덩이 �
 assert(R.plannerLintContent({ catId: 0, blog: { explanation: '한 논문은 성인 요통 환자를 대상으로 걷기와 교육을 비교했습니다.' }, visible: { blog: ['explanation'] } }).some(function(i){ return i.code === 'info' && /핵심 결과/.test(i.msg || ''); }), 'lint asks for study results when only design is written');
 assert(!R.plannerLintContent({ catId: 0, blog: { explanation: '한 논문은 성인 요통 환자를 대상으로 걷기와 교육을 비교했고, 걷기 그룹의 재발이 줄었습니다.' }, visible: { blog: ['explanation'] } }).some(function(i){ return /핵심 결과/.test(i.msg || ''); }), 'lint stays quiet when the study conclusion is present');
 
+var buriedCaption = [
+  'WalkBack 연구는 요통에서 회복한 성인 701명을 대상으로 걷기와 교육을 비교군과 나눠 살펴봤습니다.',
+  '참가자는 6개월 동안 걷기 안내를 받았고 이후 재발 여부를 추적했습니다.',
+  '걷기 그룹은 개별 걷기 계획과 교육 세션을 함께 받았습니다.',
+  '비교군은 따로 걷기 안내를 받지 않았습니다.',
+  '그 결과 재발까지 걸린 기간이 거의 2배 길었고 재발 위험도 낮았습니다.',
+  '그래서 회복 뒤에도 걷기 습관을 이어 가는 편이 도움이 될 수 있습니다.',
+  '허리가 다시 불편해지기 전에 걷는 시간을 먼저 살펴보세요.'
+].join('\n');
+var splitCaption = 'WalkBack 연구는 요통에서 회복한 성인을 걷기·교육 그룹과 비교 그룹으로 나눠 살펴봤습니다.\n\n[연구 결과]\n• 다시 불편해지기까지 걸린 기간이 거의 2배 길었습니다 (208일 vs 112일)\n• 재발 위험도 28% 낮았습니다';
+var shortCite = 'WalkBack 연구는 요통이 있는 성인을 대상으로 걷기와 교육을 비교했고, 재발까지 기간이 더 길었습니다.';
+assert(R.plannerLintStudyCiteBuriedResult(buriedCaption), 'long study paragraph that hides the conclusion is flagged');
+assert(!R.plannerLintStudyCiteBuriedResult(splitCaption), 'study design and a separate result block are not flagged');
+assert(!R.plannerLintStudyCiteBuriedResult(shortCite), 'short study citation with a conclusion is not flagged as buried');
+assert(!R.plannerLintStudyCiteBuriedResult('의자에 앉아 손을 엉덩이 아래에 넣어 보세요.'), 'ordinary copy is not treated as a buried study result');
+assert(R.plannerLintContent({ catId: 0, insta: { hook: '훅', caption: buriedCaption, hashtags: ['1','2','3','4','5','6'] }, visible: { insta: ['caption'] } }).some(function(i){ return i.code === 'info' && /연구 결과/.test(i.msg || ''); }), 'instagram lint asks to separate a buried study conclusion');
+assert(!R.plannerLintContent({ catId: 0, insta: { hook: '훅', caption: splitCaption, hashtags: ['1','2','3','4','5','6'] }, visible: { insta: ['caption'] } }).some(function(i){ return /\[연구 결과\] 블록/.test(i.msg || ''); }), 'instagram lint stays quiet when the result block is separated');
+assert(!R.plannerLintContent({ catId: 0, blog: { explanation: buriedCaption }, visible: { blog: ['explanation'] } }).some(function(i){ return /\[연구 결과\] 블록/.test(i.msg || ''); }), 'blog explanation is not asked to use the instagram result block');
+assert(R.plannerLintStudyCiteHardStats('재발까지 중앙값 208일이었고 HR 0.72였습니다.'), 'hard stats abbreviations are detected');
+assert(!R.plannerLintStudyCiteHardStats('재발까지 걸린 기간이 거의 2배 길었습니다 (208일 vs 112일).'), 'plain-language numbers are not treated as hard stats');
+assert(R.plannerLintContent({ catId: 0, insta: { hook: '훅', caption: 'WalkBack 연구는 요통 성인을 대상으로 비교했고, 재발 중앙값은 208일, HR 0.72였습니다.', hashtags: ['1','2','3','4','5','6'] }, visible: { insta: ['caption'] } }).some(function(i){ return /통계 약어/.test(i.msg || ''); }), 'general instagram lint asks to rewrite hard stats');
+assert(!R.plannerLintContent({ catId: 3, insta: { hook: '훅', caption: 'WalkBack 연구는 요통 성인을 대상으로 비교했고, 재발 중앙값은 208일, HR 0.72였습니다.', hashtags: ['1','2','3','4','5','6'] }, visible: { insta: ['caption'] } }).some(function(i){ return /통계 약어/.test(i.msg || ''); }), 'expert instagram may keep academic stats');
+assert(R.plannerLintContent({ catId: 1, threads: { body: '걷기만 하면 허리가 다시 편해질까?', comment: buriedCaption + '\n\n둘째\n\n셋째\n\n넷째' }, visible: { threads: ['comment'] } }).some(function(i){ return /연구 결과/.test(i.msg || ''); }), 'threads lint asks to separate a buried study conclusion');
+
 // 카드에서 직접 정한 날짜
 var ovInfo = R.plannerDraftListDate({ id: 'd5-c1793629850222', createdAt: '2026-11-02T01:00:00.000Z', activityAt: '2026-11-02T05:00:00.000Z', dateOverride: '2026-11-07' });
 assert(ovInfo.label === '11.7.', 'dateOverride wins over created/activity dates (got ' + ovInfo.label + ')');

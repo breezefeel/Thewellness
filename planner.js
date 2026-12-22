@@ -12853,6 +12853,16 @@ function syncServerValueBlank_(key, val){
   try {
     if(key.indexOf('draft:') === 0) return !draftRowHasUserText_(val);
     if(key.indexOf('generated:') === 0 || key.indexOf('published:') === 0) return !!syncValueIsPruned_(val);
+    if(key === 'ops:root' || key === 'ops:meta') return !opsManualHasTeamContent_(val);
+    if(key.indexOf('ops:note:') === 0 || key.indexOf('ops:checked:') === 0){
+      var opsVal = unwrapSyncEntityValue_(val);
+      if(opsVal && typeof opsVal === 'object' && Object.prototype.hasOwnProperty.call(opsVal, 'value')) opsVal = opsVal.value;
+      if(opsVal == null || opsVal === '' || opsVal === false) return true;
+      if(typeof opsVal === 'object'){
+        try { return JSON.stringify(opsVal) === '{}' || JSON.stringify(opsVal) === '[]'; } catch(eOpsBlank){ return false; }
+      }
+      return !String(opsVal).trim();
+    }
   } catch(eBlank){}
   return false;
 }
@@ -13008,6 +13018,14 @@ function applySupabaseEntityRows_(rows){
   rows.forEach(function(row){
     if(!row || !row.key || isDeviceLocalSyncEntityKey_(row.key)) return;
     var key = String(row.key);
+    if(key === 'ops:root'){
+      var rootRev = parseInt(row.revision, 10) || 0;
+      if(!row.deleted) applyLegacyOpsRootToPayload_(payload, row.value);
+      payload.syncEntityRevisions[key] = rootRev;
+      if(outboxByKey[key]) outboxByKey[key]._dropSameAsServer = true;
+      changed = true;
+      return;
+    }
     if(key.indexOf('blob:') === 0 && !row.deleted && typeof row.value === 'string'){
       incomingBlobs[key.slice('blob:'.length)] = row.value;
       var blobRev = parseInt(row.revision, 10) || 0;
@@ -13054,6 +13072,13 @@ function applySupabaseEntityRows_(rows){
           setSyncEntity_(payload, key, row.deleted ? undefined : serverVal);
           payload.syncEntityRevisions[key] = serverRev;
           op._dropQuietPrompt = true;
+          changed = true;
+          return;
+        }
+        if(shouldAdoptServerConflict_(key, localVal, serverVal)){
+          setSyncEntity_(payload, key, row.deleted ? undefined : serverVal);
+          payload.syncEntityRevisions[key] = serverRev;
+          op._dropSameAsServer = true;
           changed = true;
           return;
         }
@@ -13157,7 +13182,7 @@ function applySupabaseEntityRows_(rows){
 async function plannerGasJsonRequest_(requestPayload, timeoutMs){
   if(plannerSafeModeBlocksSync_()) return { result: 'error', retry: false, safeMode: true, message: '안전 모드: 서버 동기화를 하지 않습니다.' };
   var syncAction = requestPayload && requestPayload.action;
-  if(syncAction === 'plannerSyncPull' || syncAction === 'plannerSyncPatch' || syncAction === 'plannerSyncPush'){
+  if(syncAction === 'plannerSyncPull' || syncAction === 'plannerSyncPatch' || syncAction === 'plannerSyncPush' || syncAction === 'plannerCaps'){
     if(typeof PlannerSyncSupabase === 'undefined' || !PlannerSyncSupabase.handle){
       return { result: 'error', retry: false, message: 'Supabase 동기화 파일이 없습니다.' };
     }
@@ -13444,8 +13469,8 @@ let state = {
   geminiYoutubeEnabled: false,
   imageUpscaleEnabled: false,
   plannerAuthRequired: false,
-  syncProtocolVersion: 1,
-  syncEntitySchemaVersion: 1,
+  syncProtocolVersion: 2,
+  syncEntitySchemaVersion: 3,
   chatgptOpenUrl: '',
   selectedId: null,
   activeTab: 'images',
@@ -17628,7 +17653,50 @@ function isDeviceLocalSyncEntityKey_(key){
     key === 'setting:plannerSetupDismissed' ||
     key === 'setting:dailyAutoLast' ||
     key === 'setting:surfaceDigest' ||
-    key === 'ops:meta';
+    key === 'ops:meta' ||
+    key.indexOf('ops:collapsed:') === 0;
+}
+function opsManualHasTeamContent_(ops){
+  if(typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerOpsManualHasTeamContent){
+    return PlannerSyncRules.plannerOpsManualHasTeamContent(ops);
+  }
+  return !!(ops && typeof ops === 'object');
+}
+function opsManualTeamSnapshot_(ops){
+  if(typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerOpsManualTeamSnapshot){
+    return PlannerSyncRules.plannerOpsManualTeamSnapshot(ops);
+  }
+  return ops || {};
+}
+function shouldAdoptServerConflict_(key, localVal, remoteVal){
+  key = String(key || '');
+  if(shouldSkipPlannerConflict_(key, localVal, remoteVal)) return true;
+  var localBlank = false;
+  var serverBlank = false;
+  try { localBlank = syncServerValueBlank_(key, localVal); } catch(eLocalBlank){}
+  try { serverBlank = syncServerValueBlank_(key, remoteVal); } catch(eServerBlank){}
+  if(typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerConflictAdoptServer){
+    return PlannerSyncRules.plannerConflictAdoptServer({
+      localBlank: localBlank,
+      serverBlank: serverBlank
+    });
+  }
+  return !!(localBlank && !serverBlank);
+}
+function applyLegacyOpsRootToPayload_(payload, rootVal){
+  payload = payload || {};
+  var incoming = rootVal;
+  if(incoming && typeof incoming === 'object' && incoming.value && typeof incoming.value === 'object' && !incoming.notes && !incoming.checked){
+    incoming = incoming.value;
+  }
+  if(!incoming || typeof incoming !== 'object') return payload;
+  var keepBranch = payload.opsManual && payload.opsManual.activeBranch;
+  var keepCollapsed = payload.opsManual && payload.opsManual.collapsed;
+  payload.opsManual = mergeOpsManual_(payload.opsManual, incoming, true) || cloneSyncValue_(incoming);
+  if(!payload.opsManual || typeof payload.opsManual !== 'object') payload.opsManual = {};
+  if(keepBranch) payload.opsManual.activeBranch = keepBranch;
+  if(keepCollapsed) payload.opsManual.collapsed = keepCollapsed;
+  return payload;
 }
 /** 비어 있는 기본 설정 — 서버에 키가 없어도 「남은 1건」으로 치지 않음 */
 function isEmptyDefaultSyncEntity_(key, val){
@@ -17726,26 +17794,22 @@ function collectSyncEntities_(payload, opts){
   Object.keys(payload.draftBrandOverrides || {}).forEach(function(id){
     out['override:' + id] = payload.draftBrandOverrides[id];
   });
-  if(payload.opsManual && (parseInt(state.syncEntitySchemaVersion, 10) || 1) < 2){
-    out['ops:root'] = payload.opsManual;
-  } else if(payload.opsManual){
+  if(payload.opsManual){
     var ops = payload.opsManual;
-    if(Object.prototype.hasOwnProperty.call(ops, 'activeBranch') || Object.prototype.hasOwnProperty.call(ops, 'updatedAt')){
-      out['ops:meta'] = { activeBranch: ops.activeBranch || OPS_BRANCH_DEFAULT, updatedAt: ops.updatedAt || '' };
-    }
+    // activeBranch·collapsed 는 기기 화면 상태. 예전 ops:root 한 덩어리로 올리지 않는다.
     Object.keys(ops.checked || {}).forEach(function(key){
       out['ops:checked:' + key] = { value: ops.checked[key], updatedAt: (ops.checkedAt || {})[key] || '' };
     });
     Object.keys(ops.notes || {}).forEach(function(key){
       out['ops:note:' + key] = { value: ops.notes[key], updatedAt: (ops.notesAt || {})[key] || '' };
     });
-    ['collapsed','review','newBranchMeta','keywordAds','measure'].forEach(function(field){
+    ['review','newBranchMeta','keywordAds','measure'].forEach(function(field){
       Object.keys(ops[field] || {}).forEach(function(key){
         out['ops:' + field + ':' + key] = ops[field][key];
       });
     });
   }
-  // setting:catGroupLast / plannerSetupDismissed / dailyAutoLast / ops:meta 는 기기 로컬 — 엔티티 수집 제외
+  // setting:catGroupLast / plannerSetupDismissed / dailyAutoLast / ops:meta / ops:collapsed 는 기기 로컬
   if(branding.yearPlan){
     var yearMeta = Object.assign({}, branding.yearPlan);
     delete yearMeta.periods;
@@ -17973,8 +18037,16 @@ function setSyncEntity_(payload, key, wrapped){
   }
   if(parts[0] === 'ops'){
     if(parts[1] === 'root'){
-      if(missing) delete payload.opsManual;
-      else payload.opsManual = cloneSyncValue_(wrapped);
+      if(missing){
+        var keepBranchRoot = payload.opsManual && payload.opsManual.activeBranch;
+        var keepCollapsedRoot = payload.opsManual && payload.opsManual.collapsed;
+        delete payload.opsManual;
+        if(keepBranchRoot || keepCollapsedRoot){
+          payload.opsManual = { activeBranch: keepBranchRoot || OPS_BRANCH_DEFAULT, collapsed: keepCollapsedRoot || {} };
+        }
+      } else {
+        applyLegacyOpsRootToPayload_(payload, wrapped);
+      }
       return;
     }
     if(!payload.opsManual) payload.opsManual = {};
@@ -18349,7 +18421,7 @@ function isProtectedUserSyncKey_(key, op){
     /^prompt:/.test(key) ||
     /^milestone:/.test(key) ||
     /^setting:/.test(key)) return true;
-  if(/^ops:/.test(key)) return key !== 'ops:meta';
+  if(/^ops:/.test(key)) return key !== 'ops:meta' && key !== 'ops:root' && key.indexOf('ops:collapsed:') !== 0;
   if(/^draft:/.test(key)) return draftRowHasUserText_(op && op.value);
   return false;
 }
@@ -18413,7 +18485,7 @@ function listDifferingProtectedKeys_(localPayload, remotePayload){
       return;
     } else if(!/^(plan:|branding:|prompt:|deleted:|override:|pinned:|ops:|milestone:|setting:)/.test(k)){
       return;
-    } else if(k === 'ops:meta'){
+    } else if(k === 'ops:meta' || k === 'ops:root' || String(k).indexOf('ops:collapsed:') === 0){
       return;
     }
     var remoteVal = lookupSyncEntityAliased_(rEnt, k);
@@ -19224,6 +19296,7 @@ function shouldSkipPlannerConflict_(key, localVal, remoteVal){
   // 빈 필드만 다른 초안은 충돌 아님
   if(syncEntitiesEquivalent_(key, l, r)) return true;
   // UI 기억값·기기 로컬 선호 키는 팀 충돌로 올리지 않음
+  if(isDeviceLocalSyncEntityKey_(key) || key === 'ops:root') return true;
   if(key === 'setting:catGroupLast' || key === 'setting:plannerSetupDismissed') return true;
   // 순수 추가: 한쪽만 있으면 충돌 아님 (합치면 됨)
   if(l !== undefined && r === undefined) return true;
@@ -19536,6 +19609,20 @@ function isValidClientSyncEntityKey_(key){
     /^ops:(?:checked|note|collapsed|review|newBranchMeta|keywordAds|measure):.+$/.test(key) ||
     /^blob:.+$/.test(key);
 }
+function expandLegacyOpsRootOutboxItem_(item){
+  if(!item || item.deleted) return;
+  var root = item.value;
+  if(!opsManualHasTeamContent_(root)) return;
+  applyLegacyOpsRootToPayload_(state, root);
+  var payload = getPersistPayload();
+  var keys = [];
+  try {
+    Object.keys(collectSyncEntities_(payload, { skipEnsureIds: true }) || {}).forEach(function(key){
+      if(String(key).indexOf('ops:') === 0 && !isDeviceLocalSyncEntityKey_(key) && key !== 'ops:root') keys.push(key);
+    });
+  } catch(eKeys){}
+  if(keys.length) enqueueSyncOutboxChanges_(keys, payload);
+}
 function normalizeSyncOutbox_(raw, opts){
   var byKey = {};
   var skipClone = !!(opts && opts.skipClone);
@@ -19543,6 +19630,10 @@ function normalizeSyncOutbox_(raw, opts){
   (Array.isArray(raw) ? raw : []).forEach(function(item){
     if(!item || typeof item !== 'object') return;
     if(isDeviceLocalSyncEntityKey_(item.key)) return;
+    if(String(item.key) === 'ops:root'){
+      try { expandLegacyOpsRootOutboxItem_(item); } catch(eRoot){}
+      return;
+    }
     if(!isValidClientSyncEntityKey_(item.key)){
       // 실제 콘텐츠 키가 깨진 경우만 snapshot — UI 키 폐기는 snapshot 재점화 금지
       droppedContentful = true;
@@ -21120,8 +21211,10 @@ async function plannerGasPushNow_(){
         /지원하지 않는 planner action|unknown planner action|unsupported.*planner/i.test(String(data.message || ''));
       if(usePatch && unsupportedPatch && !plannerProtocolDowngraded_){
         plannerProtocolDowngraded_ = true;
-        state.syncProtocolVersion = 1;
-        state.syncEntitySchemaVersion = 1;
+        var keepSupabaseSchema = false;
+        try { keepSupabaseSchema = typeof PlannerSyncSupabase !== 'undefined' && PlannerSyncSupabase.configured && PlannerSyncSupabase.configured(); } catch(eKeepSchema){}
+        state.syncProtocolVersion = keepSupabaseSchema ? 2 : 1;
+        state.syncEntitySchemaVersion = keepSupabaseSchema ? 3 : 1;
         state.syncNeedsSnapshot = true;
         state.syncDirty = true;
         save({ skipDriveUpload: true, skipGasPush: true, skipMarkDirty: true, skipEntityStamp: true });
@@ -21600,12 +21693,12 @@ function mergeOpsManual_(local, remote, preferRemote){
     local.notes, local.notesAt, remote.notes, remote.notesAt, preferRemote
   );
   return {
-    activeBranch: base.activeBranch || other.activeBranch || OPS_BRANCH_DEFAULT,
+    activeBranch: (local && local.activeBranch) || (remote && remote.activeBranch) || OPS_BRANCH_DEFAULT,
     checked: checkedMerged.val,
     checkedAt: checkedMerged.at,
     notes: notesMerged.val,
     notesAt: notesMerged.at,
-    collapsed: Object.assign({}, other.collapsed || {}, base.collapsed || {}),
+    collapsed: Object.assign({}, (remote && remote.collapsed) || {}, (local && local.collapsed) || {}),
     review: Object.assign({}, other.review || {}, base.review || {}),
     keywordAds: Object.assign({}, other.keywordAds || {}, base.keywordAds || {}),
     newBranchMeta: Object.assign({}, other.newBranchMeta || {}, base.newBranchMeta || {}),
@@ -23763,12 +23856,19 @@ function openPlannerConflict_(local, remote, serverRevision){
   conflicts = (conflicts || []).filter(function(conflict){
     return conflict && !conflictKeyIsSnoozed_(conflict.key);
   });
-  if(!conflicts.length) return false;
-  // 1~5건은 대용량이어도 선택창. 예전엔 자동 유지→재전송이 같은 1건을 수십 분 반복함
-  if(conflicts.length > 5){
-    keepLocalConflictsWithoutMerge_(remote, serverRevision, conflicts);
-    return true;
+  var adopted = [];
+  conflicts = conflicts.filter(function(conflict){
+    if(conflict && shouldAdoptServerConflict_(conflict.key, conflict.local, conflict.remote)){
+      adopted.push(conflict);
+      return false;
+    }
+    return !!conflict;
+  });
+  if(adopted.length){
+    try { applyAdoptedServerConflicts_(adopted); } catch(eAdoptPayload){}
   }
+  if(!conflicts.length) return false;
+  // 실제 양쪽 수정만 선택창에 남긴다. 예전처럼 이 기기 값을 자동으로 덮어쓰지 않는다.
   plannerSyncConflictPending_ = {
     local: local,
     remote: remote,
@@ -24067,22 +24167,22 @@ function renderPlannerConflictUi_(pending){
       var i = group.indexes[0];
       var conflict = conflicts[i];
       var key = String(conflict.key || '');
-      // 기본은 「이 기기」. 서버 기본이면 로컬 편집이 지워질 수 있다.
-      var remoteChecked = '';
-      var localChecked = ' checked';
-      var hint = '<div class="sync-conflict-name-sub" style="font-size:11px;color:#B45309;margin-top:4px;">기본은 이 기기입니다. 서버를 고르면 이 기기 수정이 바뀔 수 있어요.</div>';
+      // 기본은 「서버」. 팀 봇·다른 기기가 올린 최신 기록을 지킨다.
+      var remoteChecked = ' checked';
+      var localChecked = '';
+      var hint = '<div class="sync-conflict-name-sub" style="font-size:11px;color:#B45309;margin-top:4px;">기본은 서버 기준입니다. 이 기기를 고르면 서버의 최신 기록이 바뀔 수 있어요.</div>';
       return '<div class="sync-conflict-item">' +
         '<div class="sync-conflict-name">' + escapeHtml(group.label || plannerConflictLabel_(conflict.key)) + '</div>' + conflictDiffLineHTML_(conflict) + conflictFieldCompareHTML_(conflict) + hint +
         '<div class="sync-conflict-options">' +
-          '<label class="sync-conflict-option"><input type="radio" name="sync-conflict-' + i + '" value="local"' + localChecked + '>' +
-            '<span><strong>이 기기 기준' + escapeHtml(localBy) + '</strong><span class="sync-conflict-preview">' + escapeHtml(plannerConflictPreview_(conflict.local)) + '</span></span></label>' +
           '<label class="sync-conflict-option"><input type="radio" name="sync-conflict-' + i + '" value="remote"' + remoteChecked + '>' +
             '<span><strong>서버 기준' + escapeHtml(remoteBy) + '</strong><span class="sync-conflict-preview">' + escapeHtml(plannerConflictPreview_(conflict.remote)) + '</span></span></label>' +
+          '<label class="sync-conflict-option"><input type="radio" name="sync-conflict-' + i + '" value="local"' + localChecked + '>' +
+            '<span><strong>이 기기 기준' + escapeHtml(localBy) + '</strong><span class="sync-conflict-preview">' + escapeHtml(plannerConflictPreview_(conflict.local)) + '</span></span></label>' +
         '</div></div>';
     }).join('');
     if(hidden > 0){
       html += '<div style="font-size:12px;color:#92400E;padding:8px 4px;">외 ' + hidden +
-        '건은 목록에서 생략됐어요. 「이 기기 기준으로 맞추기」를 누르면 함께 맞춥니다.</div>';
+        '건은 목록에서 생략됐어요. 「서버 기준으로 맞추기」를 누르면 함께 맞춥니다.</div>';
     }
     list.innerHTML = html;
   }
@@ -24094,6 +24194,8 @@ function renderPlannerConflictUi_(pending){
   }
   var keepBtn = document.getElementById('sync-conflict-keep-local');
   if(keepBtn) keepBtn.disabled = false;
+  var serverBtn = document.getElementById('sync-conflict-keep-server');
+  if(serverBtn) serverBtn.disabled = false;
   openScrollLockedOverlayEl_(document.getElementById('sync-conflict-overlay'));
 }
 function bindPlannerConflictButtons_(){
@@ -24113,6 +24215,15 @@ function bindPlannerConflictButtons_(){
       ev.preventDefault();
       ev.stopPropagation();
       applyAllConflictsKeepLocal_();
+    }, true);
+  }
+  var serverBtn = document.getElementById('sync-conflict-keep-server');
+  if(serverBtn && !serverBtn._boundConflictServer){
+    serverBtn._boundConflictServer = true;
+    serverBtn.addEventListener('click', function(ev){
+      ev.preventDefault();
+      ev.stopPropagation();
+      applyAllConflictsKeepServer_();
     }, true);
   }
   var laterBtn = document.getElementById('sync-conflict-later');
@@ -24139,6 +24250,35 @@ window.dismissPlannerConflictForLater_ = function(){
     setAppToast('이 충돌은 나중에 다시 고를 수 있어요. 원고는 그대로 둡니다.', { duration: 3600, variant: 'ok' });
   }
   if(hasPendingLocalSyncChanges_() && !plannerSyncConflictPending_) schedulePlannerGasPush_(true);
+};
+window.applyAllConflictsKeepServer_ = function(){
+  var pending = plannerSyncConflictPending_;
+  if(!pending){
+    if(typeof setAppToast === 'function') setAppToast('적용할 충돌이 없어요.', { duration: 3500, variant: 'err' });
+    return;
+  }
+  var keepBtn = document.getElementById('sync-conflict-keep-local');
+  var serverBtn = document.getElementById('sync-conflict-keep-server');
+  var applyBtn = document.getElementById('sync-conflict-apply');
+  if(keepBtn) keepBtn.disabled = true;
+  if(serverBtn) serverBtn.disabled = true;
+  if(applyBtn){ applyBtn.disabled = true; applyBtn.textContent = '적용 중…'; }
+  var overlay = document.getElementById('sync-conflict-overlay');
+  closeScrollLockedOverlayEl_(overlay);
+  var snap = pending;
+  plannerSyncConflictPending_ = null;
+  setTimeout(function(){
+    var choices = (snap.conflicts || []).map(function(conflict){
+      return { conflict: conflict, useLocal: false };
+    });
+    applyMixedConflictChoices_(choices, snap);
+    if(typeof setAppToast === 'function'){
+      setAppToast('서버 기준으로 맞췄어요.', { duration: 3600, variant: 'ok' });
+    }
+    if(applyBtn){ applyBtn.disabled = false; applyBtn.textContent = '선택한 쪽으로 맞추기'; }
+    if(keepBtn) keepBtn.disabled = false;
+    if(serverBtn) serverBtn.disabled = false;
+  }, 0);
 };
 window.applyAllConflictsKeepLocal_ = function(){
   var pending = plannerSyncConflictPending_;
@@ -24367,6 +24507,32 @@ function settleDisjointOverrideConflicts_(conflicts){
   }
   return rest;
 }
+function applyAdoptedServerConflicts_(conflicts){
+  var payload = getPersistPayload();
+  if(!payload.syncEntityRevisions) payload.syncEntityRevisions = {};
+  var drop = {};
+  var applied = 0;
+  (conflicts || []).forEach(function(conflict){
+    if(!conflict || !conflict.key) return;
+    if(!shouldAdoptServerConflict_(conflict.key, conflict.local, conflict.remote)) return;
+    var key = String(conflict.key);
+    if(key === 'ops:root') applyLegacyOpsRootToPayload_(payload, conflict.remote);
+    else setSyncEntity_(payload, key, conflict.serverDeleted ? undefined : conflict.remote);
+    var rev = parseInt(conflict.serverEntityRevision, 10) || 0;
+    if(rev) payload.syncEntityRevisions[key] = rev;
+    drop[key] = true;
+    applied++;
+  });
+  if(!applied) return 0;
+  state.syncOutbox = (state.syncOutbox || []).filter(function(op){ return !(op && drop[op.key]); });
+  Object.keys(drop).forEach(function(key){
+    if(state.syncDirtyEntityKeys) delete state.syncDirtyEntityKeys[key];
+  });
+  applyPersistPayload(payload, { skipRestorePending: true });
+  try { rebuildDirtyStateFromOutbox_(); } catch(eAdoptRb){}
+  try { save({ skipDriveUpload: true, skipGasPush: true, skipMarkDirty: true, skipEntityStamp: true, forceWrite: true }); } catch(eAdoptSave){}
+  return applied;
+}
 function openPlannerOutboxConflict_(serverConflicts, remote, serverRevision){
   try { serverConflicts = settleDisjointOverrideConflicts_(serverConflicts); } catch(eOvMerge){}
   if(!serverConflicts || !serverConflicts.length) return false;
@@ -24375,7 +24541,7 @@ function openPlannerOutboxConflict_(serverConflicts, remote, serverRevision){
   var localEntities = collectSyncEntities_(localPayload, { skipEnsureIds: true });
   var outboxByKey = {};
   (state.syncOutbox || []).forEach(function(op){ if(op && op.key) outboxByKey[op.key] = op; });
-  var conflicts = (serverConflicts || []).map(function(conflict){
+  var mappedConflicts = (serverConflicts || []).map(function(conflict){
     var op = outboxByKey[conflict.key];
     return {
       key: conflict.key,
@@ -24393,9 +24559,12 @@ function openPlannerOutboxConflict_(serverConflicts, remote, serverRevision){
       mutationId: conflict.mutationId || (op && op.mutationId) || '',
       version: parseInt(conflict.version, 10) || (op && parseInt(op.version, 10)) || 1
     };
-  }).filter(function(conflict){
+  });
+  try { applyAdoptedServerConflicts_(mappedConflicts); } catch(eAdoptOpen){}
+  var conflicts = mappedConflicts.filter(function(conflict){
     if(!conflict || conflictKeyIsSnoozed_(conflict.key)) return false;
     if(isPromptSyncKey_(conflict.key) && promptConflictAction_(conflict.key, conflict.local, conflict.remote, findOutboxOp_(conflict.key)) !== 'ask') return false;
+    if(shouldAdoptServerConflict_(conflict.key, conflict.local, conflict.remote)) return false;
     return !shouldSkipPlannerConflict_(conflict.key, conflict.local, conflict.remote);
   });
   var kept = [];
@@ -24552,7 +24721,7 @@ window.applyPlannerConflictChoices_ = async function(){
       });
     }
     var picked = document.querySelector('input[name="sync-conflict-' + owner + '"]:checked');
-    var useLocal = pending._forceAllLocal || !picked || picked.value === 'local';
+    var useLocal = pending._forceAllLocal || (picked && picked.value === 'local');
     return { conflict: conflict, useLocal: useLocal };
   });
   var snap = pending;
@@ -24577,7 +24746,7 @@ window.applyPlannerConflictChoices_ = async function(){
     openScrollLockedOverlayEl_(recoverOverlay);
     if(typeof setAppToast === 'function'){
       setAppToast('충돌 적용 중 오류가 났어요.\n' + ((err && err.message) || err) +
-        '\n「이 기기 기준으로 맞추기」를 권장합니다.', { duration: 7000, variant: 'err' });
+        '\n「서버 기준으로 맞추기」를 권장합니다.', { duration: 7000, variant: 'err' });
     }
   } finally {
     if(applyBtn && document.body.contains(applyBtn)){
@@ -27889,7 +28058,7 @@ function setupPlannerServiceWorker_(){
   } catch(eOff){}
   // 첫 화면 이후에만 등록 — URL 이동 자체가 SW에 막히지 않게
   var registerLater_ = function(){
-    navigator.serviceWorker.register('planner-sw.js?v=452').then(function(reg){
+    navigator.serviceWorker.register('planner-sw.js?v=453').then(function(reg){
       try { reg.update(); } catch(eUp){}
       if(reg.waiting) suggestPlannerSwRefresh_('waiting');
       reg.addEventListener('updatefound', function(){
@@ -28265,8 +28434,15 @@ function applyPlannerServerCaps_(data, isSyncResponse){
     state.syncProtocolVersion = parseInt(data.syncCapabilities.protocolVersion, 10) || 1;
     state.syncEntitySchemaVersion = parseInt(data.syncCapabilities.entitySchemaVersion, 10) || 1;
   } else if(isSyncResponse && data.result !== 'error' && data.result !== 'moved'){
-    state.syncProtocolVersion = 1;
-    state.syncEntitySchemaVersion = 1;
+    var supabaseOn = false;
+    try { supabaseOn = typeof PlannerSyncSupabase !== 'undefined' && PlannerSyncSupabase.configured && PlannerSyncSupabase.configured(); } catch(eSupaCaps){}
+    if(supabaseOn){
+      state.syncProtocolVersion = 2;
+      state.syncEntitySchemaVersion = 3;
+    } else {
+      state.syncProtocolVersion = 1;
+      state.syncEntitySchemaVersion = 1;
+    }
   }
   if(typeof data.plannerClaude !== 'undefined'){
     state.plannerClaudeEnabled = !!data.plannerClaude;
@@ -28565,7 +28741,7 @@ function selectOpsBranchFromNav_(branchId){
   state.showAdd = false;
   var om = getOpsManualState_();
   om.activeBranch = branchId;
-  save({ skipDriveUpload: true, skipGasPush: true });
+  save({ skipDriveUpload: true, skipGasPush: true, skipMarkDirty: true });
   renderTabs();
   updateAddButtonVisibility_();
   renderMain();
@@ -33515,7 +33691,7 @@ window.setOpsNewMeta_ = setOpsNewMeta_;
 function toggleOpsSection_(sectionId){
   var om = getOpsManualState_();
   om.collapsed[sectionId] = !om.collapsed[sectionId];
-  save({ skipDriveUpload: true, skipGasPush: true });
+  save({ skipDriveUpload: true, skipGasPush: true, skipMarkDirty: true });
   var el = document.getElementById('ops-sec-' + sectionId);
   if(el){
     if(om.collapsed[sectionId]) el.removeAttribute('open');

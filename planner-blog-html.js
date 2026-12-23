@@ -8,6 +8,7 @@ var PlannerBlogHtml = (function(){
   var HOSPITAL_TITLE = '이럴 땐 병원에 가 보세요';
   var HOSPITAL_RE = /이럴\s*땐\s*병원에\s*가\s*보세요/;
   var ACTION_RE = /^【[^】]+】/;
+  var NUMBERED_ITEM_RE = /^\s*(?:\d+[.)]|[①②③④⑤⑥⑦⑧⑨⑩])\s+\S/;
 
   function escapeHtml(s){
     return String(s == null ? '' : s)
@@ -132,6 +133,24 @@ var PlannerBlogHtml = (function(){
     return result;
   }
 
+  function parseNumberedItem(line){
+    var t = String(line || '').trim();
+    var m = t.match(/^((?:\d+[.)]|[①②③④⑤⑥⑦⑧⑨⑩])\s+)(.+)$/);
+    var prefix = m ? m[1] : '';
+    var rest = m ? m[2] : t;
+    var split = rest.match(/^([^:：]{1,24})[:：]\s*(.*)$/);
+    if(split){
+      return { label: (prefix + split[1]).trim(), body: String(split[2] || '').trim() };
+    }
+    if(rest.length <= 24 && rest.indexOf('.') < 0 && rest.indexOf('다') < 0){
+      return { label: (prefix + rest).trim(), body: '' };
+    }
+    var firstStop = rest.search(/[.。!?]/);
+    if(firstStop > 0 && firstStop <= 28){
+      return { label: (prefix + rest.slice(0, firstStop)).trim(), body: rest.slice(firstStop + 1).trim() };
+    }
+    return { label: (prefix + rest).trim(), body: '' };
+  }
   function parseProse(text){
     var lines = String(text || '').replace(/\r\n/g, '\n').split('\n');
     var blocks = [];
@@ -185,6 +204,20 @@ var PlannerBlogHtml = (function(){
           i++;
         }
         if(items.length) blocks.push({ type: 'list', items: items });
+        continue;
+      }
+      if(NUMBERED_ITEM_RE.test(t)){
+        flushPara();
+        var numbered = parseNumberedItem(t);
+        i++;
+        while(i < lines.length){
+          var next = String(lines[i] || '').trim();
+          if(!next) break;
+          if(NUMBERED_ITEM_RE.test(next) || /^\s*---\s*$/.test(lines[i]) || /^(#{1,6})\s+\S/.test(next) || /^\s*>\s?/.test(lines[i]) || /^\s*-\s+\S/.test(lines[i])) break;
+          numbered.body = numbered.body ? (numbered.body + '\n' + next) : next;
+          i++;
+        }
+        blocks.push({ type: 'numitem', text: numbered.label, body: numbered.body });
         continue;
       }
       para.push(t);
@@ -259,6 +292,7 @@ var PlannerBlogHtml = (function(){
     if(block.type === 'paragraph' || block.type === 'reference') return inlinePlain(block.text);
     if(block.type === 'quote') return inlinePlain(block.text);
     if(block.type === 'list') return (block.items || []).map(function(item){ return '• ' + inlinePlain(item); }).join('\n');
+    if(block.type === 'numitem') return [inlinePlain(block.text), inlinePlain(block.body || '')].filter(Boolean).join('\n');
     if(block.type === 'step') return stepPlain(block);
     if(block.type === 'hospital'){
       var h = block.hospital || {};
@@ -284,6 +318,11 @@ var PlannerBlogHtml = (function(){
     if(block.type === 'list'){
       var items = (block.items || []).map(function(item){ return '• ' + inlineHtml(item); }).join('<br>');
       return styledP(items, 16, '#1F2937');
+    }
+    if(block.type === 'numitem'){
+      var numInner = '<strong>' + escapeHtml(inlinePlain(block.text || '')) + '</strong>';
+      if(block.body) numInner += '<br>' + inlineHtml(block.body);
+      return styledP(numInner, 16, '#1F2937');
     }
     if(block.type === 'quote'){
       return '<table data-blog-quote="1" style="border-collapse:collapse;width:100%;"><tbody><tr>' +
@@ -412,6 +451,24 @@ var PlannerBlogHtml = (function(){
     });
     var contentLines = plain.split('\n').map(function(s){ return s.trim(); }).filter(Boolean);
     if(contentLines.length >= 2 && plain.indexOf('\n\n') < 0) add('body', '문단 사이에 빈 줄이 없어요', contentLines[0]);
+    var numberedIdx = [];
+    plain.split('\n').forEach(function(line, idx){
+      if(/^\s*(?:\d+[.)]|[①②③④⑤⑥⑦⑧⑨⑩])\s+\S/.test(line)) numberedIdx.push(idx);
+    });
+    if(numberedIdx.length >= 2){
+      var plainLines = plain.split('\n');
+      var missingGap = false;
+      for(var ni = 1; ni < numberedIdx.length; ni++){
+        var sawBlank = false;
+        for(var nj = numberedIdx[ni - 1] + 1; nj < numberedIdx[ni]; nj++){
+          if(!String(plainLines[nj] || '').trim()){ sawBlank = true; break; }
+        }
+        if(!sawBlank){ missingGap = true; break; }
+      }
+      if(missingGap) add('body', '번호 목록·단계 항목 사이에 빈 줄이 없어요', String(plainLines[numberedIdx[0]] || '').trim());
+      var strongCount = (html.match(/<strong>/g) || []).length;
+      if(html && strongCount < numberedIdx.length) add('body', '번호 항목 제목이 굵게 강조되지 않았어요');
+    }
     var textParas = (html.match(/<p style="font-size:16px/g) || []).length;
     if(textParas >= 2 && html.indexOf(GAP) < 0) add('body', '문단 사이에 빈 줄이 없어요');
     var first = contentLines[0] || '';
@@ -526,6 +583,7 @@ var PlannerBlogHtml = (function(){
     selfCareUsesActionCards: selfCareUsesActionCards,
     parseSelfCare: parseSelfCare,
     parseProse: parseProse,
+    parseNumberedItem: parseNumberedItem,
     parseReferenceEntries: parseReferenceEntries,
     renderBlog: renderBlog,
     normalizeSectionOrder: normalizeSectionOrder,

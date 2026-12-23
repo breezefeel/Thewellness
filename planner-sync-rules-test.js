@@ -626,8 +626,15 @@ assert(!hasCode(lintCodes({ catId: 1, insta: { caption: '하다가 불편하면 
 assert(!hasCode(lintCodes({ catId: 1, insta: { caption: '하다가 불편하면 바로 멈추세요' }, visible: { insta: ['caption'] } }), 'safety'), 'insta safety sentence without a period passes');
 assert(!hasCode(lintCodes({ catId: 1, news: { naver: { body: '안내' } }, visible: { news: ['naver.body'] } }), 'safety'), 'general news does not require the safety sentence');
 assert(!hasCode(lintCodes({ catId: 0, news: { naver: { body: '건강 정보' } }, visible: { news: ['naver.body'] } }), 'safety'), '도수 news does not require the safety sentence');
-assert(!hasCode(lintCodes({ catId: 1, news: { naver: { body: '하다가 불편하면 바로 멈추세요.' } }, visible: { news: ['naver.body'] } }), 'safety'), 'news safety sentence with a period passes');
-assert(!hasCode(lintCodes({ catId: 1, news: { kakao: { body: '하다가 불편하면 바로 멈추세요' } }, visible: { news: ['kakao.body'] } }), 'safety'), 'news safety sentence without a period passes');
+assert(hasCode(lintCodes({ catId: 1, news: { naver: { body: '하다가 불편하면 바로 멈추세요.' } }, visible: { news: ['naver.body'] } }), 'safety'), 'news safety without a follow-along action is flagged');
+assert(hasCode(lintCodes({ catId: 1, news: { kakao: { body: '하다가 불편하면 바로 멈추세요' } }, visible: { news: ['kakao.body'] } }), 'safety'), 'kakao safety without a follow-along action is flagged');
+var followBody = '같은 의자에 앉아 좌골이 가운데 오는지 확인해 보세요.\n\n숨을 6초 길게 내쉬면서 허리 근육 긴장을 이완해 보세요.\n\n앉은 자세의 출발점을 아래에서 다시 맞추려는 확인입니다.\n\n하다가 불편하면 바로 멈추세요.';
+assert(!hasCode(lintCodes({ catId: 1, news: { naver: { body: followBody, cta: '톡톡으로 문의해 주세요.' } }, visible: { news: ['naver.body', 'naver.cta'] } }), 'safety'), 'follow-along news safety sentence passes');
+var observeBody = '편한 자세로 서서 발 위치, 무릎 방향, 어깨 높이, 머리 기울기를 차례로 살펴봅니다.\n\n어디가 한쪽으로 쏠리는지 보는 이유는 지금 몸이 어디에 기대 서 있는지를 먼저 알기 위해서입니다.\n\n지금 있는 그대로를 관찰하는 것이 셀프케어의 첫걸음입니다.\n\n하다가 불편하면 바로 멈추세요.';
+assert(hasCode(lintCodes({ catId: 1, news: { karrot: { body: observeBody, cta: '프로필 링크에서 온라인 문진으로 확인해 보세요.' } }, visible: { news: ['karrot.body', 'karrot.cta'] } }), 'safety'), 'observe-only news with the safety line is flagged');
+assert(hasCode(lintCodes({ catId: 1, news: { karrot: { body: observeBody, cta: '프로필 링크에서 온라인 문진으로 확인해 보세요.' } }, visible: { news: ['karrot.body', 'karrot.cta'] } }), 'news-cta'), 'news profile-link CTA is flagged');
+assert(hasCode(lintCodes({ catId: 1, news: { naver: { title: '서 있을 때', body: '편한 자세로 서서 발 위치, 무릎 방향, 어깨 높이를 살펴봅니다. 지금 있는 그대로를 관찰합니다. 하다가 불편하면 바로 멈추세요.' } }, visible: { news: ['naver.body'] } }), 'news-thin'), 'thin observe news is flagged');
+assert(hasCode(lintCodes({ catId: 1, blog: { selfCare: '1. 자극: 풀어 봅니다.\n설명이 이어집니다.\n2. 스트레칭: 늘립니다.' }, visible: { blog: ['selfCare'] } }), 'blog-space'), 'numbered blog items without blank lines are flagged');
 assert(!hasCode(lintCodes({ catId: 5, insta: { hook: '훅 🤲', caption: '본문', hashtags: ['1','2','3','4','5','6','7','8','9'] }, threads: { body: '한 줄', comment: 'a\n\nb\n\nc\n\nd' } }), 'safety'), 'expert threads does not need 멈춰');
 assert(hasCode(lintCodes({ catId: 5, blog: { draft: longOk, references: '김 (2020). 제목. 저널.' }, thumb: { present: false }, visible: { blog: ['draft', 'references'] } }), 'thumb'), 'missing thumb is reported');
 assert(hasCode(lintCodes({ catId: 5, blog: { draft: longOk, references: '김 (2020). 제목. 저널.' }, thumb: { present: true, sizeKey: '9x16' }, visible: { blog: ['draft', 'references'] } }), 'thumb-ratio'), 'non 4:5 thumb is reported');

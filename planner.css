@@ -6890,3 +6890,15 @@ a.ops-kw-btn {
 .ops-cafe-progress { margin: 0 0 12px; font-size: 13px; line-height: 1.5; }
 .ops-cafe-progress strong { margin-right: 6px; }
 .ops-cafe-progress-item { display: inline-block; width: auto; margin: 4px 6px 0 0; }
+.ops-inspect-guide h3.ops-inspect-h { margin: 12px 0 6px; font-size: 14px; font-weight: 800; }
+.ops-inspect-list { margin: 0; padding-left: 18px; }
+.ops-inspect-list li { font-size: 13px; line-height: 1.55; margin: 4px 0; }
+.sheet-inspect-panel { margin: 10px 0 12px; border: 1px solid #E5E7EB; border-radius: 12px; background: #F8FAFC; padding: 8px 12px 12px; }
+.sheet-inspect-panel summary { cursor: pointer; font-weight: 800; font-size: 13px; }
+.sheet-inspect-note { margin: 8px 0; font-size: 12px; line-height: 1.5; color: #4B5563; }
+.sheet-inspect-list { display: flex; flex-direction: column; gap: 8px; }
+.sheet-inspect-item { display: flex; gap: 8px; align-items: flex-start; font-size: 12px; line-height: 1.45; }
+.sheet-inspect-item input { margin-top: 2px; }
+.sheet-inspect-reject-label { display: block; margin: 10px 0 4px; font-size: 12px; font-weight: 700; }
+.sheet-inspect-reject { width: 100%; box-sizing: border-box; font: inherit; font-size: 13px; line-height: 1.45; min-height: 56px; }
+.sheet-inspect-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }

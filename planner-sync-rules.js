@@ -1813,6 +1813,135 @@ var PlannerSyncRules = (function(){
     return /(중앙값|중위수|\bHR\s*[=:]?\s*\d*\.\d+|hazard\s*ratio|위험비|\bOR\s*[=:]\s*\d+(?:\.\d+)?|odds\s*ratio|95%\s*CI|\bp\s*[=<]\s*0?\.\d+)/i.test(t);
   }
 
+  var PLANNER_NEWS_CTA = {
+    naver: '톡톡으로 문의해 주세요.',
+    kakao: '카카오 채널로 문의해 주세요.',
+    karrot: '채팅으로 문의해 주세요.'
+  };
+  function plannerNewsHasFollowAlongAction(text){
+    var t = String(text == null ? '' : text);
+    return /(스트레칭|자극|기능운동|늘려|늘리|돌려|돌리|당기|당겨|따라\s*해|이완해|풀어\s*보|운동해|폼롤러|마사지|숨을.{0,16}내쉬|초\s*동안|회\s*반복|동작을)/.test(t);
+  }
+  function plannerNewsLooksObserveOnly(text){
+    var t = String(text == null ? '' : text);
+    if(!/(살펴보|관찰|거울|있는\s*그대로|서서\s*.{0,12}자세|자세를\s*살펴)/.test(t)) return false;
+    return !plannerNewsHasFollowAlongAction(t);
+  }
+  function plannerNewsNeedsSafety(catId, text){
+    if(parseInt(catId, 10) !== 1) return false;
+    if(plannerNewsLooksObserveOnly(text)) return false;
+    return plannerNewsHasFollowAlongAction(text);
+  }
+  function plannerNewsBodyCore(text){
+    return String(text == null ? '' : text).replace(/\r\n?/g, '\n')
+      .replace(/약수역 3분 · 작전역 2분 · 1:1 예약제/g, '')
+      .replace(/약수역 3분 · 1:1 예약제/g, '')
+      .replace(/작전역 2분 · 1:1 예약제/g, '')
+      .replace(/하다가 불편하면 바로 멈추세요\.?/g, '')
+      .replace(/프로필 링크에서 온라인 문진으로 확인해 보세요\.?/g, '')
+      .replace(/톡톡으로 문의해 주세요\.?/g, '')
+      .replace(/카카오 채널로 문의해 주세요\.?/g, '')
+      .replace(/채팅으로 문의해 주세요\.?/g, '')
+      .replace(/과정 신청으로 이어가 주세요\.?/g, '')
+      .trim();
+  }
+  function plannerNewsLooksSelfCare(text){
+    var t = String(text == null ? '' : text);
+    return /(셀프\s*케어|살펴보|관찰|스트레칭|자세|자극|기능운동|동작)/.test(t);
+  }
+  function plannerNewsSentenceCount(text){
+    return String(text == null ? '' : text).split(/[.。!?]+/).map(function(s){ return s.trim(); }).filter(Boolean).length;
+  }
+  function plannerNewsMinSentences(channel){
+    if(channel === 'kakao') return 3;
+    if(channel === 'karrot') return 3;
+    return 4;
+  }
+  function plannerLintNewsItem(channel, item, catId, fieldVisible, add){
+    if(!item || typeof item !== 'object') return;
+    var title = String(item.title || '');
+    var body = String(item.body || '');
+    var cta = String(item.cta || '');
+    var blob = title + '\n' + body + '\n' + cta;
+    if(!blob.trim()) return;
+    if(fieldVisible('news', channel + '.body') || fieldVisible('news', channel + '.cta') || fieldVisible('news', channel + '.title')){
+      if(/프로필\s*링크/.test(blob) || /온라인\s*문진/.test(blob)){
+        add('news', channel + '.cta', 'news-cta', '소식 채널에는 프로필 링크·온라인 문진 문구를 쓰지 않아요. 네이버는 톡톡, 카카오는 채널, 당근은 채팅으로 안내해요', blob.slice(0, 80));
+      }
+    }
+    if(fieldVisible('news', channel + '.body') && body.trim()){
+      var core = plannerNewsBodyCore(body);
+      var chars = core.replace(/\s+/g, '').length;
+      var sentences = plannerNewsSentenceCount(core);
+      var minSent = plannerNewsMinSentences(channel);
+      if(plannerNewsLooksSelfCare(blob) && chars > 0 && (chars < 90 || sentences < minSent)){
+        add('news', channel + '.body', 'news-thin', '소식 본문이 짧아요. 확인할 항목과 살펴보는 이유를 문단으로 나눠 적어 주세요', core.slice(0, 80));
+      }
+      if(plannerNewsLooksSelfCare(blob)){
+        var hasItems = /(발|무릎|어깨|머리|골반|허리|목|고개|항목|위치|방향|높이|기울)/.test(core) || /\d+[.)]/.test(core);
+        var hasWhy = /(왜|이유|목적|때문|살펴보|확인하|첫걸음|그래서)/.test(core);
+        if(!hasItems) add('news', channel + '.body', 'news-thin', '독자가 무엇을 확인해야 하는지 구체 항목이 없어요', core.slice(0, 80));
+        if(!hasWhy) add('news', channel + '.body', 'news-thin', '왜 살펴보는지 목적이 드러나지 않아요', core.slice(0, 80));
+      }
+      var coreLines = core.split('\n').map(function(s){ return s.trim(); }).filter(Boolean);
+      if(coreLines.length >= 3 && core.indexOf('\n\n') < 0){
+        add('news', channel + '.body', 'news-space', '소식 문단 사이에 빈 줄이 없어요', coreLines[0]);
+      }
+      var observe = plannerNewsLooksObserveOnly(title + '\n' + body);
+      var hasSafety = plannerLintHasPhrase(body, PLANNER_LINT.SAFETY);
+      if(observe && hasSafety){
+        add('news', channel + '.body', 'safety', '관찰만 하는 글에는 「하다가 불편하면 바로 멈추세요」를 넣지 않아요', findNewsExcerpt_(body, '멈추세요'));
+      } else if(plannerNewsNeedsSafety(catId, title + '\n' + body) && !hasSafety){
+        add('news', channel + '.body', 'safety', '따라 하는 동작이 있는 셀프케어 소식에는 「하다가 불편하면 바로 멈추세요」가 필요해요');
+      } else if(hasSafety && parseInt(catId, 10) === 1 && !plannerNewsHasFollowAlongAction(title + '\n' + body) && !observe){
+        add('news', channel + '.body', 'safety', '따라 하는 동작이 없는 소식에는 「하다가 불편하면 바로 멈추세요」를 넣지 않아요');
+      }
+    }
+    if(fieldVisible('news', channel + '.cta') && cta.trim() && (parseInt(catId, 10) === 1 || parseInt(catId, 10) === 2)){
+      var expect = PLANNER_NEWS_CTA[channel] || PLANNER_NEWS_CTA.naver;
+      if(cta.indexOf(plannerLintPhraseStem(expect)) < 0 && !/과정 신청/.test(cta)){
+        add('news', channel + '.cta', 'news-cta', '이 채널 CTA는 「' + expect + '」처럼 URL 없이 안내해요', cta.slice(0, 80));
+      }
+    }
+  }
+  function findNewsExcerpt_(text, needle){
+    var src = String(text == null ? '' : text);
+    var idx = src.indexOf(needle);
+    if(idx < 0) return src.slice(0, 80);
+    return src.slice(Math.max(0, idx - 20), idx + 40).trim();
+  }
+  var PLANNER_NUMBERED_ITEM_RE = /^\s*(?:\d+[.)]|[①②③④⑤⑥⑦⑧⑨⑩])\s+\S/;
+  function plannerLintNumberedItems(text){
+    var src = String(text == null ? '' : text).replace(/\r\n?/g, '\n');
+    var lines = src.split('\n');
+    var numbered = [];
+    var i;
+    for(i = 0; i < lines.length; i++){
+      if(PLANNER_NUMBERED_ITEM_RE.test(lines[i])) numbered.push(i);
+    }
+    if(numbered.length < 2) return { missingBlank: false, clumped: false, excerpt: '' };
+    var missingBlank = false;
+    for(i = 1; i < numbered.length; i++){
+      var gap = false;
+      var j;
+      for(j = numbered[i - 1] + 1; j < numbered[i]; j++){
+        if(!String(lines[j] || '').trim()){ gap = true; break; }
+      }
+      if(!gap){ missingBlank = true; break; }
+    }
+    var clumped = numbered.length >= 2 && src.indexOf('\n\n') < 0;
+    return { missingBlank: missingBlank, clumped: clumped || missingBlank, excerpt: String(lines[numbered[0]] || '').trim().slice(0, 80) };
+  }
+  function plannerLintLongMobileParas(text){
+    var src = String(text == null ? '' : text).replace(/\r\n?/g, '\n');
+    return src.split(/\n\s*\n/).some(function(chunk){
+      var t = String(chunk || '').replace(/\s+/g, ' ').trim();
+      if(t.length < 160) return false;
+      var numbered = (t.match(/(?:^|\s)(?:\d+[.)]|[①②③④])/g) || []).length;
+      return numbered >= 2 || t.length >= 220;
+    });
+  }
+
   /**
    * 생성 뒤 자동 검사. 고칠 곳 목록을 돌려준다(빈 배열 = 문제 없음).
    * input.visible 이 있으면 그 채널·칸만 본다(숨은 draft·예전 칸·말미 고정문 오탐 방지).
@@ -1919,6 +2048,12 @@ var PlannerSyncRules = (function(){
       });
       if(typeof b.outlineText === 'string') checkText('blog', 'outline', b.outlineText);
       else if(Array.isArray(b.outline)) checkText('blog', 'outline', b.outline.join('\n'));
+      ['problem', 'selfCare', 'explanation', 'hook', 'draft', 'cta'].forEach(function(k){
+        if(!fieldVisible('blog', k) || typeof b[k] !== 'string' || !String(b[k]).trim()) return;
+        var numbered = plannerLintNumberedItems(b[k]);
+        if(numbered.missingBlank) add('blog', k, 'blog-space', '번호 목록·단계 항목 사이에 빈 줄이 없어요', numbered.excerpt);
+        if(plannerLintLongMobileParas(b[k])) add('blog', k, 'blog-space', '긴 문단이 한 덩어리로 뭉쳐 모바일에서 읽기 어려워요', String(b[k]).replace(/\s+/g, ' ').trim().slice(0, 80));
+      });
     }
     var ig = input.insta;
     if(ig){
@@ -1960,6 +2095,7 @@ var PlannerSyncRules = (function(){
         ['title', 'body', 'cta'].forEach(function(k){
           if(typeof item[k] === 'string') checkText('news', ch + '.' + k, item[k]);
         });
+        plannerLintNewsItem(ch, item, catId, fieldVisible, add);
       });
     }
     if(typeof input.ads === 'string') checkText('ads', 'copy', input.ads);
@@ -2417,6 +2553,10 @@ var PlannerSyncRules = (function(){
     plannerLintStudyCiteMissingResult: plannerLintStudyCiteMissingResult,
     plannerLintStudyCiteBuriedResult: plannerLintStudyCiteBuriedResult,
     plannerLintStudyCiteHardStats: plannerLintStudyCiteHardStats,
+    plannerNewsHasFollowAlongAction: plannerNewsHasFollowAlongAction,
+    plannerNewsLooksObserveOnly: plannerNewsLooksObserveOnly,
+    plannerNewsNeedsSafety: plannerNewsNeedsSafety,
+    plannerLintNumberedItems: plannerLintNumberedItems,
     plannerLintContent: plannerLintContent,
     plannerOutlineFromText: plannerOutlineFromText,
     plannerOutlineDisplayText: plannerOutlineDisplayText,

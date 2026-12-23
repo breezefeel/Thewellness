@@ -2276,7 +2276,9 @@ function renderOpsCommonTabHTML_(){
   var plan = '';
   try { plan = '<section class="ops-share-card ops-share-plan">' + renderOpsPlanStripHTML_() + '</section>'; } catch(ePlan){ plan = ''; }
   try { setTimeout(loadBlogRssForStatus_, 0); } catch(eRssLoad){}
-  return plan +
+  var inspectGuide = '';
+  try { inspectGuide = (typeof renderOpsInspectGuideHTML_ === 'function') ? renderOpsInspectGuideHTML_() : ''; } catch(eInspectGuide){ inspectGuide = ''; }
+  return plan + inspectGuide +
     '<section class="ops-share-card"><h2>대표 채널</h2><p class="ops-share-note">네이버 블로그, 인스타 @dr.park_dc.pt, 쓰레드 @dr.park_dc.pt, 프로필 링크 허브. 신호등은 최근 게시일과 최근 7일 발행 수입니다. 최근 점검일과 확인 방식은 따로 보입니다. 줄을 누르면 점검과 자세히가 열립니다.</p>' +
     renderOpsChannelToolsHTML_('common') +
     (board || '<p class="ops-share-note">채널을 불러오지 못했습니다.</p>') + '</section>';

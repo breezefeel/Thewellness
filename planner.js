@@ -13918,7 +13918,7 @@ function getContentRulesV2Text_(catId){
     instructorPost
       ? '6. 강사 대상 글에는 안전 문구(「불편하면 멈추세요」 등)와 부가 효익(허리 부담 감소 등)을 넣지 않습니다.'
       : (id === 1
-        ? '6. 리얼무브먼트 셀프 케어는 인스타·소식에 「하다가 불편하면 바로 멈추세요」, 쓰레드에 「멈춰」를 둡니다. 블로그 적신호는 「이럴 땐 병원에 가 보세요」 한 줄입니다.'
+        ? '6. 리얼무브먼트에서 따라 하는 동작이 있는 셀프 케어만 인스타·소식에 「하다가 불편하면 바로 멈추세요」, 쓰레드에 「멈춰」를 둡니다. 거울 보기·서서 자세 살펴보기처럼 관찰만 하는 글에는 넣지 않습니다. 블로그 적신호는 「이럴 땐 병원에 가 보세요」 한 줄입니다.'
         : '6. 「하다가 불편하면 바로 멈추세요」와 「온라인 문진」은 넣지 않습니다. 블로그 적신호가 필요할 때만 「이럴 땐 병원에 가 보세요」 한 줄입니다.'),
     '7. 본문·캡션에 URL을 넣지 않습니다. 링크는 말미 링크 칸에만 있습니다.',
     '8. **, ---, > 금지. 이모지는 인스타 훅 끝 1개만 허용하고 그 밖에는 쓰지 않습니다.',
@@ -13936,7 +13936,7 @@ function getContentRulesV2Text_(catId){
       : ((id === 3 || id === 4 || id === 5)
         ? '18. 끝 행동은 채널당 하나. 소식은 「과정 신청으로 이어가 주세요.」 인스타에는 문의 문구를 넣지 않습니다. 블로그는 과정 신청. URL은 없습니다.'
         : (id === 1
-          ? '18. 끝 행동은 채널당 하나. 리얼무브먼트 인스타와 소식은 「프로필 링크에서 온라인 문진으로 확인해 보세요.」 톡톡·채팅·DM으로 바꾸지 마세요. 블로그는 예약. 소식에는 URL이 없습니다.'
+          ? '18. 끝 행동은 채널당 하나. 리얼무브먼트 인스타는 「프로필 링크에서 온라인 문진으로 확인해 보세요.」 소식은 프로필 링크가 없으므로 네이버는 「톡톡으로 문의해 주세요.」, 카카오는 「카카오 채널로 문의해 주세요.」, 당근은 「채팅으로 문의해 주세요.」 URL은 없습니다. 블로그는 예약.'
           : '18. 끝 행동은 채널당 하나. 「온라인 문진」은 넣지 마세요. 블로그는 예약. 소식에는 URL이 없습니다.')),
     '19. 논문·연구 인용: 논문이나 연구를 인용할 때는 연구 설계(대상·비교군·지표 등)만 적고 끝내지 마세요. 해당 논문의 실제 핵심 결과(주요 수치·결론)까지 반드시 함께 적어 독자가 만족할 수 있게 마무리하세요. 입력·메모·검증된 근거에 없는 수치나 결론은 만들지 마세요. 인스타·쓰레드처럼 굵게 서식이 없는 채널에서는 연구 설계와 핵심 결과를 한 긴 문단에 이어 붙이지 말고, 빈 줄로 문단을 나눠 별도 결론 블록([연구 결과] 소제목 + 짧은 줄바꿈 또는 • 불릿 2줄 안팎)으로 핵심 결론과 수치가 한눈에 들어오게 구성하세요. 일반인 대상(도수·리얼무브먼트·리얼페이스) 인스타·쓰레드에서는 중앙값, HR 0.72 같은 통계 약어를 그대로 옮기지 말고, 쉬운 말과 핵심 수치로 풀어 쓰세요. 전문가 과정(CMT·Re:Al·IFC)은 필요하면 학술 지표를 함께 써도 되고, 결론 블록은 마찬가지로 띄워 쓰세요. 쓰레드 댓글은 빈 줄이 댓글 구분이므로, 설계와 결과는 서로 다른 댓글에 두고 댓글 4개는 유지하세요.'
   ];
@@ -13950,7 +13950,8 @@ function getBlogStructureRulesText_(catId){
     lines.push('- 셀프 케어(따라하기) 순서는 항상 ' + BLOG_SELFCARE_ORDER_TEXT_ + '. 3~4단계면 앞에서부터 이 순서대로 고르고, 순서를 바꾸거나 다른 종류를 앞에 두지 마세요. 「자세→숨→목·머리→등」 순서는 쓰지 않습니다.');
     lines.push('- 셀프 케어 다음에는 충분히 긴 원리 설명을 둡니다(짧게 끝내지 말고 여러 문단). 원리 설명에는 네 가지가 모두 들어가야 합니다: ① 왜 아픈지(불편한지) ② 서로 연결된 구조 ③ 왜 이 순서(' + BLOG_SELFCARE_ORDER_TEXT_ + ')로 하는지 ④ 생활 속 원인. 원리 설명이 끝난 뒤에 CTA를 둡니다. CTA 뒤에 새 설명을 붙이지 마세요.');
     lines.push('- 분량: 본문(문제 제기·셀프 케어·원리 설명·CTA) 합쳐 공백 포함 **1,900자 안팎**(1,700~2,100자). 제목·태그·참고 문헌·끝 링크는 세지 않습니다.');
-    if(id === 1) lines.push('- 안전 문구 「하다가 불편하면 바로 멈추세요」는 인스타·소식에 두고, 쓰레드는 「멈춰」만 둡니다.');
+    if(id === 1) lines.push('- 안전 문구 「하다가 불편하면 바로 멈추세요」는 따라 하는 동작이 있는 인스타·소식에만 두고, 관찰만 하는 글에는 넣지 않습니다. 쓰레드는 「멈춰」만 둡니다.');
+    lines.push('- 모바일 가독성: 번호 목록(1. ~ 4.)과 단계 항목 사이에는 빈 줄을 둡니다. 항목 제목은 짧게 두고, 긴 문단을 한 덩어리로 붙이지 않습니다. 붙여넣기 HTML에서 항목 제목은 굵게 나옵니다.');
     lines.push('- 블로그 셀프 케어 맨 끝은 「이럴 땐 병원에 가 보세요」 한 줄입니다. 「진료」는 쓰지 마세요. 도수·날씨처럼 셀프 케어가 아닌 글에는 안전 문구와 온라인 문진을 넣지 마세요.');
     if(id === 1 || id === 2){
       lines.push('- 셀프 케어는 4단계만 씁니다: ①자극 ②스트레칭 ③자세·생활습관 ④기능운동. 각 동작은 【부위 — 동작명】, 다음 줄 설명, 빈 줄, ⏱ 유지·횟수, 바로 다음 줄에 팁. 【동작】 블록 사이는 빈 줄. 👉 는 쓰지 마세요.');
@@ -14344,17 +14345,24 @@ function formatNewsChannelText_(item, ch){
 var DEFAULT_NEWS_CHANNELS_PROMPT = `목소리는 기본 지침의 [목소리와 원칙]을 따른다. 여기에는 이 채널의 형식과 본보기만 둔다.
 
 [소식 형식]
-같은 소재를 세 채널로. 존댓말. URL은 넣지 않는다. 끝 행동은 하나. 「프로필 링크에서 온라인 문진으로 확인해 보세요.」와 「하다가 불편하면 바로 멈추세요」는 리얼무브먼트 셀프 케어에만 쓴다. 도수·날씨·그 밖에는 넣지 않는다. 교육(CMT·IFC·Re:Al)은 「과정 신청으로 이어가 주세요.」
+같은 소재를 세 채널로. 존댓말. URL은 넣지 않는다. 끝 행동은 하나. 소식 채널(네이버 플레이스·카카오·당근)에는 프로필 링크가 없다. 「프로필 링크에서 온라인 문진으로 확인해 보세요.」는 쓰지 않는다. CTA는 네이버 「톡톡으로 문의해 주세요.」, 카카오 「카카오 채널로 문의해 주세요.」, 당근 「채팅으로 문의해 주세요.」 교육(CMT·IFC·Re:Al)은 「과정 신청으로 이어가 주세요.」
+본문은 2~3줄 요약으로 끝내지 않는다. 독자가 무엇을 확인해야 하는지(구체 항목)와 왜 살펴보는지(목적)가 드러나게 쓰고, 문단 사이에 빈 줄을 둔다.
+「하다가 불편하면 바로 멈추세요」는 따라 하는 동작이 있는 리얼무브먼트 셀프 케어에만 쓴다. 거울 보기·서서 자세 살펴보기처럼 관찰만 하는 글에는 넣지 않는다. 도수·날씨·그 밖에는 넣지 않는다.
 신규는 맞는 사람과 다음 행동. 기존은 다음 수업. 원데이는 날짜·가격·오는 길을 앞에. 정규·교육은 적합성을 앞에, 가격은 말미.
 1) naver: 제목 + 본문 4~7문장 + CTA
-2) kakao: 본문 3~5문장 + 같은 CTA
-3) karrot: 본문 3~6문장. 근처·이번. 판매 톤을 올리지 않음. CTA는 위와 같은 한 줄
-지점 줄은 본문에 그대로 「약수역 3분 · 작전역 2분 · 1:1 예약제」를 한 번만. 같은 지점을 두 번 잇지 않는다. 쉼표 문장으로 풀어 쓰지 않는다. 리얼페이스는 「작전역 2분 · 1:1 예약제」만. 한 지점만 안내할 때는 그 지점 정보를 한 번만. 리얼무브먼트 셀프 케어만 「하다가 불편하면 바로 멈추세요」. 병원·진료 문장은 넣지 않는다. 논문·연구를 인용하면 설계만 적지 말고 핵심 결과까지 적는다. 일반인 글은 통계 약어를 쉬운 말로 풀어 쓴다.
+2) kakao: 본문 3~5문장 + 채널 CTA
+3) karrot: 본문 3~6문장. 근처·이번. 판매 톤을 올리지 않음. CTA는 채팅 한 줄
+지점 줄은 본문에 그대로 「약수역 3분 · 작전역 2분 · 1:1 예약제」를 한 번만. 같은 지점을 두 번 잇지 않는다. 쉼표 문장으로 풀어 쓰지 않는다. 리얼페이스는 「작전역 2분 · 1:1 예약제」만. 한 지점만 안내할 때는 그 지점 정보를 한 번만. 병원·진료 문장은 넣지 않는다. 논문·연구를 인용하면 설계만 적지 말고 핵심 결과까지 적는다. 일반인 글은 통계 약어를 쉬운 말로 풀어 쓴다.
 
-[소식 본보기]
+[소식 본보기 — 따라 하는 동작]
 제목: 같은 의자인데 목이 편한 앉기
-본문: 살만 느껴지면 좌골이 앞으로 빠진 상태예요. 숨을 6초 길게 내쉬면서 허리 근육 긴장을 이완해 보세요.\n\n하다가 불편하면 바로 멈추세요\n\n약수역 3분 · 작전역 2분 · 1:1 예약제
-cta: 프로필 링크에서 온라인 문진으로 확인해 보세요.`;
+본문: 같은 의자에 앉아도 오후만 되면 목이 무거운 날이 있습니다.\n\n먼저 손을 엉덩이 아래에 넣어 좌골이 의자 가운데에 닿는지 확인해 보세요. 살만 느껴지면 좌골이 앞으로 빠진 상태일 수 있습니다.\n\n숨을 6초 길게 내쉬면서 허리 근육 긴장을 이완해 보세요. 앉은 자세의 출발점을 아래에서 다시 맞추려는 확인입니다.\n\n하다가 불편하면 바로 멈추세요\n\n약수역 3분 · 작전역 2분 · 1:1 예약제
+cta: 톡톡으로 문의해 주세요.
+
+[소식 본보기 — 관찰만]
+제목: 서 있을 때 내 자세, 한번 살펴본 적 있나요
+본문: 편한 자세로 선 뒤 발 위치, 무릎 방향, 어깨 높이, 머리 기울기를 차례로 살펴봅니다.\n\n어디가 한쪽으로 쏠리는지 보는 이유는, 지금 몸이 어디에 기대 서 있는지를 먼저 알기 위해서입니다.\n\n지금 있는 그대로를 관찰하는 것이 셀프케어의 첫걸음입니다. 고치려고 힘을 주기 전에, 보이는 차이를 그대로 적어 두세요.\n\n약수역 3분 · 작전역 2분 · 1:1 예약제
+cta: 채팅으로 문의해 주세요.`;
 
 /** 본문 삽입용 사진 슬롯 수 (일반·전문가 3장 / 힐자계 2장 / 일상 0) */
 function getImageSlotCount(catId){
@@ -16283,10 +16291,10 @@ const VOICE_AND_PRINCIPLES = `${VOICE_CORE_MARKER}
 단어: 도수·CMT가 아니면 통증·메디컬·재활·치료를 쓰지 않는다. 불편·뻐근함. 우리가 치료했다는 서술 금지. 도수·CMT만 임상 서술이 가능하다. 「완치」「처방」「수술 대신」 금지.
 의료법: 완치나 효과 보장, 비교·최상급, 환자 후기를 만들지 않는다.
 논문·연구: 논문이나 연구를 인용할 때는 연구 설계(대상·비교군·지표 등)만 적고 끝내지 않는다. 해당 논문의 실제 핵심 결과(주요 수치·결론)까지 반드시 함께 적어 독자가 만족할 수 있게 마무리한다. 입력·메모·검증된 근거에 없는 수치나 결론은 만들지 않는다. 인스타·쓰레드처럼 굵게 서식이 없는 채널에서는 연구 설계와 핵심 결과를 한 긴 문단에 이어 붙이지 않고, 빈 줄로 문단을 나눠 별도 결론 블록([연구 결과] 소제목 + 짧은 줄바꿈 또는 • 불릿 2줄 안팎)으로 핵심 결론과 수치가 한눈에 들어오게 구성한다. 일반인 대상(도수·리얼무브먼트·리얼페이스) 인스타·쓰레드에서는 중앙값, HR 0.72 같은 통계 약어를 그대로 옮기지 않고, 쉬운 말과 핵심 수치로 풀어 쓴다. 예: 재발까지 걸린 기간이 거의 2배 길었고 (208일 vs 112일), 재발 위험도 28% 낮았습니다. 전문가 과정(CMT·Re:Al·IFC)은 필요하면 학술 지표를 함께 써도 되고, 결론 블록은 마찬가지로 띄워 쓴다. 쓰레드 댓글은 빈 줄이 댓글 구분이므로, 설계와 결과는 서로 다른 댓글에 두고 댓글 4개는 유지한다.
-끝 행동: 하나. 저장·공유·팔로우 금지. 일반 인스타와 소식은 「프로필 링크에서 온라인 문진으로 확인해 보세요.」(소식에 URL 없음). 교육 소식은 「과정 신청으로 이어가 주세요.」 교육 인스타에는 문의 문구를 넣지 않는다. 블로그는 네이버 예약(일반은 약수·인천, 리얼페이스는 인천만, 교육은 과정 신청). 블로그 말미 링크는 시스템이 붙인다.
+끝 행동: 하나. 저장·공유·팔로우 금지. 일반 인스타는 「프로필 링크에서 온라인 문진으로 확인해 보세요.」 소식은 프로필 링크가 없으므로 네이버는 톡톡, 카카오는 카카오 채널, 당근은 채팅으로 안내한다(URL 없음). 교육 소식은 「과정 신청으로 이어가 주세요.」 교육 인스타에는 문의 문구를 넣지 않는다. 블로그는 네이버 예약(일반은 약수·인천, 리얼페이스는 인천만, 교육은 과정 신청). 블로그 말미 링크는 시스템이 붙인다.
 지점: 지점 줄은 그대로 「약수역 3분 · 작전역 2분 · 1:1 예약제」. 리얼페이스는 「작전역 2분 · 1:1 예약제」만. 쉼표 문장으로 풀어 쓰지 않는다.
 적신호: 블로그에만 「이럴 땐 병원에 가 보세요」. 「진료」는 쓰지 않는다. 인스타·쓰레드·릴스·소식에는 넣지 않는다.
-안전: 일반인 셀프 케어의 인스타·소식은 「하다가 불편하면 바로 멈추세요」, 쓰레드는 「멈춰」. 전문가·교육 글에는 넣지 않는다.
+안전: 따라 하는 동작이 있는 일반인 셀프 케어만 인스타·소식에 「하다가 불편하면 바로 멈추세요」, 쓰레드에 「멈춰」. 거울 보기·서서 자세 살펴보기처럼 관찰만 하는 글과 전문가·교육 글에는 넣지 않는다.
 문장: 「~이 아닙니다」「~가 아닙니다」「~없습니다」「~하면 안 됩니다」로 대상을 정의하지 않는다. 그것이 무엇이고 누가 무엇을 하는지를 긍정문으로 쓴다. 「대부분」 금지. 본문은 리얼무브먼트·리얼페이스(띄어쓰기 없음). 매뉴얼. 👉 금지. 세션은 침대. 흐름 지시(짚는다·정리한다)는 본문에 쓰지 않는다.
 예외: 일상 공유와 힐자계는 홍보가 아니다. 예약·문진·센터 이름을 넣지 않는다.`;
 const BLOG_CONTENT_VOICE_RULE = VOICE_AND_PRINCIPLES;
@@ -16349,7 +16357,7 @@ const BLOG_PLAIN_READABILITY_RULE = `${BLOG_PLAIN_READABILITY_MARKER}
 - **, ---, > 인용 기호를 본문에 쓰지 마세요. 네이버에는 그 기호가 그대로 붙습니다.
 - 맨 앞 두 문장은 짧게, 문장 사이에 빈 줄. 나중에 인용으로 지정할 문장입니다.
 - 이어서 구체적인 장면 하나만. 어디를 보고 무엇이 달라 보이는지. 이 장면이 본문입니다.
-- 번호는 그 장면 다음에만, 한 줄에 하나, 각 줄은 짧게. 번호를 먼저 길게 쓰고 아래에서 같은 말을 다시 풀지 마세요.
+- 번호는 그 장면 다음에만, 한 줄에 하나, 각 줄은 짧게. 번호 항목(1. ~ 4.) 사이에는 빈 줄을 넣고, 항목 제목은 짧게 둡니다. 긴 설명을 번호 줄에 이어 붙이지 마세요. 번호를 먼저 길게 쓰고 아래에서 같은 말을 다시 풀지 마세요.
 - 같은 결론을 칸마다 반복하지 마세요. 문제 제기와 원리, 또는 맥락·포인트·본문이 같은 문장이면 안 됩니다.
 - 마침표마다 빈 줄. 아주 짧은 문장은 다음 문장과 한 단락으로 이어져도 됩니다. 셀프 케어의 👉 단계 안에서는 문장을 쪼개지 말고, 빈 줄은 단계 사이에만 두세요.`;
 
@@ -16401,7 +16409,7 @@ const DEFAULT_GENERAL_AUDIENCE_BLOG_FLOW = `${VOICE_CORE_POINTER}
 [블로그 형식]
 존댓말. **, ---, > 금지. 문단 사이 빈 줄. 같은 결론을 칸마다 반복하지 않는다.
 1. problem: 일상 장면 2~4문장. 자가 점검·병원 안내 없음.
-2. selfCare: 리얼무브먼트·리얼페이스는 ①자극 ②스트레칭 ③자세·생활습관 ④기능운동. 각 동작은 【부위 — 동작명】, 설명, 빈 줄, ⏱ 유지·횟수, 바로 다음 줄 팁. 【동작】 사이는 빈 줄. 👉 금지. 맨 끝은 「이럴 땐 병원에 가 보세요」. 「진료」 금지.
+2. selfCare: 리얼무브먼트·리얼페이스는 ①자극 ②스트레칭 ③자세·생활습관 ④기능운동. 각 동작은 【부위 — 동작명】, 설명, 빈 줄, ⏱ 유지·횟수, 바로 다음 줄 팁. 【동작】 사이는 빈 줄. 번호 목록(1. ~ 4.)을 쓸 때도 항목 사이 빈 줄, 항목 제목은 짧게. 긴 문단을 한 덩어리로 붙이지 않는다. 👉 금지. 맨 끝은 「이럴 땐 병원에 가 보세요」. 「진료」 금지.
 3. explanation: 충분히 길게(여러 문단). 왜 불편한지 · 연결된 구조 · 이 순서로 하는 이유 · 생활 속 원인. 맨 앞 1~2문장이 핵심. 병원·자가 점검 반복 없음. 흐름 지시문(짚는다·정리한다)을 문단으로 쓰지 않음. 논문·연구를 인용하면 설계만 적지 말고 핵심 결과(주요 수치·결론)까지 적음. 일반인 글은 통계 약어를 쉬운 말로 풀어 씀.
 4. cta: 원리 설명 뒤에 행동 하나. URL 없음(끝 링크는 앱이 붙인다). 온라인 문진·병원 문구 없음.
 5. title: 궁금증 한 줄, 35자 내외. hashtags 6~8개.
@@ -28058,7 +28066,7 @@ function setupPlannerServiceWorker_(){
   } catch(eOff){}
   // 첫 화면 이후에만 등록 — URL 이동 자체가 SW에 막히지 않게
   var registerLater_ = function(){
-    navigator.serviceWorker.register('planner-sw.js?v=453').then(function(reg){
+    navigator.serviceWorker.register('planner-sw.js?v=454').then(function(reg){
       try { reg.update(); } catch(eUp){}
       if(reg.waiting) suggestPlannerSwRefresh_('waiting');
       reg.addEventListener('updatefound', function(){
@@ -32860,6 +32868,137 @@ function setDraftInspectDone_(draftId, done, ev){
   }
 }
 window.setDraftInspectDone_ = setDraftInspectDone_;
+var INSPECT_CARD_STORE_KEY_ = 'ht_inspect_card_v1';
+function inspectChecklistCatalog_(){
+  return [
+    { id: 'reader', group: '공통', text: '단순 항목 유무가 아니라 실제 독자 시선으로 내용 충실도·맥락·모바일 가독성을 확인했다' },
+    { id: 'news-thin', group: '소식', text: '소식 본문이 2~3줄 빈약한 요약이 아니고, 확인할 항목과 살펴보는 목적이 문단으로 나뉘어 있다' },
+    { id: 'news-safety', group: '소식', text: '따라 하는 동작이 없는 관찰 글에 「하다가 불편하면 바로 멈추세요」가 없다' },
+    { id: 'news-cta', group: '소식', text: '프로필 링크·온라인 문진 문구가 없고, 네이버 톡톡·카카오 채널·당근 채팅으로 안내하며 URL이 없다' },
+    { id: 'blog-space', group: '블로그', text: '번호 목록·단계 항목 사이 빈 줄, 항목 제목 굵게, 문단 뭉침 없이 모바일에서 읽힌다' },
+    { id: 'blog-structure', group: '블로그', text: '질문형 소제목, 도입 핵심 결론, 임상 관찰 문단, 실사진(얼굴 블러), 금지어 0건, 마크다운 기호가 본문에 보이지 않는다' },
+    { id: 'sns-space', group: '인스타·쓰레드', text: '문단 나눔·줄바꿈이 있고, 하단 과정 안내·이벤트·링크·해시태그 사이에 빈 줄이 있다' },
+    { id: 'sns-cite', group: '인스타·쓰레드', text: '연구를 인용했다면 핵심 결과 블록과 쉬운 말 풀이가 있다' },
+    { id: 'visual', group: '썸네일·릴스', text: '4:5/9:16 비율, 금지어·오타 없음, 얼굴 블러, 브랜드 색상·문구가 맞다' }
+  ];
+}
+function inspectRejectCatalog_(){
+  return [
+    '소식 본문이 2~3줄로 빈약하면 반려',
+    '관찰만 하는 글에 「하다가 불편하면 바로 멈추세요」가 있으면 반려',
+    '프로필 링크가 없는 소식 채널에 「프로필 링크」 문구가 있으면 반려',
+    '소식에 URL이 있으면 반려',
+    '블로그 번호 항목이 빈 줄 없이 뭉쳐 있거나 항목 제목이 강조되지 않으면 반려',
+    '금지어·마크다운 기호가 본문에 보이면 반려'
+  ];
+}
+function readInspectCardStore_(){
+  try {
+    var raw = JSON.parse(localStorage.getItem(INSPECT_CARD_STORE_KEY_) || '{}');
+    return raw && typeof raw === 'object' ? raw : {};
+  } catch(e){ return {}; }
+}
+function writeInspectCardStore_(bag){
+  try { localStorage.setItem(INSPECT_CARD_STORE_KEY_, JSON.stringify(bag || {})); } catch(e){}
+}
+function readInspectCardState_(draftId){
+  var bag = readInspectCardStore_();
+  var row = bag[draftId] || {};
+  return {
+    checks: row.checks && typeof row.checks === 'object' ? row.checks : {},
+    rejectNote: String(row.rejectNote || '')
+  };
+}
+function writeInspectCardState_(draftId, patch){
+  if(!draftId) return;
+  var bag = readInspectCardStore_();
+  var prev = readInspectCardState_(draftId);
+  bag[draftId] = {
+    checks: patch && patch.checks ? patch.checks : prev.checks,
+    rejectNote: patch && Object.prototype.hasOwnProperty.call(patch, 'rejectNote') ? String(patch.rejectNote || '') : prev.rejectNote,
+    updatedAt: new Date().toISOString()
+  };
+  writeInspectCardStore_(bag);
+}
+function renderOpsInspectGuideHTML_(){
+  var items = inspectChecklistCatalog_().map(function(row){
+    return '<li><strong>' + escapeHtml(row.group) + '</strong> · ' + escapeHtml(row.text) + '</li>';
+  }).join('');
+  var rejects = inspectRejectCatalog_().map(function(line){
+    return '<li>' + escapeHtml(line) + '</li>';
+  }).join('');
+  return '<section class="ops-share-card ops-inspect-guide" id="ops-inspect-guide">' +
+    '<h2>검수이 역할 &amp; 검수 체크리스트</h2>' +
+    '<p class="ops-share-note">검수이는 플래너에서 카드를 열고, 아래 기준으로 채널별 글·이미지를 검토합니다. 검토는 카드 창의 체크리스트에서 항목별로 표시합니다.</p>' +
+    '<h3 class="ops-inspect-h">역할과 권한</h3>' +
+    '<ul class="ops-inspect-list">' +
+      '<li>검수이는 글·이미지를 직접 수정하거나 게시하지 않습니다.</li>' +
+      '<li>기준에 못 미치면 구체적 사유와 함께 반려합니다.</li>' +
+      '<li>통과하면 <strong>검수 요청</strong>까지만 누릅니다. <strong>검수 완료</strong>는 원장님만 누릅니다.</li>' +
+    '</ul>' +
+    '<h3 class="ops-inspect-h">채널별 필수 검수 기준</h3>' +
+    '<ul class="ops-inspect-list">' + items + '</ul>' +
+    '<h3 class="ops-inspect-h">반려 조건</h3>' +
+    '<ul class="ops-inspect-list">' + rejects + '</ul>' +
+  '</section>';
+}
+window.renderOpsInspectGuideHTML_ = renderOpsInspectGuideHTML_;
+function sheetInspectPanelHTML_(draft, tab){
+  if(!draft || !draft.id) return '';
+  if(tab === 'cafe') return '';
+  var stateRow = readInspectCardState_(draft.id);
+  var checks = inspectChecklistCatalog_().map(function(row){
+    var on = !!stateRow.checks[row.id];
+    return '<label class="sheet-inspect-item">' +
+      '<input type="checkbox" data-inspect-check="' + escapeHtml(row.id) + '"' + (on ? ' checked' : '') +
+      ' onchange="toggleSheetInspectCheck_(\'' + jsAttrString_(draft.id) + '\',\'' + jsAttrString_(row.id) + '\', this.checked)">' +
+      '<span><strong>' + escapeHtml(row.group) + '</strong> ' + escapeHtml(row.text) + '</span></label>';
+  }).join('');
+  var done = false;
+  try { done = draftInspectDone_(draft); } catch(eDone){ done = false; }
+  return '<details class="sheet-inspect-panel" id="sheet-inspect-panel"' + (done ? '' : ' open') + '>' +
+    '<summary>검수이 체크리스트 · 플래너에서 카드별로 검토</summary>' +
+    '<p class="sheet-inspect-note">글·이미지는 직접 고치거나 게시하지 않습니다. 미달이면 사유를 적고 반려하고, 통과하면 검수 요청만 누릅니다. 검수 완료는 원장님만 누릅니다.</p>' +
+    '<div class="sheet-inspect-list">' + checks + '</div>' +
+    '<label class="sheet-inspect-reject-label" for="sheet-inspect-reject">반려 사유</label>' +
+    '<textarea id="sheet-inspect-reject" class="sheet-inspect-reject" rows="2" placeholder="기준 미달이면 어느 채널의 무엇이 부족한지 적어 주세요." onchange="saveSheetInspectReject_(\'' + jsAttrString_(draft.id) + '\', this.value)">' + escapeHtml(stateRow.rejectNote) + '</textarea>' +
+    '<div class="sheet-inspect-actions">' +
+      inspectDoneButtonHTML_(draft) +
+      '<button type="button" class="ops-review-act" onclick="markSheetInspectReject_(\'' + jsAttrString_(draft.id) + '\')">사유와 함께 반려</button>' +
+    '</div></details>';
+}
+function mountSheetInspectPanel_(){
+  var body = document.getElementById('sheet-body');
+  if(!body) return;
+  var old = document.getElementById('sheet-inspect-panel');
+  if(old) old.remove();
+  var draft = state.selectedId && typeof findDraftByIdAnywhere_ === 'function' ? findDraftByIdAnywhere_(state.selectedId) : null;
+  var html = sheetInspectPanelHTML_(draft, state.activeTab);
+  if(!html) return;
+  var tabs = body.querySelector('.sheet-tabs-scroll');
+  if(tabs) tabs.insertAdjacentHTML('afterend', html);
+  else body.insertAdjacentHTML('afterbegin', html);
+}
+window.mountSheetInspectPanel_ = mountSheetInspectPanel_;
+window.toggleSheetInspectCheck_ = function(draftId, key, checked){
+  var row = readInspectCardState_(draftId);
+  row.checks[key] = !!checked;
+  writeInspectCardState_(draftId, { checks: row.checks });
+};
+window.saveSheetInspectReject_ = function(draftId, note){
+  writeInspectCardState_(draftId, { rejectNote: note });
+};
+window.markSheetInspectReject_ = function(draftId){
+  var noteEl = document.getElementById('sheet-inspect-reject');
+  var note = noteEl ? String(noteEl.value || '').trim() : '';
+  if(!note){
+    if(typeof setAppToast === 'function') setAppToast('반려 사유를 적어 주세요.', { duration: 2800, variant: 'err' });
+    return;
+  }
+  writeInspectCardState_(draftId, { rejectNote: note });
+  try { setDraftInspectDone_(draftId, false, null); } catch(eClear){}
+  if(typeof setAppToast === 'function') setAppToast('반려 사유를 카드 체크리스트에 남겨 두었습니다. 글은 수정하지 않았습니다.', { duration: 3600, variant: 'ok' });
+};
 /** 네이버 에디터에 임시저장한 뒤 서식을 눈으로 확인했다는 기록. reviewStatus 는 바꾸지 않는다. */
 function setDraftEditorFormatChecked_(draftId, checked, ev){
   if(ev){
@@ -45935,6 +46074,7 @@ function renderSheetContent(content, opts) {
   }
 
   document.getElementById('sheet-body').innerHTML = bodyHTML;
+  try { mountSheetInspectPanel_(); } catch(eInspectPanel){}
   setSheetActionsHtml_(sheetActionsHTMLForTab_(tab));
   if(typeof PlannerSocial !== 'undefined' && document.querySelector('#sheet-body [data-social-slot]')) PlannerSocial.hydrate();
   restoreTextFieldFocus_(focusSnap);
@@ -47328,7 +47468,7 @@ window.copyWholeTab_ = function(btn, opts){
 var SHEET_FIELD_META_ = {
   'blog.title':       { block: 'blog', label: '제목', instr: '증상명과 지역/브랜드 키워드가 자연스럽게 들어간, 검색·AI 인용에 강한 제목 한 줄. 존댓말·질문형 권장.' },
   'blog.problem':     { block: 'blog', label: '문제 제기', instr: '맨 앞 두 문장은 짧게, 문장 사이 빈 줄. 이어서 구체 장면 하나만. 번호·불릿 금지. 원리 설명과 같은 결론을 반복하지 말 것. 존댓말(해요체). 강조는 **이렇게**, 인용은 줄 앞 "> ", 구분선은 한 줄에 --- 만.' },
-  'blog.selfCare':    { block: 'blog', label: '셀프 케어', step: true, instr: '👉 먼저 확인 한 문장. 👉 1.~4. 3~4단계. 순서는 자극(도수·셀프 자극)→스트레칭→자세·생활습관→기능운동. 각 단계는 동작과 이유를 한 절에, 초·회 포함. 단계 사이만 빈 줄. 시원하다에서 멈추기. 실수 2~3개. 맨 끝 한 줄만 적신호면 병원. 방향 추측 금지. 존댓말.' },
+  'blog.selfCare':    { block: 'blog', label: '셀프 케어', step: true, instr: '먼저 확인 한 문장. 1.~4. 3~4단계. 순서는 자극(도수·셀프 자극)→스트레칭→자세·생활습관→기능운동. 각 단계는 동작과 이유를 한 절에, 초·회 포함. 번호 항목·단계 사이에는 빈 줄. 항목 제목은 짧게. 긴 문단을 한 덩어리로 붙이지 말 것. 시원하다에서 멈추기. 실수 2~3개. 맨 끝 한 줄만 적신호면 병원. 방향 추측 금지. 존댓말.' },
   'blog.explanation': { block: 'blog', label: '원리 설명', instr: '충분히 길게 쓰고 왜 아픈지·연결된 구조·이 순서로 하는 이유·생활 속 원인을 모두 담기. 문제 제기의 장면을 다시 쓰지 말 것. 맨 앞 1~2문장만 핵심, 그 뒤는 새 이유. 논문·연구를 인용하면 설계만 적지 말고 핵심 결과(주요 수치·결론)까지 적기. 일반인 글은 통계 약어를 쉬운 말로 풀어 쓰기. 마침표마다 빈 줄. 아주 짧은 문장은 다음 문장과 한 단락 가능. 존댓말(해요체). 강조는 **이렇게**, 인용은 줄 앞 "> ", 구분선은 한 줄에 --- 만.' },
   'blog.cta':         { block: 'blog', label: '마무리 CTA', instr: '끝 행동은 하나. 리얼무브먼트는 「네이버 예약에서 약수점·인천점 시간을 잡아 보세요.」 리얼페이스는 인천점만. 도수는 건강 정보로 끝내고 치료·예약·온라인 문진을 쓰지 마세요. 칸이 비어 있으면 비운 채로 두세요. 교육 글은 「과정 신청은 글 끝의 신청 링크에서 이어집니다.」 URL·저장·공유 금지. 존댓말.' },
   'blog.hashtags':    { block: 'blog', label: '해시태그', array: true, instr: '증상·지역·브랜드와 관련된 해시태그 6~8개.' },
@@ -47347,8 +47487,8 @@ var SHEET_FIELD_META_ = {
   'thread.topicTitle': { block: 'thread', label: '오늘의 한 줄', threadNorm: true, instr: '담백한 관찰·장면 한 줄. 짧은 감탄 가능. 따뜻한 위로·과한 감성 금지.' },
   'thread.summary':    { block: 'thread', label: '본문 (일상 나눔)', threadNorm: true, instr: '관찰 → 핵심 한 가지 → (선택) 짧은 감탄·철학 1문장. 담백·구어체. 과한 감성·설교 금지.' },
   'news.title': { block: 'news', label: '제목 · 첫 줄', instr: '소식용 제목 한 줄. 존댓말·질문형 권장. 과장 금지. 원데이면 일정 힌트, 정규면 적합성·변화 힌트.' },
-  'news.body':  { block: 'news', label: '본문', instr: '현재 채널 톤. 신규=확신, 기존=이어짐. 원데이=일정·가격 먼저, 정규=가치·적합성 먼저. 네이버=정보·신뢰, 카카오=짧고 친근, 당근=동네·생활형. 존댓말.' },
-  'news.cta':   { block: 'news', label: 'CTA', instr: '끝 행동 하나. 리얼무브먼트 셀프 케어만 「프로필 링크에서 온라인 문진으로 확인해 보세요.」 도수·날씨는 CTA를 넣지 마세요. URL 없음. 지점 줄은 본문에 「약수역 3분 · 작전역 2분 · 1:1 예약제」를 한 번만(리얼페이스는 작전역 2분 · 1:1 예약제만). 존댓말.' }
+  'news.body':  { block: 'news', label: '본문', instr: '현재 채널 톤. 2~3줄 요약으로 끝내지 말 것. 독자가 무엇을 확인하는지(구체 항목)와 왜 살펴보는지(목적)를 문단으로 나눠 적기. 문단 사이 빈 줄. 「하다가 불편하면 바로 멈추세요」는 따라 하는 동작이 있는 글에만. 관찰만 하는 글에는 넣지 말 것. 신규=확신, 기존=이어짐. 원데이=일정·가격 먼저, 정규=가치·적합성 먼저. 네이버=정보·신뢰, 카카오=짧고 친근, 당근=동네·생활형. 존댓말.' },
+  'news.cta':   { block: 'news', label: 'CTA', instr: '끝 행동 하나. 소식에는 프로필 링크·온라인 문진 문구를 쓰지 마세요. 네이버는 「톡톡으로 문의해 주세요.」, 카카오는 「카카오 채널로 문의해 주세요.」, 당근은 「채팅으로 문의해 주세요.」 도수·날씨는 CTA를 넣지 마세요. URL 없음. 지점 줄은 본문에 「약수역 3분 · 작전역 2분 · 1:1 예약제」를 한 번만(리얼페이스는 작전역 2분 · 1:1 예약제만). 존댓말.' }
 };
 function fieldValueToString_(meta, block){
   if(!block) return '';
@@ -52326,13 +52466,13 @@ window.genContent = async function(ev){
         : ((parseInt(catId, 10) === 0)
           ? '도수 소식은 건강 정보로 끝냅니다. 「하다가 불편하면 바로 멈추세요」와 온라인 문진·치료·예약 CTA를 넣지 마세요. 지점 줄이 필요하면 「약수역 3분 · 작전역 2분 · 1:1 예약제」를 한 번만 쓰세요.'
           : ((parseInt(catId, 10) === 2)
-          ? '리얼페이스 소식은 인천만. 지점 줄은 그대로 「작전역 2분 · 1:1 예약제」 한 번만. 약수역 문장·태그를 넣지 마세요. 안전 문구와 온라인 문진은 넣지 마세요. URL 없음.'
+          ? '리얼페이스 소식은 인천만. 지점 줄은 그대로 「작전역 2분 · 1:1 예약제」 한 번만. 약수역 문장·태그를 넣지 마세요. 안전 문구와 온라인 문진은 넣지 마세요. CTA는 네이버 톡톡, 카카오 채널, 당근 채팅. URL 없음.'
           : ((parseInt(catId, 10) === 1)
-          ? '리얼무브먼트 셀프 케어입니다. 지점 줄은 그대로 「약수역 3분 · 작전역 2분 · 1:1 예약제」를 한 번만. 같은 지점을 반복하지 마세요. 본문에 「하다가 불편하면 바로 멈추세요」. 세 채널 CTA는 「프로필 링크에서 온라인 문진으로 확인해 보세요.」 URL 없음.'
-          : '안전 문구와 온라인 문진은 넣지 마세요. 지점 줄은 「약수역 3분 · 작전역 2분 · 1:1 예약제」를 한 번만. URL 없음.'))),
+          ? '리얼무브먼트 소식입니다. 본문은 2~3줄 요약으로 끝내지 말고, 확인할 항목과 살펴보는 이유를 문단으로 나누세요. 지점 줄은 그대로 「약수역 3분 · 작전역 2분 · 1:1 예약제」를 한 번만. 같은 지점을 반복하지 마세요. 「하다가 불편하면 바로 멈추세요」는 따라 하는 동작이 있을 때만. 관찰만 하는 글에는 넣지 마세요. CTA는 네이버 「톡톡으로 문의해 주세요.」, 카카오 「카카오 채널로 문의해 주세요.」, 당근 「채팅으로 문의해 주세요.」 프로필 링크·온라인 문진·URL 없음.'
+          : '안전 문구와 온라인 문진은 넣지 마세요. 지점 줄은 「약수역 3분 · 작전역 2분 · 1:1 예약제」를 한 번만. CTA는 채널별 문의 한 줄. URL 없음.'))),
       '',
       getContentRulesV2Text_(catId),
-      '네이버 태그는 특수문자를 제거합니다. 소식은 title 1줄 + body 3~5문장(문제 → 방법 두 가지 요약 → 과정 연결) + cta 1줄입니다.',
+      '네이버 태그는 특수문자를 제거합니다. 소식은 title 1줄 + 채널별 본문 문장 수 + cta 1줄입니다. 본문은 확인할 항목과 이유를 문단으로 나눕니다.',
       'JSON만 출력:',
       '{',
       '  "news": {',

@@ -9,6 +9,7 @@ var PlannerDraftPolish = (function(){
   var CTA_DM = 'DM으로 지금 상태를 알려 주세요.';
   var CTA_INTAKE = '프로필 링크에서 온라인 문진으로 확인해 보세요.';
   var CTA_TALKTALK = '톡톡으로 문의해 주세요.';
+  var CTA_KAKAO = '카카오 채널로 문의해 주세요.';
   var CTA_CHAT = '채팅으로 문의해 주세요.';
   var CTA_COURSE = '과정 신청은 글 끝의 신청 링크에서 이어집니다.';
   var CTA_COURSE_NEWS = '과정 신청으로 이어가 주세요.';
@@ -44,10 +45,60 @@ var PlannerDraftPolish = (function(){
   }
   function newsCtaLine(catId, channel){
     if(isExpert(catId)) return CTA_COURSE_NEWS;
-    if(catId === 1) return CTA_INTAKE;
     if(catId === 0) return '';
     if(channel === 'karrot') return CTA_CHAT;
-    return CTA_TALKTALK;
+    if(channel === 'kakao') return CTA_KAKAO;
+    if(catId === 1 || catId === 2) return CTA_TALKTALK;
+    return '';
+  }
+  /** 따라 하는 동작이 있는 셀프케어인지. 관찰만 하는 글은 안전 문구를 넣지 않는다. */
+  function newsHasFollowAlongAction(text){
+    var t = String(text == null ? '' : text);
+    return /(스트레칭|자극|기능운동|늘려|늘리|돌려|돌리|당기|당겨|따라\s*해|이완해|풀어\s*보|운동해|폼롤러|마사지|숨을.{0,16}내쉬|초\s*동안|회\s*반복|동작을)/.test(t);
+  }
+  function newsLooksObserveOnly(text){
+    var t = String(text == null ? '' : text);
+    if(!/(살펴보|관찰|거울|있는\s*그대로|서서\s*.{0,12}자세|자세를\s*살펴)/.test(t)) return false;
+    return !newsHasFollowAlongAction(t);
+  }
+  function newsNeedsSafety(catId, text){
+    if(!usesMovementSafety(catId)) return false;
+    if(newsLooksObserveOnly(text)) return false;
+    return newsHasFollowAlongAction(text);
+  }
+  function stripSafetyLines(text){
+    return dropMatchingSentences(text, /하다가\s*불편하면\s*바로\s*멈추세요/);
+  }
+  /** 소식 본문이 문장만 이어져 있으면 문장마다 문단을 나눈다. 지점 줄·안전 문구는 그대로 둔다. */
+  function ensureNewsParagraphs(text){
+    var src = String(text == null ? '' : text).replace(/\r\n/g, '\n').trim();
+    if(!src) return src;
+    if(/\n\s*\n/.test(src)) return src.replace(/\n{3,}/g, '\n\n');
+    var lines = src.split('\n').map(function(line){ return line.trim(); }).filter(Boolean);
+    if(lines.length >= 3) return lines.join('\n\n');
+    var sentences = src.split(/(?<=[.。!?])\s+/).map(function(s){ return s.trim(); }).filter(Boolean);
+    if(sentences.length >= 3) return sentences.join('\n\n');
+    return src;
+  }
+  var NUMBERED_ITEM_RE = /^\s*(?:\d+[.)]|[①②③④⑤⑥⑦⑧⑨⑩])\s+\S/;
+  /** 「1.」 뒤에서 줄이 갈라진 번호 항목을 한 줄로 되돌린다. */
+  function repairNumberedItemLines(text){
+    return String(text == null ? '' : text).replace(/\r\n/g, '\n')
+      .replace(/^(\s*(?:\d+[.)]|[①②③④⑤⑥⑦⑧⑨⑩]))\n+(?=\S)/gm, '$1 ');
+  }
+  /** 번호 목록·단계 항목 앞에 빈 줄을 넣는다. 이미 빈 줄이 있으면 그대로 둔다. */
+  function ensureNumberedItemBlankLines(text){
+    var lines = String(text == null ? '' : text).replace(/\r\n/g, '\n').split('\n');
+    var out = [];
+    lines.forEach(function(line){
+      if(NUMBERED_ITEM_RE.test(line)){
+        var j = out.length - 1;
+        while(j >= 0 && String(out[j]).trim() === '') j--;
+        if(j >= 0 && String(out[out.length - 1]).trim() !== '') out.push('');
+      }
+      out.push(line);
+    });
+    return out.join('\n').replace(/\n{3,}/g, '\n\n');
   }
 
   function fixBrandSpacing(text){
@@ -351,6 +402,9 @@ var PlannerDraftPolish = (function(){
     if(isMovementFace(id) && typeof blog.selfCare === 'string'){
       blog.selfCare = polishExerciseBlocks(blog.selfCare);
     }
+    ['problem', 'selfCare', 'explanation', 'hook', 'draft', 'cta'].forEach(function(k){
+      if(typeof blog[k] === 'string') blog[k] = ensureNumberedItemBlankLines(repairNumberedItemLines(blog[k]));
+    });
     if(isGeneral(id)){
       if(typeof blog.selfCare === 'string') blog.selfCare = ensureEndingLine(rewriteRedFlag(blog.selfCare, 'keep'), RED_FLAG);
       ['problem', 'explanation', 'hook', 'draft', 'cta'].forEach(function(k){
@@ -418,8 +472,11 @@ var PlannerDraftPolish = (function(){
       item.title = stripUrls(rewriteRedFlag(item.title || '', 'drop'));
       item.body = stripUrls(rewriteRedFlag(item.body || '', 'drop'));
       item.body = stripCtaLines(item.body);
+      item.body = ensureNewsParagraphs(item.body);
       if(isGeneral(id)) item.body = enforceBranchLine(item.body, id);
-      if(usesMovementSafety(id)) item.body = insertBeforeBranch(item.body, SAFETY);
+      var newsBlob = (item.title || '') + '\n' + (item.body || '');
+      if(newsNeedsSafety(id, newsBlob)) item.body = insertBeforeBranch(item.body, SAFETY);
+      else item.body = stripSafetyLines(item.body);
       if(id === 0) item.cta = stripCtaLines(stripUrls(item.cta || ''));
       else {
         var newsLine = newsCtaLine(id, ch);
@@ -486,12 +543,20 @@ var PlannerDraftPolish = (function(){
     CTA_DM: CTA_DM,
     CTA_INTAKE: CTA_INTAKE,
     CTA_TALKTALK: CTA_TALKTALK,
+    CTA_KAKAO: CTA_KAKAO,
     CTA_CHAT: CTA_CHAT,
     polishContent: polishContent,
     isPlaceholderFlow: isPlaceholderFlow,
     resolveDraftTitle: resolveDraftTitle,
     ensureBulletBlankLines: ensureBulletBlankLines,
     ensureInstaBulletGroups: ensureInstaBulletGroups,
+    ensureNewsParagraphs: ensureNewsParagraphs,
+    ensureNumberedItemBlankLines: ensureNumberedItemBlankLines,
+    repairNumberedItemLines: repairNumberedItemLines,
+    newsHasFollowAlongAction: newsHasFollowAlongAction,
+    newsLooksObserveOnly: newsLooksObserveOnly,
+    newsNeedsSafety: newsNeedsSafety,
+    newsCtaLine: newsCtaLine,
     fixBrandSpacing: fixBrandSpacing,
     applyCommonText: applyCommonText
   };

@@ -165,6 +165,22 @@ var splitRef = H.lintPaste({
 assert(splitRef.some(function(row){ return row.msg.indexOf('참고문헌') >= 0; }), '마침표마다 쪼개진 참고문헌을 경고한다');
 var banned = H.lintPaste({ plain: '프로필 링크에서 온라인 문진으로 확인해 보세요.', html: '' });
 assert(banned.some(function(row){ return row.msg.indexOf('온라인 문진') >= 0; }), '프로필 링크 온라인 문진 문구를 경고한다');
+var clumpedNums = [
+  '1. 자극: 뭉친 자리를 스스로 부드럽게 풀어 봅니다.',
+  '손으로 누르거나 폼롤러를 쓸 때는 아프지 않은 정도의 압으로 움직입니다.',
+  '2. 스트레칭: 짧아진 쪽을 천천히 늘립니다.',
+  '반동을 주지 않고 20-30초 정도 머뭅니다.',
+  '3. 자세·생활습관: 앉고 서는 방식을 살핍니다.',
+  '오래 앉아 있었다면 한 시간에 한 번쯤 일어납니다.',
+  '4. 기능운동: 그 위에서 움직임 패턴을 익힙니다.'
+].join('\n');
+var numPack = H.renderField('explanation', clumpedNums);
+assert(numPack.plain.indexOf('1. 자극') >= 0 && numPack.plain.indexOf('\n\n2. 스트레칭') >= 0, '번호 항목 사이에 빈 줄을 넣는다');
+assert(numPack.html.indexOf('<strong>1. 자극</strong>') >= 0 && numPack.html.indexOf('<strong>2. 스트레칭</strong>') >= 0, '번호 항목 제목을 굵게 보여 준다');
+assert((numPack.html.match(/<p><br><\/p>/g) || []).length >= 3, '번호 항목 사이에 빈 문단을 넣는다');
+var rawClumpLint = H.lintPaste({ plain: clumpedNums, html: '<p>1. 자극</p>' });
+assert(rawClumpLint.some(function(row){ return row.msg.indexOf('번호 목록') >= 0; }), '빈 줄 없는 번호 목록을 경고한다');
+assert(rawClumpLint.some(function(row){ return row.msg.indexOf('굵게') >= 0; }), '항목 제목이 굵지 않으면 경고한다');
 
 var cover = H.coverNote({ images: { thumbMakerSaved: { fileName: 'N:\\photo\\1209_neck_cover.jpg' } }, blog: {} });
 assert(cover === '대표 이미지: 1209_neck_cover.jpg — 맨 위 배치', '대표 이미지 파일명과 맨 위 안내');
@@ -238,7 +254,7 @@ assert(sheetRender.indexOf("externalReserveSheetBlock_('blog')") >= 0 && sheetRe
 assert(sheetRender.indexOf("staleChannelPlanNoteHTML_('blog')") >= 0 && sheetRender.indexOf("staleChannelPlanNoteHTML_('insta')") >= 0 && sheetRender.indexOf("staleChannelPlanNoteHTML_('threads')") >= 0, '예전 예약 기록 안내를 예약 칸 옆에 둔다');
 assert(grab('setDraftEditorFormatChecked_').indexOf('editorFormatChecked') >= 0, '서식 확인 저장은 남긴다');
 assert(grab('applySheetBlogEdits_').indexOf('sheet-reel-caption') >= 0 && grab('readSheetInstaEdits_').indexOf('reelCaption') >= 0, '숨긴 칸이 없어도 저장된 릴스 캡션은 그대로 읽는다');
-assert(fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8').indexOf('planner-blog-html.js?v=2') >= 0, 'index가 서식 모듈을 불러온다');
+assert(fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8').indexOf('planner-blog-html.js?v=3') >= 0, 'index가 서식 모듈을 불러온다');
 var swapped = H.renderBlog({
   structured: true,
   problem: '문제문장',

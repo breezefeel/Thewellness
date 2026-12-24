@@ -170,6 +170,30 @@ assert(common.indexOf('프로필 링크 허브') >= 0 && common.indexOf('>자동
 var edu = ctx.renderOpsEduTabHTML_();
 assert(edu.indexOf('물작메') >= 0 && edu.indexOf('ops-ch-method-audit') >= 0, '교육 탭 점검 배지');
 assert(common.indexOf('0507') < 0 && edu.indexOf('0507') < 0, '현황 탭에 전화 없음');
+var eduMore = ctx.renderOpsChannelBoardHTML_('ops-m-26', { contentRows: [] }, { ids: ['edu_goodjob', 'edu_hoho', 'edu_sunbaakim'], bare: true, hideTasks: true });
+assert(eduMore.indexOf('최근 게시일 12/2') >= 0, '시드 게시일이 교육 홍보 줄에 보임');
+var sunbaakimRow = ctx.renderOpsChannelBoardHTML_('ops-m-26', { contentRows: [] }, { ids: ['edu_sunbaakim'], bare: true, hideTasks: true });
+assert(sunbaakimRow.indexOf('최근 게시일 -') >= 0 && sunbaakimRow.indexOf('최근 게시일 12/2') < 0 && sunbaakimRow.indexOf('최근 게시일 11/23') < 0, '필요행 가입일은 최근 게시일이 아님');
+assert(ctx.readChannelCare_('edu_goodjob').lastPublishedAt === '2026-12-02' && /1공고 1게시/.test(ctx.readChannelCare_('edu_goodjob').memo), '저장 기록이 없으면 굿잡피티 시드');
+assert(ctx.readChannelCare_('edu_hoho').memo.indexOf('40730427') >= 0 && ctx.readChannelCare_('edu_sunbaakim').memo.indexOf('가입 완료') >= 0, '저장 기록이 없으면 호호요가·필요행 시드 메모');
+assert(!ctx.readChannelCare_('edu_sunbaakim').lastPublishedAt, '필요행은 시드 게시일이 없음');
+var prevGet = ctx.localStorage.getItem;
+ctx.localStorage.getItem = function(k){
+  if(k === 'ht_ops_status_ui_v1') return JSON.stringify({ openChannels: { edu_goodjob: true, edu_hoho: true, edu_sunbaakim: true } });
+  return prevGet(k);
+};
+var eduOpen = ctx.renderOpsChannelBoardHTML_('ops-m-26', { contentRows: [] }, { ids: ['edu_goodjob', 'edu_hoho', 'edu_sunbaakim'], bare: true, hideTasks: true });
+assert(eduOpen.indexOf('1854') >= 0 && eduOpen.indexOf('40730427') >= 0 && eduOpen.indexOf('가입 완료') >= 0, '시드 운영 메모가 교육 홍보 상세에 보임');
+ctx.notes['ch-edu_goodjob'] = JSON.stringify({ lastPublishedAt: todayYmd, memo: '기기에서 적은 메모' });
+var kept = ctx.readChannelCare_('edu_goodjob');
+assert(kept.lastPublishedAt === todayYmd && kept.memo === '기기에서 적은 메모', '저장한 게시일·메모는 시드보다 우선');
+var keptHtml = ctx.renderOpsChannelBoardHTML_('ops-m-26', { contentRows: [] }, { ids: ['edu_goodjob'], bare: true, hideTasks: true });
+assert(keptHtml.indexOf('최근 게시일 ' + todayMd) >= 0 && keptHtml.indexOf('기기에서 적은 메모') >= 0 && keptHtml.indexOf('1공고 1게시') >= 0, '저장 게시일·메모는 보이고 시드 운영 기준은 남음');
+delete ctx.notes['ch-edu_goodjob'];
+ctx.notes['ch-edu_sunbaakim'] = JSON.stringify({ memo: '등업 신청함' });
+assert(ctx.readChannelCare_('edu_sunbaakim').memo === '등업 신청함' && ctx.readChannelCare_('edu_sunbaakim').lastPublishedAt == null, '필요행 저장 메모는 유지하고 게시일은 비움');
+delete ctx.notes['ch-edu_sunbaakim'];
+ctx.localStorage.getItem = prevGet;
 
 if(failed){
   console.error(failed + ' failed');

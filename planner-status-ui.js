@@ -608,14 +608,35 @@ function opsDaysSince_(iso){
   if(typeof ms !== 'number' || isNaN(ms)) return null;
   return Math.floor((Date.now() - ms) / 86400000);
 }
+function channelSeedCare_(id){
+  var board = (typeof getOpsMarketingSeed_ === 'function' && getOpsMarketingSeed_().channelBoard) || {};
+  var list = board.channels || [];
+  var care = {};
+  for(var i = 0; i < list.length; i++){
+    var ch = list[i];
+    if(!ch || ch.id !== id) continue;
+    if(ch.lastPublishedAt) care.lastPublishedAt = String(ch.lastPublishedAt);
+    if(ch.memo) care.memo = String(ch.memo);
+    break;
+  }
+  return care;
+}
+function mergeChannelCare_(id, saved){
+  saved = saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {};
+  var seed = channelSeedCare_(id);
+  var out = {};
+  Object.keys(seed).forEach(function(key){ out[key] = seed[key]; });
+  Object.keys(saved).forEach(function(key){ out[key] = saved[key]; });
+  return out;
+}
 function readChannelCare_(id){
   var om = typeof getOpsManualState_ === 'function' ? getOpsManualState_() : { notes: {} };
   var raw = om.notes && om.notes['ch-' + id];
-  if(!raw) return {};
+  if(!raw) return mergeChannelCare_(id, {});
   try {
     var parsed = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
-  } catch(e){ return {}; }
+    return mergeChannelCare_(id, parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {});
+  } catch(e){ return mergeChannelCare_(id, {}); }
 }
 function writeChannelCare_(id, care){
   if(typeof setOpsSingleNote_ !== 'function') return;

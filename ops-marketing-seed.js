@@ -3,7 +3,7 @@
  * 네이버 수치는 tools/marketing_report.py가 만든 JSON을 불러오고, 구글·당근은 화면에서 입력합니다.
  */
 var OPS_MARKETING_SEED = {
-  version: 'mkt-2026-12-01',
+  version: 'mkt-2026-12-25',
   /** 운동센터 포지션과 맞지 않는 의료 의도 검색어 (노출되면 끄기 제안) */
   medicalPattern: '병원|의원|한의원|정형외과|신경외과|의학과|클리닉|전문의|명의|시술|수술|주사|치료|추나|디스크탈출',
   thresholds: {
@@ -111,9 +111,9 @@ var OPS_MARKETING_SEED = {
       { id: 'gbp', group: 'global', label: '구글 비즈니스 프로필·구글 지도 리뷰', enabled: false, established: false, botPost: false, manualPost: false, checklist: 'news', owner: 'Ori', perWeek: 0 },
       { id: 'en_blog', group: 'global', label: '영문 블로그', enabled: false, established: false, botPost: false, manualPost: false, checklist: 'sns', owner: 'Ori', perWeek: 0 },
       { id: 'en_ig', group: 'global', label: '인스타 영문', enabled: false, established: false, botPost: false, manualPost: false, checklist: 'sns', owner: 'Ori', perWeek: 0 },
-      { id: 'edu_goodjob', group: 'edu', label: '굿잡피티 교육정보 공고등록', href: 'https://www.goodjobpt.com/edu', enabled: true, established: false, botPost: false, manualPost: true, checklist: 'edu', owner: '준규', perWeek: 0, keys: [], cardCats: [3], checkMethod: 'manual', note: '대상 물리치료사. 회원이면 등록 가능. 물리치료 직무와 관련 있어야 하고, 홍보가 과하면 제한될 수 있음.' },
-      { id: 'edu_hoho', group: 'edu', label: '호호요가 워크샵·특강 정보', href: 'https://www.hohoyoga.com/lecture', enabled: true, established: false, botPost: false, manualPost: true, checklist: 'edu', owner: '준규', perWeek: 0, keys: [], cardCats: [1, 5], checkMethod: 'manual', note: '대상 운동·요가 강사. 외부 교육 모집글이 올라와 있음. 특강 게시판은 포인트 없음. 커뮤니티에 반복 홍보하면 포인트 차감.' },
-      { id: 'edu_sunbaakim', group: 'edu', label: '필요행', href: 'https://cafe.naver.com/sunbaakim', enabled: true, established: false, botPost: false, manualPost: true, checklist: 'edu', owner: '준규', perWeek: 0, keys: [], cardCats: [1, 5], checkMethod: 'manual', note: '네이버 카페. 대상 운동·필라테스 종사자. 실명 확인. 등업은 가입인사 1개와 댓글 1개. 메뉴에 자격증 정보, 필라테스 업체/홍보. 가입 후 공지 확인 필요.' },
+      { id: 'edu_goodjob', group: 'edu', label: '굿잡피티 교육정보 공고등록', href: 'https://www.goodjobpt.com/edu', enabled: true, established: true, botPost: false, manualPost: true, checklist: 'edu', owner: '준규', perWeek: 0, keys: [], cardCats: [3], checkMethod: 'manual', lastPublishedAt: '2026-12-02', memo: '2026-12-02 Re:Al 1/24 공고(1854번) 게시. 현재 공개 여부는 로그인 확인 필요. 2026-12-25 확정: 물작메 게시 일정에 맞춰 함께 관리. 이용규칙 1공고 1게시(중복 금지)·반복 게시 시 삭제 가능. 새 과정(CMT 3/7 등)과 기존 공고 상태를 확인한 뒤 원장님 OK를 거쳐 게시.', note: '대상 물리치료사. 2026-12-02 Re:Al 1/24 공고(1854번) 게시. 현재 공개 여부는 로그인 확인 필요. 2026-12-25 확정: 물작메 게시 일정에 맞춰 함께 관리. 이용규칙 1공고 1게시(중복 금지)·반복 게시 시 삭제 가능. 새 과정(CMT 3/7 등)과 기존 공고 상태를 확인한 뒤 원장님 OK를 거쳐 게시.' },
+      { id: 'edu_hoho', group: 'edu', label: '호호요가 워크샵·특강 정보', href: 'https://www.hohoyoga.com/lecture', enabled: true, established: true, botPost: false, manualPost: true, checklist: 'edu', owner: '준규', perWeek: 0, keys: [], cardCats: [1, 5], checkMethod: 'manual', lastPublishedAt: '2026-12-02', memo: '2026-12-02 Re:Al 1/24 특강 글 게시(https://www.hohoyoga.com/lecture/40730427). 2026-12-25 확정: 매주 1회 게시. 2MB 첨부 한도·반복 게시 규정 확인 후 원장님 OK를 거쳐 게시.', note: '대상 운동·요가 강사. 2026-12-02 Re:Al 1/24 특강 글 게시(https://www.hohoyoga.com/lecture/40730427). 2026-12-25 확정: 매주 1회 게시. 2MB 첨부 한도·반복 게시 규정 확인 후 원장님 OK를 거쳐 게시.' },
+      { id: 'edu_sunbaakim', group: 'edu', label: '필요행', href: 'https://cafe.naver.com/sunbaakim', enabled: true, established: false, botPost: false, manualPost: true, checklist: 'edu', owner: '준규', perWeek: 0, keys: [], cardCats: [1, 5], checkMethod: 'manual', memo: '가입 완료. 정회원 등업(가입인사 1 + 댓글 1) 진행 예정. 「자격증 정보」 게시판 활성도가 낮아 대체 운동 강사 채널 병행 조사 중.', note: '네이버 카페. 대상 운동·필라테스 종사자. 실명 확인. 2026-12-02 가입 완료. 정회원 등업(가입인사 1 + 댓글 1) 진행 예정. 「자격증 정보」 게시판 활성도가 낮아(최근 글 11/23, 조회수 0~23) 대체 운동 강사 채널 병행 조사 중.' },
       { id: 'edu_beauty', group: 'edu', label: '최고피부관리사 모임', href: 'https://cafe.daum.net/beautynbeauty', enabled: true, established: false, botPost: false, manualPost: true, checklist: 'edu', owner: '준규', perWeek: 0, keys: [], cardCats: [4], checkMethod: 'manual', note: '다음 카페. 대상 에스테티션(IFC 얼굴과정). 등업방법 필독 공지 있음. 교육 게시판 이름은 미확인. 가입 후 공지 확인 필요.' }
     ]
   },

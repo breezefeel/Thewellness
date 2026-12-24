@@ -1837,6 +1837,7 @@ var PlannerSyncRules = (function(){
       .replace(/약수역 3분 · 작전역 2분 · 1:1 예약제/g, '')
       .replace(/약수역 3분 · 1:1 예약제/g, '')
       .replace(/작전역 2분 · 1:1 예약제/g, '')
+      .replace(/힐자계 힐링센터 · 커뮤니티 도서관 옆 · 1:1 예약제/g, '')
       .replace(/하다가 불편하면 바로 멈추세요\.?/g, '')
       .replace(/프로필 링크에서 온라인 문진으로 확인해 보세요\.?/g, '')
       .replace(/톡톡으로 문의해 주세요\.?/g, '')
@@ -1855,7 +1856,12 @@ var PlannerSyncRules = (function(){
   function plannerNewsMinSentences(channel){
     if(channel === 'kakao') return 3;
     if(channel === 'karrot') return 3;
+    if(channel === 'apartner') return 3;
     return 4;
+  }
+  var PLANNER_APARTNER_END = '힐자계 힐링센터 · 커뮤니티 도서관 옆 · 1:1 예약제';
+  function plannerNewsHasWeeklyGreeting(text){
+    return /매주\s*(한\s*번|한번)?\s*(나눠|나누어|인사)|매주\s*한\s*번\s*나눠드려요/.test(String(text || ''));
   }
   function plannerLintNewsItem(channel, item, catId, fieldVisible, add){
     if(!item || typeof item !== 'object') return;
@@ -1867,6 +1873,23 @@ var PlannerSyncRules = (function(){
     if(fieldVisible('news', channel + '.body') || fieldVisible('news', channel + '.cta') || fieldVisible('news', channel + '.title')){
       if(/프로필\s*링크/.test(blob) || /온라인\s*문진/.test(blob)){
         add('news', channel + '.cta', 'news-cta', '소식 채널에는 프로필 링크·온라인 문진 문구를 쓰지 않아요. 네이버는 톡톡, 카카오는 채널, 당근은 채팅으로 안내해요', blob.slice(0, 80));
+      }
+      if(/https?:\/\//i.test(blob)){
+        add('news', channel + '.body', 'news-cta', '소식 본문에는 URL을 넣지 않아요', blob.slice(0, 80));
+      }
+    }
+    if(channel === 'apartner'){
+      if((fieldVisible('news', 'apartner.body') || fieldVisible('news', 'apartner.title') || fieldVisible('news', 'apartner.cta')) && plannerNewsHasWeeklyGreeting(blob)){
+        add('news', 'apartner.body', 'news-apartner', '아파트너에는 「매주 한 번 나눠드려요」 같은 주기성 인사 문구를 넣지 않아요', blob.slice(0, 80));
+      }
+      if(fieldVisible('news', 'apartner.body') && body.trim() && parseInt(catId, 10) === 1){
+        var lastLine = '';
+        body.replace(/\r\n?/g, '\n').split('\n').forEach(function(line){
+          if(String(line || '').trim()) lastLine = String(line).trim();
+        });
+        if(lastLine !== PLANNER_APARTNER_END){
+          add('news', 'apartner.body', 'news-apartner', '아파트너 본문 마지막 줄은 「' + PLANNER_APARTNER_END + '」여야 해요', lastLine.slice(0, 80));
+        }
       }
     }
     if(fieldVisible('news', channel + '.body') && body.trim()){
@@ -1897,7 +1920,7 @@ var PlannerSyncRules = (function(){
         add('news', channel + '.body', 'safety', '따라 하는 동작이 없는 소식에는 「하다가 불편하면 바로 멈추세요」를 넣지 않아요');
       }
     }
-    if(fieldVisible('news', channel + '.cta') && cta.trim() && (parseInt(catId, 10) === 1 || parseInt(catId, 10) === 2)){
+    if(channel !== 'apartner' && fieldVisible('news', channel + '.cta') && cta.trim() && (parseInt(catId, 10) === 1 || parseInt(catId, 10) === 2)){
       var expect = PLANNER_NEWS_CTA[channel] || PLANNER_NEWS_CTA.naver;
       if(cta.indexOf(plannerLintPhraseStem(expect)) < 0 && !/과정 신청/.test(cta)){
         add('news', channel + '.cta', 'news-cta', '이 채널 CTA는 「' + expect + '」처럼 URL 없이 안내해요', cta.slice(0, 80));
@@ -2089,7 +2112,7 @@ var PlannerSyncRules = (function(){
     }
     var news = input.news;
     if(news && typeof news === 'object'){
-      ['naver', 'kakao', 'karrot'].forEach(function(ch){
+      ['naver', 'kakao', 'karrot', 'apartner'].forEach(function(ch){
         var item = news[ch];
         if(!item || typeof item !== 'object') return;
         ['title', 'body', 'cta'].forEach(function(k){

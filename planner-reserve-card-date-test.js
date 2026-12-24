@@ -104,7 +104,7 @@ assert(JSON.stringify(published[CARD].externalReserve.insta.at) === JSON.stringi
 published[CARD].externalReserve = {};
 var blogBox = ctx.externalReserveSheetBlock_('blog');
 assert(blogBox.indexOf('id="sheet-external-reserve-blog"') >= 0 && blogBox.indexOf('onExternalReserveInput_') >= 0, '블로그 칸은 직접 예약 입력');
-assert(ctx.newsExternalReserveKey_('kakao') === 'newsKakao' && ctx.newsExternalReserveKey_('karrot') === 'newsKarrot' && ctx.newsExternalReserveKey_('naver') === 'newsNaver', '소식 채널별 기록 칸');
+assert(ctx.newsExternalReserveKey_('kakao') === 'newsKakao' && ctx.newsExternalReserveKey_('karrot') === 'newsKarrot' && ctx.newsExternalReserveKey_('naver') === 'newsNaver' && ctx.newsExternalReserveKey_('apartner') === 'newsApartner', '소식 채널별 기록 칸');
 
 var sheet = grab('renderSheetContent');
 assert(sheet.indexOf("externalReserveSheetBlock_('blog')") > 0, '블로그 탭에 연결');

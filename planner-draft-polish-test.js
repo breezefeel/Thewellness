@@ -151,6 +151,17 @@ assert((oneBranch.naver.body.match(/약수역 3분/g) || []).length === 1, 'cust
 var dosuNews = { naver: { title: '건강', body: '목은 어깨와 같이 움직여요.', cta: '프로필 링크에서 온라인 문진으로 확인해 보세요.' }, kakao: { title: '', body: '', cta: '' }, karrot: { title: '', body: '', cta: '' } };
 P.polishContent({ news: dosuNews }, { catId: 0 });
 assert(dosuNews.naver.body.indexOf(P.SAFETY) < 0 && dosuNews.naver.cta.indexOf('온라인 문진') < 0, '도수 news does not get the safety line or intake CTA');
+var aptNews = { apartner: { title: '자세', body: '매주 한 번 나눠드려요. 편한 자세로 서서 발 위치와 어깨 높이를 살펴봅니다.\n\nhttps://example.com/x\n\n약수역 3분 · 작전역 2분 · 1:1 예약제', cta: 'https://aptner.com' } };
+P.polishContent({ news: aptNews }, { catId: 1 });
+assert(aptNews.apartner.body.indexOf('매주 한 번') < 0, 'apartner drops weekly greeting');
+assert(aptNews.apartner.body.indexOf('http') < 0 && String(aptNews.apartner.cta).indexOf('http') < 0, 'apartner has no URL');
+assert(aptNews.apartner.body.indexOf(P.SAFETY) < 0, 'apartner observe-only drops the safety line');
+assert(aptNews.apartner.body.trim().split('\n').pop() === P.APARTNER_END, 'apartner body ends with the heiljagyae line');
+assert(aptNews.apartner.body.indexOf('약수역 3분') < 0, 'apartner does not keep the yaksu branch line');
+var aptFollow = { apartner: { title: '앉기', body: '숨을 6초 길게 내쉬면서 허리 근육 긴장을 이완해 보세요.', cta: '' } };
+P.polishContent({ news: aptFollow }, { catId: 1 });
+assert(aptFollow.apartner.body.indexOf(P.SAFETY) >= 0, 'apartner follow-along includes the safety line');
+assert(aptFollow.apartner.body.trim().split('\n').pop() === P.APARTNER_END, 'apartner follow-along still ends with the heiljagyae line');
 
 assert(P.isPlaceholderFlow({ title: '제목', angle: '카테고리·참고 자료 기반 흐름', steps: ['입력에 적힌 순서', '빠진 칸은 만들지 않음'] }), 'placeholder flow is detected');
 assert(!P.isPlaceholderFlow({ title: '턱이 당길 때', angle: '목과 같이 보기', steps: ['장면', '숨 고르기', '이유'] }), 'a real flow is kept');

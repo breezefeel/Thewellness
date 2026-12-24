@@ -6,6 +6,8 @@ var PlannerDraftPolish = (function(){
   var BRANCH_BOTH = '약수역 3분 · 작전역 2분 · 1:1 예약제';
   var BRANCH_YAKSU = '약수역 3분 · 1:1 예약제';
   var BRANCH_INCHEON = '작전역 2분 · 1:1 예약제';
+  var APARTNER_END = '힐자계 힐링센터 · 커뮤니티 도서관 옆 · 1:1 예약제';
+  var APARTNER_WEEKLY_RE = /매주\s*(한\s*번|한번)?\s*(나눠|나누어|인사)|매주\s*한\s*번\s*나눠드려요/;
   var CTA_DM = 'DM으로 지금 상태를 알려 주세요.';
   var CTA_INTAKE = '프로필 링크에서 온라인 문진으로 확인해 보세요.';
   var CTA_TALKTALK = '톡톡으로 문의해 주세요.';
@@ -44,12 +46,37 @@ var PlannerDraftPolish = (function(){
     return '';
   }
   function newsCtaLine(catId, channel){
+    if(channel === 'apartner') return '';
     if(isExpert(catId)) return CTA_COURSE_NEWS;
     if(catId === 0) return '';
     if(channel === 'karrot') return CTA_CHAT;
     if(channel === 'kakao') return CTA_KAKAO;
     if(catId === 1 || catId === 2) return CTA_TALKTALK;
     return '';
+  }
+  function stripApartnerWeeklyGreeting(text){
+    return dropMatchingSentences(text, APARTNER_WEEKLY_RE);
+  }
+  function stripBranchLinesForApartner(text){
+    return String(text || '').replace(/\r\n/g, '\n').split('\n').filter(function(line){
+      var t = String(line || '').trim();
+      if(!t) return true;
+      if(t === BRANCH_BOTH || t === BRANCH_YAKSU || t === BRANCH_INCHEON) return false;
+      if(/약수역/.test(t) && /작전역/.test(t) && /예약제/.test(t)) return false;
+      return true;
+    }).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  }
+  function enforceApartnerEndLine(text){
+    var t = stripBranchLinesForApartner(text);
+    t = t.replace(/힐자계\s*힐링센터\s*[·.•]\s*커뮤니티\s*도서관\s*옆\s*[·.•]\s*1\s*:\s*1\s*예약제/g, APARTNER_END);
+    var lines = t.split('\n');
+    var kept = [];
+    lines.forEach(function(line){
+      if(String(line || '').trim() === APARTNER_END) return;
+      kept.push(line);
+    });
+    t = kept.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+    return (t ? t + '\n\n' : '') + APARTNER_END;
   }
   /** 따라 하는 동작이 있는 셀프케어인지. 관찰만 하는 글은 안전 문구를 넣지 않는다. */
   function newsHasFollowAlongAction(text){
@@ -463,7 +490,7 @@ var PlannerDraftPolish = (function(){
   }
   function polishNews(news, opts){
     var id = catIdOf(opts);
-    ['naver', 'kakao', 'karrot'].forEach(function(ch){
+    ['naver', 'kakao', 'karrot', 'apartner'].forEach(function(ch){
       var item = news[ch];
       if(!item || typeof item !== 'object') return;
       ['title', 'body', 'cta'].forEach(function(k){
@@ -473,11 +500,34 @@ var PlannerDraftPolish = (function(){
       item.body = stripUrls(rewriteRedFlag(item.body || '', 'drop'));
       item.body = stripCtaLines(item.body);
       item.body = ensureNewsParagraphs(item.body);
-      if(isGeneral(id)) item.body = enforceBranchLine(item.body, id);
+      if(ch === 'apartner'){
+        item.title = stripApartnerWeeklyGreeting(item.title);
+        item.body = stripApartnerWeeklyGreeting(item.body);
+        item.cta = stripUrls(stripApartnerWeeklyGreeting(item.cta || ''));
+        if(id === 1) item.body = enforceApartnerEndLine(item.body);
+        else item.body = stripBranchLinesForApartner(item.body);
+      } else if(isGeneral(id)) {
+        item.body = enforceBranchLine(item.body, id);
+      }
       var newsBlob = (item.title || '') + '\n' + (item.body || '');
-      if(newsNeedsSafety(id, newsBlob)) item.body = insertBeforeBranch(item.body, SAFETY);
-      else item.body = stripSafetyLines(item.body);
-      if(id === 0) item.cta = stripCtaLines(stripUrls(item.cta || ''));
+      if(newsNeedsSafety(id, newsBlob)){
+        if(ch === 'apartner'){
+          var endAt = item.body.lastIndexOf(APARTNER_END);
+          if(endAt >= 0){
+            item.body = (item.body.slice(0, endAt).trim() + '\n\n' + SAFETY + '\n\n' + item.body.slice(endAt).trim()).replace(/\n{3,}/g, '\n\n');
+          } else {
+            item.body = insertBeforeBranch(item.body, SAFETY);
+          }
+        } else {
+          item.body = insertBeforeBranch(item.body, SAFETY);
+        }
+      } else {
+        item.body = stripSafetyLines(item.body);
+      }
+      if(ch === 'apartner'){
+        if(id === 1) item.body = enforceApartnerEndLine(item.body);
+        item.cta = stripUrls(item.cta || '');
+      } else if(id === 0) item.cta = stripCtaLines(stripUrls(item.cta || ''));
       else {
         var newsLine = newsCtaLine(id, ch);
         if(newsLine) item.cta = newsLine;
@@ -540,6 +590,7 @@ var PlannerDraftPolish = (function(){
     BRANCH_BOTH: BRANCH_BOTH,
     BRANCH_YAKSU: BRANCH_YAKSU,
     BRANCH_INCHEON: BRANCH_INCHEON,
+    APARTNER_END: APARTNER_END,
     CTA_DM: CTA_DM,
     CTA_INTAKE: CTA_INTAKE,
     CTA_TALKTALK: CTA_TALKTALK,

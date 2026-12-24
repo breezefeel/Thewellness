@@ -3166,11 +3166,17 @@ font-size: 13px; color: #166534; line-height: 1.65; margin-top: 8px;
 }
 .sheet-news-channels {
 display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 14px; align-items: center;
+max-width: 100%;
 }
 .sheet-news-chip {
 -webkit-appearance: none; appearance: none; margin: 0; cursor: pointer; font-family: inherit;
 border: 1px solid #E5E7EB; background: #F8F7F4; color: #6B7280;
 border-radius: 999px; padding: 7px 14px; font-size: 12px; font-weight: 700;
+flex: 0 0 auto; white-space: nowrap; max-width: 100%;
+}
+@media (max-width: 420px) {
+  .sheet-news-channels { gap: 6px; }
+  .sheet-news-chip { padding: 7px 11px; font-size: 12px; }
 }
 .sheet-news-chip:hover { background: #F3F4F6; color: #374151; }
 .sheet-news-chip.active {

@@ -90,6 +90,7 @@ var PlannerImport = (function(){
     if(!text) return { slot: 'naver', recognized: false };
     if(/카카오|kakao/i.test(text)) return { slot: 'kakao', recognized: true };
     if(/당근|karrot/i.test(text)) return { slot: 'karrot', recognized: true };
+    if(/아파트너|apartner|aptner/i.test(text)) return { slot: 'apartner', recognized: true };
     if(/네이버|플레이스|naver|smartplace/i.test(text)) return { slot: 'naver', recognized: true };
     return { slot: 'naver', recognized: false };
   }

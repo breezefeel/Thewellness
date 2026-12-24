@@ -13936,7 +13936,7 @@ function getContentRulesV2Text_(catId){
       : ((id === 3 || id === 4 || id === 5)
         ? '18. 끝 행동은 채널당 하나. 소식은 「과정 신청으로 이어가 주세요.」 인스타에는 문의 문구를 넣지 않습니다. 블로그는 과정 신청. URL은 없습니다.'
         : (id === 1
-          ? '18. 끝 행동은 채널당 하나. 리얼무브먼트 인스타는 「프로필 링크에서 온라인 문진으로 확인해 보세요.」 소식은 프로필 링크가 없으므로 네이버는 「톡톡으로 문의해 주세요.」, 카카오는 「카카오 채널로 문의해 주세요.」, 당근은 「채팅으로 문의해 주세요.」 URL은 없습니다. 블로그는 예약.'
+          ? '18. 끝 행동은 채널당 하나. 리얼무브먼트 인스타는 「프로필 링크에서 온라인 문진으로 확인해 보세요.」 소식은 프로필 링크가 없으므로 네이버는 「톡톡으로 문의해 주세요.」, 카카오는 「카카오 채널로 문의해 주세요.」, 당근은 「채팅으로 문의해 주세요.」 아파트너 본문 마지막 줄은 「힐자계 힐링센터 · 커뮤니티 도서관 옆 · 1:1 예약제」이고, 매주 주기성 인사 문구와 URL은 넣지 않습니다. URL은 없습니다. 블로그는 예약.'
           : '18. 끝 행동은 채널당 하나. 「온라인 문진」은 넣지 마세요. 블로그는 예약. 소식에는 URL이 없습니다.')),
     '19. 논문·연구 인용: 논문이나 연구를 인용할 때는 연구 설계(대상·비교군·지표 등)만 적고 끝내지 마세요. 해당 논문의 실제 핵심 결과(주요 수치·결론)까지 반드시 함께 적어 독자가 만족할 수 있게 마무리하세요. 입력·메모·검증된 근거에 없는 수치나 결론은 만들지 마세요. 인스타·쓰레드처럼 굵게 서식이 없는 채널에서는 연구 설계와 핵심 결과를 한 긴 문단에 이어 붙이지 말고, 빈 줄로 문단을 나눠 별도 결론 블록([연구 결과] 소제목 + 짧은 줄바꿈 또는 • 불릿 2줄 안팎)으로 핵심 결론과 수치가 한눈에 들어오게 구성하세요. 일반인 대상(도수·리얼무브먼트·리얼페이스) 인스타·쓰레드에서는 중앙값, HR 0.72 같은 통계 약어를 그대로 옮기지 말고, 쉬운 말과 핵심 수치로 풀어 쓰세요. 전문가 과정(CMT·Re:Al·IFC)은 필요하면 학술 지표를 함께 써도 되고, 결론 블록은 마찬가지로 띄워 쓰세요. 쓰레드 댓글은 빈 줄이 댓글 구분이므로, 설계와 결과는 서로 다른 댓글에 두고 댓글 4개는 유지하세요.'
   ];
@@ -14294,15 +14294,35 @@ function getPlanTierClass_(tier){ return 'plan-tier-' + tier; }
 /** 블로그·인스타·이미지 워크플로 — 도수·리:얼·뷰티·교육 탭 */
 function isBlogInstaCategory(catId){ return catId !== 6 && catId !== 7 && catId !== 8; }
 
-/** 소식 채널(네이버 플레이스·카카오·당근) — 같은 주제, 채널별 톤만 다름 */
+/** 소식 채널(네이버 플레이스·카카오·당근·아파트너) — 같은 주제, 채널별 톤만 다름 */
 var NEWS_CHANNEL_DEFS_ = [
   { id: 'naver', label: '네이버' },
   { id: 'kakao', label: '카카오' },
-  { id: 'karrot', label: '당근' }
+  { id: 'karrot', label: '당근' },
+  { id: 'apartner', label: '아파트너' }
 ];
+var NEWS_APARTNER_NOTE_MARK_ = '[아파트너 복사 본문]';
+var NEWS_APARTNER_END_LINE_ = '힐자계 힐링센터 · 커뮤니티 도서관 옆 · 1:1 예약제';
+function newsChannelIds_(){
+  return NEWS_CHANNEL_DEFS_.map(function(d){ return d.id; });
+}
+function newsPublishKeyForChannel_(ch){
+  ch = normalizeNewsChannel_(ch);
+  if(ch === 'kakao') return 'newsKakao';
+  if(ch === 'karrot') return 'newsKarrot';
+  if(ch === 'apartner') return 'newsApartner';
+  return 'newsNaver';
+}
+function newsChannelFromPublishKey_(key){
+  if(key === 'newsKakao') return 'kakao';
+  if(key === 'newsKarrot') return 'karrot';
+  if(key === 'newsApartner') return 'apartner';
+  if(key === 'newsNaver') return 'naver';
+  return '';
+}
 function normalizeNewsChannel_(ch){
   ch = String(ch || '').toLowerCase();
-  if(ch === 'naver' || ch === 'kakao' || ch === 'karrot') return ch;
+  if(ch === 'naver' || ch === 'kakao' || ch === 'karrot' || ch === 'apartner') return ch;
   return 'naver';
 }
 function getNewsChannel_(){
@@ -14318,10 +14338,89 @@ function ensureNewsBlock_(content){
   });
   return content.news;
 }
+/** 카드 메모의 [아파트너 복사 본문]을 소식 칸 모양으로 읽는다. 기존 카드 호환용. */
+function parseApartnerCopyFromSourceNote_(note){
+  var src = String(note || '').replace(/\r\n/g, '\n');
+  var idx = src.indexOf(NEWS_APARTNER_NOTE_MARK_);
+  if(idx < 0){
+    var loose = src.search(/아파트너\s*복사\s*본문/);
+    if(loose < 0) return null;
+    idx = loose;
+    src = src.slice(0, idx) + NEWS_APARTNER_NOTE_MARK_ + src.slice(idx).replace(/\[?\s*아파트너\s*복사\s*본문\s*\]?/, '');
+    idx = src.indexOf(NEWS_APARTNER_NOTE_MARK_);
+  }
+  var rest = src.slice(idx + NEWS_APARTNER_NOTE_MARK_.length).replace(/^\s+/, '');
+  var nextHead = rest.search(/\n\s*\[[^\]\n]{1,40}\]/);
+  if(nextHead >= 0) rest = rest.slice(0, nextHead);
+  rest = rest.replace(/^\s+|\s+$/g, '');
+  if(!rest) return null;
+  var title = '';
+  var body = rest;
+  var cta = '';
+  var labeledTitle = rest.match(/^(?:제목(?:\s*[·.]\s*첫\s*줄)?|첫\s*줄)\s*[:：]\s*(.+)$/m);
+  var labeledBody = rest.match(/(?:^|\n)본문\s*[:：]\s*\n?([\s\S]*?)(?=\n\s*CTA\s*[:：]|$)/);
+  var labeledCta = rest.match(/(?:^|\n)CTA\s*[:：]\s*([\s\S]+)$/);
+  if(labeledTitle || labeledBody || labeledCta){
+    if(labeledTitle) title = String(labeledTitle[1] || '').trim();
+    if(labeledBody) body = String(labeledBody[1] || '').trim();
+    else if(labeledTitle){
+      body = rest.replace(labeledTitle[0], '').replace(/(?:^|\n)CTA\s*[:：][\s\S]*$/, '').trim();
+    }
+    if(labeledCta) cta = String(labeledCta[1] || '').trim();
+  } else {
+    var lines = rest.split('\n');
+    var first = String(lines[0] || '').trim();
+    if(first && first.length <= 80 && !/[.。!?]$/.test(first) && lines.length > 1){
+      title = first;
+      body = lines.slice(1).join('\n').replace(/^\s+/, '').trim();
+    }
+  }
+  var bodyLines = String(body || '').split('\n');
+  var last = '';
+  for(var i = bodyLines.length - 1; i >= 0; i--){
+    if(String(bodyLines[i] || '').trim()){ last = String(bodyLines[i]).trim(); break; }
+  }
+  if(!cta && last && /(문의해|채팅으로|톡톡으로|카카오 채널)/.test(last) && last.indexOf(NEWS_APARTNER_END_LINE_) < 0){
+    cta = last;
+    body = bodyLines.filter(function(line, n){
+      return !(n === bodyLines.length - 1 || (n > 0 && String(line).trim() === last && bodyLines.slice(n + 1).every(function(x){ return !String(x).trim(); })));
+    }).join('\n').replace(/\s+$/, '');
+    if(String(body).trim().split('\n').pop().trim() === last){
+      var cut = body.lastIndexOf(last);
+      if(cut >= 0) body = body.slice(0, cut).replace(/\s+$/, '');
+    }
+  }
+  if(!title && !String(body || '').trim() && !cta) return null;
+  return { title: title, body: String(body || '').trim(), cta: cta };
+}
+function currentNewsDraft_(){
+  try {
+    if(state.selectedId && typeof findDraftByIdAnywhere_ === 'function') return findDraftByIdAnywhere_(state.selectedId);
+  } catch(eDraft){}
+  return null;
+}
+function hydrateNewsApartnerFromNote_(content, draft){
+  if(!content) return content;
+  ensureNewsBlock_(content);
+  if(newsChannelHasContent_(content.news.apartner)) return content;
+  draft = draft || currentNewsDraft_();
+  var parsed = parseApartnerCopyFromSourceNote_(draft && draft.sourceNote);
+  if(!parsed) return content;
+  content.news.apartner = {
+    title: parsed.title || '',
+    body: parsed.body || '',
+    cta: parsed.cta || ''
+  };
+  return content;
+}
 function getNewsChannelItem_(content, ch){
   var news = ensureNewsBlock_(content);
   if(!news) return { title: '', body: '', cta: '' };
   ch = normalizeNewsChannel_(ch || getNewsChannel_());
+  if(ch === 'apartner' && !newsChannelHasContent_(news.apartner)){
+    hydrateNewsApartnerFromNote_(content, currentNewsDraft_());
+    news = content.news;
+  }
   return news[ch] || { title: '', body: '', cta: '' };
 }
 function newsChannelHasContent_(item){
@@ -14329,13 +14428,15 @@ function newsChannelHasContent_(item){
   return !!(String(item.title || '').trim() || String(item.body || '').trim() || String(item.cta || '').trim());
 }
 function newsHasAnyContent_(content){
-  if(!content || !content.news) return false;
-  return NEWS_CHANNEL_DEFS_.some(function(d){ return newsChannelHasContent_(content.news[d.id]); });
+  if(!content) return false;
+  if(content.news && NEWS_CHANNEL_DEFS_.some(function(d){ return newsChannelHasContent_(content.news[d.id]); })) return true;
+  var parsed = parseApartnerCopyFromSourceNote_((currentNewsDraft_() || {}).sourceNote);
+  return !!(parsed && (parsed.title || parsed.body || parsed.cta));
 }
 function formatNewsChannelText_(item, ch){
   item = item || {};
   ch = normalizeNewsChannel_(ch);
-  var label = ({ naver: '네이버 소식', kakao: '카카오 채널', karrot: '당근 소식' })[ch] || '소식';
+  var label = ({ naver: '네이버 소식', kakao: '카카오 채널', karrot: '당근 소식', apartner: '아파트너' })[ch] || '소식';
   var parts = ['[' + label + ']'];
   if(item.title) parts.push(String(item.title).trim());
   if(item.body) parts.push('', String(item.body).trim());
@@ -14345,14 +14446,15 @@ function formatNewsChannelText_(item, ch){
 var DEFAULT_NEWS_CHANNELS_PROMPT = `목소리는 기본 지침의 [목소리와 원칙]을 따른다. 여기에는 이 채널의 형식과 본보기만 둔다.
 
 [소식 형식]
-같은 소재를 세 채널로. 존댓말. URL은 넣지 않는다. 끝 행동은 하나. 소식 채널(네이버 플레이스·카카오·당근)에는 프로필 링크가 없다. 「프로필 링크에서 온라인 문진으로 확인해 보세요.」는 쓰지 않는다. CTA는 네이버 「톡톡으로 문의해 주세요.」, 카카오 「카카오 채널로 문의해 주세요.」, 당근 「채팅으로 문의해 주세요.」 교육(CMT·IFC·Re:Al)은 「과정 신청으로 이어가 주세요.」
+같은 소재를 네 채널로. 존댓말. URL은 넣지 않는다. 끝 행동은 하나. 소식 채널(네이버 플레이스·카카오·당근·아파트너)에는 프로필 링크가 없다. 「프로필 링크에서 온라인 문진으로 확인해 보세요.」는 쓰지 않는다. CTA는 네이버 「톡톡으로 문의해 주세요.」, 카카오 「카카오 채널로 문의해 주세요.」, 당근 「채팅으로 문의해 주세요.」 아파트너는 본문 마지막 줄로 위치를 안내하고 CTA 칸은 비우거나 URL 없는 문의 한 줄만 둔다. 교육(CMT·IFC·Re:Al)은 「과정 신청으로 이어가 주세요.」
 본문은 2~3줄 요약으로 끝내지 않는다. 독자가 무엇을 확인해야 하는지(구체 항목)와 왜 살펴보는지(목적)가 드러나게 쓰고, 문단 사이에 빈 줄을 둔다.
 「하다가 불편하면 바로 멈추세요」는 따라 하는 동작이 있는 리얼무브먼트 셀프 케어에만 쓴다. 거울 보기·서서 자세 살펴보기처럼 관찰만 하는 글에는 넣지 않는다. 도수·날씨·그 밖에는 넣지 않는다.
 신규는 맞는 사람과 다음 행동. 기존은 다음 수업. 원데이는 날짜·가격·오는 길을 앞에. 정규·교육은 적합성을 앞에, 가격은 말미.
 1) naver: 제목 + 본문 4~7문장 + CTA
 2) kakao: 본문 3~5문장 + 채널 CTA
 3) karrot: 본문 3~6문장. 근처·이번. 판매 톤을 올리지 않음. CTA는 채팅 한 줄
-지점 줄은 본문에 그대로 「약수역 3분 · 작전역 2분 · 1:1 예약제」를 한 번만. 같은 지점을 두 번 잇지 않는다. 쉼표 문장으로 풀어 쓰지 않는다. 리얼페이스는 「작전역 2분 · 1:1 예약제」만. 한 지점만 안내할 때는 그 지점 정보를 한 번만. 병원·진료 문장은 넣지 않는다. 논문·연구를 인용하면 설계만 적지 말고 핵심 결과까지 적는다. 일반인 글은 통계 약어를 쉬운 말로 풀어 쓴다.
+4) apartner: 제목 + 본문 3~6문장. 단지 이웃에게 나누는 생활 글. 「매주 한 번 나눠드려요」처럼 주기성 인사 문구는 넣지 않는다. 본문 마지막 줄은 반드시 「힐자계 힐링센터 · 커뮤니티 도서관 옆 · 1:1 예약제」(사이사이 중간점 ·). 약수역·작전역 지점 줄은 넣지 않는다. URL 없음.
+지점 줄은 네이버·카카오·당근 본문에 그대로 「약수역 3분 · 작전역 2분 · 1:1 예약제」를 한 번만. 같은 지점을 두 번 잇지 않는다. 쉼표 문장으로 풀어 쓰지 않는다. 리얼페이스는 「작전역 2분 · 1:1 예약제」만. 한 지점만 안내할 때는 그 지점 정보를 한 번만. 병원·진료 문장은 넣지 않는다. 논문·연구를 인용하면 설계만 적지 말고 핵심 결과까지 적는다. 일반인 글은 통계 약어를 쉬운 말로 풀어 쓴다.
 
 [소식 본보기 — 따라 하는 동작]
 제목: 같은 의자인데 목이 편한 앉기
@@ -14362,7 +14464,12 @@ cta: 톡톡으로 문의해 주세요.
 [소식 본보기 — 관찰만]
 제목: 서 있을 때 내 자세, 한번 살펴본 적 있나요
 본문: 편한 자세로 선 뒤 발 위치, 무릎 방향, 어깨 높이, 머리 기울기를 차례로 살펴봅니다.\n\n어디가 한쪽으로 쏠리는지 보는 이유는, 지금 몸이 어디에 기대 서 있는지를 먼저 알기 위해서입니다.\n\n지금 있는 그대로를 관찰하는 것이 셀프케어의 첫걸음입니다. 고치려고 힘을 주기 전에, 보이는 차이를 그대로 적어 두세요.\n\n약수역 3분 · 작전역 2분 · 1:1 예약제
-cta: 채팅으로 문의해 주세요.`;
+cta: 채팅으로 문의해 주세요.
+
+[소식 본보기 — 아파트너 관찰]
+제목: 서 있을 때 내 자세, 한번 살펴본 적 있나요
+본문: 편한 자세로 선 뒤 발 위치, 무릎 방향, 어깨 높이, 머리 기울기를 차례로 살펴봅니다.\n\n어디가 한쪽으로 쏠리는지 보는 이유는, 지금 몸이 어디에 기대 서 있는지를 먼저 알기 위해서입니다.\n\n지금 있는 그대로를 관찰하는 것이 셀프케어의 첫걸음입니다. 고치려고 힘을 주기 전에, 보이는 차이를 그대로 적어 두세요.\n\n힐자계 힐링센터 · 커뮤니티 도서관 옆 · 1:1 예약제
+cta: `
 
 /** 본문 삽입용 사진 슬롯 수 (일반·전문가 3장 / 힐자계 2장 / 일상 0) */
 function getImageSlotCount(catId){
@@ -14547,11 +14654,12 @@ const YAKSU_KARROT_NEWS_WRITE_ = 'https://bizprofile.karrotwebview.com/biz_accou
 const SMARTPLACE_ANDROID_PKG_ = 'com.naver.smartplace';
 const KAKAO_PARTNER_ANDROID_PKG_ = 'com.kakao.yellowid';
 const KARROT_ANDROID_PKG_ = 'com.towneers.www';
-/** 소식 올리는 곳은 약수점 3곳만 둔다. 당근 비즈니스는 새 링크를 받으면 YAKSU_KARROT_NEWS_WRITE_ 한 곳만 바꾸면 된다. */
+/** 소식 올리는 곳. 네이버·카카오·당근은 약수점, 아파트너는 앱·웹. 당근 비즈니스는 새 링크를 받으면 YAKSU_KARROT_NEWS_WRITE_ 한 곳만 바꾸면 된다. */
 const NEWS_POST_LINKS_ = {
   naver: { label: '네이버 스마트플레이스 약수점', href: YAKSU_NAVER_NEWS_WRITE_, title: '네이버 스마트플레이스 약수점 소식 작성' },
   kakao: { label: '카카오 채널 약수점', href: YAKSU_KAKAO_NEWS_WRITE_, title: '카카오 채널 약수점 소식 작성' },
-  karrot: { label: '당근 비즈니스 약수점', href: YAKSU_KARROT_NEWS_WRITE_, title: '당근 비즈니스 약수점 소식 작성' }
+  karrot: { label: '당근 비즈니스 약수점', href: YAKSU_KARROT_NEWS_WRITE_, title: '당근 비즈니스 약수점 소식 작성' },
+  apartner: { label: '아파트너', href: 'https://www.aptner.com/', title: '아파트너 게시판' }
 };
 function openNewsExternalWindow_(url){
   if(!url) return null;
@@ -14622,6 +14730,13 @@ function newsComposerTarget_(kind){
       iosSchemes: [scheme, scheme.replace('karrot://', 'daangn://')]
     };
   }
+  if(kind === 'apartner'){
+    return {
+      web: APARTNER_WEB,
+      androidPkg: APARTNER_ANDROID_PKG,
+      iosSchemes: ['apartner://']
+    };
+  }
   return {
     web: YAKSU_NAVER_NEWS_WRITE_,
     androidPkg: SMARTPLACE_ANDROID_PKG_,
@@ -14658,14 +14773,14 @@ function sheetNewsCopyBar_(){
   '</div>';
 }
 function renderNewsPostLinksBarHTML_(){
-  var links = ['naver', 'kakao', 'karrot'].map(function(kind){
+  var links = ['naver', 'kakao', 'karrot', 'apartner'].map(function(kind){
     var item = NEWS_POST_LINKS_[kind];
     return '<a class="sheet-news-post-link" href="' + escapeHtml(item.href) +
       '" target="_blank" rel="noopener noreferrer" title="' + escapeHtml(item.title) +
       '" onclick="return openNewsPostTarget_(\'' + kind + '\',\'yaksu\',event)">' +
       escapeHtml(item.label) + '</a>';
   }).join('');
-  return '<div class="sheet-news-post-links" aria-label="약수 소식 작성">' +
+  return '<div class="sheet-news-post-links" aria-label="소식 작성">' +
     '<div class="sheet-news-post-row">' + links + '</div></div>';
 }
 function getBookingLinksFooterText_(){
@@ -16291,8 +16406,8 @@ const VOICE_AND_PRINCIPLES = `${VOICE_CORE_MARKER}
 단어: 도수·CMT가 아니면 통증·메디컬·재활·치료를 쓰지 않는다. 불편·뻐근함. 우리가 치료했다는 서술 금지. 도수·CMT만 임상 서술이 가능하다. 「완치」「처방」「수술 대신」 금지.
 의료법: 완치나 효과 보장, 비교·최상급, 환자 후기를 만들지 않는다.
 논문·연구: 논문이나 연구를 인용할 때는 연구 설계(대상·비교군·지표 등)만 적고 끝내지 않는다. 해당 논문의 실제 핵심 결과(주요 수치·결론)까지 반드시 함께 적어 독자가 만족할 수 있게 마무리한다. 입력·메모·검증된 근거에 없는 수치나 결론은 만들지 않는다. 인스타·쓰레드처럼 굵게 서식이 없는 채널에서는 연구 설계와 핵심 결과를 한 긴 문단에 이어 붙이지 않고, 빈 줄로 문단을 나눠 별도 결론 블록([연구 결과] 소제목 + 짧은 줄바꿈 또는 • 불릿 2줄 안팎)으로 핵심 결론과 수치가 한눈에 들어오게 구성한다. 일반인 대상(도수·리얼무브먼트·리얼페이스) 인스타·쓰레드에서는 중앙값, HR 0.72 같은 통계 약어를 그대로 옮기지 않고, 쉬운 말과 핵심 수치로 풀어 쓴다. 예: 재발까지 걸린 기간이 거의 2배 길었고 (208일 vs 112일), 재발 위험도 28% 낮았습니다. 전문가 과정(CMT·Re:Al·IFC)은 필요하면 학술 지표를 함께 써도 되고, 결론 블록은 마찬가지로 띄워 쓴다. 쓰레드 댓글은 빈 줄이 댓글 구분이므로, 설계와 결과는 서로 다른 댓글에 두고 댓글 4개는 유지한다.
-끝 행동: 하나. 저장·공유·팔로우 금지. 일반 인스타는 「프로필 링크에서 온라인 문진으로 확인해 보세요.」 소식은 프로필 링크가 없으므로 네이버는 톡톡, 카카오는 카카오 채널, 당근은 채팅으로 안내한다(URL 없음). 교육 소식은 「과정 신청으로 이어가 주세요.」 교육 인스타에는 문의 문구를 넣지 않는다. 블로그는 네이버 예약(일반은 약수·인천, 리얼페이스는 인천만, 교육은 과정 신청). 블로그 말미 링크는 시스템이 붙인다.
-지점: 지점 줄은 그대로 「약수역 3분 · 작전역 2분 · 1:1 예약제」. 리얼페이스는 「작전역 2분 · 1:1 예약제」만. 쉼표 문장으로 풀어 쓰지 않는다.
+끝 행동: 하나. 저장·공유·팔로우 금지. 일반 인스타는 「프로필 링크에서 온라인 문진으로 확인해 보세요.」 소식은 프로필 링크가 없으므로 네이버는 톡톡, 카카오는 카카오 채널, 당근은 채팅으로 안내한다(URL 없음). 아파트너 소식은 본문 마지막 줄을 「힐자계 힐링센터 · 커뮤니티 도서관 옆 · 1:1 예약제」로 두고, 「매주 한 번 나눠드려요」 같은 주기성 인사와 URL을 넣지 않는다. 교육 소식은 「과정 신청으로 이어가 주세요.」 교육 인스타에는 문의 문구를 넣지 않는다. 블로그는 네이버 예약(일반은 약수·인천, 리얼페이스는 인천만, 교육은 과정 신청). 블로그 말미 링크는 시스템이 붙인다.
+지점: 지점 줄은 그대로 「약수역 3분 · 작전역 2분 · 1:1 예약제」. 리얼페이스는 「작전역 2분 · 1:1 예약제」만. 아파트너는 「힐자계 힐링센터 · 커뮤니티 도서관 옆 · 1:1 예약제」. 쉼표 문장으로 풀어 쓰지 않는다.
 적신호: 블로그에만 「이럴 땐 병원에 가 보세요」. 「진료」는 쓰지 않는다. 인스타·쓰레드·릴스·소식에는 넣지 않는다.
 안전: 따라 하는 동작이 있는 일반인 셀프 케어만 인스타·소식에 「하다가 불편하면 바로 멈추세요」, 쓰레드에 「멈춰」. 거울 보기·서서 자세 살펴보기처럼 관찰만 하는 글과 전문가·교육 글에는 넣지 않는다.
 문장: 「~이 아닙니다」「~가 아닙니다」「~없습니다」「~하면 안 됩니다」로 대상을 정의하지 않는다. 그것이 무엇이고 누가 무엇을 하는지를 긍정문으로 쓴다. 「대부분」 금지. 본문은 리얼무브먼트·리얼페이스(띄어쓰기 없음). 매뉴얼. 👉 금지. 세션은 침대. 흐름 지시(짚는다·정리한다)는 본문에 쓰지 않는다.
@@ -18940,7 +19055,7 @@ function hasUsableAiDraftContent_(val){
   if(c.insta && (c.insta.caption || c.insta.text)) return true;
   if(c.threads && (c.threads.text || c.threads.body || c.threads.comment)) return true;
   if(c.news && typeof c.news === 'object'){
-    var newsOk = ['naver', 'kakao', 'karrot'].some(function(ch){
+    var newsOk = ['naver', 'kakao', 'karrot', 'apartner'].some(function(ch){
       var item = c.news[ch];
       return !!(item && (item.title || item.body || item.cta));
     });
@@ -24351,7 +24466,7 @@ function channelHasText_(content, ch){
   var block = content && content[ch];
   if(!block || typeof block !== 'object') return false;
   if(ch === 'news'){
-    return ['naver', 'kakao', 'karrot'].some(function(name){
+    return ['naver', 'kakao', 'karrot', 'apartner'].some(function(name){
       var item = block[name];
       return !!(item && (item.title || item.body || item.cta));
     });
@@ -25810,7 +25925,7 @@ function topicFromSyncedContent_(row, fromPublished){
   var body = String(threads.body || threads.text || '').trim();
   if(body) return body.split('\n')[0].trim().slice(0, 80);
   var news = content.news || {};
-  var channel = news.naver || news.kakao || news.karrot || {};
+  var channel = news.naver || news.kakao || news.karrot || news.apartner || {};
   if(channel.title && String(channel.title).trim()) return String(channel.title).trim();
   return '';
 }
@@ -28800,7 +28915,8 @@ function getPublishChannelBadgeLabel_(key){
     news: '소식',
     newsNaver: '네이버',
     newsKakao: '카카오',
-    newsKarrot: '당근'
+    newsKarrot: '당근',
+    newsApartner: '아파트너'
   };
   return map[key] || key;
 }
@@ -28820,7 +28936,7 @@ function getDraftPublishedChannelKeys_(draftId, catId){
   var pub = draftId && state.published[draftId];
   var tp = (pub && pub.tabPublished) || {};
   var required = getRequiredPublishKeysForCat_(catId);
-  var known = ['blog', 'insta', 'threads', 'image', 'community', 'thread', 'newsNaver', 'newsKakao', 'newsKarrot'];
+  var known = ['blog', 'insta', 'threads', 'image', 'community', 'thread', 'newsNaver', 'newsKakao', 'newsKarrot', 'newsApartner'];
   var seen = {};
   var out = [];
   required.forEach(function(k){
@@ -29940,7 +30056,7 @@ function opsMktReadyDraft_(cats, keys){
         if(tp[key]) return;
         var content = getDraftContent_(d.id);
         if(!content) return;
-        var newsCh = key === 'newsNaver' ? 'naver' : (key === 'newsKakao' ? 'kakao' : (key === 'newsKarrot' ? 'karrot' : ''));
+        var newsCh = newsChannelFromPublishKey_(key);
         var raw = newsCh ? (content.news && content.news[newsCh] && content.news[newsCh].body) : content[key];
         if(!raw) return;
         var text = '';
@@ -32123,8 +32239,10 @@ function socialScheduleBlockHTML_(channelKey){
 }
 function newsExternalReserveKey_(ch){
   ch = typeof normalizeNewsChannel_ === 'function' ? normalizeNewsChannel_(ch) : String(ch || 'naver');
+  if(typeof newsPublishKeyForChannel_ === 'function') return newsPublishKeyForChannel_(ch);
   if(ch === 'kakao') return 'newsKakao';
   if(ch === 'karrot') return 'newsKarrot';
+  if(ch === 'apartner') return 'newsApartner';
   return 'newsNaver';
 }
 function externalReserveChannelLabel_(channelKey){
@@ -32134,7 +32252,8 @@ function externalReserveChannelLabel_(channelKey){
     threads: '쓰레드',
     newsNaver: '네이버 소식',
     newsKakao: '카카오 소식',
-    newsKarrot: '당근 소식'
+    newsKarrot: '당근 소식',
+    newsApartner: '아파트너'
   };
   return names[channelKey] || '이 채널';
 }
@@ -32252,7 +32371,7 @@ function draftHasSavedBody_(draft){
   var news = content.news;
   if(news && typeof news === 'object'){
     var hit = false;
-    ['naver', 'kakao', 'karrot'].forEach(function(k){
+    ['naver', 'kakao', 'karrot', 'apartner'].forEach(function(k){
       var item = news[k];
       if(item && (String(item.title || '').trim() || String(item.body || '').trim())) hit = true;
     });
@@ -32275,10 +32394,10 @@ function draftSavedChannelKeys_(draft){
   if(co && (String(co.title || '').trim() || String(co.problem || '').trim() || String(co.selfCare || '').trim())) keys.push('community');
   var news = content.news;
   if(news && typeof news === 'object'){
-    ['naver', 'kakao', 'karrot'].forEach(function(k){
+    ['naver', 'kakao', 'karrot', 'apartner'].forEach(function(k){
       var item = news[k];
       if(item && (String(item.title || '').trim() || String(item.body || '').trim())){
-        keys.push(k === 'naver' ? 'newsNaver' : (k === 'kakao' ? 'newsKakao' : 'newsKarrot'));
+        keys.push(newsPublishKeyForChannel_(k));
       }
     });
   }
@@ -32344,7 +32463,7 @@ function lintVisibleFromContent_(content, catId){
   if(content && content.insta) visible.insta = ['hook', 'caption', 'hashtags'];
   if(content && content.threads) visible.threads = ['body', 'comment'];
   if(content && content.news){
-    ['naver', 'kakao', 'karrot'].forEach(function(ch){
+    ['naver', 'kakao', 'karrot', 'apartner'].forEach(function(ch){
       visible.news.push(ch + '.title', ch + '.body', ch + '.cta');
     });
   }
@@ -32875,6 +32994,7 @@ function inspectChecklistCatalog_(){
     { id: 'news-thin', group: '소식', text: '소식 본문이 2~3줄 빈약한 요약이 아니고, 확인할 항목과 살펴보는 목적이 문단으로 나뉘어 있다' },
     { id: 'news-safety', group: '소식', text: '따라 하는 동작이 없는 관찰 글에 「하다가 불편하면 바로 멈추세요」가 없다' },
     { id: 'news-cta', group: '소식', text: '프로필 링크·온라인 문진 문구가 없고, 네이버 톡톡·카카오 채널·당근 채팅으로 안내하며 URL이 없다' },
+    { id: 'news-apartner', group: '소식', text: '아파트너는 매주 주기성 인사 문구가 없고, 본문 마지막 줄이 「힐자계 힐링센터 · 커뮤니티 도서관 옆 · 1:1 예약제」이며 URL이 없다' },
     { id: 'blog-space', group: '블로그', text: '번호 목록·단계 항목 사이 빈 줄, 항목 제목 굵게, 문단 뭉침 없이 모바일에서 읽힌다' },
     { id: 'blog-structure', group: '블로그', text: '질문형 소제목, 도입 핵심 결론, 임상 관찰 문단, 실사진(얼굴 블러), 금지어 0건, 마크다운 기호가 본문에 보이지 않는다' },
     { id: 'sns-space', group: '인스타·쓰레드', text: '문단 나눔·줄바꿈이 있고, 하단 과정 안내·이벤트·링크·해시태그 사이에 빈 줄이 있다' },
@@ -32888,6 +33008,7 @@ function inspectRejectCatalog_(){
     '관찰만 하는 글에 「하다가 불편하면 바로 멈추세요」가 있으면 반려',
     '프로필 링크가 없는 소식 채널에 「프로필 링크」 문구가 있으면 반려',
     '소식에 URL이 있으면 반려',
+    '아파트너에 「매주 한 번 나눠드려요」 같은 주기성 인사가 있거나 본문 마지막 줄이 「힐자계 힐링센터 · 커뮤니티 도서관 옆 · 1:1 예약제」가 아니면 반려',
     '블로그 번호 항목이 빈 줄 없이 뭉쳐 있거나 항목 제목이 강조되지 않으면 반려',
     '금지어·마크다운 기호가 본문에 보이면 반려'
   ];
@@ -45811,10 +45932,10 @@ function renderSheetEmpty(draft, cat) {
     : isHeiljagyaeCategory(cat.id)
     ? 'AI가 <strong>아파트너 게시판 글</strong>을 만들어드려요'
     : isGeneralAudienceCategory(cat.id)
-    ? 'AI가 <strong>블로그(문제 제기·셀프 케어·원리)</strong>와 <strong>본문 사이 사진</strong>를 만들어드려요.<br>블로그 <strong>직접 올리기</strong> → 인스타 초안, 인스타 <strong>직접 올리기</strong> → 쓰레드 초안 순으로 만들어져요.<br><strong>소식</strong> 탭에서 같은 주제로 네이버·카카오·당근용 글도 만들 수 있어요.'
+    ? 'AI가 <strong>블로그(문제 제기·셀프 케어·원리)</strong>와 <strong>본문 사이 사진</strong>를 만들어드려요.<br>블로그 <strong>직접 올리기</strong> → 인스타 초안, 인스타 <strong>직접 올리기</strong> → 쓰레드 초안 순으로 만들어져요.<br><strong>소식</strong> 탭에서 같은 주제로 네이버·카카오·당근·아파트너용 글도 만들 수 있어요.'
     : isExpertCourseCategory(cat.id)
-    ? '교육·강의 <strong>영상 링크</strong> 또는 <strong>실습 사진</strong>을 먼저 올리면, AI가 그에 맞춰<br><strong>영상·사진 맥락 → 시연 포인트 → 원리 설명</strong> 글과 <strong>본문 사이 사진</strong>를 만들어요.<br>블로그 <strong>직접 올리기</strong> → 인스타, 인스타 <strong>직접 올리기</strong> → 쓰레드 순으로 만들어져요.<br><strong>소식</strong> 탭에서 네이버·카카오·당근용 글도 만들 수 있어요.'
-    : 'AI가 <strong>블로그</strong>와 <strong>본문 사이 사진</strong>를 만들어드려요.<br>블로그 <strong>직접 올리기</strong> → 인스타 초안, 인스타 <strong>직접 올리기</strong> → 쓰레드 초안 순으로 만들어져요.<br><strong>소식</strong> 탭에서 네이버·카카오·당근용 글도 만들 수 있어요.';
+    ? '교육·강의 <strong>영상 링크</strong> 또는 <strong>실습 사진</strong>을 먼저 올리면, AI가 그에 맞춰<br><strong>영상·사진 맥락 → 시연 포인트 → 원리 설명</strong> 글과 <strong>본문 사이 사진</strong>를 만들어요.<br>블로그 <strong>직접 올리기</strong> → 인스타, 인스타 <strong>직접 올리기</strong> → 쓰레드 순으로 만들어져요.<br><strong>소식</strong> 탭에서 네이버·카카오·당근·아파트너용 글도 만들 수 있어요.'
+    : 'AI가 <strong>블로그</strong>와 <strong>본문 사이 사진</strong>를 만들어드려요.<br>블로그 <strong>직접 올리기</strong> → 인스타 초안, 인스타 <strong>직접 올리기</strong> → 쓰레드 초안 순으로 만들어져요.<br><strong>소식</strong> 탭에서 네이버·카카오·당근·아파트너용 글도 만들 수 있어요.';
   const sourceNoteHtml = buildDraftReferencePreviewHTML_(draft, { catId: cat.id });
   const ytAnalysisHtml = draft.youtubeAnalysis
     ? `<div style="margin-bottom:16px;padding:12px 14px;background:#EFF6FF;border:1px solid #BFDBFE;border-radius:10px;">
@@ -46018,6 +46139,7 @@ function renderSheetContent(content, opts) {
     }
   } else if(tab==='news'){
     ensureNewsBlock_(content);
+    hydrateNewsApartnerFromNote_(content, sheetDraft);
     var newsCh = getNewsChannel_();
     var newsItem = getNewsChannelItem_(content, newsCh);
     var newsChips = '<div class="sheet-news-channels" role="tablist" aria-label="소식 채널">' +
@@ -46028,14 +46150,17 @@ function renderSheetContent(content, opts) {
       '</div>';
     if(!newsHasAnyContent_(content)){
       bodyHTML = tabsHTML + addSourceHtml + newsChips +
-        '<div class="sheet-insta-pending"><strong>소식 초안이 아직 없어요.</strong><br>같은 주제로 네이버·카카오·당근용 글을 한 번에 만들어요. 블로그 초안이 있으면 그걸 참고합니다.</div>' +
-        '<button type="button" class="btn-gen-big" onclick="genContent(event)" style="width:100%;margin-top:12px;">소식 3채널 만들기</button>';
+        '<div class="sheet-insta-pending"><strong>소식 초안이 아직 없어요.</strong><br>같은 주제로 네이버·카카오·당근·아파트너용 글을 한 번에 만들어요. 블로그 초안이 있으면 그걸 참고합니다.</div>' +
+        '<button type="button" class="btn-gen-big" onclick="genContent(event)" style="width:100%;margin-top:12px;">소식 채널 만들기</button>';
     } else {
-      var chLabel = ({ naver: '네이버 플레이스', kakao: '카카오 채널', karrot: '당근' })[newsCh] || '소식';
+      var chLabel = ({ naver: '네이버 플레이스', kakao: '카카오 채널', karrot: '당근', apartner: '아파트너' })[newsCh] || '소식';
+      var newsHelp = newsCh === 'apartner'
+        ? '아파트너 톤에 맞게 다듬으세요. 마지막 줄은 「힐자계 힐링센터 · 커뮤니티 도서관 옆 · 1:1 예약제」'
+        : (chLabel + ' 톤에 맞게 다듬으세요');
       bodyHTML = composeSheetTabLayout_(tab,
         addSourceHtml + newsChips + sheetNewsCopyBar_() +
         sheetEditField_('제목 · 첫 줄', 'sheet-news-title', newsItem.title || '', { rows: 2, title: true, regen: 'news.title', copy: true }) +
-        sheetEditField_('본문', 'sheet-news-body', newsItem.body || '', { rows: 10, regen: 'news.body', copy: true, paragraphs: true, help: chLabel + ' 톤에 맞게 다듬으세요' }) +
+        sheetEditField_('본문', 'sheet-news-body', newsItem.body || '', { rows: 10, regen: 'news.body', copy: true, paragraphs: true, help: newsHelp }) +
         sheetEditField_('CTA', 'sheet-news-cta', newsItem.cta || '', { rows: 3, regen: 'news.cta', copy: true, paragraphs: true }) +
         renderNewsPostLinksBarHTML_() +
         externalReserveSheetBlock_(newsExternalReserveKey_(newsCh)) +
@@ -47487,8 +47612,8 @@ var SHEET_FIELD_META_ = {
   'thread.topicTitle': { block: 'thread', label: '오늘의 한 줄', threadNorm: true, instr: '담백한 관찰·장면 한 줄. 짧은 감탄 가능. 따뜻한 위로·과한 감성 금지.' },
   'thread.summary':    { block: 'thread', label: '본문 (일상 나눔)', threadNorm: true, instr: '관찰 → 핵심 한 가지 → (선택) 짧은 감탄·철학 1문장. 담백·구어체. 과한 감성·설교 금지.' },
   'news.title': { block: 'news', label: '제목 · 첫 줄', instr: '소식용 제목 한 줄. 존댓말·질문형 권장. 과장 금지. 원데이면 일정 힌트, 정규면 적합성·변화 힌트.' },
-  'news.body':  { block: 'news', label: '본문', instr: '현재 채널 톤. 2~3줄 요약으로 끝내지 말 것. 독자가 무엇을 확인하는지(구체 항목)와 왜 살펴보는지(목적)를 문단으로 나눠 적기. 문단 사이 빈 줄. 「하다가 불편하면 바로 멈추세요」는 따라 하는 동작이 있는 글에만. 관찰만 하는 글에는 넣지 말 것. 신규=확신, 기존=이어짐. 원데이=일정·가격 먼저, 정규=가치·적합성 먼저. 네이버=정보·신뢰, 카카오=짧고 친근, 당근=동네·생활형. 존댓말.' },
-  'news.cta':   { block: 'news', label: 'CTA', instr: '끝 행동 하나. 소식에는 프로필 링크·온라인 문진 문구를 쓰지 마세요. 네이버는 「톡톡으로 문의해 주세요.」, 카카오는 「카카오 채널로 문의해 주세요.」, 당근은 「채팅으로 문의해 주세요.」 도수·날씨는 CTA를 넣지 마세요. URL 없음. 지점 줄은 본문에 「약수역 3분 · 작전역 2분 · 1:1 예약제」를 한 번만(리얼페이스는 작전역 2분 · 1:1 예약제만). 존댓말.' }
+  'news.body':  { block: 'news', label: '본문', instr: '현재 채널 톤. 2~3줄 요약으로 끝내지 말 것. 독자가 무엇을 확인하는지(구체 항목)와 왜 살펴보는지(목적)를 문단으로 나눠 적기. 문단 사이 빈 줄. 「하다가 불편하면 바로 멈추세요」는 따라 하는 동작이 있는 글에만. 관찰만 하는 글에는 넣지 말 것. 신규=확신, 기존=이어짐. 원데이=일정·가격 먼저, 정규=가치·적합성 먼저. 네이버=정보·신뢰, 카카오=짧고 친근, 당근=동네·생활형, 아파트너=단지 이웃 생활 글. 아파트너는 「매주 한 번 나눠드려요」 같은 주기성 인사 금지, 본문 마지막 줄은 「힐자계 힐링센터 · 커뮤니티 도서관 옆 · 1:1 예약제」, URL 금지. 존댓말.' },
+  'news.cta':   { block: 'news', label: 'CTA', instr: '끝 행동 하나. 소식에는 프로필 링크·온라인 문진 문구를 쓰지 마세요. 네이버는 「톡톡으로 문의해 주세요.」, 카카오는 「카카오 채널로 문의해 주세요.」, 당근은 「채팅으로 문의해 주세요.」 아파트너는 CTA를 비우거나 URL 없는 문의 한 줄만. 도수·날씨는 CTA를 넣지 마세요. URL 없음. 지점 줄은 네이버·카카오·당근 본문에 「약수역 3분 · 작전역 2분 · 1:1 예약제」를 한 번만(리얼페이스는 작전역 2분 · 1:1 예약제만). 아파트너 본문 마지막 줄은 「힐자계 힐링센터 · 커뮤니티 도서관 옆 · 1:1 예약제」. 존댓말.' }
 };
 function fieldValueToString_(meta, block){
   if(!block) return '';
@@ -49109,7 +49234,7 @@ function contentLintVisibleFields_(content){
     if(document.getElementById(pair[0])) visible.news.push(pair[1]);
   });
   if(!visible.news.length && content && content.news){
-    ['naver', 'kakao', 'karrot'].forEach(function(ch){
+    ['naver', 'kakao', 'karrot', 'apartner'].forEach(function(ch){
       visible.news.push(ch + '.title', ch + '.body', ch + '.cta');
     });
   }
@@ -49530,10 +49655,7 @@ function getPublishKeyForTab_(tab, catId){
   if(tab === 'community') return 'community';
   if(tab === 'thread') return 'thread';
   if(tab === 'news'){
-    var ch = getNewsChannel_();
-    if(ch === 'kakao') return 'newsKakao';
-    if(ch === 'karrot') return 'newsKarrot';
-    return 'newsNaver';
+    return newsPublishKeyForChannel_(getNewsChannel_());
   }
   return null;
 }
@@ -49549,9 +49671,9 @@ function buildFinalTextForKey_(content, catId, key){
     var th = normalizeThreadBlock(content.thread);
     return th && th.summary ? getThreadPlainText(th) : '';
   }
-  if(key === 'newsNaver' || key === 'newsKakao' || key === 'newsKarrot'){
+  if(key === 'newsNaver' || key === 'newsKakao' || key === 'newsKarrot' || key === 'newsApartner'){
     ensureNewsBlock_(content);
-    var chKey = key === 'newsKakao' ? 'kakao' : (key === 'newsKarrot' ? 'karrot' : 'naver');
+    var chKey = newsChannelFromPublishKey_(key) || 'naver';
     return formatNewsChannelText_(getNewsChannelItem_(content, chKey), chKey);
   }
   return '';
@@ -49680,6 +49802,18 @@ function normalizeInstaBlock_(ig){
 function fieldInstrForCat_(meta, catId){
   var base = String((meta && meta.instr) || '');
   var id = parseInt(catId, 10);
+  if(meta && meta.block === 'news' && typeof getNewsChannel_ === 'function' && getNewsChannel_() === 'apartner'){
+    var field = meta.__field || '';
+    if(field === 'body'){
+      return '아파트너 소식 본문. 단지 이웃에게 나누는 생활 글. 2~3줄 요약으로 끝내지 말고 확인할 항목과 이유를 문단으로 나누세요. 「매주 한 번 나눠드려요」 같은 주기성 인사 문구는 넣지 마세요. 「하다가 불편하면 바로 멈추세요」는 따라 하는 동작이 있는 글에만. 관찰만 하는 글에는 넣지 마세요. URL 금지. 본문 마지막 줄은 반드시 「힐자계 힐링센터 · 커뮤니티 도서관 옆 · 1:1 예약제」(사이사이 중간점 ·). 약수역·작전역 지점 줄은 넣지 마세요. 존댓말.';
+    }
+    if(field === 'cta'){
+      return '아파트너 CTA는 비우거나 URL 없는 문의 한 줄만. 프로필 링크·온라인 문진·매주 주기성 인사 금지. 위치 안내는 본문 마지막 줄 「힐자계 힐링센터 · 커뮤니티 도서관 옆 · 1:1 예약제」에 둡니다.';
+    }
+    if(field === 'title'){
+      return '아파트너 소식 제목 한 줄. 존댓말·질문형 권장. 과장 금지. 매주 주기성 인사 금지.';
+    }
+  }
   if(!(id === 3 || id === 4 || id === 5) || !meta) return base;
   var key = meta.block + '.' + (meta.__field || '');
   if(key === 'insta.caption'){
@@ -50400,7 +50534,7 @@ window.onSheetPublishComplete = async function(opts){
   if(tab === 'news' && isBlogInstaCategory(catId)){
     var newsPubContent = getDraftContent_(draftId);
     if(!newsPubContent || !newsHasAnyContent_(newsPubContent)){
-      setAppToast('소식 초안이 없어요. 먼저 「소식 3채널 만들기」를 눌러 주세요.', { duration: 4500, variant: 'err' });
+      setAppToast('소식 초안이 없어요. 먼저 「소식 채널 만들기」를 눌러 주세요.', { duration: 4500, variant: 'err' });
       return;
     }
     applySheetNewsEdits_(newsPubContent);
@@ -52468,7 +52602,7 @@ window.genContent = async function(ev){
           : ((parseInt(catId, 10) === 2)
           ? '리얼페이스 소식은 인천만. 지점 줄은 그대로 「작전역 2분 · 1:1 예약제」 한 번만. 약수역 문장·태그를 넣지 마세요. 안전 문구와 온라인 문진은 넣지 마세요. CTA는 네이버 톡톡, 카카오 채널, 당근 채팅. URL 없음.'
           : ((parseInt(catId, 10) === 1)
-          ? '리얼무브먼트 소식입니다. 본문은 2~3줄 요약으로 끝내지 말고, 확인할 항목과 살펴보는 이유를 문단으로 나누세요. 지점 줄은 그대로 「약수역 3분 · 작전역 2분 · 1:1 예약제」를 한 번만. 같은 지점을 반복하지 마세요. 「하다가 불편하면 바로 멈추세요」는 따라 하는 동작이 있을 때만. 관찰만 하는 글에는 넣지 마세요. CTA는 네이버 「톡톡으로 문의해 주세요.」, 카카오 「카카오 채널로 문의해 주세요.」, 당근 「채팅으로 문의해 주세요.」 프로필 링크·온라인 문진·URL 없음.'
+          ? '리얼무브먼트 소식입니다. 본문은 2~3줄 요약으로 끝내지 말고, 확인할 항목과 살펴보는 이유를 문단으로 나누세요. 네이버·카카오·당근 지점 줄은 그대로 「약수역 3분 · 작전역 2분 · 1:1 예약제」를 한 번만. 같은 지점을 반복하지 마세요. 「하다가 불편하면 바로 멈추세요」는 따라 하는 동작이 있을 때만. 관찰만 하는 글에는 넣지 마세요. CTA는 네이버 「톡톡으로 문의해 주세요.」, 카카오 「카카오 채널로 문의해 주세요.」, 당근 「채팅으로 문의해 주세요.」 아파트너는 「매주 한 번 나눠드려요」 같은 주기성 인사 없이, 본문 마지막 줄을 「힐자계 힐링센터 · 커뮤니티 도서관 옆 · 1:1 예약제」로 끝냅니다. 프로필 링크·온라인 문진·URL 없음.'
           : '안전 문구와 온라인 문진은 넣지 마세요. 지점 줄은 「약수역 3분 · 작전역 2분 · 1:1 예약제」를 한 번만. CTA는 채널별 문의 한 줄. URL 없음.'))),
       '',
       getContentRulesV2Text_(catId),
@@ -52478,15 +52612,16 @@ window.genContent = async function(ev){
       '  "news": {',
       '    "naver": { "title": "", "body": "", "cta": "" },',
       '    "kakao": { "title": "", "body": "", "cta": "" },',
-      '    "karrot": { "title": "", "body": "", "cta": "" }',
+      '    "karrot": { "title": "", "body": "", "cta": "" },',
+      '    "apartner": { "title": "", "body": "", "cta": "" }',
       '  }',
       '}',
-      '세 채널 모두 채우세요. URL은 넣지 마세요.'
+      '네 채널 모두 채우세요. URL은 넣지 마세요. 아파트너 본문 마지막 줄은 「힐자계 힐링센터 · 커뮤니티 도서관 옆 · 1:1 예약제」입니다.'
     ].filter(function(l){ return l != null && l !== ''; }).join('\n');
     promptN = applyCardNotePriority_(promptN + cardNoteRewriteReminder_(draftN, 'news'), draftN);
     if(clickBtn) startButtonCountdown_(clickBtn, { estimateSec: 45, busyLabel: '소식 생성 중', idleText: clickBtn.textContent });
     try {
-      var textN = await callClaudePlanner_(promptN, { maxTokens: 3200 });
+      var textN = await callClaudePlanner_(promptN, { maxTokens: 4200 });
       var objN = parsePlannerAiJsonObject_(textN);
       ensureNewsBlock_(newsContent);
       var srcNews = (objN && objN.news) || objN || {};
@@ -52503,7 +52638,7 @@ window.genContent = async function(ev){
       newsContent.news = newsShell.news;
       persistDraftContent_(draftId, newsContent);
       renderSheetContent(newsContent);
-      setAppToast('네이버·카카오·당근 소식을 만들었어요. 칩으로 채널을 바꿔 확인하세요.', { duration: 4500, variant: 'ok' });
+      setAppToast('네이버·카카오·당근·아파트너 소식을 만들었어요. 칩으로 채널을 바꿔 확인하세요.', { duration: 4500, variant: 'ok' });
     } catch(errN){
       setAppToast('소식 생성 실패: ' + ((errN && errN.message) || String(errN)), { duration: 7000, variant: 'err' });
     } finally {
@@ -52646,7 +52781,7 @@ function collectExistingImportSlots_(){
       if(threads && (threads.body || threads.text || threads.comment)) slots.threads = threads.importTitle ? String(threads.importTitle).trim() : true;
       var news = content && content.news;
       if(news){
-        ['naver', 'kakao', 'karrot'].forEach(function(slot){
+        ['naver', 'kakao', 'karrot', 'apartner'].forEach(function(slot){
           var item = news[slot];
           if(!item || !(item.title || item.body || item.cta)) return;
           slots['sonsik:' + slot] = String(item.importTitle || item.title || '').trim() || true;
@@ -52875,7 +53010,7 @@ function contentChannelSig_(content){
   var th = content.threads;
   if(th && (th.body || th.text || th.comment)) parts.push('threads');
   var news = content.news;
-  if(news) ['naver', 'kakao', 'karrot'].forEach(function(slot){
+  if(news) ['naver', 'kakao', 'karrot', 'apartner'].forEach(function(slot){
     var item = news[slot];
     if(item && (item.title || item.body || item.cta)) parts.push('sonsik:' + slot);
   });
@@ -52894,7 +53029,7 @@ function contentWorkKey_(content){
   var ig = content.insta || {}; t.push(norm(ig.importTitle || ig.hook));
   var th = content.threads || {}; t.push(norm(th.importTitle));
   var n = content.news || {};
-  ['naver', 'kakao', 'karrot'].forEach(function(slot){ var it = n[slot] || {}; t.push(norm(it.importTitle || it.title)); });
+  ['naver', 'kakao', 'karrot', 'apartner'].forEach(function(slot){ var it = n[slot] || {}; t.push(norm(it.importTitle || it.title)); });
   var joined = t.join('|');
   return /[^|]/.test(joined) ? sig + '#' + joined : '';
 }
@@ -53258,7 +53393,7 @@ function applyClinicTitleAndImportDrawerRepair_(){
 }
 function importSourceBlock_(pieces){
   var labels = { blog: '블로그', instagram: '인스타', threads: '쓰레드', sonsik: '소식' };
-  var slots = { naver: '네이버', kakao: '카카오', karrot: '당근' };
+  var slots = { naver: '네이버', kakao: '카카오', karrot: '당근', apartner: '아파트너' };
   var lines = ['원고 가져오기'];
   (pieces || []).forEach(function(piece){
     var label = labels[piece.channel] || piece.channel;

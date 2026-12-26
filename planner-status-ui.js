@@ -1346,7 +1346,7 @@ var OPS_STATUS_CHANNELS_ = {
   common: ['blog', 'ig_park', 'threads', 'link_hub'],
   news: ['place_yaksu', 'place_jakjeon', 'karrot_yaksu', 'karrot_jakjeon', 'kakao_yaksu', 'kakao_jakjeon', 'aptner'],
   edu: ['cafe_muljak', 'cafe_cmt', 'cafe_real', 'cafe_ifc', 'ig_cmt', 'ig_movement', 'ig_face'],
-  eduMore: ['youtube', 'edu_goodjob', 'edu_hoho', 'edu_sunbaakim', 'edu_beauty'],
+  eduMore: ['youtube', 'edu_goodjob', 'edu_hoho', 'edu_pilali', 'edu_undongin', 'edu_pincha', 'edu_sunbaakim', 'edu_beauty'],
   ads: ['ads_naver', 'ads_google'],
   more: ['x', 'gbp', 'en_blog', 'en_ig']
 };
@@ -2397,6 +2397,7 @@ function renderOpsEduTabHTML_(){
     renderOpsCafeProgressHTML_() +
     '<section class="ops-share-card"><h2>교육 채널</h2>' + renderShareCafeNoteHTML_() +
     '<p class="ops-share-note">물작메 카페, 교육 카페 CMT·Re:Al·IFC, 인스타 공동 게시 @cmt_academy · @re.al_movement_official · @dr.face_ifc. 신호등과 이번 주 발행 수입니다. 직접 게시 채널은 줄을 눌러 이번 주 발행 완료를 남깁니다.</p>' +
+    '<p class="ops-share-note">2027-01부터 · 외부 교육 홍보는 각 채널 매주 1회. 굿잡피티처럼 중복 게시 금지 규정이 있는 곳은 과정당 1건. 인스타 @dr.park_dc.pt는 2주에 한 번만 집중 홍보(상세 모집·일정 블록), 나머지 한 번은 정보 위주·짧게 언급(프로필 링크 한 줄). 12/30 마감 뒤 1월 카드에서 [2027 연말 사전 신청 혜택]을 뺍니다.</p>' +
     renderOpsChannelToolsHTML_('edu') +
     (board || '<p class="ops-share-note">교육 채널을 불러오지 못했습니다.</p>') + '</section>' +
     renderOpsHandoverHostHTML_('edu', true) +

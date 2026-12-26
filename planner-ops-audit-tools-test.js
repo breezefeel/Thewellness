@@ -85,6 +85,7 @@ var eduPage = ctx.renderOpsPromoLayoutHTML_();
 assert(eduPage.indexOf('지점 셋팅') < 0 && eduPage.indexOf('>업무 현황<') < 0, '교육 헤더에 지점 셋팅·업무 현황 없음');
 assert(eduPage.indexOf('물작메') >= 0 && eduPage.indexOf('data-handover-scope="edu"') >= 0, '교육 운영');
 assert(eduPage.indexOf('data-ops-tools="edu"') >= 0 && eduPage.indexOf('전문가 과정') >= 0, '교육 채널 도구');
+assert(eduPage.indexOf('2027-01부터') >= 0 && eduPage.indexOf('필라리') >= 0 && eduPage.indexOf('운동인') >= 0 && eduPage.indexOf('pincha') >= 0 && eduPage.indexOf('매주 1회') >= 0 && eduPage.indexOf('2주에 한 번만') >= 0, '교육 탭에 1월 홍보 빈도와 외부 채널');
 
 var modal = ctx.renderOpsWorkStatusModalHTML_();
 assert(modal.indexOf('게시 시각') >= 0 && modal.indexOf('인스타 공동 게시') >= 0 && modal.indexOf('콘텐츠 제작 흐름') >= 0, '모달 공통 운영');
@@ -116,6 +117,7 @@ assert(commonH.indexOf('교육 과정 개강') < 0 && commonH.indexOf('광고 ·
 assert(branchH.indexOf('아파트너 리얼무브먼트는 수요일') >= 0 && branchH.indexOf('광고') >= 0, '지점 고정 게시·광고');
 assert(branchH.indexOf('물작메 카페는 화요일') < 0 && branchH.indexOf('cafe.naver.com/ifc') < 0, '물작메·교육 카페는 지점 인수인계 밖');
 assert(eduH.indexOf('물작메 카페는 화요일') >= 0 && eduH.indexOf('2027-03-07') >= 0 && eduH.indexOf('cafe.naver.com/ifc') >= 0, '교육 요일·개강·카페');
+assert(eduH.indexOf('2027-01 교육 홍보 빈도') >= 0 && eduH.indexOf('매주 1회') >= 0 && eduH.indexOf('과정당 1건') >= 0 && eduH.indexOf('연말 사전 신청 혜택') >= 0, '교육 인수인계에 1월 홍보 빈도');
 assert(eduH.indexOf('아파트너 리얼무브먼트는 수요일') < 0, '아파트너 고정 게시는 교육 밖');
 
 var saved = ctx.applyOpsChannelAudit_('aptner', {

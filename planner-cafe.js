@@ -390,14 +390,29 @@ var PlannerCafe = (function(){
     }
     return hits;
   }
-  function validateCafe(cafe, courseInfo, catId){
+  function cafeTodayYmd_(){
+    var d = new Date();
+    var p = function(n){ return (n < 10 ? '0' : '') + n; };
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+  }
+  function yearEndBenefitCleared_(cafe, opts){
+    opts = opts && typeof opts === 'object' ? opts : {};
+    var postDate = String((opts.postDate || (cafe && cafe.postDate) || '')).slice(0, 10);
+    var today = /^\d{4}-\d{2}-\d{2}$/.test(String(opts.today || '')) ? String(opts.today) : cafeTodayYmd_();
+    if(/^\d{4}-\d{2}-\d{2}$/.test(postDate) && postDate >= '2027-01-01') return true;
+    return today >= '2026-12-31';
+  }
+  function validateCafe(cafe, courseInfo, catId, opts){
     cafe = cafe || {};
-    if(resolveTarget(cafe, catId) !== 'muljakme') return [];
     var warnings = [];
     var body18 = String(cafe.body18 || '');
     var body19 = String(cafe.body19 || '');
     var title = String(cafe.title || '');
     var blob = title + '\n' + body18 + '\n' + body19;
+    if(yearEndBenefitCleared_(cafe, opts) && blob.indexOf('[2027 연말 사전 신청 혜택]') >= 0){
+      warnings.push({ code: 'yearEndBenefit', message: '1월 카드부터 [2027 연말 사전 신청 혜택] 문구를 빼 주세요.' });
+    }
+    if(resolveTarget(cafe, catId) !== 'muljakme') return warnings;
     var urlRe = /https?:\/\/[^\s]+|www\.[^\s]+|\b[a-z0-9.-]+\.(?:com|kr|net|io|me)(?:\/[^\s]*)?/i;
     var phoneRe = /01[016789][-.\s]?\d{3,4}[-.\s]?\d{4}/;
     if(urlRe.test(body18) || urlRe.test(body19) || urlRe.test(title) || phoneRe.test(body18) || phoneRe.test(body19)){
@@ -597,7 +612,10 @@ var PlannerCafe = (function(){
           '<li>물작메는 1~17번을 이전 게시본과 같게 두고, 04 일정·05 시간·06 장소·12 교육비만 확정값에 맞춥니다.</li>' +
           '<li>물작메 17~19번에는 링크를 넣지 않습니다. # ★ ■ ✔, 글자 크기·색 변경도 쓰지 않습니다.</li>' +
           '<li>같은 강의는 1주 1개. 화 CMT, 목 Re:Al. 카페용 포스터는 정가만, QR·URL·전화번호 없이.</li>' +
+          '<li>2027-01부터 외부 교육 홍보는 각 채널 매주 1회씩 유지합니다. 굿잡피티처럼 중복 게시 금지 규정이 있는 곳은 과정당 1건입니다.</li>' +
           '<li>교육 카페(ksnim·koreaposture·ifc)에는 물작메의 링크·기호 제한을 적용하지 않습니다.</li>' +
+          '<li>인스타 @dr.park_dc.pt는 2주에 한 번만 집중 홍보(상세 모집·일정 블록)를 넣고, 나머지 한 번은 정보 위주·짧게 언급(프로필 링크 한 줄)만 둡니다.</li>' +
+          '<li>2026-12-30 연말 사전 신청 마감 뒤 1월 카드부터 [2027 연말 사전 신청 혜택] 문구를 뺍니다.</li>' +
           '<li>검수이는 카드 문안이 아니라 카페 에디터 임시등록 화면을 12/7 기준 글과 나란히 봅니다. 박준규 님 OK 전에는 게시하지 않습니다.</li>' +
         '</ul>' +
       '</div></details>';
@@ -611,7 +629,7 @@ var PlannerCafe = (function(){
     model = model || {};
     var cafe = normalizeCafe(model.cafe, model.catId);
     var info = model.courseInfo || defaultCourseInfo(model.catId);
-    var warnings = validateCafe(cafe, info, model.catId);
+    var warnings = validateCafe(cafe, info, model.catId, { postDate: cafe.postDate });
     var status = cafeStatus(cafe);
     var factsAt = cafe.checks.facts && cafe.checks.facts.at;
     var stale = !!(cafe.checks.facts && cafe.checks.facts.done && info.updatedAt && factsAt && String(info.updatedAt) > String(factsAt));

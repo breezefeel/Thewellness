@@ -1656,6 +1656,9 @@ var PlannerSyncRules = (function(){
   var PLANNER_LINT = {
     BLOG_MIN: 1700,
     BLOG_MAX: 2100,
+    BLOG_DAILY_MIN: 900,
+    BLOG_DAILY_MAX: 1600,
+    BLOG_HARD_SHORT: 900,
     SAFETY: '하다가 불편하면 바로 멈추세요.',
     SAFETY_THREADS: '하다가 불편하면 바로 멈춰.',
     CTA: '온라인 문진',
@@ -1752,13 +1755,59 @@ var PlannerSyncRules = (function(){
     return joined.replace(/\r\n?/g, '\n').length;
   }
 
-  /** 일반 대상 글은 1,900자 안팎. 전문가 글은 제한 없음. */
-  function plannerBlogLengthState(len, expert){
-    var base = { min: PLANNER_LINT.BLOG_MIN, max: PLANNER_LINT.BLOG_MAX, expert: !!expert };
+  /** 주제·각도에 회원 변화·일상·소개가 보이면 일상 글로 본다. 「일상에서 목이」처럼 셀프케어 장면은 제외. */
+  function plannerLooksDailyIntroBlog(text){
+    var t = String(text == null ? '' : text);
+    if(!t.trim()) return false;
+    if(/(회원\s*변화|센터\s*소개|소개\s*글|소개\s*[·・]\s*일상|일상\s*[·・]\s*소개|일상\s*글)/.test(t)) return true;
+    if(/(^|[\s\[\(])일상([\s·・\]\)]|$)/.test(t) && !/(셀프\s*케어|스트레칭|뻐근|자세)/.test(t)) return true;
+    return false;
+  }
+
+  /** 일반 대상 글은 1,900자 안팎. 일상·소개 글은 900자 이상. 전문가 글은 1,900자 안내. */
+  function plannerBlogLengthState(len, expert, daily){
+    var dailyOn = !!daily && !expert;
+    var base = dailyOn
+      ? { min: PLANNER_LINT.BLOG_DAILY_MIN, max: PLANNER_LINT.BLOG_DAILY_MAX, expert: false, daily: true }
+      : { min: PLANNER_LINT.BLOG_MIN, max: PLANNER_LINT.BLOG_MAX, expert: !!expert, daily: false };
     if(!len) return Object.assign({ state: 'empty' }, base);
-    if(len < PLANNER_LINT.BLOG_MIN) return Object.assign({ state: 'short' }, base);
-    if(len > PLANNER_LINT.BLOG_MAX) return Object.assign({ state: 'long' }, base);
+    if(len < base.min) return Object.assign({ state: 'short' }, base);
+    if(len > base.max) return Object.assign({ state: 'long' }, base);
     return Object.assign({ state: 'ok' }, base);
+  }
+
+  var PLANNER_AI_VOICE_PHRASES = [
+    '그렇게 하루들이 이어졌습니다',
+    '그렇게 하루들이 이어졌어요',
+    '어떤 하루들이 있었을까요',
+    '어떤 장면이 있었을까요',
+    '이번 주에는 어떤 장면이 있었을까요',
+    '연말의 하루는 어떻게 마무리될까요'
+  ];
+
+  /** 기계적 질문형 소제목·상투 감성 문장만 잡는다. 자가 점검 질문(뼈 끝이 닿나요?)은 통과. */
+  function plannerLintAiVoiceHits(text){
+    var src = String(text == null ? '' : text).replace(/\r\n?/g, '\n');
+    if(!src.trim()) return [];
+    var hits = [];
+    function pushHit(hit){
+      var s = String(hit || '').trim();
+      if(!s || hits.indexOf(s) >= 0) return;
+      hits.push(s);
+    }
+    PLANNER_AI_VOICE_PHRASES.forEach(function(phrase){
+      if(src.indexOf(phrase) >= 0) pushHit(phrase);
+    });
+    var continuedHits = src.match(/으로 이어졌습니다/g) || [];
+    if(continuedHits.length >= 2) pushHit('~으로 이어졌습니다');
+    src.split('\n').forEach(function(line){
+      var t = String(line || '').trim();
+      if(t.length < 8 || t.length > 40) return;
+      if(!/(있었을까요|했을까요|될까요|할까요)\s*[?？]?$/.test(t)) return;
+      if(!/(하루|장면|이번\s*주|연말|마무리)/.test(t)) return;
+      pushHit(t);
+    });
+    return hits;
   }
 
   /** 근거를 단정하는 말(대부분·반드시·항상 …)을 찾아 돌려준다 */
@@ -2053,6 +2102,11 @@ var PlannerSyncRules = (function(){
       if(plannerLintStudyCiteMissingResult(t)){
         add(channel, field, 'info', '논문·연구를 인용했다면 핵심 결과(주요 수치·결론)도 함께 적어 주세요', t.slice(0, 80));
       }
+      if(channel === 'blog' || channel === 'insta' || channel === 'threads'){
+        plannerLintAiVoiceHits(t).forEach(function(hit){
+          add(channel, field, 'warn', 'AI 특유의 상투적 감성 어투나 기계적인 질문형 소제목이 있어요', hit);
+        });
+      }
       var snsPlain = (channel === 'insta' && field === 'caption')
         || (channel === 'threads' && (field === 'comment' || field === 'body'))
         || (channel === 'reel' && field === 'caption');
@@ -2146,8 +2200,11 @@ var PlannerSyncRules = (function(){
         ];
       bodyLen = plannerBlogBodyLength(bodyParts);
       if(bodyLen > 0){
-        var lenState = plannerBlogLengthState(bodyLen, false);
-        if(lenState.state === 'short' || lenState.state === 'long'){
+        var dailyIntro = !!(input.dailyIntro || plannerLooksDailyIntroBlog([input.topic, input.angle, b.title, bodyParts.join('\n')].join('\n')));
+        var lenState = plannerBlogLengthState(bodyLen, false, dailyIntro);
+        if(bodyLen < PLANNER_LINT.BLOG_HARD_SHORT){
+          add('blog', structured ? 'explanation' : 'draft', 'warn', '블로그 본문이 짧아요. 일상·소개 글도 500자 근처에서 끝내지 말고 900자 이상으로 충분한 맥락을 담아 주세요(지금 ' + bodyLen.toLocaleString() + '자)');
+        } else if(lenState.state === 'short' || lenState.state === 'long'){
           add('blog', structured ? 'explanation' : 'draft', 'info', '참고: 블로그 본문이 ' + lenState.min.toLocaleString() + '~' + lenState.max.toLocaleString() + '자 밖이에요(지금 ' + bodyLen.toLocaleString() + '자). 경고는 아니에요');
         }
         var refsInView = !visible || !visible.blog || visible.blog.indexOf('references') >= 0;
@@ -2572,6 +2629,8 @@ var PlannerSyncRules = (function(){
     plannerNaverTag: plannerNaverTag,
     plannerBlogBodyLength: plannerBlogBodyLength,
     plannerBlogLengthState: plannerBlogLengthState,
+    plannerLooksDailyIntroBlog: plannerLooksDailyIntroBlog,
+    plannerLintAiVoiceHits: plannerLintAiVoiceHits,
     plannerStrongClaimWords: plannerStrongClaimWords,
     plannerLintStudyCiteMissingResult: plannerLintStudyCiteMissingResult,
     plannerLintStudyCiteBuriedResult: plannerLintStudyCiteBuriedResult,

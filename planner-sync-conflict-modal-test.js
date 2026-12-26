@@ -58,12 +58,12 @@ assert(indexSrc.indexOf('서버 기준으로 맞추기') >= 0, '서버 일괄 �
 assert(indexSrc.indexOf('이 기기 기준으로 맞추기') >= 0, '이 기기 일괄 선택은 남아 있다');
 assert(plannerSrc.indexOf('applyAllConflictsKeepServer_') >= 0, '서버 일괄 적용 함수가 있다');
 assert(plannerSrc.indexOf("picked && picked.value === 'local'") >= 0, '고르지 않으면 서버를 쓴다');
-assert(indexSrc.indexOf('planner.js?v=508') >= 0, 'planner.js 캐시 버전');
-assert(indexSrc.indexOf('planner-sync-rules.js?v=445') >= 0, '동기화 규칙 캐시 버전');
+assert(indexSrc.indexOf('planner.js?v=509') >= 0, 'planner.js 캐시 버전');
+assert(indexSrc.indexOf('planner-sync-rules.js?v=446') >= 0, '동기화 규칙 캐시 버전');
 assert(indexSrc.indexOf('planner-sync-supabase.js?v=403') >= 0, 'supabase 캐시 버전');
 assert(indexSrc.indexOf('planner-evidence.js?v=3') >= 0, '근거 스크립트 버전');
-assert(swSrc.indexOf("planner-static-v477") >= 0, '서비스워커 캐시 버전');
-assert(plannerSrc.indexOf("planner-sw.js?v=456") >= 0, '서비스워커 스크립트 버전');
+assert(swSrc.indexOf("planner-static-v478") >= 0, '서비스워커 캐시 버전');
+assert(plannerSrc.indexOf("planner-sw.js?v=457") >= 0, '서비스워커 스크립트 버전');
 assert(supaSrc.indexOf("action === 'plannerCaps'") >= 0, 'supabase가 스키마 caps를 돌려준다');
 assert(supaSrc.indexOf('entitySchemaVersion: 3') >= 0, '서버 스키마는 3이다');
 

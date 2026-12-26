@@ -28231,7 +28231,7 @@ function setupPlannerServiceWorker_(){
   } catch(eOff){}
   // 첫 화면 이후에만 등록 — URL 이동 자체가 SW에 막히지 않게
   var registerLater_ = function(){
-    navigator.serviceWorker.register('planner-sw.js?v=457').then(function(reg){
+    navigator.serviceWorker.register('planner-sw.js?v=458').then(function(reg){
       try { reg.update(); } catch(eUp){}
       if(reg.waiting) suggestPlannerSwRefresh_('waiting');
       reg.addEventListener('updatefound', function(){
@@ -30844,12 +30844,16 @@ function renderOpsMarketingPanelHTML_(itemId, opts){
     var rowAlert = (typeof opsContentRowAlert_ === 'function') ? opsContentRowAlert_(c) : { reserve: !!c.reserveOverdue, stale: false };
     var alertName = [rowAlert.reserve ? 'reserve' : '', rowAlert.stale ? 'stale' : ''].filter(Boolean).join(' ');
     var alertAttr = alertName ? (' data-post-alert="' + escapeHtml(alertName) + '"') : '';
-    return '<tr data-content-channel="' + escapeHtml(c.rowKey || c.id) + '"' + alertAttr + '><td style="' + cell + ';text-align:left;font-weight:700">' + escapeHtml(c.label) + '<div style="font-weight:500;font-size:11px;opacity:.6">' + escapeHtml(c.source) + '</div></td>' +
+    var tagPack = (typeof renderOpsPostTagCellsHTML_ === 'function') ? renderOpsPostTagCellsHTML_(c.rowKey || c.id) : { html: '', tags: {} };
+    var formatAttr = tagPack.tags && tagPack.tags.format ? (' data-post-format="' + escapeHtml(tagPack.tags.format) + '"') : '';
+    var originAttr = tagPack.tags && tagPack.tags.origin ? (' data-post-origin="' + escapeHtml(tagPack.tags.origin) + '"') : '';
+    return '<tr data-content-channel="' + escapeHtml(c.rowKey || c.id) + '"' + alertAttr + formatAttr + originAttr + '><td style="' + cell + ';text-align:left;font-weight:700">' + escapeHtml(c.label) + '<div style="font-weight:500;font-size:11px;opacity:.6">' + escapeHtml(c.source) + '</div></td>' +
       '<td style="' + cell + '" data-metric="last" data-publish-source="' + escapeHtml(c.dateSource || '') + '">' + escapeHtml(lastTxt) + opsSrcBadge_(c.dateSource) + '</td>' +
       '<td style="' + cell + '" data-metric="checked">' + escapeHtml(opsCheckLabel_(c.checkedAt)) + '</td>' +
       '<td style="' + cell + '" data-metric="n7" data-publish-source="' + escapeHtml(c.countSource || '') + '">' + c.n7 + opsSrcBadge_(c.countSource) + '</td>' +
       '<td style="' + cell + '" data-metric="n30" data-publish-source="' + escapeHtml(c.count30Source || '') + '">' + c.n30 + opsSrcBadge_(c.count30Source) + '</td>' +
-      '<td style="' + cell + '">주 ' + (c.perWeek >= 1 ? c.perWeek : c.perWeek.toFixed(1)) + '회</td><td style="' + cell + '">' + levelBadge(c.level) + '</td></tr>';
+      '<td style="' + cell + '">주 ' + (c.perWeek >= 1 ? c.perWeek : c.perWeek.toFixed(1)) + '회</td><td style="' + cell + '">' + levelBadge(c.level) + '</td>' +
+      tagPack.html + '</tr>';
   }).join('');
   var scope = (seed.promoScopes || {})[r.branchKey] || null;
   var reportButtons = '<div class="ops-kw-actions" style="margin-top:10px;display:flex;flex-wrap:wrap;gap:8px">' +
@@ -30907,8 +30911,8 @@ function renderOpsMarketingPanelHTML_(itemId, opts){
         })
       : '';
     var numberTable = '<div class="ops-post-block">' + postAlertHtml +
-      '<div class="ops-post-table-wrap" data-alert-filter="0"><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px;margin-top:6px"><tr><th style="' + head + ';text-align:left">채널</th><th style="' + head + '">최근 게시</th><th style="' + head + '">최근 점검</th><th style="' + head + '">7일</th><th style="' + head + '">30일</th><th style="' + head + '">목표</th><th style="' + head + '">상태</th></tr>' + contentRowsHtml + '</table></div></div></div>' +
-      '<p class="ops-kw-chip-hint">최근 게시·7일·30일은 자동(분석·RSS), 점검 기록, 지난 예약, 수동(발행완료·직접 입력) 중 가장 늦은 날과 많은 건수를 씁니다. 앞으로 잡은 예약은 게시로 세지 않습니다. 최근 점검일은 점검 기록의 확인 시각이고 최근 게시일과 따로입니다. 배지는 그 칸이 어느 기록에서 왔는지 보여 줍니다.' +
+      '<div class="ops-post-table-wrap" data-alert-filter="0" data-format-filter="all"><div class="ops-post-table-scroll"><table style="width:100%;border-collapse:collapse;font-size:13px;margin-top:6px"><tr><th style="' + head + ';text-align:left">채널</th><th style="' + head + '">최근 게시</th><th style="' + head + '">최근 점검</th><th style="' + head + '">7일</th><th style="' + head + '">30일</th><th style="' + head + '">목표</th><th style="' + head + '">상태</th><th style="' + head + '">포맷</th><th style="' + head + '">원본/재가공</th><th style="' + head + '">CTA/UTM</th></tr>' + contentRowsHtml + '</table></div></div></div>' +
+      '<p class="ops-kw-chip-hint">표가 넓으면 옆으로 밀어 포맷·원본/재가공·CTA/UTM을 확인합니다. 최근 게시·7일·30일은 자동(분석·RSS), 점검 기록, 지난 예약, 수동(발행완료·직접 입력) 중 가장 늦은 날과 많은 건수를 씁니다. 앞으로 잡은 예약은 게시로 세지 않습니다. 최근 점검일은 점검 기록의 확인 시각이고 최근 게시일과 따로입니다. 배지는 그 칸이 어느 기록에서 왔는지 보여 줍니다.' +
         (rep && rep.channels ? ' 마지막 분석 ' + escapeHtml(String(rep.channels.checkedAt || '').slice(0, 16).replace('T', ' ')) + '.' : ' 분석 결과가 없어도 점검 기록과 지난 예약을 함께 봅니다.') +
         ' 「분석하기」는 이 컴퓨터에 네이버 광고 연결이 있을 때 블로그와 지점 소식을 다시 확인합니다.</p>' +
       manualPostHtml + weekDeltaHtml + reportButtons;
@@ -33057,7 +33061,8 @@ function inspectChecklistCatalog_(){
     { id: 'edu-ig-focus', group: '교육', text: '인스타 @dr.park_dc.pt는 2주에 한 번만 상세 모집·일정 블록을 넣고, 나머지 한 번은 정보 위주·프로필 링크 한 줄이다' },
     { id: 'edu-external', group: '교육', text: '외부 교육 홍보는 각 채널 매주 1회이고, 굿잡피티처럼 중복 게시 금지 규정이 있으면 과정당 1건이다' },
     { id: 'edu-yearend', group: '교육', text: '1월 카드부터 [2027 연말 사전 신청 혜택] 문구가 없다' },
-    { id: 'visual', group: '썸네일·릴스', text: '4:5/9:16 비율, 금지어·오타 없음, 얼굴 블러, 브랜드 색상·문구가 맞다' }
+    { id: 'visual', group: '썸네일·릴스', text: '4:5/9:16 비율, 금지어·오타 없음, 얼굴 블러, 브랜드 색상·문구가 맞다' },
+    { id: 'reel-cut', group: '썸네일·릴스', text: '3초 이후 배경 설명은 컷아웃하고 핵심으로 바로 진입한다' }
   ];
 }
 function inspectRejectCatalog_(){
@@ -33072,7 +33077,8 @@ function inspectRejectCatalog_(){
     '「그렇게 하루들이 이어졌습니다」「어떤 장면이 있었을까요?」「어떤 하루들이 있었을까요?」 같은 상투 감성 어투나 기계적 질문형 소제목이 있으면 반려',
     '금지어·마크다운 기호가 본문에 보이면 반려',
     '인스타 @dr.park_dc.pt에 2주 연속 상세 모집·일정 블록이 있거나, 정보 주 글의 하단이 프로필 링크 한 줄이 아니면 반려',
-    '1월 카드에 [2027 연말 사전 신청 혜택] 문구가 있으면 반려'
+    '1월 카드에 [2027 연말 사전 신청 혜택] 문구가 있으면 반려',
+    '릴스에서 3초 이후에도 배경 설명이 이어지고 핵심으로 바로 들어가지 않으면 반려'
   ];
 }
 function readInspectCardStore_(){
@@ -33137,6 +33143,14 @@ function renderOpsWritingGuideHTML_(){
       '<li>메모에 없는 특정 회원 일화는 만들지 않습니다. 「실전」처럼 현장에서 쓰는 말을 우선합니다.</li>' +
       '<li>따라 하는 동작이 없는 관찰·일상 글에는 「하다가 불편하면 바로 멈추세요」를 넣지 않습니다.</li>' +
       '<li>리얼무브먼트 소식·인스타 지점 줄은 「약수역 3분 · 작전역 2분 · 1:1 예약제」입니다.</li>' +
+    '</ul>' +
+    '<h3 class="ops-inspect-h">팀원별 실무 가이드 · 2026-12-26</h3>' +
+    '<ul class="ops-inspect-list">' +
+      '<li><strong>릴리</strong> · 1월 릴스 2~3편은 「아침에 일어나면 ○○ 뻐근한 분」처럼 상황 공감 훅으로 A/B 테스트합니다. 편집 검수에 「3초 이후 배경 설명 컷아웃(핵심 바로 진입)」을 넣습니다.</li>' +
+      '<li><strong>발행이</strong> · 네이버 블로그는 외부 지수보다 검색 질문에 대한 명확한 답변 구조와 실제 유입·문의를 봅니다. 쓰레드 타래 답글은 하나만 읽어도 뜻이 서는 독립성을 유지합니다.</li>' +
+      '<li><strong>소통이</strong> · 주간 점검에 반복 댓글·DM 질문을 1~2개 모읍니다. 쓰레드 링크 A/B 테스트는 12/22 합의와 UTM 설정 일정에 맞춰 진행합니다.</li>' +
+      '<li><strong>교육이</strong> · 2027년 CMT·Re:Al·IFC 안내에 「대면 실습·즉각 피드백」 강점을 넣습니다. 회차별 강사·진행자용 1페이지 진행 가이드 템플릿을 표준으로 씁니다.</li>' +
+      '<li><strong>기획이</strong> · 세미나·특강·강사 등록 때는 계약·프로필·일정·AV·자료 5항목의 마감일과 상태를 한 표로 관리하는 표준 온보딩 시트를 씁니다.</li>' +
     '</ul></section>';
 }
 window.renderOpsWritingGuideHTML_ = renderOpsWritingGuideHTML_;

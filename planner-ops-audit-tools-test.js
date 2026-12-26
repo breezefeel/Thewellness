@@ -96,6 +96,9 @@ assert(modal.indexOf('id="ops-weekly-check"') >= 0 && modal.indexOf('data-weekly
   assert(modal.indexOf('id="ops-weekly-date-' + id + '"') >= 0 && modal.indexOf('id="ops-weekly-n7-' + id + '"') >= 0 && modal.indexOf('id="ops-weekly-status-' + id + '"') >= 0 && modal.indexOf('id="ops-weekly-memo-' + id + '"') >= 0 && modal.indexOf('id="ops-weekly-method-' + id + '"') >= 0 && modal.indexOf('id="ops-weekly-save-' + id + '"') >= 0, '점검 입력 ' + id);
 });
 assert(modal.indexOf('id="ops-weekly-copy"') >= 0 && modal.indexOf('data-weekly-login=') >= 0, '요약 복사와 로그인 안내');
+assert(modal.indexOf('id="ops-week-review"') >= 0 && modal.indexOf('이번 주 상위/하위 1건 원인 가설') >= 0, '주간 원인 가설 입력');
+assert(modal.indexOf('다음 주 좁은 실험 1건') >= 0 && modal.indexOf('변화 지표') >= 0 && modal.indexOf('판정 기준') >= 0, '다음 주 실험 입력');
+assert(modal.indexOf('이번 주 반복 질문·댓글·DM 키워드') >= 0, '정성 신호 메모');
 assert(modal.indexOf('data-weekly-goal="ig_park"') >= 0 && modal.indexOf('저장·공유와 도달') >= 0, '인스타 1차 목표');
 assert(modal.indexOf('data-weekly-goal="blog"') >= 0 && modal.indexOf('검색과 AI 브리핑 노출') >= 0, '블로그 1차 목표');
 assert(modal.indexOf('data-weekly-goal="threads"') >= 0 && modal.indexOf('댓글과 프로필 유입') >= 0, '쓰레드 1차 목표');

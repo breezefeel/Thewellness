@@ -174,8 +174,8 @@ var eduMore = ctx.renderOpsChannelBoardHTML_('ops-m-26', { contentRows: [] }, { 
 assert(eduMore.indexOf('최근 게시일 12/2') >= 0, '시드 게시일이 교육 홍보 줄에 보임');
 var sunbaakimRow = ctx.renderOpsChannelBoardHTML_('ops-m-26', { contentRows: [] }, { ids: ['edu_sunbaakim'], bare: true, hideTasks: true });
 assert(sunbaakimRow.indexOf('최근 게시일 -') >= 0 && sunbaakimRow.indexOf('최근 게시일 12/2') < 0 && sunbaakimRow.indexOf('최근 게시일 11/23') < 0, '필요행 가입일은 최근 게시일이 아님');
-assert(ctx.readChannelCare_('edu_goodjob').lastPublishedAt === '2026-12-02' && /1공고 1게시/.test(ctx.readChannelCare_('edu_goodjob').memo) && /과정당 1회/.test(ctx.readChannelCare_('edu_goodjob').memo), '저장 기록이 없으면 굿잡피티 시드');
-assert(ctx.readChannelCare_('edu_hoho').memo.indexOf('40730427') >= 0 && /격주/.test(ctx.readChannelCare_('edu_hoho').memo) && ctx.readChannelCare_('edu_sunbaakim').memo.indexOf('가입 완료') >= 0, '저장 기록이 없으면 호호요가·필요행 시드 메모');
+assert(ctx.readChannelCare_('edu_goodjob').lastPublishedAt === '2026-12-02' && /1공고 1게시/.test(ctx.readChannelCare_('edu_goodjob').memo) && /과정당 1건/.test(ctx.readChannelCare_('edu_goodjob').memo), '저장 기록이 없으면 굿잡피티 시드');
+assert(ctx.readChannelCare_('edu_hoho').memo.indexOf('40730427') >= 0 && /매주 1회/.test(ctx.readChannelCare_('edu_hoho').memo) && ctx.readChannelCare_('edu_sunbaakim').memo.indexOf('가입 완료') >= 0, '저장 기록이 없으면 호호요가·필요행 시드 메모');
 assert(!ctx.readChannelCare_('edu_sunbaakim').lastPublishedAt, '필요행은 시드 게시일이 없음');
 var prevGet = ctx.localStorage.getItem;
 ctx.localStorage.getItem = function(k){

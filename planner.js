@@ -13941,7 +13941,7 @@ function getContentRulesV2Text_(catId){
     '19. 논문·연구 인용: 논문이나 연구를 인용할 때는 연구 설계(대상·비교군·지표 등)만 적고 끝내지 마세요. 해당 논문의 실제 핵심 결과(주요 수치·결론)까지 반드시 함께 적어 독자가 만족할 수 있게 마무리하세요. 입력·메모·검증된 근거에 없는 수치나 결론은 만들지 마세요. 인스타·쓰레드처럼 굵게 서식이 없는 채널에서는 연구 설계와 핵심 결과를 한 긴 문단에 이어 붙이지 말고, 빈 줄로 문단을 나눠 별도 결론 블록([연구 결과] 소제목 + 짧은 줄바꿈 또는 • 불릿 2줄 안팎)으로 핵심 결론과 수치가 한눈에 들어오게 구성하세요. 일반인 대상(도수·리얼무브먼트·리얼페이스) 인스타·쓰레드에서는 중앙값, HR 0.72 같은 통계 약어를 그대로 옮기지 말고, 쉬운 말과 핵심 수치로 풀어 쓰세요. 전문가 과정(CMT·Re:Al·IFC)은 필요하면 학술 지표를 함께 써도 되고, 결론 블록은 마찬가지로 띄워 쓰세요. 쓰레드 댓글은 빈 줄이 댓글 구분이므로, 설계와 결과는 서로 다른 댓글에 두고 댓글 4개는 유지하세요.'
   ];
   if(instructorPost){
-    lines.push('20. 2027-01부터 자사 채널(화 CMT·목 Re:Al·토 IFC) 평소 글은 실전·연구 인사이트 위주로 쓰고, 하단 안내는 짧은 한 줄(프로필 링크)만 남기세요. 상세 모집·일정 블록은 개강 4~6주 전 집중 과정 1개(1월 Re:Al → 2월 CMT → 3월 IFC)에만 넣습니다. 1월 카드부터 [2027 연말 사전 신청 혜택] 문구는 넣지 마세요.');
+    lines.push('20. 2027-01부터 인스타 @dr.park_dc.pt 교육 글은 2주에 한 번만 집중 홍보(상세 모집·일정 블록)를 넣고, 나머지 한 번은 정보 위주로 짧게 언급하며 하단은 프로필 링크 한 줄만 두세요. 1월 카드부터 [2027 연말 사전 신청 혜택] 문구는 넣지 마세요.');
   }
   return lines.join('\n');
 }
@@ -28184,7 +28184,7 @@ function setupPlannerServiceWorker_(){
   } catch(eOff){}
   // 첫 화면 이후에만 등록 — URL 이동 자체가 SW에 막히지 않게
   var registerLater_ = function(){
-    navigator.serviceWorker.register('planner-sw.js?v=455').then(function(reg){
+    navigator.serviceWorker.register('planner-sw.js?v=456').then(function(reg){
       try { reg.update(); } catch(eUp){}
       if(reg.waiting) suggestPlannerSwRefresh_('waiting');
       reg.addEventListener('updatefound', function(){
@@ -33002,8 +33002,8 @@ function inspectChecklistCatalog_(){
     { id: 'blog-structure', group: '블로그', text: '질문형 소제목, 도입 핵심 결론, 임상 관찰 문단, 실사진(얼굴 블러), 금지어 0건, 마크다운 기호가 본문에 보이지 않는다' },
     { id: 'sns-space', group: '인스타·쓰레드', text: '문단 나눔·줄바꿈이 있고, 하단 과정 안내·이벤트·링크·해시태그 사이에 빈 줄이 있다' },
     { id: 'sns-cite', group: '인스타·쓰레드', text: '연구를 인용했다면 핵심 결과 블록과 쉬운 말 풀이가 있다' },
-    { id: 'edu-insight', group: '교육', text: '화 CMT·목 Re:Al·토 IFC 평소 글은 실전·연구 인사이트 위주이고, 하단 안내는 프로필 링크 한 줄이다' },
-    { id: 'edu-recruit', group: '교육', text: '상세 모집·일정 블록은 개강 4~6주 전 집중 과정 1개(1월 Re:Al, 2월 CMT, 3월 IFC)에만 있다' },
+    { id: 'edu-ig-focus', group: '교육', text: '인스타 @dr.park_dc.pt는 2주에 한 번만 상세 모집·일정 블록을 넣고, 나머지 한 번은 정보 위주·프로필 링크 한 줄이다' },
+    { id: 'edu-external', group: '교육', text: '외부 교육 홍보는 각 채널 매주 1회이고, 굿잡피티처럼 중복 게시 금지 규정이 있으면 과정당 1건이다' },
     { id: 'edu-yearend', group: '교육', text: '1월 카드부터 [2027 연말 사전 신청 혜택] 문구가 없다' },
     { id: 'visual', group: '썸네일·릴스', text: '4:5/9:16 비율, 금지어·오타 없음, 얼굴 블러, 브랜드 색상·문구가 맞다' }
   ];
@@ -33017,7 +33017,7 @@ function inspectRejectCatalog_(){
     '아파트너에 「매주 한 번 나눠드려요」 같은 주기성 인사가 있거나 본문 마지막 줄이 「힐자계 힐링센터 · 커뮤니티 도서관 옆 · 1:1 예약제」가 아니면 반려',
     '블로그 번호 항목이 빈 줄 없이 뭉쳐 있거나 항목 제목이 강조되지 않으면 반려',
     '금지어·마크다운 기호가 본문에 보이면 반려',
-    '교육 평소 글에 상세 모집·일정 블록이 있거나 하단 안내가 프로필 링크 한 줄이 아니면 반려',
+    '인스타 @dr.park_dc.pt에 2주 연속 상세 모집·일정 블록이 있거나, 정보 주 글의 하단이 프로필 링크 한 줄이 아니면 반려',
     '1월 카드에 [2027 연말 사전 신청 혜택] 문구가 있으면 반려'
   ];
 }

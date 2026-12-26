@@ -2397,7 +2397,7 @@ function renderOpsEduTabHTML_(){
     renderOpsCafeProgressHTML_() +
     '<section class="ops-share-card"><h2>교육 채널</h2>' + renderShareCafeNoteHTML_() +
     '<p class="ops-share-note">물작메 카페, 교육 카페 CMT·Re:Al·IFC, 인스타 공동 게시 @cmt_academy · @re.al_movement_official · @dr.face_ifc. 신호등과 이번 주 발행 수입니다. 직접 게시 채널은 줄을 눌러 이번 주 발행 완료를 남깁니다.</p>' +
-    '<p class="ops-share-note">2027-01부터 · 자사 채널(화 CMT · 목 Re:Al · 토 IFC) 평소 글은 실전·연구 인사이트, 하단은 프로필 링크 한 줄. 상세 모집·일정은 개강 4~6주 전 집중 과정 1개(1월 Re:Al → 2월 CMT → 3월 IFC). 물작메·호호요가는 격주 또는 정보 글↔모집 공지 교차. 굿잡피티·필라리·운동인·pincha는 과정당 1회. 12/30 마감 뒤 1월 카드에서 [2027 연말 사전 신청 혜택]을 뺍니다.</p>' +
+    '<p class="ops-share-note">2027-01부터 · 외부 교육 홍보는 각 채널 매주 1회. 굿잡피티처럼 중복 게시 금지 규정이 있는 곳은 과정당 1건. 인스타 @dr.park_dc.pt는 2주에 한 번만 집중 홍보(상세 모집·일정 블록), 나머지 한 번은 정보 위주·짧게 언급(프로필 링크 한 줄). 12/30 마감 뒤 1월 카드에서 [2027 연말 사전 신청 혜택]을 뺍니다.</p>' +
     renderOpsChannelToolsHTML_('edu') +
     (board || '<p class="ops-share-note">교육 채널을 불러오지 못했습니다.</p>') + '</section>' +
     renderOpsHandoverHostHTML_('edu', true) +

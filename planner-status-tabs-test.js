@@ -45,6 +45,8 @@ assert(fnBody(ui, 'renderOpsCommonTabHTML_').indexOf('renderOpsInspectGuideHTML_
 assert(fnBody(ui, 'renderOpsCommonTabHTML_').indexOf('renderOpsWritingGuideHTML_') >= 0, '공통 탭에 작성 가이드');
 assert(planner.indexOf('검수이 역할 &amp; 검수 체크리스트') >= 0 && planner.indexOf('sheet-inspect-panel') >= 0, '카드 창에 검수 체크리스트');
 assert(planner.indexOf('작성 가이드 · 운영 규칙') >= 0 && planner.indexOf('블로그 분량 확보') >= 0 && planner.indexOf('자연스러운 사람 말투') >= 0, '작성 가이드에 분량·말투 항목');
+assert(planner.indexOf('팀원별 실무 가이드 · 2026-12-26') >= 0 && planner.indexOf('3초 이후 배경 설명 컷아웃') >= 0 && planner.indexOf('검색 질문에 대한 명확한 답변 구조') >= 0, '작성 가이드에 12/26 팀원 기준');
+assert(planner.indexOf('계약·프로필·일정·AV·자료') >= 0 && planner.indexOf('대면 실습·즉각 피드백') >= 0, '작성 가이드에 교육·기획 기준');
 assert(planner.indexOf('일상·소개 글 포함 블로그는 500자 내외로 짧게 끝내지 않고') >= 0, '검수 체크리스트에 블로그 분량');
 assert(planner.indexOf('「그렇게 하루들이 이어졌습니다」') >= 0 && planner.indexOf('기계적인 질문형 소제목 반복이 없다') >= 0, '검수 체크리스트에 사람 말투');
 assert(planner.indexOf("label: '일상·소개'") >= 0 && planner.indexOf('DAILY_INTRO_BLOG_RULE') >= 0, '일상·소개 생성 틀');

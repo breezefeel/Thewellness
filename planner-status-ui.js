@@ -603,6 +603,237 @@ function opsTodayYmd_(){
   var p = function(n){ return String(n).padStart(2, '0'); };
   return dt.getFullYear() + '-' + p(dt.getMonth() + 1) + '-' + p(dt.getDate());
 }
+var OPS_POST_FORMATS_ = ['릴스', '캐러셀', '단일 글', '타래', '블로그'];
+var OPS_POST_ORIGINS_ = ['원본', '재가공'];
+var OPS_WEEK_REVIEW_ID_ = 'weekreview';
+function opsClipText_(value, max){
+  var text = String(value == null ? '' : value).replace(/^\s+|\s+$/g, '');
+  if(max && text.length > max) text = text.slice(0, max);
+  return text;
+}
+function opsNormalizePostFormat_(value){
+  var text = opsClipText_(value, 20);
+  return OPS_POST_FORMATS_.indexOf(text) >= 0 ? text : '';
+}
+function opsNormalizePostOrigin_(value){
+  var text = opsClipText_(value, 20);
+  if(text === '원본' || text === 'original') return '원본';
+  if(text === '재가공' || text === 'rework' || text === 'repurpose') return '재가공';
+  return '';
+}
+function opsChannelBaseId_(rowKey){
+  var id = String(rowKey || '');
+  if(/_yaksu$/.test(id) || /_jakjeon$/.test(id)) return id.replace(/_(yaksu|jakjeon)$/, '');
+  return id;
+}
+function opsChannelPublishKey_(channelId){
+  var id = opsChannelBaseId_(channelId);
+  if(id === 'blog') return 'blog';
+  if(id.indexOf('ig_') === 0) return 'insta';
+  if(id === 'threads') return 'threads';
+  return '';
+}
+function opsLatestPublishedDraft_(channelId){
+  var key = opsChannelPublishKey_(channelId);
+  if(!key || typeof state === 'undefined' || !state || !state.published) return null;
+  var best = null;
+  Object.keys(state.published).forEach(function(draftId){
+    var pub = state.published[draftId];
+    if(!pub || !pub.tabPublished || !pub.tabPublished[key]) return;
+    var stamp = pub.tabPublished[key];
+    var ms = typeof stamp === 'number' ? stamp : Date.parse(stamp);
+    if(isNaN(ms) && pub.savedAt) ms = Date.parse(pub.savedAt);
+    if(isNaN(ms)) ms = 0;
+    if(!best || ms >= best.ms) best = { draftId: draftId, pub: pub, ms: ms, key: key };
+  });
+  return best;
+}
+function opsDraftContentSafe_(draftId){
+  if(!draftId) return null;
+  try {
+    if(typeof getDraftContent_ === 'function') return getDraftContent_(draftId);
+  } catch(eContent){}
+  try {
+    var pub = state && state.published && state.published[draftId];
+    return (pub && pub.content) || null;
+  } catch(ePub){ return null; }
+}
+function opsTextHasExternalLink_(text){
+  return /https?:\/\/[^\s)]+/i.test(String(text || ''));
+}
+function opsDraftHasExternalLink_(content, channelId){
+  if(!content || typeof content !== 'object') return false;
+  var id = opsChannelBaseId_(channelId);
+  var bits = [];
+  if(id === 'blog' && content.blog){
+    bits.push(content.blog.cta, content.blog.draft, content.blog.body, content.blog.footer);
+  } else if(id.indexOf('ig_') === 0 && content.insta){
+    bits.push(content.insta.caption, content.insta.reelCaption, content.insta.hook);
+  } else if(id === 'threads' && content.threads){
+    bits.push(content.threads.body, content.threads.comment, content.threads.text);
+  } else if(id === 'link_hub'){
+    return true;
+  }
+  return bits.some(opsTextHasExternalLink_);
+}
+function opsInferPostFormat_(channelId, content){
+  var id = opsChannelBaseId_(channelId);
+  if(id === 'blog') return '블로그';
+  if(id === 'threads'){
+    var comment = content && content.threads ? String(content.threads.comment || '').replace(/^\s+|\s+$/g, '') : '';
+    return comment ? '타래' : '단일 글';
+  }
+  if(id.indexOf('ig_') === 0){
+    var ig = content && content.insta ? content.insta : {};
+    if(ig.format === 'carousel' || (Array.isArray(ig.carousel) && ig.carousel.length)) return '캐러셀';
+    if(String(ig.reelCaption || '').replace(/^\s+|\s+$/g, '') || String(ig.reelCoverFilename || '').replace(/^\s+|\s+$/g, '')) return '릴스';
+    return '캐러셀';
+  }
+  return '';
+}
+function opsInferPostOrigin_(channelId, tabPublished){
+  var key = opsChannelPublishKey_(channelId);
+  if(!key || !tabPublished || typeof tabPublished !== 'object') return '';
+  var publishedKeys = Object.keys(tabPublished).filter(function(k){ return !!tabPublished[k]; });
+  if(!publishedKeys.length) return '';
+  if(key === 'blog') return '원본';
+  if(tabPublished.blog && key !== 'blog') return '재가공';
+  return publishedKeys.length === 1 ? '원본' : '재가공';
+}
+function opsDefaultHasExternalLink_(channelId){
+  var id = opsChannelBaseId_(channelId);
+  return id === 'blog' || id === 'threads' || id === 'link_hub';
+}
+function opsResolvePostTags_(rowKey, care){
+  care = care && typeof care === 'object' ? care : {};
+  var latest = opsLatestPublishedDraft_(rowKey);
+  var content = latest ? opsDraftContentSafe_(latest.draftId) : null;
+  var format = opsNormalizePostFormat_(care.postFormat) || opsInferPostFormat_(rowKey, content);
+  var origin = opsNormalizePostOrigin_(care.postOrigin) || (latest ? opsInferPostOrigin_(rowKey, latest.pub && latest.pub.tabPublished) : '');
+  var inferredLink = latest ? opsDraftHasExternalLink_(content, rowKey) : opsDefaultHasExternalLink_(rowKey);
+  var hasExternalLink = care.hasExternalLink === true || care.hasExternalLink === false ? !!care.hasExternalLink : inferredLink;
+  return {
+    format: format,
+    origin: origin,
+    hasExternalLink: hasExternalLink,
+    ctaUtm: !!care.ctaUtm
+  };
+}
+function opsEmptyWeekReview_(){
+  return {
+    causeHypothesis: '',
+    qualitativeSignals: '',
+    experiment: { metric: '', hypothesis: '', test: '', criteria: '' }
+  };
+}
+function opsNormalizeWeekReview_(raw){
+  var src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  var exp = src.experiment && typeof src.experiment === 'object' && !Array.isArray(src.experiment) ? src.experiment : {};
+  return {
+    causeHypothesis: opsClipText_(src.causeHypothesis, 200),
+    qualitativeSignals: opsClipText_(src.qualitativeSignals, 200),
+    experiment: {
+      metric: opsClipText_(exp.metric, 80),
+      hypothesis: opsClipText_(exp.hypothesis, 200),
+      test: opsClipText_(exp.test, 200),
+      criteria: opsClipText_(exp.criteria, 200)
+    }
+  };
+}
+function readOpsWeekReview_(){
+  try {
+    return opsNormalizeWeekReview_(readChannelCare_(OPS_WEEK_REVIEW_ID_));
+  } catch(eRead){
+    return opsEmptyWeekReview_();
+  }
+}
+function opsWeekReviewSummaryLines_(review){
+  review = opsNormalizeWeekReview_(review);
+  var lines = [];
+  lines.push('[이번 주 상위/하위 1건 원인 가설]');
+  lines.push('- ' + (review.causeHypothesis || '없음'));
+  lines.push('');
+  lines.push('[다음 주 좁은 실험 1건]');
+  lines.push('- 변화 지표: ' + (review.experiment.metric || '없음'));
+  lines.push('- 가설: ' + (review.experiment.hypothesis || '없음'));
+  lines.push('- 테스트 내용: ' + (review.experiment.test || '없음'));
+  lines.push('- 판정 기준: ' + (review.experiment.criteria || '없음'));
+  lines.push('');
+  lines.push('[이번 주 반복 질문·댓글·DM 키워드]');
+  lines.push('- ' + (review.qualitativeSignals || '없음'));
+  return lines;
+}
+function opsPostFormatFilter_(){
+  var bag = readOpsStatusUi_();
+  return opsNormalizePostFormat_(bag.postFormatFilter);
+}
+function opsChannelMatchesFormat_(rowKey, format){
+  format = opsNormalizePostFormat_(format);
+  if(!format) return true;
+  var tags = opsResolvePostTags_(rowKey, typeof readChannelCare_ === 'function' ? readChannelCare_(rowKey) : {});
+  return tags.format === format;
+}
+function opsPostTagSelectHTML_(rowKey, field, current, options, emptyLabel){
+  var opts = ['<option value="">' + escapeHtml(emptyLabel || '기록 안 함') + '</option>'].concat((options || []).map(function(label){
+    return '<option value="' + escapeHtml(label) + '"' + (current === label ? ' selected' : '') + '>' + escapeHtml(label) + '</option>';
+  })).join('');
+  return '<select class="ops-post-tag-select" data-post-tag="' + escapeHtml(field) + '" data-post-channel="' + escapeHtml(rowKey) + '" aria-label="' + escapeHtml(field === 'origin' ? '원본/재가공' : '포맷') + '" onchange="saveOpsPostTag_(\'' + String(rowKey).replace(/'/g, '') + '\',\'' + field + '\', this.value)">' + opts + '</select>';
+}
+function renderOpsPostTagCellsHTML_(rowKey){
+  var care = {};
+  try { care = typeof readChannelCare_ === 'function' ? readChannelCare_(rowKey) : {}; } catch(eCare){ care = {}; }
+  var tags = opsResolvePostTags_(rowKey, care);
+  var formatCell = '<td class="ops-post-tag-cell" data-metric="format">' + opsPostTagSelectHTML_(rowKey, 'format', tags.format, OPS_POST_FORMATS_, '포맷') + '</td>';
+  var originCell = '<td class="ops-post-tag-cell" data-metric="origin">' + opsPostTagSelectHTML_(rowKey, 'origin', tags.origin, OPS_POST_ORIGINS_, '원본/재가공') + '</td>';
+  var ctaCell = '<td class="ops-post-tag-cell" data-metric="cta">';
+  if(tags.hasExternalLink){
+    ctaCell += '<label class="ops-post-cta"><input type="checkbox" data-post-cta="' + escapeHtml(rowKey) + '"' + (tags.ctaUtm ? ' checked' : '') + ' onchange="saveOpsPostTag_(\'' + String(rowKey).replace(/'/g, '') + '\',\'ctaUtm\', this.checked)"> CTA/UTM</label>';
+  } else {
+    ctaCell += '<span class="ops-post-cta-none">—</span>';
+  }
+  ctaCell += '</td>';
+  return { html: formatCell + originCell + ctaCell, tags: tags };
+}
+function renderOpsFormatFilterHTML_(){
+  var current = opsPostFormatFilter_();
+  var buttons = [['', '전체 포맷']].concat(OPS_POST_FORMATS_.map(function(label){ return [label, label]; })).map(function(pair){
+    var on = current === pair[0];
+    return '<button type="button" class="ops-tool-btn' + (on ? ' is-on' : '') + '" data-format-filter-btn="' + escapeHtml(pair[0] || 'all') + '" aria-pressed="' + (on ? 'true' : 'false') + '" onclick="setOpsPostFormatFilter_(\'' + pair[0] + '\')">' + escapeHtml(pair[1]) + '</button>';
+  }).join('');
+  return '<div class="ops-format-filter" data-format-filter="' + escapeHtml(current || 'all') + '"><span>동일 포맷 비교</span>' + buttons + '</div>';
+}
+function applyOpsPostTableFilters_(){
+  if(typeof document === 'undefined' || !document.querySelectorAll) return;
+  var format = opsPostFormatFilter_();
+  var wraps = document.querySelectorAll('.ops-post-table-wrap');
+  for(var w = 0; w < wraps.length; w++){
+    var wrap = wraps[w];
+    wrap.setAttribute('data-format-filter', format || 'all');
+    var alertOn = wrap.getAttribute('data-alert-filter') === '1';
+    var rows = wrap.querySelectorAll('tr[data-content-channel]');
+    for(var i = 0; i < rows.length; i++){
+      var row = rows[i];
+      var formatOk = !format || row.getAttribute('data-post-format') === format;
+      var alertOk = !alertOn || !!row.getAttribute('data-post-alert');
+      row.style.display = formatOk && alertOk ? '' : 'none';
+    }
+  }
+}
+function renderOpsWeekReviewHTML_(){
+  var review = readOpsWeekReview_();
+  return '<section class="ops-week-review" id="ops-week-review" data-week-review="1">' +
+    '<h3>이번 주 원인 가설 · 다음 주 실험</h3>' +
+    '<label>이번 주 상위/하위 1건 원인 가설 (1줄)<input type="text" id="ops-week-cause" data-week-review-field="cause" maxlength="200" value="' + escapeHtml(review.causeHypothesis) + '" placeholder="예: 릴스 훅이 상황 공감보다 설명으로 시작함"></label>' +
+    '<fieldset class="ops-week-experiment"><legend>다음 주 좁은 실험 1건</legend>' +
+      '<label>변화 지표<input type="text" id="ops-week-exp-metric" data-week-review-field="metric" maxlength="80" value="' + escapeHtml(review.experiment.metric) + '" placeholder="예: 릴스 저장·공유"></label>' +
+      '<label>가설<input type="text" id="ops-week-exp-hypothesis" data-week-review-field="hypothesis" maxlength="200" value="' + escapeHtml(review.experiment.hypothesis) + '" placeholder="예: 상황 공감 훅이 도달을 올린다"></label>' +
+      '<label>테스트 내용<input type="text" id="ops-week-exp-test" data-week-review-field="test" maxlength="200" value="' + escapeHtml(review.experiment.test) + '" placeholder="예: 같은 주제 릴스 2편 훅만 바꿈"></label>' +
+      '<label>판정 기준<input type="text" id="ops-week-exp-criteria" data-week-review-field="criteria" maxlength="200" value="' + escapeHtml(review.experiment.criteria) + '" placeholder="예: 저장·공유가 직전 주보다 높으면 유지"></label>' +
+    '</fieldset>' +
+    '<label>이번 주 반복 질문·댓글·DM 키워드 (1~2개)<textarea id="ops-week-signals" data-week-review-field="signals" rows="2" maxlength="200" placeholder="예: 주차, 첫 방문 준비물">' + escapeHtml(review.qualitativeSignals) + '</textarea></label>' +
+    '<button type="button" class="ops-tool-btn" id="ops-week-review-save" data-week-review-save="1" onclick="saveOpsWeekReview_()">원인·실험·정성 신호 저장</button>' +
+    '</section>';
+}
 function opsDaysSince_(iso){
   var ms = typeof iso === 'number' ? iso : Date.parse(iso);
   if(typeof ms !== 'number' || isNaN(ms)) return null;
@@ -917,6 +1148,7 @@ function channelDraftText_(ch){
 }
 function paintChannelBoard_(){
   try { renderMain(); } catch(e){}
+  try { applyOpsPostTableFilters_(); } catch(eFilter){}
 }
 window.toggleOpsChannelOpen_ = function(id){
   var bag = readOpsStatusUi_();
@@ -1581,9 +1813,29 @@ function opsAuditSummaryText_(scope){
   var deltaIds = scope === 'week'
     ? opsWeekDeltaChannelIds_({ wide: true })
     : opsScopeChannelIds_(scope || 'common');
+  var formatFilter = opsPostFormatFilter_();
+  if(formatFilter) deltaIds = deltaIds.filter(function(id){ return opsChannelMatchesFormat_(id, formatFilter); });
   var deltaLines = opsWeekDeltaText_(deltaIds);
+  if(formatFilter) lines.push('- 포맷 필터: ' + formatFilter);
   if(!deltaLines.length) lines.push('- 없음');
   deltaLines.forEach(function(line){ lines.push(line); });
+  lines.push('', '[게시 포맷 · 원본/재가공 · CTA/UTM]');
+  var tagRows = rows.filter(function(row){
+    var id = row && row.ch && row.ch.id;
+    return id && (!formatFilter || opsChannelMatchesFormat_(id, formatFilter));
+  });
+  if(!tagRows.length) lines.push('- 없음');
+  tagRows.forEach(function(row){
+    var id = row.ch.id;
+    var tags = opsResolvePostTags_(id, row.care || {});
+    var bits = [row.ch.label];
+    if(tags.format) bits.push(tags.format);
+    if(tags.origin) bits.push(tags.origin);
+    if(tags.hasExternalLink) bits.push(tags.ctaUtm ? 'CTA/UTM 적용' : 'CTA/UTM 미확인');
+    lines.push('- ' + bits.join(' · '));
+  });
+  lines.push('');
+  opsWeekReviewSummaryLines_(readOpsWeekReview_()).forEach(function(line){ lines.push(line); });
   lines.push('', '발행이·원장 공유용. 신호등, 주간 목표, 공동 게시 수락을 함께 봅니다.');
   return lines.join('\n');
 }
@@ -1979,12 +2231,15 @@ function opsWeekDeltaText_(ids){
 }
 function renderOpsWeekDeltaHTML_(opts){
   var ids = opsWeekDeltaChannelIds_(opts);
-  var lines = opsWeekDeltaText_(ids);
+  var formatFilter = opsPostFormatFilter_();
+  var viewIds = formatFilter ? ids.filter(function(id){ return opsChannelMatchesFormat_(id, formatFilter); }) : ids;
+  var lines = opsWeekDeltaText_(viewIds);
   var body = lines.length
     ? ('<ul class="ops-week-delta-list">' + lines.map(function(line){ return '<li>' + escapeHtml(line.replace(/^- /, '')) + '</li>'; }).join('') + '</ul>')
     : '<p class="ops-share-note">이번 주 수치를 넣으면 직전 주 기록과 비교해 증감과 상승·유지·하락을 여기에 적습니다.</p>';
-  return '<div id="ops-analyze-delta" class="ops-week-delta" data-analyze-delta="1" data-wide="' + (opts && opts.wide ? '1' : '0') + '" data-channel-ids="' + escapeHtml(ids.join(',')) + '">' +
-    '<div class="ops-kw-preview-head">직전 주 대비 <span>주간 점검에 넣은 수치 · 분석하기와 같은 비교</span></div>' + body + '</div>';
+  return renderOpsFormatFilterHTML_() +
+    '<div id="ops-analyze-delta" class="ops-week-delta" data-analyze-delta="1" data-wide="' + (opts && opts.wide ? '1' : '0') + '" data-channel-ids="' + escapeHtml(ids.join(',')) + '" data-format-filter="' + escapeHtml(formatFilter || 'all') + '">' +
+    '<div class="ops-kw-preview-head">직전 주 대비 <span>주간 점검에 넣은 수치 · 분석하기와 같은 비교' + (formatFilter ? (' · ' + formatFilter + '만') : '') + '</span></div>' + body + '</div>';
 }
 function paintOpsWeeklyDelta_(id){
   var lines = opsWeekDeltaLines_(id, 'auto');
@@ -1997,6 +2252,8 @@ function paintOpsWeeklyDelta_(id){
     var ids = String(block.getAttribute('data-channel-ids') || '').split(',').filter(Boolean);
     if(ids.indexOf(id) < 0 && block.getAttribute('data-wide') !== '1') continue;
     var useIds = block.getAttribute('data-wide') === '1' ? opsWeekDeltaChannelIds_({ wide: true, channelIds: ids }) : ids;
+    var formatFilter = opsPostFormatFilter_();
+    if(formatFilter) useIds = useIds.filter(function(cid){ return opsChannelMatchesFormat_(cid, formatFilter); });
     var next = opsWeekDeltaText_(useIds);
     var list = block.querySelector('.ops-week-delta-list');
     var note = block.querySelector('.ops-share-note');
@@ -2217,6 +2474,7 @@ function renderOpsWeeklyCheckHTML_(){
     '<p class="ops-share-note">채널마다 최근 게시일, 7일 건수, 상태, 메모, 확인 방식을 적고 저장하면 그 채널의 ops:note 기록에 남습니다. 저장하면 최근 점검일이 오늘이 되고 이번 주 점검으로 표시됩니다. 분석하기·자동 지표 점검·금지어 체크는 아래와 각 현황 탭에 그대로 있습니다.</p>' +
     '<button type="button" class="ops-tool-btn" id="ops-weekly-copy" data-weekly-action="copy-summary" onclick="copyOpsAuditSummary_(\'week\')">점검 요약 복사</button>' +
     groups +
+    renderOpsWeekReviewHTML_() +
     '<p id="ops-weekly-save-status" class="ops-share-note" data-weekly-save-status=""></p>' +
     '</div>';
 }
@@ -2464,6 +2722,7 @@ window.copyOpsAuditSummary_ = function(scope){
 window.openOpsWorkStatusModal_ = function(){
   openOpsOverlay_('ops-work-overlay', renderOpsWorkStatusModalHTML_(), function(){
     loadOpsHandoverDoc_();
+    try { applyOpsPostTableFilters_(); } catch(eFilter){}
   });
 };
 window.closeOpsWorkStatusModal_ = function(){ return closeOpsOverlay_('ops-work-overlay'); };
@@ -2558,7 +2817,87 @@ window.toggleOpsPostAlertFilter_ = function(btn){
     btn.setAttribute('aria-pressed', on ? 'true' : 'false');
     btn.textContent = on ? '전체 게시 보기' : '경고 항목만 보기';
   }
+  applyOpsPostTableFilters_();
   return on;
+};
+window.saveOpsPostTag_ = function(rowKey, field, value){
+  rowKey = String(rowKey || '');
+  if(!rowKey) return { ok: false };
+  var care = readChannelCare_(rowKey);
+  if(field === 'format'){
+    var format = opsNormalizePostFormat_(value);
+    if(format) care.postFormat = format;
+    else delete care.postFormat;
+  } else if(field === 'origin'){
+    var origin = opsNormalizePostOrigin_(value);
+    if(origin) care.postOrigin = origin;
+    else delete care.postOrigin;
+  } else if(field === 'ctaUtm'){
+    care.ctaUtm = value === true || value === 'true' || value === '1';
+    care.hasExternalLink = true;
+  } else if(field === 'hasExternalLink'){
+    care.hasExternalLink = value === true || value === 'true' || value === '1';
+    if(!care.hasExternalLink) care.ctaUtm = false;
+  } else {
+    return { ok: false };
+  }
+  writeChannelCare_(rowKey, care);
+  try {
+    var row = document.querySelector('tr[data-content-channel="' + rowKey + '"]');
+    if(row){
+      var tags = opsResolvePostTags_(rowKey, care);
+      if(tags.format) row.setAttribute('data-post-format', tags.format);
+      else row.removeAttribute('data-post-format');
+      if(tags.origin) row.setAttribute('data-post-origin', tags.origin);
+      else row.removeAttribute('data-post-origin');
+    }
+  } catch(eRow){}
+  applyOpsPostTableFilters_();
+  return { ok: true, id: rowKey };
+};
+window.setOpsPostFormatFilter_ = function(format){
+  var bag = readOpsStatusUi_();
+  var next = opsNormalizePostFormat_(format);
+  bag.postFormatFilter = next;
+  writeOpsStatusUi_(bag);
+  applyOpsPostTableFilters_();
+  try {
+    var blocks = document.querySelectorAll('[data-analyze-delta]');
+    for(var i = 0; i < blocks.length; i++){
+      var ids = String(blocks[i].getAttribute('data-channel-ids') || '').split(',').filter(Boolean);
+      if(ids.length) paintOpsWeeklyDelta_(ids[0]);
+    }
+  } catch(ePaint){}
+  try {
+    var buttons = document.querySelectorAll('[data-format-filter-btn]');
+    for(var b = 0; b < buttons.length; b++){
+      var btnFormat = buttons[b].getAttribute('data-format-filter-btn');
+      var on = (next || 'all') === (btnFormat || 'all');
+      buttons[b].setAttribute('aria-pressed', on ? 'true' : 'false');
+      if(on) buttons[b].classList.add('is-on');
+      else buttons[b].classList.remove('is-on');
+    }
+  } catch(eBtn){}
+  return next;
+};
+window.saveOpsWeekReview_ = function(){
+  function val(id){
+    var el = typeof document !== 'undefined' ? document.getElementById(id) : null;
+    return el ? el.value : '';
+  }
+  var review = opsNormalizeWeekReview_({
+    causeHypothesis: val('ops-week-cause'),
+    qualitativeSignals: val('ops-week-signals'),
+    experiment: {
+      metric: val('ops-week-exp-metric'),
+      hypothesis: val('ops-week-exp-hypothesis'),
+      test: val('ops-week-exp-test'),
+      criteria: val('ops-week-exp-criteria')
+    }
+  });
+  writeChannelCare_(OPS_WEEK_REVIEW_ID_, review);
+  if(typeof setAppToast === 'function') setAppToast('원인 가설·실험·정성 신호를 저장했습니다.', { duration: 2800, variant: 'ok' });
+  return { ok: true, review: review };
 };
 window.saveOpsAuditForm_ = function(){
   var root = document.getElementById('ops-audit-form');
@@ -2654,3 +2993,11 @@ window.opsBannedScan_ = opsBannedScan_;
 window.handoverSectionsFor_ = handoverSectionsFor_;
 window.applyOpsChannelAudit_ = applyOpsChannelAudit_;
 window.renderOpsWorkStatusModalHTML_ = renderOpsWorkStatusModalHTML_;
+window.opsResolvePostTags_ = opsResolvePostTags_;
+window.opsNormalizeWeekReview_ = opsNormalizeWeekReview_;
+window.readOpsWeekReview_ = readOpsWeekReview_;
+window.renderOpsPostTagCellsHTML_ = renderOpsPostTagCellsHTML_;
+window.renderOpsFormatFilterHTML_ = renderOpsFormatFilterHTML_;
+window.applyOpsPostTableFilters_ = applyOpsPostTableFilters_;
+window.opsInferPostFormat_ = opsInferPostFormat_;
+window.opsInferPostOrigin_ = opsInferPostOrigin_;

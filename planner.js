@@ -30911,8 +30911,8 @@ function renderOpsMarketingPanelHTML_(itemId, opts){
         })
       : '';
     var numberTable = '<div class="ops-post-block">' + postAlertHtml +
-      '<div class="ops-post-table-wrap" data-alert-filter="0" data-format-filter="all"><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px;margin-top:6px"><tr><th style="' + head + ';text-align:left">채널</th><th style="' + head + '">최근 게시</th><th style="' + head + '">최근 점검</th><th style="' + head + '">7일</th><th style="' + head + '">30일</th><th style="' + head + '">목표</th><th style="' + head + '">상태</th><th style="' + head + '">포맷</th><th style="' + head + '">원본/재가공</th><th style="' + head + '">CTA/UTM</th></tr>' + contentRowsHtml + '</table></div></div></div>' +
-      '<p class="ops-kw-chip-hint">최근 게시·7일·30일은 자동(분석·RSS), 점검 기록, 지난 예약, 수동(발행완료·직접 입력) 중 가장 늦은 날과 많은 건수를 씁니다. 앞으로 잡은 예약은 게시로 세지 않습니다. 최근 점검일은 점검 기록의 확인 시각이고 최근 게시일과 따로입니다. 배지는 그 칸이 어느 기록에서 왔는지 보여 줍니다.' +
+      '<div class="ops-post-table-wrap" data-alert-filter="0" data-format-filter="all"><div class="ops-post-table-scroll"><table style="width:100%;border-collapse:collapse;font-size:13px;margin-top:6px"><tr><th style="' + head + ';text-align:left">채널</th><th style="' + head + '">최근 게시</th><th style="' + head + '">최근 점검</th><th style="' + head + '">7일</th><th style="' + head + '">30일</th><th style="' + head + '">목표</th><th style="' + head + '">상태</th><th style="' + head + '">포맷</th><th style="' + head + '">원본/재가공</th><th style="' + head + '">CTA/UTM</th></tr>' + contentRowsHtml + '</table></div></div></div>' +
+      '<p class="ops-kw-chip-hint">표가 넓으면 옆으로 밀어 포맷·원본/재가공·CTA/UTM을 확인합니다. 최근 게시·7일·30일은 자동(분석·RSS), 점검 기록, 지난 예약, 수동(발행완료·직접 입력) 중 가장 늦은 날과 많은 건수를 씁니다. 앞으로 잡은 예약은 게시로 세지 않습니다. 최근 점검일은 점검 기록의 확인 시각이고 최근 게시일과 따로입니다. 배지는 그 칸이 어느 기록에서 왔는지 보여 줍니다.' +
         (rep && rep.channels ? ' 마지막 분석 ' + escapeHtml(String(rep.channels.checkedAt || '').slice(0, 16).replace('T', ' ')) + '.' : ' 분석 결과가 없어도 점검 기록과 지난 예약을 함께 봅니다.') +
         ' 「분석하기」는 이 컴퓨터에 네이버 광고 연결이 있을 때 블로그와 지점 소식을 다시 확인합니다.</p>' +
       manualPostHtml + weekDeltaHtml + reportButtons;

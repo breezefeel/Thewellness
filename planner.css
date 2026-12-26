@@ -3275,9 +3275,15 @@ max-width: 400px; width: 90%; box-shadow: 0 20px 60px rgba(0,0,0,.2);
 .modal-box.ops-audit-box,
 .modal-box.ops-banned-box {
   max-width: 760px;
-  width: min(760px, 100%);
+  width: min(760px, calc(100vw - 16px));
   padding: 0 16px 16px;
   box-sizing: border-box;
+  overflow-x: hidden;
+}
+.ops-work-scroll {
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: hidden;
 }
 #ops-work-overlay { z-index: 336; }
 #ops-audit-overlay { z-index: 344; }
@@ -3326,13 +3332,18 @@ max-width: 400px; width: 90%; box-shadow: 0 20px 60px rgba(0,0,0,.2);
 .ops-weekly-group h3 { margin: 0 0 8px; font-size: 14px; }
 .ops-weekly-form {
   margin: 0 0 10px; padding: 10px 12px; border: 1px solid rgba(15,23,42,.14); border-radius: 12px; background: #fff;
+  max-width: 100%; min-width: 0; box-sizing: border-box;
 }
 .ops-weekly-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; font-size: 13px; }
-.ops-weekly-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.ops-weekly-grid label, .ops-weekly-memo { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 700; color: #374151; }
-.ops-weekly-memo { grid-column: 1 / -1; }
-.ops-weekly-grid input, .ops-weekly-grid select, .ops-weekly-grid textarea {
+.ops-weekly-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; min-width: 0; }
+.ops-weekly-grid label, .ops-weekly-memo { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 700; color: #374151; min-width: 0; }
+.ops-weekly-memo { grid-column: 1 / -1; max-width: 100%; }
+.ops-weekly-grid input:not([type="checkbox"]), .ops-weekly-grid select, .ops-weekly-grid textarea {
+  width: 100%; max-width: 100%; box-sizing: border-box;
   font: inherit; font-weight: 500; font-size: 14px; padding: 8px; border-radius: 8px; border: 1px solid rgba(15,23,42,.2); background: #fff;
+}
+.ops-weekly-checkline input[type="checkbox"] {
+  width: auto; max-width: none; flex: 0 0 auto; margin: 2px 0 0;
 }
 .ops-weekly-form .ops-tool-btn { margin-top: 8px; }
 .ops-weekly-goal { margin: 0 0 8px; font-size: 13px; font-weight: 800; color: #1D3E99; }
@@ -3350,7 +3361,18 @@ max-width: 400px; width: 90%; box-shadow: 0 20px 60px rgba(0,0,0,.2);
 .ops-week-delta-list { margin: 6px 0 0; padding-left: 18px; font-size: 13px; line-height: 1.5; }
 .ops-post-table-wrap[data-alert-filter="1"] tr[data-content-channel]:not([data-post-alert]) { display: none; }
 tr[data-post-alert] td { background: #FFF7ED; }
-.ops-format-filter { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 10px 0 6px; }
+.ops-post-block,
+.ops-post-table-wrap {
+  max-width: 100%;
+  min-width: 0;
+}
+.ops-post-table-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.ops-post-table-wrap > div { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.ops-post-table-wrap table { width: max-content; min-width: 100%; }
+.ops-format-filter { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 10px 0 6px; max-width: 100%; }
 .ops-format-filter span { font-size: 12px; font-weight: 800; color: #1e3a6e; margin-right: 4px; }
 .ops-post-tag-cell { text-align: center; }
 .ops-post-tag-select {
@@ -3361,16 +3383,17 @@ tr[data-post-alert] td { background: #FFF7ED; }
 .ops-post-cta-none { opacity: .45; }
 .ops-week-review {
   margin: 14px 0 8px; padding: 12px; border: 1px solid rgba(15,23,42,.12); border-radius: 12px; background: #F8FAFC;
-  display: grid; gap: 8px;
+  display: grid; gap: 8px; max-width: 100%; min-width: 0; box-sizing: border-box;
 }
 .ops-week-review h3 { margin: 0; font-size: 14px; }
 .ops-week-review label, .ops-week-experiment label {
-  display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 700; color: #374151;
+  display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 700; color: #374151; min-width: 0;
 }
 .ops-week-review input, .ops-week-review textarea, .ops-week-experiment input {
+  width: 100%; max-width: 100%; box-sizing: border-box;
   font: inherit; font-weight: 500; font-size: 14px; padding: 8px; border-radius: 8px; border: 1px solid rgba(15,23,42,.2); background: #fff;
 }
-.ops-week-experiment { margin: 0; padding: 10px; border: 1px dashed rgba(15,23,42,.2); border-radius: 10px; display: grid; gap: 8px; }
+.ops-week-experiment { margin: 0; padding: 10px; border: 1px dashed rgba(15,23,42,.2); border-radius: 10px; display: grid; gap: 8px; min-width: 0; max-width: 100%; box-sizing: border-box; }
 .ops-week-experiment legend { font-size: 12px; font-weight: 800; padding: 0 4px; }
 .ops-audit-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .ops-audit-grid label,

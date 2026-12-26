@@ -129,6 +129,10 @@ var modal = ctx.renderOpsWorkStatusModalHTML_();
 assert(modal.indexOf('id="ops-week-cause"') >= 0 && modal.indexOf('id="ops-week-signals"') >= 0, '업무 현황 모달에 주간 입력');
 assert(planner.indexOf('>포맷</th>') >= 0 && planner.indexOf('원본/재가공') >= 0 && planner.indexOf('CTA/UTM') >= 0, '게시 표 머리글');
 assert(planner.indexOf('renderOpsPostTagCellsHTML_') >= 0, '게시 표가 태그 칸을 그림');
+var css = fs.readFileSync(path.join(dir, 'planner.css'), 'utf8');
+assert(css.indexOf('.ops-post-table-wrap') >= 0 && css.indexOf('overflow-x: auto') >= 0, '게시 표는 가로로 밀어 볼 수 있음');
+assert(css.indexOf('.ops-week-review input') >= 0 && css.indexOf('box-sizing: border-box') >= 0, '주간 입력칸은 카드 너비를 넘지 않음');
+assert(ui.indexOf('overflow-x:auto;overflow-y:hidden') >= 0, '접힌 분석 칸이 표를 잘라 숨기지 않음');
 assert(planner.indexOf('3초 이후 배경 설명은 컷아웃하고 핵심으로 바로 진입한다') >= 0, '릴스 검수에 컷아웃');
 assert(ui.indexOf('ch-weekreview') >= 0 || ui.indexOf("OPS_WEEK_REVIEW_ID_ = 'weekreview'") >= 0, '주간 실험은 채널 노트 키로 저장');
 

@@ -43,6 +43,8 @@ assert(ui.indexOf('function renderShareCycleHTML_') < 0, '현황 탭은 편성�
 assert(fnBody(ui, 'renderOpsCommonTabHTML_').indexOf('renderOpsPlanStripHTML_') >= 0, '올라갈 글 띠 유지');
 assert(fnBody(ui, 'renderOpsCommonTabHTML_').indexOf('renderOpsInspectGuideHTML_') >= 0, '공통 탭에 검수이 역할 안내');
 assert(planner.indexOf('검수이 역할 &amp; 검수 체크리스트') >= 0 && planner.indexOf('sheet-inspect-panel') >= 0, '카드 창에 검수 체크리스트');
+assert(planner.indexOf('1월 카드부터 [2027 연말 사전 신청 혜택] 문구가 없다') >= 0 && planner.indexOf('상세 모집·일정 블록은 개강 4~6주 전') >= 0, '검수 체크리스트에 2027-01 교육 홍보 기준');
+assert(fnBody(ui, 'renderOpsEduTabHTML_').indexOf('2027-01부터') >= 0 && fnBody(ui, 'renderOpsEduTabHTML_').indexOf('과정당 1회') >= 0, '교육 탭에 1월 홍보 빈도');
 assert(planner.indexOf('검수 완료</strong>는 원장님만 누릅니다') >= 0, '검수 완료는 원장만');
 assert(fnBody(ui, 'renderOpsCommonTabHTML_').indexOf('renderOpsStatusExtrasHTML_') < 0, '공통 본문에서 운영 참고를 뺌');
 assert(fnBody(ui, 'renderOpsCommonTabHTML_').indexOf('renderOpsChannelToolsHTML_') >= 0, '공통 채널 도구');

@@ -227,10 +227,19 @@ function withBody(extra){
   return row;
 }
 function codesOf(row, course){
-  return Cafe.validateCafe(row, course || info, 3).map(function(item){ return item.code; });
+  return Cafe.validateCafe(row, course || info, 3, { today: '2026-12-26' }).map(function(item){ return item.code; });
 }
 var benefitLine = '[2027 연말 사전 신청 혜택] 12월 31일(목)까지 신청해 주세요.';
 assert(codesOf(withBody(benefitLine)).indexOf('date') < 0, '연말 혜택 마감 12월 31일은 과정 일정 불일치가 아니다');
+assert(codesOf(withBody(benefitLine)).indexOf('yearEndBenefit') < 0, '12월 30일 전에는 연말 혜택 문구를 경고하지 않는다');
+var janBenefit = withBody(benefitLine);
+janBenefit.postDate = '2027-01-07';
+assert(Cafe.validateCafe(janBenefit, info, 3, { today: '2026-12-26' }).some(function(row){ return row.code === 'yearEndBenefit'; }), '1월 카드의 연말 혜택 문구는 경고한다');
+assert(Cafe.validateCafe(withBody(benefitLine), info, 3, { today: '2026-12-31' }).some(function(row){ return row.code === 'yearEndBenefit'; }), '마감 다음날부터 연말 혜택 문구를 경고한다');
+var eduJan = JSON.parse(JSON.stringify(janBenefit));
+eduJan.target = 'eduCafe';
+assert(Cafe.validateCafe(eduJan, info, 4, { today: '2026-12-26' }).some(function(row){ return row.code === 'yearEndBenefit'; }), '교육 카페 1월 카드도 연말 혜택 문구를 경고한다');
+assert(Cafe.courseCardHTML(3, info, []).indexOf('1월 카드부터 [2027 연말 사전 신청 혜택]') >= 0, '과정 카드 규칙에 연말 혜택 정리');
 var deadlineInfo = JSON.parse(JSON.stringify(info));
 deadlineInfo.benefitDeadline = '12월 31일(목)';
 assert(codesOf(withBody(benefitLine), deadlineInfo).indexOf('date') < 0 && codesOf(withBody(benefitLine), deadlineInfo).indexOf('benefitDate') < 0, '마감일 칸과 같은 12월 31일은 경고하지 않는다');

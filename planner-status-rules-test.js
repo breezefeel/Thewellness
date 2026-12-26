@@ -155,18 +155,18 @@ assert(methodOf('blog') === 'auto', '블로그는 자동');
 ['ig_park', 'ig_movement', 'ig_cmt', 'ig_face', 'threads', 'link_hub', 'youtube', 'place_yaksu', 'place_jakjeon', 'karrot_yaksu', 'karrot_jakjeon', 'kakao_yaksu', 'kakao_jakjeon', 'cafe_muljak', 'cafe_ifc', 'cafe_cmt', 'cafe_real'].forEach(function(id){
   assert(methodOf(id) === 'audit', id + ' 는 점검');
 });
-['aptner', 'ads_naver', 'ads_google', 'edu_goodjob', 'edu_hoho', 'edu_sunbaakim', 'edu_beauty'].forEach(function(id){
+['aptner', 'ads_naver', 'ads_google', 'edu_goodjob', 'edu_hoho', 'edu_pilali', 'edu_undongin', 'edu_pincha', 'edu_sunbaakim', 'edu_beauty'].forEach(function(id){
   assert(methodOf(id) === 'manual', id + ' 는 수동');
 });
 var edu = board.channels.filter(function(ch){ return ch.group === 'edu'; });
 assert(board.groups.some(function(g){ return g.id === 'edu' && g.title === '전문가 교육 홍보'; }), '전문가 교육 홍보 그룹');
-assert(edu.length === 4, '물작메를 커뮤니티로 합친 뒤 교육 홍보는 네 곳');
+assert(edu.length === 7, '물작메를 커뮤니티로 합친 뒤 교육 홍보는 일곱 곳');
 assert(!edu.some(function(ch){ return ch.id === 'edu_spodream'; }), '스포드림은 없음');
 assert(!board.channels.some(function(ch){ return ch.id === 'edu_muljak'; }), '물작메 교육 줄은 커뮤니티와 합침');
-assert(edu.filter(function(ch){ return ch.id === 'edu_goodjob' || ch.id === 'edu_hoho' || ch.id === 'edu_sunbaakim' || ch.id === 'edu_beauty'; }).length === 4, '남긴 네 채널');
+assert(edu.filter(function(ch){ return ch.id === 'edu_goodjob' || ch.id === 'edu_hoho' || ch.id === 'edu_pilali' || ch.id === 'edu_undongin' || ch.id === 'edu_pincha' || ch.id === 'edu_sunbaakim' || ch.id === 'edu_beauty'; }).length === 7, '남긴 일곱 채널');
 var muljak = board.channels.filter(function(ch){ return ch.id === 'cafe_muljak'; });
 assert(muljak.length === 1 && muljak[0].group === 'community' && /10913751/.test(muljak[0].href), '물작메 카페는 커뮤니티에 하나');
-assert(muljak[0].note === '매주 화 CMT · 목 Re:Al · 직접 게시', '물작메 노트');
+assert(/매주 화 CMT · 목 Re:Al · 직접 게시/.test(muljak[0].note) && /격주/.test(muljak[0].note) && /정보 글 1주/.test(muljak[0].note), '물작메 노트');
 assert(muljak[0].cardCats.join(',') === '3,5', '물작메는 CMT·Re:Al');
 assert(board.channels.filter(function(ch){ return /10913751/.test(ch.href || ''); }).length === 1, '같은 카페 주소는 한 줄');
 assert(!board.channels.some(function(ch){ return /linkedin|링크드인/.test(ch.id + ch.label); }), '링크드인 항목은 어느 그룹에도 없음');
@@ -208,9 +208,15 @@ edu.forEach(function(ch){
 });
 var goodjob = edu.filter(function(ch){ return ch.id === 'edu_goodjob'; })[0];
 var hoho = edu.filter(function(ch){ return ch.id === 'edu_hoho'; })[0];
+var pilali = edu.filter(function(ch){ return ch.id === 'edu_pilali'; })[0];
+var undongin = edu.filter(function(ch){ return ch.id === 'edu_undongin'; })[0];
+var pincha = edu.filter(function(ch){ return ch.id === 'edu_pincha'; })[0];
 var sunbaakim = edu.filter(function(ch){ return ch.id === 'edu_sunbaakim'; })[0];
-assert(goodjob.lastPublishedAt === '2026-12-02' && /1854/.test(goodjob.note) && /1공고 1게시/.test(goodjob.note) && /원장님 OK/.test(goodjob.note), '굿잡피티 게시 이력과 운영 기준');
-assert(hoho.lastPublishedAt === '2026-12-02' && /lecture\/40730427/.test(hoho.note) && /매주 1회/.test(hoho.note) && /2MB/.test(hoho.note), '호호요가 게시 이력과 운영 기준');
+assert(goodjob.lastPublishedAt === '2026-12-02' && /1854/.test(goodjob.note) && /1공고 1게시/.test(goodjob.note) && /원장님 OK/.test(goodjob.note) && /과정당 1회/.test(goodjob.note) && /개강 2주 전/.test(goodjob.note), '굿잡피티 게시 이력과 운영 기준');
+assert(hoho.lastPublishedAt === '2026-12-02' && /lecture\/40730427/.test(hoho.note) && /격주/.test(hoho.note) && /정보 글 1주/.test(hoho.note) && /2MB/.test(hoho.note) && !/매주 1회/.test(hoho.note), '호호요가 게시 이력과 운영 기준');
+assert(pilali.established === false && /pilali\.com\/workshop/.test(pilali.href) && /과정당 1회/.test(pilali.note), '필라리 과정당 1회');
+assert(undongin.established === false && /undongin\.com/.test(undongin.href) && /과정당 1회/.test(undongin.note), '운동인 과정당 1회');
+assert(pincha.established === false && /pincha\.app\/workshops/.test(pincha.href) && /과정당 1회/.test(pincha.note), 'pincha 과정당 1회');
 assert(sunbaakim.established === false && !sunbaakim.lastPublishedAt && /2026-12-02 가입/.test(sunbaakim.note) && /등업/.test(sunbaakim.note) && /대체 운동 강사/.test(sunbaakim.note), '필요행은 등업 전 메모');
 assert(!/\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}/.test(sunbaakim.memo || ''), '필요행 시드 메모는 가입일을 게시일로 읽히게 두지 않음');
 assert(goodjob.memo.indexOf('1854') >= 0 && hoho.memo.indexOf('40730427') >= 0 && sunbaakim.memo.indexOf('가입 완료') >= 0, '교육 채널 시드 메모');

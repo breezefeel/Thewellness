@@ -198,14 +198,23 @@ assert(R.checkPastLimit(new Date(2026, 11, 12, 12).toISOString(), nowMs, 7) === 
 assert(R.checkPastLimit('', nowMs, 7) === false, '점검일이 없으면 경과로 보지 않음');
 assert(R.weekKeyOf('2026-12-19') === R.weekKeyOf('2026-12-14') && R.weekKeyOf('2026-12-13') !== R.weekKeyOf('2026-12-14'), '주는 월요일부터');
 edu.forEach(function(ch){
-  assert(ch.botPost === false && ch.established === false, ch.id + ' 는 직접 게시·미설정 시작');
+  var started = ch.id === 'edu_goodjob' || ch.id === 'edu_hoho';
+  assert(ch.botPost === false && ch.established === started, ch.id + (started ? ' 는 직접 게시·설정됨' : ' 는 직접 게시·미설정 시작'));
   assert(ch.enabled === true && ch.manualPost === true && ch.href, ch.id + ' 링크와 직접 게시');
   assert(R.channelLight({ enabled: true, established: false }).color === 'unset', ch.id + ' 신호는 미설정');
   var labels = R.CHECKLISTS[ch.checklist].map(function(item){ return item.label; }).join(' ');
   assert(labels.indexOf('가입·등업 상태') >= 0 && labels.indexOf('문의 유입 확인') >= 0, ch.id + ' 점검 항목');
   assert(labels.indexOf('쪽지') < 0, ch.id + ' 에 쪽지 항목 없음');
 });
-var eduText = edu.map(function(ch){ return (ch.note || '') + ch.label; }).join('\n');
+var goodjob = edu.filter(function(ch){ return ch.id === 'edu_goodjob'; })[0];
+var hoho = edu.filter(function(ch){ return ch.id === 'edu_hoho'; })[0];
+var sunbaakim = edu.filter(function(ch){ return ch.id === 'edu_sunbaakim'; })[0];
+assert(goodjob.lastPublishedAt === '2026-12-02' && /1854/.test(goodjob.note) && /1공고 1게시/.test(goodjob.note) && /원장님 OK/.test(goodjob.note), '굿잡피티 게시 이력과 운영 기준');
+assert(hoho.lastPublishedAt === '2026-12-02' && /lecture\/40730427/.test(hoho.note) && /매주 1회/.test(hoho.note) && /2MB/.test(hoho.note), '호호요가 게시 이력과 운영 기준');
+assert(sunbaakim.established === false && !sunbaakim.lastPublishedAt && /2026-12-02 가입/.test(sunbaakim.note) && /등업/.test(sunbaakim.note) && /대체 운동 강사/.test(sunbaakim.note), '필요행은 등업 전 메모');
+assert(!/\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}/.test(sunbaakim.memo || ''), '필요행 시드 메모는 가입일을 게시일로 읽히게 두지 않음');
+assert(goodjob.memo.indexOf('1854') >= 0 && hoho.memo.indexOf('40730427') >= 0 && sunbaakim.memo.indexOf('가입 완료') >= 0, '교육 채널 시드 메모');
+var eduText = edu.map(function(ch){ return (ch.note || '') + (ch.memo || '') + ch.label; }).join('\n');
 assert(!/교정|한 번에|끝내기|페이스리프트|펴는|완치|진료|더웰니스|경락/.test(eduText), '교육 채널 문구에 금지어 없음');
 
 var plannerSrc = fs.readFileSync(path.join(__dirname, 'planner.js'), 'utf8');

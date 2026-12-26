@@ -75,7 +75,8 @@ assert(plannerSrc.indexOf('「~이 아닙니다」「~가 아닙니다」「~없
 assert(guideSrc.indexOf('「~이 아닙니다」「~가 아닙니다」「~없습니다」') >= 0, 'content guide bans negative definitions');
 assert(plannerSrc.indexOf('해당 논문의 실제 핵심 결과') >= 0, 'shared generation rules require study results with citations');
 assert(guideSrc.indexOf('해당 논문의 실제 핵심 결과') >= 0, 'content guide requires study results with citations');
-assert(plannerSrc.indexOf('19. 논문·연구 인용') >= 0, 'content rules v2 include the citation-results rule');
+assert(plannerSrc.indexOf('20. 논문·연구 인용') >= 0, 'content rules v2 include the citation-results rule');
+assert(plannerSrc.indexOf('19. 말투:') >= 0 && plannerSrc.indexOf('어떤 하루들이 있었을까요?') >= 0, 'content rules v2 include the natural voice rule');
 assert(plannerSrc.indexOf('[연구 결과]') >= 0 && plannerSrc.indexOf('통계 약어') >= 0, 'generation prompts separate study results and ask for plain language');
 assert(guideSrc.indexOf('[연구 결과]') >= 0 && guideSrc.indexOf('중앙값') >= 0, 'content guide separates study results and asks for plain language');
 assert(plannerSrc.indexOf('입력·메모·검증된 근거에 없는 수치나 결론은 만들지 않는다') >= 0, 'citation rules still forbid invented numbers');

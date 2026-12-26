@@ -13938,21 +13938,62 @@ function getContentRulesV2Text_(catId){
         : (id === 1
           ? '18. 끝 행동은 채널당 하나. 리얼무브먼트 인스타는 「프로필 링크에서 온라인 문진으로 확인해 보세요.」 소식은 프로필 링크가 없으므로 네이버는 「톡톡으로 문의해 주세요.」, 카카오는 「카카오 채널로 문의해 주세요.」, 당근은 「채팅으로 문의해 주세요.」 아파트너 본문 마지막 줄은 「힐자계 힐링센터 · 커뮤니티 도서관 옆 · 1:1 예약제」이고, 매주 주기성 인사 문구와 URL은 넣지 않습니다. URL은 없습니다. 블로그는 예약.'
           : '18. 끝 행동은 채널당 하나. 「온라인 문진」은 넣지 마세요. 블로그는 예약. 소식에는 URL이 없습니다.')),
-    '19. 논문·연구 인용: 논문이나 연구를 인용할 때는 연구 설계(대상·비교군·지표 등)만 적고 끝내지 마세요. 해당 논문의 실제 핵심 결과(주요 수치·결론)까지 반드시 함께 적어 독자가 만족할 수 있게 마무리하세요. 입력·메모·검증된 근거에 없는 수치나 결론은 만들지 마세요. 인스타·쓰레드처럼 굵게 서식이 없는 채널에서는 연구 설계와 핵심 결과를 한 긴 문단에 이어 붙이지 말고, 빈 줄로 문단을 나눠 별도 결론 블록([연구 결과] 소제목 + 짧은 줄바꿈 또는 • 불릿 2줄 안팎)으로 핵심 결론과 수치가 한눈에 들어오게 구성하세요. 일반인 대상(도수·리얼무브먼트·리얼페이스) 인스타·쓰레드에서는 중앙값, HR 0.72 같은 통계 약어를 그대로 옮기지 말고, 쉬운 말과 핵심 수치로 풀어 쓰세요. 전문가 과정(CMT·Re:Al·IFC)은 필요하면 학술 지표를 함께 써도 되고, 결론 블록은 마찬가지로 띄워 쓰세요. 쓰레드 댓글은 빈 줄이 댓글 구분이므로, 설계와 결과는 서로 다른 댓글에 두고 댓글 4개는 유지하세요.'
+    '19. 말투: 동네 센터에서 편하게 이야기하듯 담백하게 씁니다. 「실전」처럼 현장에서 쓰는 말을 우선합니다. 소제목은 서술형입니다. 「그렇게 하루들이 이어졌습니다」「어떤 하루들이 있었을까요?」「어떤 장면이 있었을까요?」「어떻게 마무리될까요?」 같은 상투 감성·기계적 질문형 소제목은 쓰지 않습니다. 메모에 없는 특정 회원 일화는 만들지 않습니다.',
+    '20. 논문·연구 인용: 논문이나 연구를 인용할 때는 연구 설계(대상·비교군·지표 등)만 적고 끝내지 마세요. 해당 논문의 실제 핵심 결과(주요 수치·결론)까지 반드시 함께 적어 독자가 만족할 수 있게 마무리하세요. 입력·메모·검증된 근거에 없는 수치나 결론은 만들지 마세요. 인스타·쓰레드처럼 굵게 서식이 없는 채널에서는 연구 설계와 핵심 결과를 한 긴 문단에 이어 붙이지 말고, 빈 줄로 문단을 나눠 별도 결론 블록([연구 결과] 소제목 + 짧은 줄바꿈 또는 • 불릿 2줄 안팎)으로 핵심 결론과 수치가 한눈에 들어오게 구성하세요. 일반인 대상(도수·리얼무브먼트·리얼페이스) 인스타·쓰레드에서는 중앙값, HR 0.72 같은 통계 약어를 그대로 옮기지 말고, 쉬운 말과 핵심 수치로 풀어 쓰세요. 전문가 과정(CMT·Re:Al·IFC)은 필요하면 학술 지표를 함께 써도 되고, 결론 블록은 마찬가지로 띄워 쓰세요. 쓰레드 댓글은 빈 줄이 댓글 구분이므로, 설계와 결과는 서로 다른 댓글에 두고 댓글 4개는 유지하세요.'
   ];
   if(instructorPost){
-    lines.push('20. 2027-01부터 인스타 @dr.park_dc.pt 교육 글은 2주에 한 번만 집중 홍보(상세 모집·일정 블록)를 넣고, 나머지 한 번은 정보 위주로 짧게 언급하며 하단은 프로필 링크 한 줄만 두세요. 1월 카드부터 [2027 연말 사전 신청 혜택] 문구는 넣지 마세요.');
+    lines.push('21. 2027-01부터 인스타 @dr.park_dc.pt 교육 글은 2주에 한 번만 집중 홍보(상세 모집·일정 블록)를 넣고, 나머지 한 번은 정보 위주로 짧게 언급하며 하단은 프로필 링크 한 줄만 두세요. 1월 카드부터 [2027 연말 사전 신청 혜택] 문구는 넣지 마세요.');
   }
   return lines.join('\n');
 }
-function getBlogStructureRulesText_(catId){
+const DAILY_INTRO_BLOG_RULE = `[일상·소개·회원 변화 글 — 셀프 케어 4단계보다 우선]
+- 이 글은 따라하기 가이드가 아닙니다. ①자극 ②스트레칭 ③자세·생활습관 ④기능운동 틀에 끼워 넣지 마세요.
+- 흐름: 계절·생활 리듬 → 실전 포인트와 동작의 실제 의미 → 센터 1:1 세션에서 함께 맞추는 방식 → 담백하고 편안한 마무리.
+- 소제목은 서술형입니다. 예: 「추워질수록 강도보다 리듬이 먼저입니다」「혼자 당길 때와 옆에서 맞춰 갈 때의 차이」「한 해를 마무리하는 가장 편안한 방법」.
+- 「어떤 하루들이 있었을까요?」「이번 주에는 어떤 장면이 있었을까요?」「연말의 하루는 어떻게 마무리될까요?」「그렇게 하루들이 이어졌습니다」는 쓰지 마세요.
+- 분량: 본문 공백 포함 900~1,200자 이상. 500자 근처에서 끊지 마세요. 문단마다 2~3문장의 구체 맥락.
+- 말투: 동네 운동 센터에서 편하게 이야기하듯. 「실전」처럼 현장에서 쓰는 말을 우선합니다.
+- 메모에 없는 특정 회원 일화·숫자·오늘 세션은 만들지 마세요.
+- 따라 하는 동작이 없으면 「하다가 불편하면 바로 멈추세요」와 「이럴 땐 병원에 가 보세요」를 넣지 마세요.
+- 리얼무브먼트 끝 줄은 「약수역 3분 · 작전역 2분 · 1:1 예약제」를 한 번 둘 수 있습니다. 예약 URL은 앱이 붙입니다.`;
+
+function draftDateLooksSunday_(draft){
+  if(!draft) return false;
+  var raw = draft.dateOverride || draft.scheduledDate || draft.cardDate || draft.date || '';
+  var s = String(raw || '').trim();
+  var m = s.match(/(\d{4})-(\d{2})-(\d{2})/);
+  var dt = null;
+  if(m) dt = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  else if(s) dt = new Date(s);
+  if(!dt || isNaN(dt.getTime())) return false;
+  return dt.getDay() === 0;
+}
+function draftLooksDailyIntro_(draft, catId){
+  if(parseInt(catId, 10) !== 1 || !draft) return false;
+  if(String(draft.articleKind || '') === 'daily') return true;
+  var blob = [draft.topic, draft.angle, draft.writingBrief, draft.cardTitle, draft.title].join('\n');
+  try {
+    if(typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerLooksDailyIntroBlog && PlannerSyncRules.plannerLooksDailyIntroBlog(blob)) return true;
+  } catch(eDaily){}
+  if(draftDateLooksSunday_(draft) && !/(셀프\s*케어|스트레칭|3분 루틴)/.test(blob)) return true;
+  return false;
+}
+function getBlogStructureRulesText_(catId, draft){
   var id = parseInt(catId, 10);
   var expert = (id === 3 || id === 4 || id === 5);
+  var dailyIntro = draftLooksDailyIntro_(draft, id);
   var lines = ['[블로그 구조 규칙 — 위 지침과 겹치면 이 블록이 우선]'];
+  if(dailyIntro){
+    lines.push(DAILY_INTRO_BLOG_RULE);
+    lines.push('- 모바일 가독성: 문단 사이 빈 줄. 긴 문단을 한 덩어리로 붙이지 않습니다.');
+    lines.push(getBlogCallToActionRuleText_(id));
+    return lines.join('\n') + '\n\n' + getContentRulesV2Text_(id);
+  }
   if(!expert){
     lines.push('- 셀프 케어(따라하기) 순서는 항상 ' + BLOG_SELFCARE_ORDER_TEXT_ + '. 3~4단계면 앞에서부터 이 순서대로 고르고, 순서를 바꾸거나 다른 종류를 앞에 두지 마세요. 「자세→숨→목·머리→등」 순서는 쓰지 않습니다.');
     lines.push('- 셀프 케어 다음에는 충분히 긴 원리 설명을 둡니다(짧게 끝내지 말고 여러 문단). 원리 설명에는 네 가지가 모두 들어가야 합니다: ① 왜 아픈지(불편한지) ② 서로 연결된 구조 ③ 왜 이 순서(' + BLOG_SELFCARE_ORDER_TEXT_ + ')로 하는지 ④ 생활 속 원인. 원리 설명이 끝난 뒤에 CTA를 둡니다. CTA 뒤에 새 설명을 붙이지 마세요.');
-    lines.push('- 분량: 본문(문제 제기·셀프 케어·원리 설명·CTA) 합쳐 공백 포함 **1,900자 안팎**(1,700~2,100자). 제목·태그·참고 문헌·끝 링크는 세지 않습니다.');
+    lines.push('- 분량: 본문(문제 제기·셀프 케어·원리 설명·CTA) 합쳐 공백 포함 **1,900자 안팎**(1,700~2,100자). 제목·태그·참고 문헌·끝 링크는 세지 않습니다. 일상·소개 글이라도 500자 근처에서 끊지 말고, 최소 900자 이상의 맥락을 담습니다.');
+    lines.push('- 소제목은 서술형입니다. 「어떤 하루들이 있었을까요?」「그렇게 하루들이 이어졌습니다」 같은 기계적 질문·상투 감성은 쓰지 않습니다.');
     if(id === 1) lines.push('- 안전 문구 「하다가 불편하면 바로 멈추세요」는 따라 하는 동작이 있는 인스타·소식에만 두고, 관찰만 하는 글에는 넣지 않습니다. 쓰레드는 「멈춰」만 둡니다.');
     lines.push('- 모바일 가독성: 번호 목록(1. ~ 4.)과 단계 항목 사이에는 빈 줄을 둡니다. 항목 제목은 짧게 두고, 긴 문단을 한 덩어리로 붙이지 않습니다. 붙여넣기 HTML에서 항목 제목은 굵게 나옵니다.');
     lines.push('- 블로그 셀프 케어 맨 끝은 「이럴 땐 병원에 가 보세요」 한 줄입니다. 「진료」는 쓰지 마세요. 도수·날씨처럼 셀프 케어가 아닌 글에는 안전 문구와 온라인 문진을 넣지 마세요.');
@@ -15241,7 +15282,10 @@ const BLOG_UNIVERSAL_QUALITY_RULE = `[블로그 공통 완성도 — 주제와 �
 - 글을 쓰는 사람은 관찰하고 순서를 안내하는 사람입니다. 진단·교정·치료를 수행하는 장면으로 쓰지 마세요.
 - CTA는 본문의 결론과 직접 연결하고, 갑작스러운 홍보·상담 압박·상투적인 감사 인사를 피하세요.
 - 복사 과정의 "접기/펴기", 빈 제목, 중복 구분선 같은 편집 흔적을 본문에 넣지 마세요.
-- 번호 목록을 쓰면 **1번 제목 다음에 바로 내용**이 오게 하고, 개요만 두고 2번부터 본문을 시작하지 마세요.`;
+- 번호 목록을 쓰면 **1번 제목 다음에 바로 내용**이 오게 하고, 개요만 두고 2번부터 본문을 시작하지 마세요.
+- 소제목은 질문으로 독자를 떠보지 말고, 「추워질수록 강도보다 리듬이 먼저입니다」처럼 **서술형**으로 쓰세요.
+- 「어떤 하루들이 있었을까요?」「어떤 장면이 있었을까요?」「어떻게 마무리될까요?」「그렇게 하루들이 이어졌습니다」처럼 기계적인 질문·상투 감성 문장은 쓰지 마세요.
+- 일상·소개 글이라도 본문을 500자 근처에서 끊지 말고, 문단마다 2~3문장의 구체 맥락을 두세요.`;
 
 const THREADS_UNIVERSAL_QUALITY_RULE = `[Threads 댓글 완성도 보강]
 목소리는 [목소리와 원칙]. 댓글은 빈 줄로 나눈 4개, 각 한 가지. 긴 글을 옮기지 않는다.`;
@@ -15263,7 +15307,7 @@ const THREADS_BODY_COMMENT_RULES = `목소리는 기본 지침의 [목소리와 
 
 [쓰레드 형식]
 반말. 인스타 문장을 베끼지 않는다.
-body: 한 줄만. 「[상황] 시 회원이 [현상]하는 이유, 테크닉의 문제일까?」처럼 상황을 맨 앞에 두고 인스타 훅과 같은 상황·같은 용어를 쓴다. 해설은 넣지 않는다. 일반인 글은 자가 점검 질문으로 끝낸다.
+body: 한 줄만. 「[상황] 시 회원이 [현상]하는 이유, 테크닉의 문제일까?」처럼 상황을 맨 앞에 두고 인스타 훅과 같은 상황·같은 용어를 쓴다. 해설은 넣지 않는다. 일반인 글은 자가 점검 질문으로 끝낸다. 일상·소개 글은 「어떤 하루들이 있었을까요?」처럼 기계적인 질문으로 열거나 닫지 않고, 생활 장면을 짧게 말한다.
 comment: **정확히 4개**, 빈 줄로만 구분. 각 1~2문장, 주어(강사/회원) 명시. 1 원리(원인→회원 반응) 2 방법 1: 동작 → 회원이 얻는 결과까지 3 방법 2: 방법 이름 먼저(「강사가 체중을 이용하는 방법,」) → 권유 → 동작 4 자가 확인 3가지. 적신호·병원·「10초면 돼」 같은 시간 약속 댓글, 슬로건·CTA·링크는 넣지 않는다. 논문·연구를 인용하면 설계만 적지 말고 핵심 결과까지 적는다. 설계와 결과는 한 댓글에 길게 이어 붙이지 않고, 결과 댓글은 [연구 결과]로 띄워 쓴다. 댓글 4개는 유지한다. 일반인 글은 통계 약어를 쉬운 말로 풀어 쓴다.
 해시태그·불릿 없음.
 
@@ -16414,6 +16458,7 @@ const VOICE_AND_PRINCIPLES = `${VOICE_CORE_MARKER}
 적신호: 블로그에만 「이럴 땐 병원에 가 보세요」. 「진료」는 쓰지 않는다. 인스타·쓰레드·릴스·소식에는 넣지 않는다.
 안전: 따라 하는 동작이 있는 일반인 셀프 케어만 인스타·소식에 「하다가 불편하면 바로 멈추세요」, 쓰레드에 「멈춰」. 거울 보기·서서 자세 살펴보기처럼 관찰만 하는 글과 전문가·교육 글에는 넣지 않는다.
 문장: 「~이 아닙니다」「~가 아닙니다」「~없습니다」「~하면 안 됩니다」로 대상을 정의하지 않는다. 그것이 무엇이고 누가 무엇을 하는지를 긍정문으로 쓴다. 「대부분」 금지. 본문은 리얼무브먼트·리얼페이스(띄어쓰기 없음). 매뉴얼. 👉 금지. 세션은 침대. 흐름 지시(짚는다·정리한다)는 본문에 쓰지 않는다.
+말투: 동네 운동 센터에서 편하게 이야기하듯 담백하게. 「실전」처럼 현장에서 쓰는 말을 우선한다. 소제목은 서술형. 「그렇게 하루들이 이어졌습니다」「어떤 하루들이 있었을까요?」「어떤 장면이 있었을까요?」「어떻게 마무리될까요?」 같은 상투 감성·기계적 질문형 소제목은 쓰지 않는다.
 예외: 일상 공유와 힐자계는 홍보가 아니다. 예약·문진·센터 이름을 넣지 않는다.`;
 const BLOG_CONTENT_VOICE_RULE = VOICE_AND_PRINCIPLES;
 function promptHasVoiceCore_(text){
@@ -16467,7 +16512,7 @@ const GEO_CONTENT_STRUCTURE_RULE = `[GEO · 인용 가능한 짧은 구조 — e
 ※ 자가 점검은 **selfCare에만**. explanation에서 다시 나열하지 마세요.
 ※ 브랜드·PAR·프로그램 정당화용으로 근막·심층 구조를 과도하게 단정하지 마세요.
 ※ explanation·FAQ에 병원 진료 안내를 다시 쓰지 마세요. (병원 안내는 selfCare 한 줄만)
-※ 전체 본문은 **짧게**. 같은 메시지를 서론·본문·FAQ·결론에 네 번 쓰지 마세요.`;
+※ 같은 메시지를 서론·본문·FAQ·결론에 네 번 쓰지 마세요. 일상·소개 글도 500자 근처에서 끊지 마세요.`;
 
 /** 네이버 붙여넣기는 글자만 남는다. 굵게·구분선·인용 기호는 넣지 않는다. */
 const BLOG_PLAIN_READABILITY_MARKER = '[가독성 — 붙여넣기는 글자만]';
@@ -16531,6 +16576,7 @@ const DEFAULT_GENERAL_AUDIENCE_BLOG_FLOW = `${VOICE_CORE_POINTER}
 3. explanation: 충분히 길게(여러 문단). 왜 불편한지 · 연결된 구조 · 이 순서로 하는 이유 · 생활 속 원인. 맨 앞 1~2문장이 핵심. 병원·자가 점검 반복 없음. 흐름 지시문(짚는다·정리한다)을 문단으로 쓰지 않음. 논문·연구를 인용하면 설계만 적지 말고 핵심 결과(주요 수치·결론)까지 적음. 일반인 글은 통계 약어를 쉬운 말로 풀어 씀.
 4. cta: 원리 설명 뒤에 행동 하나. URL 없음(끝 링크는 앱이 붙인다). 온라인 문진·병원 문구 없음.
 5. title: 궁금증 한 줄, 35자 내외. hashtags 6~8개.
+6. 소제목은 서술형. 질문형 소제목을 반복하지 않는다. 본문은 짧게 끊지 않는다.
 
 ${CHANNEL_BLOG_FEWSHOT}`;
 
@@ -16668,6 +16714,7 @@ caption: 자가 점검으로 시작. ${INSTA_BULLET_GROUP_RULE} 그 다음 빈 �
 끝 행동은 그 온라인 문진 한 줄. DM·톡톡으로 바꾸지 않는다.
 지점 줄: 리얼무브먼트·일반 글은 「약수역 3분 · 작전역 2분 · 1:1 예약제」. 리얼페이스는 「작전역 2분 · 1:1 예약제」만. 이 문장을 쉼표 문장으로 바꾸지 않는다.
 해시태그 6~8개. 리얼무브먼트는 약수역운동, 작전역운동. 리얼페이스는 작전역운동 등 인천. 약수역 태그 없음. 적신호·병원·진료 문장 없음. 도수 태그(도수치료·계양도수·약수역도수·자세교정) 없음.
+일상·소개 글은 자가 점검 틀을 억지로 쓰지 않는다. 「어떤 하루들이 있었을까요?」「그렇게 하루들이 이어졌습니다」 같은 기계적 질문·상투 감성은 쓰지 않고, 생활 장면과 실전 포인트로 담백하게 쓴다. 따라 하는 동작이 없으면 「하다가 불편하면 바로 멈추세요」를 넣지 않는다.
 
 ${CHANNEL_INSTA_FEWSHOT}`;
 
@@ -28184,7 +28231,7 @@ function setupPlannerServiceWorker_(){
   } catch(eOff){}
   // 첫 화면 이후에만 등록 — URL 이동 자체가 SW에 막히지 않게
   var registerLater_ = function(){
-    navigator.serviceWorker.register('planner-sw.js?v=456').then(function(reg){
+    navigator.serviceWorker.register('planner-sw.js?v=457').then(function(reg){
       try { reg.update(); } catch(eUp){}
       if(reg.waiting) suggestPlannerSwRefresh_('waiting');
       reg.addEventListener('updatefound', function(){
@@ -32480,6 +32527,9 @@ function lintPayloadForContent_(draft, catId, content, visible){
     catId: catId,
     programCatId: draft && draft.programCatId != null ? draft.programCatId : '',
     program: draft && (draft.program || draft.programName || ''),
+    topic: draft && (draft.topic || draft.cardTitle || ''),
+    angle: draft && (draft.angle || ''),
+    dailyIntro: draftLooksDailyIntro_(draft, catId),
     blog: blog,
     insta: content.insta || null,
     threads: content.threads || null,
@@ -32999,7 +33049,9 @@ function inspectChecklistCatalog_(){
     { id: 'news-cta', group: '소식', text: '프로필 링크·온라인 문진 문구가 없고, 네이버 톡톡·카카오 채널·당근 채팅으로 안내하며 URL이 없다' },
     { id: 'news-apartner', group: '소식', text: '아파트너는 매주 주기성 인사 문구가 없고, 본문 마지막 줄이 「힐자계 힐링센터 · 커뮤니티 도서관 옆 · 1:1 예약제」이며 URL이 없다' },
     { id: 'blog-space', group: '블로그', text: '번호 목록·단계 항목 사이 빈 줄, 항목 제목 굵게, 문단 뭉침 없이 모바일에서 읽힌다' },
-    { id: 'blog-structure', group: '블로그', text: '질문형 소제목, 도입 핵심 결론, 임상 관찰 문단, 실사진(얼굴 블러), 금지어 0건, 마크다운 기호가 본문에 보이지 않는다' },
+    { id: 'blog-structure', group: '블로그', text: '서술형 소제목, 도입 핵심 결론, 임상 관찰 문단, 실사진(얼굴 블러), 금지어 0건, 마크다운 기호가 본문에 보이지 않는다' },
+    { id: 'blog-length', group: '블로그', text: '일상·소개 글 포함 블로그는 500자 내외로 짧게 끝내지 않고 충분한 맥락과 분량(권장 900자 이상)을 담는다' },
+    { id: 'blog-voice', group: '블로그', text: '「그렇게 하루들이 이어졌습니다」「어떤 장면이 있었을까요?」「어떤 하루들이 있었을까요?」 같은 AI 특유의 상투적 감성 어투나 기계적인 질문형 소제목 반복이 없다' },
     { id: 'sns-space', group: '인스타·쓰레드', text: '문단 나눔·줄바꿈이 있고, 하단 과정 안내·이벤트·링크·해시태그 사이에 빈 줄이 있다' },
     { id: 'sns-cite', group: '인스타·쓰레드', text: '연구를 인용했다면 핵심 결과 블록과 쉬운 말 풀이가 있다' },
     { id: 'edu-ig-focus', group: '교육', text: '인스타 @dr.park_dc.pt는 2주에 한 번만 상세 모집·일정 블록을 넣고, 나머지 한 번은 정보 위주·프로필 링크 한 줄이다' },
@@ -33016,6 +33068,8 @@ function inspectRejectCatalog_(){
     '소식에 URL이 있으면 반려',
     '아파트너에 「매주 한 번 나눠드려요」 같은 주기성 인사가 있거나 본문 마지막 줄이 「힐자계 힐링센터 · 커뮤니티 도서관 옆 · 1:1 예약제」가 아니면 반려',
     '블로그 번호 항목이 빈 줄 없이 뭉쳐 있거나 항목 제목이 강조되지 않으면 반려',
+    '블로그가 일상·소개 글인데 500자 내외로 짧고 맥락이 부족하면 반려',
+    '「그렇게 하루들이 이어졌습니다」「어떤 장면이 있었을까요?」「어떤 하루들이 있었을까요?」 같은 상투 감성 어투나 기계적 질문형 소제목이 있으면 반려',
     '금지어·마크다운 기호가 본문에 보이면 반려',
     '인스타 @dr.park_dc.pt에 2주 연속 상세 모집·일정 블록이 있거나, 정보 주 글의 하단이 프로필 링크 한 줄이 아니면 반려',
     '1월 카드에 [2027 연말 사전 신청 혜택] 문구가 있으면 반려'
@@ -33072,6 +33126,20 @@ function renderOpsInspectGuideHTML_(){
   '</section>';
 }
 window.renderOpsInspectGuideHTML_ = renderOpsInspectGuideHTML_;
+function renderOpsWritingGuideHTML_(){
+  return '<section class="ops-share-card ops-writing-guide" id="ops-writing-guide">' +
+    '<h2>작성 가이드 · 운영 규칙</h2>' +
+    '<p class="ops-share-note">블로그·인스타·쓰레드 초안은 동네 운동 센터에서 편하게 이야기하듯 씁니다. 일상·소개·회원 변화 글도 같은 말투를 씁니다.</p>' +
+    '<ul class="ops-inspect-list">' +
+      '<li><strong>블로그 분량 확보</strong> · 일상·소개 글 포함 블로그는 500자 내외로 짧게 끝내지 않고, 충분한 맥락과 분량(권장 900자 이상)을 담습니다. 문단마다 2~3문장의 구체 장면을 둡니다.</li>' +
+      '<li><strong>자연스러운 사람 말투</strong> · 「그렇게 하루들이 이어졌습니다」「어떤 장면이 있었을까요?」「어떤 하루들이 있었을까요?」 같은 AI 특유의 상투적 감성 어투나 기계적인 질문형 소제목 반복을 쓰지 않습니다. 소제목은 「추워질수록 강도보다 리듬이 먼저입니다」처럼 서술형입니다.</li>' +
+      '<li>일상·소개 글 흐름은 계절·생활 리듬 → 실전 포인트와 동작의 실제 의미 → 1:1 세션에서 함께 맞추는 방식 → 담백한 마무리입니다.</li>' +
+      '<li>메모에 없는 특정 회원 일화는 만들지 않습니다. 「실전」처럼 현장에서 쓰는 말을 우선합니다.</li>' +
+      '<li>따라 하는 동작이 없는 관찰·일상 글에는 「하다가 불편하면 바로 멈추세요」를 넣지 않습니다.</li>' +
+      '<li>리얼무브먼트 소식·인스타 지점 줄은 「약수역 3분 · 작전역 2분 · 1:1 예약제」입니다.</li>' +
+    '</ul></section>';
+}
+window.renderOpsWritingGuideHTML_ = renderOpsWritingGuideHTML_;
 function sheetInspectPanelHTML_(draft, tab){
   if(!draft || !draft.id) return '';
   if(tab === 'cafe') return '';
@@ -34643,6 +34711,19 @@ function isDailyThoughtNewItem_(){
 }
 
 var ARTICLE_KIND_CATALOG_ = {
+  daily: {
+    label: '일상·소개',
+    summary: '회원 변화·일상·센터 소개처럼, 따라하기보다 생활 리듬과 실전 포인트를 담백하게 전합니다.',
+    steps: ['계절·생활 리듬', '실전 포인트와 동작의 실제 의미', '1:1 세션에서 함께 맞추는 방식', '담백한 마무리'],
+    detail: '셀프 케어 4단계 틀에 끼워 넣지 않습니다. 소제목은 서술형이고, 기계적인 질문형 소제목과 상투 감성 마무리는 쓰지 않습니다. 메모에 없는 회원 일화는 만들지 않습니다.',
+    placeholder: '예: 연말이 가까워질수록 강도보다 리듬을 먼저 맞추는 이유',
+    kwHint: '계절, 생활 장면, 센터에서 함께 맞추는 포인트를 적어 주세요. 없는 회원 일화는 만들지 않습니다.',
+    stepHint: '① 생활 리듬 ② 실전 포인트 ③ 1:1에서 맞추기 ④ 마무리',
+    minSteps: 3, maxSteps: 4,
+    flowGuide: '각 제안은 **일상·소개·회원 변화** 글입니다. 셀프케어 4단으로 바꾸지 마세요.\nsteps는 3~4단계:\n  ① 계절·생활 리듬  ② 실전 포인트와 동작의 실제 의미  ③ 1:1 세션에서 함께 맞추는 방식  ④ 담백한 마무리\n질문형 소제목(「어떤 하루들이 있었을까요?」)과 「그렇게 하루들이 이어졌습니다」 같은 상투 감성은 쓰지 마세요.',
+    topicGuide: '일상·소개 주제 1개.\n- topic: 생활 장면이나 센터에서 맞추는 포인트가 한 줄에 끝나게\n- angle: 실전에서 무엇을 먼저 보는지. 특정 회원 일화를 지어내지 말 것',
+    genRule: '이 글은 **일상·소개**입니다. 셀프 케어 4단계로 바꾸지 마세요. 본문은 900자 이상, 서술형 소제목, 담백한 사람 말투.'
+  },
   recap: {
     label: '복기',
     summary: '이미 한 강의·시연을 동료에게 공유합니다.',
@@ -34726,6 +34807,7 @@ var ARTICLE_KIND_CATALOG_ = {
 function listArticleKindsForCat_(catId){
   if(isDailyShareCategory(catId)) return [];
   if(isExpertCourseCategory(catId)) return ['recap', 'notice', 'recruit', 'review', 'free'];
+  if(parseInt(catId, 10) === 1) return ['guide', 'daily', 'notice', 'recruit', 'free'];
   return ['guide', 'notice', 'recruit', 'free'];
 }
 function getArticleKindDef_(kind, catId){
@@ -34746,7 +34828,8 @@ function detectArticleKindFromText_(text, catId){
   var ids = listArticleKindsForCat_(catId);
   if(!ids.length) return '';
   var hit = '';
-  if(ids.indexOf('recruit') >= 0 && /모집|신청\s*(하세요|받|기간)|접수|등록\s*하세요|모십니다|교육생|수강생/.test(t)) hit = 'recruit';
+  if(ids.indexOf('daily') >= 0 && /(회원\s*변화|일상\s*글|소개\s*글|센터\s*소개|소개\s*[·・]\s*일상)/.test(t)) hit = 'daily';
+  else if(ids.indexOf('recruit') >= 0 && /모집|신청\s*(하세요|받|기간)|접수|등록\s*하세요|모십니다|교육생|수강생/.test(t)) hit = 'recruit';
   else if(ids.indexOf('notice') >= 0 && /내일|예고|미리\s*(알|안)|안내|공지|연구모임|워크숍|진행할|열립|예정/.test(t) && !/다녀왔|다녀온|후기|오늘\s*(강의|연수).*했/.test(t)) hit = 'notice';
   else if(ids.indexOf('review') >= 0 && /후기|다녀왔|다녀온|오늘\s*(강의|연수|모임|교육)/.test(t) && !/내일|미리|예고|모집/.test(t)) hit = 'review';
   else if(ids.indexOf('free') >= 0 && /(글의\s*흐름|전개|순서대로|1\)|1\.\s*|①)/.test(t) && /(내일|모집|안내|예고|자유롭게|형식\s*없이)/.test(t)) hit = 'free';
@@ -47002,8 +47085,11 @@ async function generateThreadsFromInsta_(catId, insta, topic, draft){
       : '\n- 전문가 과정: 인스타 캡션 범위 **밖** 내용 추가 금지. 본문 훅·댓글 해설 모두 인스타 근거 안에서.\n')
     : '';
   var generalHint = isGeneralAudienceCategory(catId)
-    ? '\n- 일반인 글: 반말. 본문은 한 줄만, 자가 점검 질문으로 끝. 댓글은 정확히 4개(빈 줄로 구분), 하나에 1~2문장. 마지막은 행동. 적신호·병원·시간 약속 댓글 없음. 논문·연구를 인용하면 설계와 결과를 한 댓글에 길게 이어 붙이지 말고, 결과 댓글은 [연구 결과]로 띄워 쓰며 통계 약어는 쉬운 말로 풀어 쓰세요. 댓글 4개는 유지하세요.\n'
+    ? '\n- 일반인 글: 반말. 본문은 한 줄만, 자가 점검 질문으로 끝. 댓글은 정확히 4개(빈 줄로 구분), 하나에 1~2문장. 마지막은 행동. 적신호·병원·시간 약속 댓글 없음. 논문·연구를 인용하면 설계와 결과를 한 댓글에 길게 이어 붙이지 말고, 결과 댓글은 [연구 결과]로 띄워 쓰며 통계 약어는 쉬운 말로 풀어 쓰세요. 댓글 4개는 유지하세요. 「어떤 하루들이 있었을까요?」「그렇게 하루들이 이어졌습니다」 같은 기계적 질문·상투 감성은 쓰지 마세요.\n'
     : '';
+  if(draftLooksDailyIntro_(draft, catId) || (typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerLooksDailyIntroBlog && PlannerSyncRules.plannerLooksDailyIntroBlog(String(topic || '') + '\n' + buildInstaSourceText_(insta)))){
+    generalHint += '\n- 일상·소개 글: 본문은 생활 장면을 짧게 말하고, 「어떤 장면이 있었을까요?」처럼 기계적인 질문으로 열거나 닫지 마세요. 댓글은 실전 포인트와 1:1에서 맞추는 방식을 담백한 반말로 풉니다. 없는 회원 일화 금지.\n';
+  }
   var prompt = baseInfo + '\n\n' +
     '카테고리: ' + (CATEGORIES[catId] ? CATEGORIES[catId].name : '') + '\n' +
     '주제: "' + (topic || '') + '"\n\n' +
@@ -47452,8 +47538,10 @@ function sheetBlogHelpHtml_(catId){
   var menu = (typeof blogMenuHintSheetHtml_ === 'function') ? blogMenuHintSheetHtml_(catId) : '';
   var lines = [
     '서식: **굵게** · > 인용 · --- 구분선. HTML 복사는 네이버에 붙여 넣을 때 씁니다.',
-    '문제 제기: 공감 질문 다음에, 일상에서 바로 해볼 수 있다는 한 줄.',
-    '셀프 케어: 먼저 확인 한 줄, 3~4단계(초·회), 자주 하는 실수.',
+    '문제 제기: 공감 질문 다음에, 일상에서 바로 해볼 수 있다는 한 줄. 일상·소개 글은 계절·생활 리듬으로 엽니다.',
+    '셀프 케어: 먼저 확인 한 줄, 3~4단계(초·회), 자주 하는 실수. 일상·소개 글은 4단계 대신 실전 포인트와 1:1에서 맞추는 방식을 씁니다.',
+    '분량: 일상·소개 글 포함 블로그는 500자 내외로 끝내지 않고 권장 900자 이상.',
+    '말투: 서술형 소제목. 「그렇게 하루들이 이어졌습니다」「어떤 하루들이 있었을까요?」 같은 상투 어투는 쓰지 않습니다.',
     '참고 문헌: 저자·연도·제목·학술지. 링크는 넣지 않습니다. 본문에 논문을 인용하면 연구 설계만 적지 말고 핵심 결과(주요 수치·결론)까지 적습니다. 일반인 글은 통계 약어를 쉬운 말로 풀어 씁니다.',
     '해시태그: 띄어쓰기 · 6~8개.',
     '직접 올리기는 글을 복사하고 글쓰기로 이동합니다. 예약은 발행이가 합니다.'
@@ -47600,9 +47688,9 @@ window.copyWholeTab_ = function(btn, opts){
 
 var SHEET_FIELD_META_ = {
   'blog.title':       { block: 'blog', label: '제목', instr: '증상명과 지역/브랜드 키워드가 자연스럽게 들어간, 검색·AI 인용에 강한 제목 한 줄. 존댓말·질문형 권장.' },
-  'blog.problem':     { block: 'blog', label: '문제 제기', instr: '맨 앞 두 문장은 짧게, 문장 사이 빈 줄. 이어서 구체 장면 하나만. 번호·불릿 금지. 원리 설명과 같은 결론을 반복하지 말 것. 존댓말(해요체). 강조는 **이렇게**, 인용은 줄 앞 "> ", 구분선은 한 줄에 --- 만.' },
-  'blog.selfCare':    { block: 'blog', label: '셀프 케어', step: true, instr: '먼저 확인 한 문장. 1.~4. 3~4단계. 순서는 자극(도수·셀프 자극)→스트레칭→자세·생활습관→기능운동. 각 단계는 동작과 이유를 한 절에, 초·회 포함. 번호 항목·단계 사이에는 빈 줄. 항목 제목은 짧게. 긴 문단을 한 덩어리로 붙이지 말 것. 시원하다에서 멈추기. 실수 2~3개. 맨 끝 한 줄만 적신호면 병원. 방향 추측 금지. 존댓말.' },
-  'blog.explanation': { block: 'blog', label: '원리 설명', instr: '충분히 길게 쓰고 왜 아픈지·연결된 구조·이 순서로 하는 이유·생활 속 원인을 모두 담기. 문제 제기의 장면을 다시 쓰지 말 것. 맨 앞 1~2문장만 핵심, 그 뒤는 새 이유. 논문·연구를 인용하면 설계만 적지 말고 핵심 결과(주요 수치·결론)까지 적기. 일반인 글은 통계 약어를 쉬운 말로 풀어 쓰기. 마침표마다 빈 줄. 아주 짧은 문장은 다음 문장과 한 단락 가능. 존댓말(해요체). 강조는 **이렇게**, 인용은 줄 앞 "> ", 구분선은 한 줄에 --- 만.' },
+  'blog.problem':     { block: 'blog', label: '문제 제기', instr: '맨 앞 두 문장은 짧게, 문장 사이 빈 줄. 이어서 구체 장면 하나만. 번호·불릿 금지. 원리 설명과 같은 결론을 반복하지 말 것. 일상·소개 글은 계절·생활 리듬으로 열고 서술형 소제목을 씁니다. 「어떤 하루들이 있었을까요?」 같은 질문형 소제목 금지. 존댓말(해요체). 강조는 **이렇게**, 인용은 줄 앞 "> ", 구분선은 한 줄에 --- 만.' },
+  'blog.selfCare':    { block: 'blog', label: '셀프 케어', step: true, instr: '먼저 확인 한 문장. 1.~4. 3~4단계. 순서는 자극(도수·셀프 자극)→스트레칭→자세·생활습관→기능운동. 각 단계는 동작과 이유를 한 절에, 초·회 포함. 번호 항목·단계 사이에는 빈 줄. 항목 제목은 짧게. 긴 문단을 한 덩어리로 붙이지 말 것. 시원하다에서 멈추기. 실수 2~3개. 맨 끝 한 줄만 적신호면 병원. 일상·소개 글은 4단계 대신 실전 포인트와 동작의 실제 의미를 씁니다. 따라 하는 동작이 없으면 안전 문구·병원 안내를 넣지 마세요. 방향 추측 금지. 존댓말.' },
+  'blog.explanation': { block: 'blog', label: '원리 설명', instr: '충분히 길게 쓰고 왜 아픈지·연결된 구조·이 순서로 하는 이유·생활 속 원인을 모두 담기. 일상·소개 글은 1:1에서 함께 맞추는 방식을 여러 문단으로, 본문 합쳐 900자 이상. 문제 제기의 장면을 다시 쓰지 말 것. 맨 앞 1~2문장만 핵심, 그 뒤는 새 이유. 「그렇게 하루들이 이어졌습니다」 같은 상투 감성 금지. 논문·연구를 인용하면 설계만 적지 말고 핵심 결과(주요 수치·결론)까지 적기. 일반인 글은 통계 약어를 쉬운 말로 풀어 쓰기. 마침표마다 빈 줄. 아주 짧은 문장은 다음 문장과 한 단락 가능. 존댓말(해요체). 강조는 **이렇게**, 인용은 줄 앞 "> ", 구분선은 한 줄에 --- 만.' },
   'blog.cta':         { block: 'blog', label: '마무리 CTA', instr: '끝 행동은 하나. 리얼무브먼트는 「네이버 예약에서 약수점·인천점 시간을 잡아 보세요.」 리얼페이스는 인천점만. 도수는 건강 정보로 끝내고 치료·예약·온라인 문진을 쓰지 마세요. 칸이 비어 있으면 비운 채로 두세요. 교육 글은 「과정 신청은 글 끝의 신청 링크에서 이어집니다.」 URL·저장·공유 금지. 존댓말.' },
   'blog.hashtags':    { block: 'blog', label: '해시태그', array: true, instr: '증상·지역·브랜드와 관련된 해시태그 6~8개.' },
   'blog.hook':        { block: 'blog', label: '영상·사진 맥락', instr: '인용으로 쓸 두 문장. 문장 사이 빈 줄. 본문에서 같은 말을 길게 다시 풀지 말 것. 전문어는 처음 한 번 괄호로 풀기. 존댓말. 강조는 **이렇게**, 인용은 줄 앞 "> ", 구분선은 한 줄에 --- 만.' },
@@ -47613,9 +47701,9 @@ var SHEET_FIELD_META_ = {
   'community.selfCare':    { block: 'community', label: '셀프 케어', step: true, instr: '집에서 따라 할 수 있는 셀프 케어를 단계별로. 각 단계는 새 줄에서 "👉"로 시작하고 동작·초/회/세트를 앞쪽에 명시하세요. 단계 사이에는 빈 줄을 넣으세요.' },
   'community.explanation': { block: 'community', label: '원리 설명', instr: '왜 그런지 원리를 쉬운 말로, 단정적인 인과 문장으로 설명하세요.' },
   'insta.hook':     { block: 'insta', label: '첫 줄 후킹', instr: '스크롤을 멈추게 하는 인스타 첫 줄 후킹 한 문장. **존댓말(해요체)**.' },
-  'insta.caption':  { block: 'insta', label: '캡션', instr: '자가 점검으로 시작. ' + INSTA_BULLET_GROUP_RULE + ' 빈 줄로 나눈 블록: 느껴지는 변화 / 브랜드 코칭 / 지점 줄. 「하다가 불편하면 바로 멈추세요」와 「프로필 링크에서 온라인 문진으로 확인해 보세요.」는 리얼무브먼트 셀프 케어에만. 도수·날씨에는 넣지 마세요. 리얼페이스 지점 줄은 작전역 2분 · 1:1 예약제만. 그 외는 약수역 3분 · 작전역 2분 · 1:1 예약제를 한 번만. 논문·연구를 인용하면 설계만 적지 말고 핵심 결과까지. 설계와 결과는 한 긴 문단에 이어 붙이지 말고 [연구 결과] 블록으로 띄워 쓰세요. 일반인 글은 통계 약어를 쉬운 말로 풀어 쓰세요. 톡톡·DM·저장·공유·적신호 금지. 존댓말.' },
+  'insta.caption':  { block: 'insta', label: '캡션', instr: '자가 점검으로 시작. ' + INSTA_BULLET_GROUP_RULE + ' 빈 줄로 나눈 블록: 느껴지는 변화 / 브랜드 코칭 / 지점 줄. 「하다가 불편하면 바로 멈추세요」와 「프로필 링크에서 온라인 문진으로 확인해 보세요.」는 리얼무브먼트 셀프 케어에만. 일상·소개·관찰 글에는 안전 문구를 넣지 마세요. 도수·날씨에는 넣지 마세요. 리얼페이스 지점 줄은 작전역 2분 · 1:1 예약제만. 그 외는 약수역 3분 · 작전역 2분 · 1:1 예약제를 한 번만. 「어떤 하루들이 있었을까요?」「그렇게 하루들이 이어졌습니다」 같은 상투 어투 금지. 논문·연구를 인용하면 설계만 적지 말고 핵심 결과까지. 설계와 결과는 한 긴 문단에 이어 붙이지 말고 [연구 결과] 블록으로 띄워 쓰세요. 일반인 글은 통계 약어를 쉬운 말로 풀어 쓰세요. 톡톡·DM·저장·공유·적신호 금지. 존댓말.' },
   'insta.hashtags': { block: 'insta', label: '해시태그', array: true, instr: '해시태그 6~8개. 리얼무브먼트·도수는 약수역운동·작전역운동 포함. 리얼페이스는 작전역운동 등 인천. 약수 태그는 넣지 말 것.' },
-  'threads.body':    { block: 'threads', label: '본문 (한 줄)', instr: '한 줄만. 「[상황] 시 회원이 [현상]하는 이유, 테크닉의 문제일까?」처럼 상황을 맨 앞에. 일반인 글은 자가 점검 질문으로 끝내 댓글을 유도. 해설·근거는 쓰지 마세요. **반말(구어체)**.' },
+  'threads.body':    { block: 'threads', label: '본문 (한 줄)', instr: '한 줄만. 「[상황] 시 회원이 [현상]하는 이유, 테크닉의 문제일까?」처럼 상황을 맨 앞에. 일반인 글은 자가 점검 질문으로 끝내 댓글을 유도. 일상·소개 글은 「어떤 하루들이 있었을까요?」처럼 기계적인 질문으로 열지 말고 생활 장면을 짧게. 해설·근거는 쓰지 마세요. **반말(구어체)**.' },
   'threads.comment': { block: 'threads', label: '댓글 (4개)', instr: '정확히 4개, 빈 줄로 나눈다. 각 1~2문장, 주어(강사/회원)를 밝힌다. 1 원리 2 방법1(동작→회원이 얻는 결과) 3 방법2(방법 이름 먼저→권유→동작) 4 자가 확인 3가지. 논문·연구를 인용하면 설계만 적지 말고 핵심 결과까지. 설계와 결과는 한 댓글에 길게 이어 붙이지 말고, 결과 댓글은 [연구 결과]로 띄워 쓰세요. 댓글 4개는 유지하세요. 일반인 글은 통계 약어를 쉬운 말로 풀어 쓰세요. 슬로건·CTA·링크 금지. 적신호·병원·시간 약속 댓글 금지. 반말.' },
   'thread.topicTitle': { block: 'thread', label: '오늘의 한 줄', threadNorm: true, instr: '담백한 관찰·장면 한 줄. 짧은 감탄 가능. 따뜻한 위로·과한 감성 금지.' },
   'thread.summary':    { block: 'thread', label: '본문 (일상 나눔)', threadNorm: true, instr: '관찰 → 핵심 한 가지 → (선택) 짧은 감탄·철학 1문장. 담백·구어체. 과한 감성·설교 금지.' },
@@ -48301,7 +48389,7 @@ function renderSelfCareStepsPreview_(ta){
   if(box && top) box.scrollTop = top;
 }
 
-/** 블로그 탭 위쪽에 글자 수·근거 단정 표현을 보여 준다. 일반 글은 1,900자 안팎, 전문가 글은 제한 없음. */
+/** 블로그 탭 위쪽에 글자 수·근거 단정 표현을 보여 준다. 일반 글은 1,900자 안팎, 일상·소개는 900자 이상. */
 function blogQualityNoteInfo_(blog, catId){
   var b = blog || {};
   var expert = isExpertCourseCategory(parseInt(catId, 10));
@@ -48309,9 +48397,15 @@ function blogQualityNoteInfo_(blog, catId){
     ? [getGeneralBlogProblemText_(b), b.selfCare, b.explanation, b.cta]
     : [b.hook, PlannerSyncRules.plannerOutlineCopyText(b.outlineText, b.outline), b.draft, b.cta];
   var len = PlannerSyncRules.plannerBlogBodyLength(parts);
-  var st = PlannerSyncRules.plannerBlogLengthState(len, expert);
+  var draft = null;
+  try { draft = state.selectedId && typeof findDraftByIdAnywhere_ === 'function' ? findDraftByIdAnywhere_(state.selectedId) : null; } catch(eDraft){ draft = null; }
+  var daily = false;
+  try { daily = draftLooksDailyIntro_(draft, catId) || (PlannerSyncRules.plannerLooksDailyIntroBlog && PlannerSyncRules.plannerLooksDailyIntroBlog([b.title, parts.join('\n')].join('\n'))); } catch(eDaily){ daily = false; }
+  var st = PlannerSyncRules.plannerBlogLengthState(len, expert, daily);
   var claims = PlannerSyncRules.plannerStrongClaimWords(parts.join('\n'));
-  return { len: len, state: st, claims: claims };
+  var voice = [];
+  try { voice = PlannerSyncRules.plannerLintAiVoiceHits ? PlannerSyncRules.plannerLintAiVoiceHits(parts.join('\n')) : []; } catch(eVoice){ voice = []; }
+  return { len: len, state: st, claims: claims, voice: voice };
 }
 function blogQualityNoteHTML_(info){
   if(!info || !info.len) return '';
@@ -48325,6 +48419,10 @@ function blogQualityNoteHTML_(info){
   if(info.claims && info.claims.length){
     html += '<br><span style="color:#B45309;">근거를 단정하는 말: ' + info.claims.map(function(w){ return '「' + escapeHtml(w) + '」'; }).join(' ') +
       ' — 근거가 약하면 「~할 수 있어요」처럼 부드럽게 바꿔 주세요.</span>';
+  }
+  if(info.voice && info.voice.length){
+    html += '<br><span style="color:#B45309;">상투적 어투: ' + info.voice.map(function(w){ return '「' + escapeHtml(w) + '」'; }).join(' ') +
+      ' — 서술형 소제목과 담백한 사람 말투로 바꿔 주세요.</span>';
   }
   return html;
 }
@@ -49870,8 +49968,14 @@ async function generateInstaFromBlog_(catId, blog, topic, draft){
       : '\n- 전문가 과정: 블로그에 없는 내용을 **새로 추가하지 말고**, 블로그·참고·영상·사진 범위 안에서만 압축하세요. **원리 설명** 한 줄이 드러나게.\n')
     : '';
   var generalHint = isGeneralAudienceCategory(catId)
-    ? '\n- 일반인 글: 캡션은 [인스타 형식]. 불릿은 「• 동작」 한 줄 + 바로 아래 이유 한 줄이 한 묶음이고, 묶음 사이에 빈 줄. 닫는 블록은 빈 줄. 방향 추측·없는 약속·적신호 문장 없음. 논문·연구를 인용하면 설계와 결과를 한 긴 문단에 이어 붙이지 말고 [연구 결과] 블록으로 띄워 쓰며, 통계 약어는 쉬운 말로 풀어 쓰세요.\n'
+    ? '\n- 일반인 글: 캡션은 [인스타 형식]. 불릿은 「• 동작」 한 줄 + 바로 아래 이유 한 줄이 한 묶음이고, 묶음 사이에 빈 줄. 닫는 블록은 빈 줄. 방향 추측·없는 약속·적신호 문장 없음. 논문·연구를 인용하면 설계와 결과를 한 긴 문단에 이어 붙이지 말고 [연구 결과] 블록으로 띄워 쓰며, 통계 약어는 쉬운 말로 풀어 쓰세요. 「어떤 하루들이 있었을까요?」「그렇게 하루들이 이어졌습니다」 같은 기계적 질문·상투 감성은 쓰지 마세요.\n'
     : '';
+  var dailyIntroIg = draftLooksDailyIntro_(draft, catId);
+  try {
+    if(!dailyIntroIg && typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerLooksDailyIntroBlog){
+      dailyIntroIg = PlannerSyncRules.plannerLooksDailyIntroBlog(String(topic || '') + '\n' + String((blog && (blog.title || blog.problem)) || ''));
+    }
+  } catch(eDailyIg){}
   var expertHint = isExpertCourseCategory(catId)
     ? '\n- 전문가 글: **영상·사진 맥락 → 시연 포인트 → 원리** 흐름. 캡션은 시연 포인트 2~3개 + 원리 한두 문장.\n'
     : '';
@@ -49889,7 +49993,9 @@ async function generateInstaFromBlog_(catId, blog, topic, draft){
     '요구사항:\n' +
     (isGeneralAudienceCategory(catId)
       ? '- hook: 블로그 주제·본문에서 만든 한 줄 (25자 내외). 고정 틀을 반복하지 마세요. 회원·세션 일화 금지\n' +
-        '- caption: 자가 점검으로 시작. ' + INSTA_BULLET_GROUP_RULE + ' 빈 줄로 나눈 블록: 느껴지는 변화 / 브랜드가 실제로 하는 코칭 / 하다가 불편하면 바로 멈추세요 / DM 한 줄 / 지점 줄. ' +
+        (dailyIntroIg
+          ? '- caption: 생활 장면으로 시작. 실전 포인트와 1:1에서 맞추는 방식을 짧은 문단으로. 자가 점검 불릿을 억지로 넣지 마세요. 따라 하는 동작이 있을 때만 「하다가 불편하면 바로 멈추세요」. 지점 줄과 끝 행동 한 줄. 상투 감성·기계적 질문 금지. 없는 회원 일화 금지. '
+          : '- caption: 자가 점검으로 시작. ' + INSTA_BULLET_GROUP_RULE + ' 빈 줄로 나눈 블록: 느껴지는 변화 / 브랜드가 실제로 하는 코칭 / 하다가 불편하면 바로 멈추세요 / DM 한 줄 / 지점 줄. ') +
         (parseInt(catId, 10) === 2
           ? '지점 줄은 「작전역 2분 · 1:1 예약제」만.'
           : '지점 줄은 「약수역 3분 · 작전역 2분 · 1:1 예약제」.') +
@@ -49898,7 +50004,7 @@ async function generateInstaFromBlog_(catId, blog, topic, draft){
         '- caption: hook 제외 **500~750자**. 블로그·영상 범위 안에서 새 주장 없이. 없는 성과·사례·숫자 금지. 논문·연구를 인용하면 설계만 적지 말고 핵심 결과까지. 설계와 결과는 한 긴 문단에 이어 붙이지 말고 [연구 결과] 블록으로 띄워 쓰세요\n') +
     '- 입력·블로그·메모에 없는 일화·회원 사례·숫자·「오늘 세션에서 물어봤어요」 장면을 만들지 마세요\n' +
     '- 과정·철학·통념 뒤집기는 인스타가 아니라 쓰레드용 — 인스타는 **결과·장면**에 집중\n' +
-    '- 블로그 700자대 본문·목차 전체 나열 금지. 읽고 나서도 떠오르는 **한 가지 메시지**에 집중\n' +
+    '- 블로그 본문·목차 전체 나열 금지. 읽고 나서도 떠오르는 **한 가지 메시지**에 집중. 일상·소개 글도 기계적 질문·상투 감성으로 채우지 마세요\n' +
     '- 형식은 채널 지침의 본보기를 따른다. 본보기 문장을 다른 주제에 그대로 붙이지 않는다\n' +
     '- carousel: 반드시 빈 배열 []\n' +
     (isGeneralAudienceCategory(catId)
@@ -52329,6 +52435,7 @@ images.gptVisuals는 **정확히 2개**(상황 컷 + 따라하기 컷). 각 prom
 } else if(isGeneralAudienceCategory(catId)){
   const hubCtaHint = getSymptomHubCtaHintForTopic_(draft.topic);
   const generalImgJsonTail = buildImageGptVisualsJsonExample_(catId);
+  const dailyIntroGen = draftLooksDailyIntro_(draft, catId);
   prompt = `${baseInfo}
 
 ${brandBlock}
@@ -52342,25 +52449,25 @@ ${briefPromptLines}
 ${blogGuide}
 ${imagePromptGuide}
 
-${getBlogStructureRulesText_(catId)}
+${getBlogStructureRulesText_(catId, draft)}
 
 이 카테고리는 **blog(3단 구조)**와 **본문 사이에 넣을 실사 사진 3장(images.gptVisuals)** 을 만듭니다. 7장 슬라이드 소개(mangoBrief)는 필요할 때만 두고, 토큰이 모자라면 null. insta, notebookLM, community, thread 키는 JSON에 넣지 마세요. blog.title은 카드 주제와 같은 주장이어야 합니다.
 
 2026년 봄/초여름 — 주제·각도에 맞을 때만 계절감을 자연스럽게. JSON만 응답:
 {
 "blog": {
-"title": "${flowJsonTitleHint_(draft, '호기심·질문형 한 줄. 증상형이면 증상+지역·프로그램 키워드를 자연스럽게 (35자 내외, 과장 금지)')}",
-"problem": "문제 제기 2~4문장. 불릿·번호 없이. 문장(문단) 사이 빈 줄. 마지막에 짧은 시간·일상 공간으로 해결 가능하다는 뉘앙스. 자가 점검 문장은 넣지 말 것",
-"selfCare": "👉 금지. 리얼무브먼트·리얼페이스는 ①자극 ②스트레칭 ③자세·생활습관 ④기능운동. 각 동작은 【부위 — 동작명】, 설명, 빈 줄, ⏱ 유지·횟수, 바로 다음 줄 팁. 【동작】 사이 빈 줄. 도수 탭은 일반 건강 정보(도수치료에서는·치료 방향·교정 금지). 맨 끝 한 줄만 「이럴 땐 병원에 가 보세요」. 진료 금지",
-"explanation": "충분히 긴 원리 설명(여러 문단). 왜 불편한지 · 연결된 구조 · 이 순서로 하는 이유 · 생활 속 원인을 모두 담기. 맨 앞 1~2문장이 핵심. 논문·연구를 인용하면 설계만 적지 말고 핵심 결과(주요 수치·결론)까지. 일반인 글은 통계 약어를 쉬운 말로 풀어 쓸 것. 방향 단어를 추측하지 말 것. 문단 사이 빈 줄. 병원·자가 점검 반복 금지. 흐름 지시문(짚는다·정리한다)을 문단으로 쓰지 말 것",
-"cta": "원리 설명 뒤 끝 행동 하나. 저장·공유·온라인 문진 금지. URL은 넣지 말 것(끝 링크는 앱이 붙임). 일반은 네이버 예약(약수·인천), 리얼페이스는 인천만, 도수는 리얼무브먼트 평가 예약",
+"title": "${flowJsonTitleHint_(draft, dailyIntroGen ? '생활 장면이나 실전 포인트가 드러나는 서술형 한 줄 (35자 내외, 질문형 소제목 금지)' : '호기심·질문형 한 줄. 증상형이면 증상+지역·프로그램 키워드를 자연스럽게 (35자 내외, 과장 금지)')}",
+"problem": "${dailyIntroGen ? '계절·생활 리듬을 여는 도입. 서술형 소제목 한 줄 뒤에 2~3문장씩 구체 맥락. 질문형 소제목·상투 감성 금지. 자가 점검·병원 안내 없음' : '문제 제기 2~4문장. 불릿·번호 없이. 문장(문단) 사이 빈 줄. 마지막에 짧은 시간·일상 공간으로 해결 가능하다는 뉘앙스. 자가 점검 문장은 넣지 말 것'}",
+"selfCare": "${dailyIntroGen ? '실전 포인트와 동작의 실제 의미. 따라 하는 4단계 틀에 끼워 넣지 말 것. 서술형 소제목. 동작이 있으면 무엇을 왜 맞추는지 2~3문장. 따라 하는 동작이 없으면 「하다가 불편하면 바로 멈추세요」와 「이럴 땐 병원에 가 보세요」 금지. 없는 회원 일화 금지' : '👉 금지. 리얼무브먼트·리얼페이스는 ①자극 ②스트레칭 ③자세·생활습관 ④기능운동. 각 동작은 【부위 — 동작명】, 설명, 빈 줄, ⏱ 유지·횟수, 바로 다음 줄 팁. 【동작】 사이 빈 줄. 도수 탭은 일반 건강 정보(도수치료에서는·치료 방향·교정 금지). 맨 끝 한 줄만 「이럴 땐 병원에 가 보세요」. 진료 금지'}",
+"explanation": "${dailyIntroGen ? '센터 1:1 세션에서 함께 맞추는 방식. 여러 문단, 문단마다 2~3문장. 혼자 할 때와 옆에서 맞춰 갈 때의 차이. 본문 합쳐 900~1,200자 이상. 「그렇게 하루들이 이어졌습니다」 금지' : '충분히 긴 원리 설명(여러 문단). 왜 불편한지 · 연결된 구조 · 이 순서로 하는 이유 · 생활 속 원인을 모두 담기. 맨 앞 1~2문장이 핵심. 논문·연구를 인용하면 설계만 적지 말고 핵심 결과(주요 수치·결론)까지. 일반인 글은 통계 약어를 쉬운 말로 풀어 쓸 것. 방향 단어를 추측하지 말 것. 문단 사이 빈 줄. 병원·자가 점검 반복 금지. 흐름 지시문(짚는다·정리한다)을 문단으로 쓰지 말 것'}",
+"cta": "${dailyIntroGen ? '담백하고 편안한 마무리. 끝 행동 하나. 리얼무브먼트는 네이버 예약(약수·인천)과 지점 줄 「약수역 3분 · 작전역 2분 · 1:1 예약제」. URL은 넣지 말 것. 상투 감성 마무리 금지' : '원리 설명 뒤 끝 행동 하나. 저장·공유·온라인 문진 금지. URL은 넣지 말 것(끝 링크는 앱이 붙임). 일반은 네이버 예약(약수·인천), 리얼페이스는 인천만, 도수는 리얼무브먼트 평가 예약'}",
 "references": "참고한 논문이 입력 메모에 있을 때만. 한 줄에 하나: 저자, 연도, 논문 제목, 학술지. 링크 금지. 없으면 빈 문자열",
 "hashtags": ["태그1","태그2","태그3","태그4","태그5","태그6"]
 },
 ${generalImgJsonTail}
 }
 
-글 흐름은 **문제 제기 → selfCare → 원리 설명(explanation, 충분히 길게) → cta** 순. 리얼무브먼트·리얼페이스 selfCare는 4단계(①자극 ②스트레칭 ③자세·생활습관 ④기능운동)와 【동작】 형식. 👉 금지. 적신호는 「이럴 땐 병원에 가 보세요」 한 줄. "N단계 —" 표기 금지. 흐름 지시문을 본문으로 쓰지 마세요.
+${dailyIntroGen ? '글 흐름은 **계절·생활 리듬 → 실전 포인트 → 1:1에서 함께 맞추기 → 담백한 마무리**. 셀프 케어 4단계로 바꾸지 마세요. 소제목은 서술형. 본문은 900자 이상. 따라 하는 동작이 없으면 안전 문구와 병원 안내를 넣지 마세요.' : '글 흐름은 **문제 제기 → selfCare → 원리 설명(explanation, 충분히 길게) → cta** 순. 리얼무브먼트·리얼페이스 selfCare는 4단계(①자극 ②스트레칭 ③자세·생활습관 ④기능운동)와 【동작】 형식. 👉 금지. 적신호는 「이럴 땐 병원에 가 보세요」 한 줄. "N단계 —" 표기 금지. 흐름 지시문을 본문으로 쓰지 마세요.'}
 
 images.gptVisuals는 **한글 실사 프롬프트 3장**. 영문만인 문장 금지. mangoBrief는 선택이며, 비우면 null. 채울 때만 소개란용 한글(장별 헤드+짧은 불릿, 블로그 원문 붙여넣기 금지).`;
 } else if(isExpertCourseCategory(catId)){
@@ -52386,7 +52493,7 @@ ${blogGuide}
 
 ${imagePromptGuide}
 
-${getBlogStructureRulesText_(catId)}
+${getBlogStructureRulesText_(catId, draft)}
 
 이 카테고리는 **blog**와 **본문 사이에 넣을 실사 사진 3장(images.gptVisuals)** 을 만듭니다. 7장 슬라이드 소개(mangoBrief)는 선택입니다. 토큰이 모자라면 null. insta, notebookLM, community, thread 키는 JSON에 넣지 마세요. blog.title은 카드 주제와 같은 주장이어야 합니다.
 

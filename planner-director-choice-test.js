@@ -32,7 +32,7 @@ var pending = {
   status: 'pending',
   items: [
     { id: 'thumb-photo', kind: 'photo', label: '썸네일 사진', target: 'thumb', candidates: [{ id: 'p1', url: 'https://example.com/a.jpg', label: '후보 1', fileName: 'a.jpg' }] },
-    { id: 'thumb-copy', kind: 'text', label: '썸네일 문구', target: 'insta.hook', allowCustom: true, candidates: [{ id: 't1', text: '임상에서 바로 쓰는 기준' }] }
+    { id: 'thumb-copy', kind: 'text', label: '썸네일 문구', target: 'thumb-copy', allowCustom: true, candidates: [{ id: 't1', text: '임상에서 바로 쓰는 기준' }] }
   ]
 };
 assert(R.plannerDirectorChoicesPending(pending) === true, '고를 항목이 있으면 검토 요청');
@@ -54,16 +54,30 @@ picked.status = 'done';
 assert(R.plannerDirectorChoicesPending(picked) === false, '확정한 선택은 검토 요청이 아니다');
 assert(R.plannerStripReviewState({ planned: true, drafted: true, directorChoices: picked }) === 'prep', '선택이 끝나면 준비 중');
 
-var content = { insta: {}, images: {}, blog: { explanation: '기존 원리 설명입니다.' } };
+var content = {
+  insta: {},
+  images: {
+    thumbMakerSaved: { dataUrl: 'data:image/jpeg;base64,KEEP', fileName: 'done.jpg', fields: { hero: '기존 문구' } },
+    thumbMakerState: { v: 1, fileName: 'source.jpg', fields: { hero: '기존 문구' } },
+    gptVisuals: [{ role: 'problem', prompt: '표지 프롬프트' }]
+  },
+  blog: { explanation: '기존 원리 설명입니다.' }
+};
 R.plannerApplyDirectorChoiceToContent(content, picked.items[0]);
 R.plannerApplyDirectorChoiceToContent(content, picked.items[1]);
-assert(content.images.thumbMakerSaved.dataUrl === 'https://example.com/a.jpg' && content.images.thumbMakerSaved.fileName === 'a.jpg', '고른 썸네일 사진은 thumbMakerSaved에 반영된다');
-assert(content.images.thumbMakerState.fileName === 'a.jpg', '고른 썸네일 파일 이름은 thumbMakerState에도 남는다');
-assert(R.plannerHasReviewVisual({ images: content.images }) === true, '고른 썸네일 사진은 검토용 비주얼로 잡힌다');
-assert(content.insta.hook === '임상에서 바로 쓰는 기준', '고른 문장은 카드 내용에 반영된다');
+assert(content.images.selectedThumb && content.images.selectedThumb.url === 'https://example.com/a.jpg' && content.images.selectedThumb.fileName === 'a.jpg', '고른 썸네일 원본은 selectedThumb에 남는다');
+assert(content.images.thumbMakerSaved.dataUrl === 'data:image/jpeg;base64,KEEP' && content.images.thumbMakerSaved.fileName === 'done.jpg', '완성 썸네일은 고른 원본으로 덮어쓰지 않는다');
+assert(content.images.thumbMakerState.fileName === 'source.jpg', '썸네일 편집 파일 이름은 그대로 둔다');
+assert(R.plannerHasReviewVisual({ images: { selectedThumb: content.images.selectedThumb } }) === false, '고른 원본만으로는 검토용 썸네일이 아니다');
+assert(content.images.thumbMakerState.fields.hero === '임상에서 바로 쓰는 기준' && content.images.selectedThumbCopy === '임상에서 바로 쓰는 기준', '썸네일 문구는 편집기가 읽는 fields.hero에 반영된다');
+assert(content.images.thumbMakerSaved.fields.hero === '기존 문구' && content.images.thumbMakerSaved.dataUrl === 'data:image/jpeg;base64,KEEP', '썸네일 문구만으로 완성 이미지는 바꾸지 않는다');
 assert(content.directorChoiceResults['thumb-photo'].value === 'https://example.com/a.jpg', '봇이 읽을 선택 결과가 남는다');
-R.plannerApplyDirectorChoiceToContent(content, { id: 'body-photo', kind: 'photo', target: 'body', selectedUrl: 'https://example.com/body.jpg' });
-assert(content.images.gptVisuals && content.images.gptVisuals[0].dataUrl === 'https://example.com/body.jpg', '고른 본문 사진은 gptVisuals 본문 컷에 반영된다');
+R.plannerApplyDirectorChoiceToContent(content, { id: 'body-photo', kind: 'photo', target: 'body', selectedUrl: 'https://example.com/body.jpg', selectedFileName: 'body.jpg' });
+assert(content.images.selectedBody && content.images.selectedBody.url === 'https://example.com/body.jpg', '고른 본문 사진은 selectedBody에 남는다');
+assert(content.images.gptVisuals.length === 1 && content.images.gptVisuals[0].prompt === '표지 프롬프트' && !content.images.gptVisuals[0].dataUrl, '본문 사진은 gptVisuals에 쓰지 않는다');
+R.plannerApplyDirectorChoiceToContent(content, { id: 'loose-photo', kind: 'photo', selectedUrl: 'https://example.com/loose.jpg' });
+assert(!content.images.selectedThumb || content.images.selectedThumb.url !== 'https://example.com/loose.jpg', 'target 없는 사진은 썸네일로 보지 않는다');
+assert(content.directorChoiceResults['loose-photo'].value === 'https://example.com/loose.jpg', 'target 없는 사진은 선택 결과에만 남는다');
 R.plannerApplyDirectorChoiceToContent(content, { id: 'observe', kind: 'text', label: '실전 관찰 문장', target: 'blog.observeSentence', selectedText: '앉을 때 골반을 먼저 봅니다.' });
 assert(content.blog.observeSentence === '앉을 때 골반을 먼저 봅니다.' && content.blog.explanation === '기존 원리 설명입니다.', '관찰 문장은 별도 칸에 두고 본문을 덮어쓰지 않는다');
 R.plannerApplyDirectorChoiceToContent(content, { id: 'observe-old', kind: 'text', target: 'blog.explanation', selectedText: '앉을 때 골반을 먼저 봅니다.' });
@@ -72,7 +86,11 @@ assert(R.plannerPickStoredReviewStatus('', 0, 'reviewed', 10) === 'reviewed', 'o
 assert(R.plannerReviewStateLabel(R.plannerResolveReviewState({ reviewStatus: R.plannerPickStoredReviewStatus('', 0, 'reviewed', 10) })) === '예약 진행 중', 'override reviewed는 예약 진행 중으로 보인다');
 var docs = fs.readFileSync(path.join(dir, 'docs/director-choices.md'), 'utf8');
 assert(docs.indexOf('value.value.directorChoices') >= 0, '문서는 directorChoices 위치를 value.value로 적는다');
-assert(docs.indexOf('blog.observeSentence') >= 0 && docs.indexOf('images.thumbMakerSaved.dataUrl') >= 0 && docs.indexOf('images.gptVisuals') >= 0, '문서는 실제 반영 칸을 적는다');
+assert(docs.indexOf('blog.observeSentence') >= 0 && docs.indexOf('images.selectedThumb') >= 0 && docs.indexOf('images.selectedBody') >= 0, '문서는 선택 사진 칸을 적는다');
+assert(docs.indexOf('images.thumbMakerState.fields.hero') >= 0 && docs.indexOf('원장님이 고른 것') >= 0, '문서는 편집기 문구 칸과 선택 요약을 적는다');
+assert(grab('normalizeImagesBlock').indexOf('selectedThumb') >= 0 && grab('normalizeBlogBlock').indexOf('observeSentence') >= 0, '정규화는 선택 사진과 관찰 문장을 남긴다');
+assert(src.indexOf('id="sheet-choice-summary"') >= 0 && grab('sheetDirectorChoiceSummaryHTML_').indexOf('복사') >= 0, '선택이 끝나면 고른 값 요약이 보인다');
+assert(grab('thumbSavedImageUrl_').indexOf('https') < 0, '완성 썸네일 주소는 https를 따로 허용하지 않는다');
 assert(docs.indexOf('"target": "blog.explanation"') < 0, '문서 예시는 explanation을 덮어쓰는 target으로 쓰지 않는다');
 
 var kept = R.plannerKeepDraftCardMeta({ id: 'd1', topic: '제목' }, { directorChoices: pending });

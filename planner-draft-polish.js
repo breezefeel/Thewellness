@@ -561,9 +561,41 @@ var PlannerDraftPolish = (function(){
     });
     return block;
   }
+  function contentFollowBlob(content){
+    if(!content || typeof content !== 'object') return '';
+    var parts = [];
+    function push(v){ if(typeof v === 'string' && v) parts.push(v); }
+    var blog = content.blog;
+    if(blog && typeof blog === 'object'){
+      ['title', 'problem', 'selfCare', 'explanation', 'hook', 'draft', 'cta'].forEach(function(k){ push(blog[k]); });
+    }
+    var ig = content.insta;
+    if(ig && typeof ig === 'object'){
+      push(ig.hook); push(ig.caption); push(ig.reelCaption);
+    }
+    var th = content.threads;
+    if(th && typeof th === 'object'){
+      push(th.body); push(th.comment); push(th.text);
+    }
+    var news = content.news;
+    if(news && typeof news === 'object'){
+      ['naver', 'kakao', 'karrot', 'apartner'].forEach(function(ch){
+        var item = news[ch];
+        if(!item || typeof item !== 'object') return;
+        push(item.title); push(item.body);
+      });
+    }
+    return parts.join('\n');
+  }
+  function polishSafetyPhraseText(text, opts){
+    opts = opts || {};
+    return applySafetyPhrasePolicy(text, opts, catIdOf(opts), text);
+  }
   function polishContent(content, opts){
     opts = opts || {};
     if(!content || typeof content !== 'object') return content;
+    if(!opts.cardBlob) opts.cardBlob = contentFollowBlob(content);
+    else opts.cardBlob = String(opts.cardBlob) + '\n' + contentFollowBlob(content);
     if(content.blog) polishBlog(content.blog, opts);
     if(content.insta) polishInsta(content.insta, opts);
     if(content.threads) polishThreads(content.threads, opts);
@@ -617,6 +649,7 @@ var PlannerDraftPolish = (function(){
     CTA_KAKAO: CTA_KAKAO,
     CTA_CHAT: CTA_CHAT,
     polishContent: polishContent,
+    polishSafetyPhraseText: polishSafetyPhraseText,
     isPlaceholderFlow: isPlaceholderFlow,
     resolveDraftTitle: resolveDraftTitle,
     ensureBulletBlankLines: ensureBulletBlankLines,

@@ -62,6 +62,11 @@ assert(reel.reelCaption.indexOf(P.SAFETY) < 0, 'reel caption drops the phrase wh
 var regen = { caption: '하다가 불편하면 바로 멈추세요' };
 P.polishContent({ insta: regen }, { catId: 1, allowSafetyPhrase: true, cardBlob: '숨을 6초 길게 내쉬면서 허리 근육 긴장을 이완해 보세요.' });
 assert(regen.caption.indexOf(P.SAFETY) >= 0, 'field regen keeps the phrase when the rest of the card has a follow-along action');
+var cross = { blog: { selfCare: '숨을 6초 길게 내쉬면서 허리 근육 긴장을 이완해 보세요.' }, insta: { caption: '하다가 불편하면 바로 멈추세요' } };
+P.polishContent(cross, { catId: 1, allowSafetyPhrase: true });
+assert(cross.insta.caption.indexOf(P.SAFETY) >= 0, 'instagram keeps the phrase when another channel on the same card has the follow-along action');
+var reelOnly = P.polishSafetyPhraseText('병원 진료가 먼저입니다.\n하다가 불편하면 바로 멈추세요', { catId: 1, allowSafetyPhrase: false, cardBlob: '숨을 내쉬면서 이완해 보세요.' });
+assert(reelOnly.indexOf('진료') >= 0 && reelOnly.indexOf(P.SAFETY) < 0, 'reel safety polish drops only the safety phrase');
 
 var plannerSrc = fs.readFileSync(path.join(__dirname, 'planner.js'), 'utf8');
 var guideSrc = fs.readFileSync(path.join(__dirname, '콘텐츠_기준.md'), 'utf8');
@@ -71,6 +76,12 @@ assert(plannerSrc.indexOf('getSafetyPhraseQuotaPrompt_') >= 0, 'body generation 
 assert(plannerSrc.indexOf("noteSnap") >= 0 && plannerSrc.indexOf('safetyDraftId: draftId') >= 0, 'instagram and threads generation keep noteSnap and pass the card id separately');
 assert(plannerSrc.indexOf("articleFlow: null") >= 0, 'instagram polish still uses the original stub draft');
 assert(guideSrc.indexOf('DM 한 줄') >= 0 && guideSrc.indexOf('끝 행동은 DM 하나.') >= 0, 'instagram caption guide keeps the original DM lines');
+assert(guideSrc.indexOf('브랜드가 실제로 하는 코칭, DM 한 줄, 지점 줄') >= 0, 'instagram caption block list no longer requires the safety phrase');
+assert(plannerSrc.indexOf('브랜드가 실제로 하는 코칭 / DM 한 줄 / 지점 줄') >= 0, 'instagram generation caption requirements keep the DM line');
+assert(plannerSrc.indexOf('「온라인 문진」은 넣지 않습니다. 블로그 적신호가 필요할 때만') >= 0, 'categories 0 and 2 keep the online-intake ban and conditional red flag');
+assert(plannerSrc.indexOf('셀프 케어가 아닌 글에는 안전 문구를 넣지 마세요. 도수·날씨 글에는 온라인 문진을 넣지 마세요.') >= 0, 'blog structure separates safety phrase and intake bans');
+assert(plannerSrc.indexOf('win.currentHasPhrase') >= 0, 'inspect presence uses the window flag that includes the apartner note');
+assert(plannerSrc.indexOf('polishReelCaptionSafety_') >= 0 && plannerSrc.indexOf('polishGeneratedContent_(reelShell') < 0, 'reel caption generation only applies safety-phrase polishing');
 assert(guideSrc.indexOf('연속 14일') >= 0, 'content guide records the 14-day window');
 
 function extractFn(src, name){

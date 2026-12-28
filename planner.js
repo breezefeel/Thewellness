@@ -13925,9 +13925,11 @@ function getContentRulesV2Text_(catId){
     '5. 호칭: ' + (clinical ? '이 카테고리는 임상(CMT·도수치료)이므로 「환자」를 씁니다. 「회원」은 쓰지 마세요.' : '이 카테고리는 「회원」을 씁니다. 「환자」는 쓰지 마세요.') + ' 호칭을 바꿀 때는 조사까지 맞춥니다(회원이/환자가, 회원을/환자를, 회원과/환자와).',
     instructorPost
       ? '6. 강사 대상 글에는 안전 문구(「불편하면 멈추세요」 등)와 부가 효익(허리 부담 감소 등)을 넣지 않습니다.'
-      : ((id === 0 || id === 1 || id === 2)
+      : (id === 1
         ? '6. 「하다가 불편하면 바로 멈추세요」는 따라 하는 동작이 분명한 일반인 셀프 케어에만 씁니다. 이 카드 날짜가 들어가는 연속 14일 구간에서 다른 카드가 0건이면 넣고, 1건이면 필요할 때만 넣고, 2건이면 넣지 않습니다. 한 카드의 여러 채널에 있어도 1건입니다. 쓰레드는 「하다가 불편하면 바로 멈춰」도 같은 문구입니다. 거울 보기·서서 자세 살펴보기처럼 관찰만 하는 글에는 넣지 않습니다. 블로그 적신호는 「이럴 땐 병원에 가 보세요」 한 줄입니다.'
-        : '6. 「하다가 불편하면 바로 멈추세요」와 「온라인 문진」은 넣지 않습니다. 블로그 적신호가 필요할 때만 「이럴 땐 병원에 가 보세요」 한 줄입니다.'),
+        : ((id === 0 || id === 2)
+          ? '6. 「하다가 불편하면 바로 멈추세요」는 따라 하는 동작이 분명한 일반인 셀프 케어에만 씁니다. 이 카드 날짜가 들어가는 연속 14일 구간에서 다른 카드가 0건이면 넣고, 1건이면 필요할 때만 넣고, 2건이면 넣지 않습니다. 한 카드의 여러 채널에 있어도 1건입니다. 쓰레드는 「하다가 불편하면 바로 멈춰」도 같은 문구입니다. 거울 보기·서서 자세 살펴보기처럼 관찰만 하는 글에는 넣지 않습니다. 「온라인 문진」은 넣지 않습니다. 블로그 적신호가 필요할 때만 「이럴 땐 병원에 가 보세요」 한 줄입니다.'
+          : '6. 「하다가 불편하면 바로 멈추세요」와 「온라인 문진」은 넣지 않습니다. 블로그 적신호가 필요할 때만 「이럴 땐 병원에 가 보세요」 한 줄입니다.')),
     '7. 본문·캡션에 URL을 넣지 않습니다. 링크는 말미 링크 칸에만 있습니다.',
     '8. **, ---, > 금지. 이모지는 인스타 훅 끝 1개만 허용하고 그 밖에는 쓰지 않습니다.',
     '9. 덜어내기: 「현장에서 자주 봅니다」류 반복, 과정 홍보 문장 반복(본문 1회까지)을 쓰지 않습니다.',
@@ -14004,7 +14006,7 @@ function getBlogStructureRulesText_(catId, draft){
     lines.push('- 소제목은 서술형입니다. 「어떤 하루들이 있었을까요?」「그렇게 하루들이 이어졌습니다」 같은 기계적 질문·상투 감성은 쓰지 않습니다.');
     if(id === 0 || id === 1 || id === 2) lines.push('- 안전 문구 「하다가 불편하면 바로 멈추세요」는 따라 하는 동작이 분명할 때만 둡니다. 이 카드 날짜가 들어가는 연속 14일 구간에서 다른 카드가 0건이면 넣고, 1건이면 필요할 때만, 2건이면 넣지 않습니다. 관찰만 하는 글에는 넣지 않습니다. 쓰레드는 「멈춰」만 둡니다.');
     lines.push('- 모바일 가독성: 번호 목록(1. ~ 4.)과 단계 항목 사이에는 빈 줄을 둡니다. 항목 제목은 짧게 두고, 긴 문단을 한 덩어리로 붙이지 않습니다. 붙여넣기 HTML에서 항목 제목은 굵게 나옵니다.');
-    lines.push('- 블로그 셀프 케어 맨 끝은 「이럴 땐 병원에 가 보세요」 한 줄입니다. 「진료」는 쓰지 마세요. 도수·날씨처럼 셀프 케어가 아닌 글에는 안전 문구와 온라인 문진을 넣지 마세요.');
+    lines.push('- 블로그 셀프 케어 맨 끝은 「이럴 땐 병원에 가 보세요」 한 줄입니다. 「진료」는 쓰지 마세요. 셀프 케어가 아닌 글에는 안전 문구를 넣지 마세요. 도수·날씨 글에는 온라인 문진을 넣지 마세요.');
     if(id === 1 || id === 2){
       lines.push('- 셀프 케어는 4단계만 씁니다: ①자극 ②스트레칭 ③자세·생활습관 ④기능운동. 각 동작은 【부위 — 동작명】, 다음 줄 설명, 빈 줄, ⏱ 유지·횟수, 바로 다음 줄에 팁. 【동작】 블록 사이는 빈 줄. 👉 는 쓰지 마세요.');
     }
@@ -14165,6 +14167,17 @@ function withSafetyPhraseQuotaPrompt_(prompt, draft, catId){
   var block = getSafetyPhraseQuotaPrompt_(draft, catId);
   if(!block) return prompt;
   return String(prompt || '') + '\n\n' + block;
+}
+function polishReelCaptionSafety_(text, catId, content, draftId){
+  var draft = typeof findDraftByIdAnywhere_ === 'function' ? findDraftByIdAnywhere_(draftId) : null;
+  var win = safetyPhraseWindowForDraft_(draft, null);
+  var cardBlob = safetyPhraseCardBlob_(content, draft);
+  if(typeof PlannerDraftPolish === 'undefined' || !PlannerDraftPolish.polishSafetyPhraseText) return text;
+  return PlannerDraftPolish.polishSafetyPhraseText(text, {
+    catId: catId,
+    allowSafetyPhrase: !win.ymd || !!win.allowKeep,
+    cardBlob: cardBlob
+  });
 }
 /** 생성·재생성 직후에만 호출. 카드를 열거나 탭을 바꿀 때는 호출하지 않는다. */
 function polishGeneratedContent_(content, catId, draft, extra){
@@ -28351,7 +28364,7 @@ function setupPlannerServiceWorker_(){
   } catch(eOff){}
   // 첫 화면 이후에만 등록 — URL 이동 자체가 SW에 막히지 않게
   var registerLater_ = function(){
-    navigator.serviceWorker.register('planner-sw.js?v=474').then(function(reg){
+    navigator.serviceWorker.register('planner-sw.js?v=475').then(function(reg){
       try { reg.update(); } catch(eUp){}
       if(reg.waiting) suggestPlannerSwRefresh_('waiting');
       reg.addEventListener('updatefound', function(){
@@ -33408,12 +33421,7 @@ function safetyPhraseInspectHTML_(draft){
   var content = null;
   try { content = draft && draft.id ? getDraftContent_(draft.id) : null; } catch(eContent){ content = null; }
   var win = safetyPhraseWindowForDraft_(draft, content);
-  var here = '';
-  try {
-    if(typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerContentHasSafetyPhrase){
-      here = PlannerSyncRules.plannerContentHasSafetyPhrase(content) ? '이 카드에 있음' : '이 카드에 없음';
-    }
-  } catch(eHere){ here = ''; }
+  var here = win.currentHasPhrase ? '이 카드에 있음' : '이 카드에 없음';
   if(!win.ymd){
     return '<p class="sheet-inspect-safety">안전 문구 · 카드 날짜가 없어 14일 구간 건수를 세지 않습니다. 한도는 연속 14일에 많아야 2건입니다.</p>';
   }
@@ -48336,7 +48344,9 @@ async function generateThreadsFromInsta_(catId, insta, topic, draft, safetyOpts)
   var parsed = parsePlannerAiJsonObject_(text);
   var block = scrubNonManualPainWordInValue_(normalizeThreadsSnsBlock_(parsed.threads || parsed), catId);
   var shell = { threads: block };
-  polishGeneratedContent_(shell, catId, { topic: topic || '' }, { forceTitle: false, hookSource: topic || '', safetyDraftId: safetyOpts && safetyOpts.safetyDraftId });
+  var threadsCard = null;
+  try { threadsCard = safetyOpts && safetyOpts.safetyDraftId && typeof getDraftContent_ === 'function' ? getDraftContent_(safetyOpts.safetyDraftId) : null; } catch(eThreadsCard){ threadsCard = null; }
+  polishGeneratedContent_(shell, catId, { topic: topic || '' }, { forceTitle: false, hookSource: topic || '', safetyDraftId: safetyOpts && safetyOpts.safetyDraftId, cardContent: threadsCard });
   return shell.threads;
 }
 function enqueueThreadsFromInsta_(draftId, catId, topic, insta, opts){
@@ -50733,13 +50743,7 @@ window.generateReelCaptionFromBlog_ = async function(btn){
     var cvEl = document.getElementById('sheet-reel-cover');
     if(cvEl && !cvEl.value.trim() && parsed.coverFilename) cvEl.value = String(parsed.coverFilename).trim();
     if(!content.insta || typeof content.insta !== 'object') content.insta = { hook: '', caption: '', carousel: [], hashtags: [] };
-    var reelShell = { insta: { reelCaption: cap } };
-    polishGeneratedContent_(reelShell, catId, typeof findDraftByIdAnywhere_ === 'function' ? findDraftByIdAnywhere_(state.selectedId) : null, {
-      forceTitle: false,
-      cardContent: content,
-      safetyDraftId: state.selectedId
-    });
-    cap = String((reelShell.insta && reelShell.insta.reelCaption) || cap).trim();
+    cap = polishReelCaptionSafety_(cap, catId, content, state.selectedId);
     if(capEl){ capEl.value = cap; if(typeof autoGrowTextarea_ === 'function') autoGrowTextarea_(capEl); }
     content.insta.reelCaption = cap;
     if(cvEl && cvEl.value) content.insta.reelCoverFilename = String(cvEl.value || '').trim();
@@ -51233,7 +51237,7 @@ async function generateInstaFromBlog_(catId, blog, topic, draft, safetyOpts){
       ? '- hook: 블로그 주제·본문에서 만든 한 줄 (25자 내외). 고정 틀을 반복하지 마세요. 회원·세션 일화 금지\n' +
         (dailyIntroIg
           ? '- caption: 생활 장면으로 시작. 실전 포인트와 1:1에서 맞추는 방식을 짧은 문단으로. 자가 점검 불릿을 억지로 넣지 마세요. 「하다가 불편하면 바로 멈추세요」는 따라 하는 동작이 분명하고 연속 14일 한도 안일 때만. 다른 카드가 0건이면 넣고, 1건이면 필요할 때만, 2건이면 넣지 마세요. 지점 줄과 끝 행동 한 줄. 상투 감성·기계적 질문 금지. 없는 회원 일화 금지. '
-          : '- caption: 자가 점검으로 시작. ' + INSTA_BULLET_GROUP_RULE + ' 빈 줄로 나눈 블록: 느껴지는 변화 / 브랜드가 실제로 하는 코칭 / 지점 줄. 「하다가 불편하면 바로 멈추세요」는 따라 하는 동작이 분명하고 연속 14일 한도 안일 때만. ') +
+          : '- caption: 자가 점검으로 시작. ' + INSTA_BULLET_GROUP_RULE + ' 빈 줄로 나눈 블록: 느껴지는 변화 / 브랜드가 실제로 하는 코칭 / DM 한 줄 / 지점 줄. 「하다가 불편하면 바로 멈추세요」는 따라 하는 동작이 분명하고 연속 14일 한도 안일 때만. ') +
         (parseInt(catId, 10) === 2
           ? '지점 줄은 「작전역 2분 · 1:1 예약제」만.'
           : '지점 줄은 「약수역 3분 · 작전역 2분 · 1:1 예약제」.') +
@@ -51260,10 +51264,15 @@ async function generateInstaFromBlog_(catId, blog, topic, draft, safetyOpts){
   var parsed = parsePlannerAiJsonObject_(text);
   var ig = scrubNonManualPainWordInValue_(normalizeInstaBlock_(parsed.insta || parsed), catId);
   var shell = { insta: ig };
+  var instaCard = null;
+  try { instaCard = safetyOpts && safetyOpts.safetyDraftId && typeof getDraftContent_ === 'function' ? getDraftContent_(safetyOpts.safetyDraftId) : null; } catch(eInstaCard){ instaCard = null; }
+  if(instaCard && blog && !instaCard.blog) instaCard = Object.assign({}, instaCard, { blog: blog });
+  else if(!instaCard && blog) instaCard = { blog: blog };
   polishGeneratedContent_(shell, catId, { topic: topic || '', articleFlow: null }, {
     forceTitle: false,
     hookSource: (blog && (blog.title || blog.hook || blog.problem)) || topic || '',
-    safetyDraftId: safetyOpts && safetyOpts.safetyDraftId
+    safetyDraftId: safetyOpts && safetyOpts.safetyDraftId,
+    cardContent: instaCard
   });
   return shell.insta;
 }
@@ -54087,7 +54096,7 @@ window.genContent = async function(ev){
         }, catId);
       });
       var newsShell = { news: newsContent.news };
-      polishGeneratedContent_(newsShell, catId, draftN, { forceTitle: false });
+      polishGeneratedContent_(newsShell, catId, draftN, { forceTitle: false, cardContent: newsContent, safetyDraftId: draftId });
       newsContent.news = newsShell.news;
       persistDraftContent_(draftId, newsContent);
       renderSheetContent(newsContent);

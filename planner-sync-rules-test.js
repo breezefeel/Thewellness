@@ -648,8 +648,9 @@ var followBody = '같은 의자에 앉아 좌골이 가운데 오는지 확인�
 assert(!hasCode(lintCodes({ catId: 1, news: { naver: { body: followBody, cta: '톡톡으로 문의해 주세요.' } }, visible: { news: ['naver.body', 'naver.cta'] } }), 'safety'), 'follow-along news safety sentence passes');
 var followNoSafety = followBody.replace('\n\n하다가 불편하면 바로 멈추세요.', '');
 assert(!hasCode(lintCodes({ catId: 1, news: { naver: { body: followNoSafety, cta: '톡톡으로 문의해 주세요.' } }, visible: { news: ['naver.body', 'naver.cta'] } }), 'safety'), 'follow-along news without the safety sentence is not flagged');
-assert(hasCode(lintCodes({ catId: 1, safetyWindow: { count: 3, limit: 2, overLimit: true } }), 'safety-quota'), 'over-limit safety window is flagged');
-assert(!hasCode(lintCodes({ catId: 1, safetyWindow: { count: 2, limit: 2, overLimit: false } }), 'safety-quota'), 'two cards in the window stay within the limit');
+assert(hasCode(lintCodes({ catId: 1, safetyWindow: { count: 3, limit: 2, overLimit: true, currentHasPhrase: true, windowStart: '2026-12-17', windowEnd: '2026-12-30' } }), 'safety-quota'), 'over-limit safety window is flagged when this card has the phrase');
+assert(!hasCode(lintCodes({ catId: 1, safetyWindow: { count: 3, limit: 2, overLimit: true, currentHasPhrase: false } }), 'safety-quota'), 'a card without the phrase is not given the quota warning');
+assert(!hasCode(lintCodes({ catId: 1, safetyWindow: { count: 2, limit: 2, overLimit: false, currentHasPhrase: true } }), 'safety-quota'), 'two cards in the window stay within the limit');
 var observeBody = '편한 자세로 서서 발 위치, 무릎 방향, 어깨 높이, 머리 기울기를 차례로 살펴봅니다.\n\n어디가 한쪽으로 쏠리는지 보는 이유는 지금 몸이 어디에 기대 서 있는지를 먼저 알기 위해서입니다.\n\n지금 있는 그대로를 관찰하는 것이 셀프케어의 첫걸음입니다.\n\n하다가 불편하면 바로 멈추세요.';
 assert(hasCode(lintCodes({ catId: 1, news: { karrot: { body: observeBody, cta: '프로필 링크에서 온라인 문진으로 확인해 보세요.' } }, visible: { news: ['karrot.body', 'karrot.cta'] } }), 'safety'), 'observe-only news with the safety line is flagged');
 assert(hasCode(lintCodes({ catId: 1, news: { karrot: { body: observeBody, cta: '프로필 링크에서 온라인 문진으로 확인해 보세요.' } }, visible: { news: ['karrot.body', 'karrot.cta'] } }), 'news-cta'), 'news profile-link CTA is flagged');

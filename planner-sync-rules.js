@@ -2088,7 +2088,8 @@ var PlannerSyncRules = (function(){
     return !plannerNewsHasFollowAlongAction(t);
   }
   function plannerNewsNeedsSafety(catId, text){
-    if(parseInt(catId, 10) !== 1) return false;
+    var id = parseInt(catId, 10);
+    if(id !== 0 && id !== 1 && id !== 2) return false;
     if(plannerNewsLooksObserveOnly(text)) return false;
     return plannerNewsHasFollowAlongAction(text);
   }
@@ -2124,6 +2125,7 @@ var PlannerSyncRules = (function(){
     if(th && typeof th === 'object'){
       plannerPushSafetyText_(parts, th.body);
       plannerPushSafetyText_(parts, th.comment);
+      plannerPushSafetyText_(parts, th.text);
     }
     var news = content.news;
     if(news && typeof news === 'object'){
@@ -2141,14 +2143,31 @@ var PlannerSyncRules = (function(){
         plannerPushSafetyText_(parts, community[k]);
       });
     }
+    plannerPushSafetyText_(parts, plannerApartnerNoteBlob(content.sourceNote));
     return parts.join('\n');
+  }
+  /** 카드 메모에서 「[아파트너 복사 본문]」 구간만 꺼낸다. 다른 메모는 보지 않는다. */
+  function plannerApartnerNoteBlob(note){
+    var src = String(note == null ? '' : note).replace(/\r\n?/g, '\n');
+    var mark = '[아파트너 복사 본문]';
+    var idx = src.indexOf(mark);
+    if(idx < 0){
+      var loose = src.search(/아파트너\s*복사\s*본문/);
+      if(loose < 0) return '';
+      idx = loose;
+    }
+    var rest = src.slice(idx).replace(/^\s*\[?\s*아파트너\s*복사\s*본문\s*\]?\s*/, '');
+    var nextHead = rest.search(/\n\s*\[[^\]\n]{1,40}\]/);
+    if(nextHead >= 0) rest = rest.slice(0, nextHead);
+    return rest.replace(/^\s+|\s+$/g, '');
   }
   function plannerContentHasSafetyPhrase(content){
     return plannerTextHasSafetyPhrase(plannerContentSafetyBlob(content));
   }
+  /** 카드 날짜는 dateOverride만 본다. 생성일·수정일은 쓰지 않는다. 예약 날짜는 호출 쪽이 ymd로 넘긴다. */
   function plannerDraftCardYmd(draft){
     if(!draft) return '';
-    var raw = draft.dateOverride || draft.scheduledDate || draft.cardDate || draft.date || draft.ymd || '';
+    var raw = draft.ymd || draft.dateOverride || '';
     var m = String(raw || '').trim().match(/(\d{4}-\d{2}-\d{2})/);
     return m ? m[1] : '';
   }
@@ -2158,51 +2177,127 @@ var PlannerSyncRules = (function(){
     var b = Date.UTC(+toYmd.slice(0, 4), +toYmd.slice(5, 7) - 1, +toYmd.slice(8, 10));
     return Math.round((b - a) / 86400000);
   }
-  /** 카드 날짜 앞뒤 14일(전후 2주, 양끝 포함). */
+  function plannerAddDaysYmd(ymd, days){
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(String(ymd || ''))) return '';
+    var dt = new Date(Date.UTC(+ymd.slice(0, 4), +ymd.slice(5, 7) - 1, +ymd.slice(8, 10) + days));
+    var p = function(n){ return String(n).padStart(2, '0'); };
+    return dt.getUTCFullYear() + '-' + p(dt.getUTCMonth() + 1) + '-' + p(dt.getUTCDate());
+  }
+  /** 카드 날짜를 포함하는 연속 14일 구간인지. start부터 start+13일까지. */
   function plannerSafetyWindowContains(cardYmd, otherYmd){
     var diff = plannerYmdDiffDays(cardYmd, otherYmd);
-    return diff != null && Math.abs(diff) <= PLANNER_LINT.SAFETY_WINDOW_DAYS;
+    return diff != null && Math.abs(diff) <= (PLANNER_LINT.SAFETY_WINDOW_DAYS - 1);
+  }
+  function plannerSafetyRowHasPhrase_(row){
+    if(!row) return false;
+    if(row.hasSafety != null) return !!row.hasSafety;
+    var content = row.content && typeof row.content === 'object' ? row.content : {};
+    if(row.sourceNote && !content.sourceNote){
+      content = Object.assign({}, content, { sourceNote: row.sourceNote });
+    } else if(row.draft && row.draft.sourceNote && !content.sourceNote){
+      content = Object.assign({}, content, { sourceNote: row.draft.sourceNote });
+    }
+    return plannerContentHasSafetyPhrase(content);
   }
   /**
-   * 카드 날짜 전후 2주 안의 카드 가운데, 안전 문구가 들어간 카드를 센다.
+   * 카드 날짜를 포함하는 모든 연속 14일 구간을 보고, 문구가 들어간 카드가 가장 많은 구간의 건수를 쓴다.
    * 한 카드의 여러 채널에 있어도 1건. 현재 카드는 otherCount에서 뺀다.
    */
   function plannerSafetyPhraseWindowCount(cards, current){
     current = current || {};
     var currentId = String(current.id || (current.draft && current.draft.id) || '');
     var cardYmd = current.ymd || plannerDraftCardYmd(current.draft || current);
-    var ids = [];
-    var otherIds = [];
+    var empty = {
+      ymd: cardYmd,
+      count: 0,
+      otherCount: 0,
+      limit: PLANNER_LINT.SAFETY_CARD_LIMIT,
+      windowDays: PLANNER_LINT.SAFETY_WINDOW_DAYS,
+      windowStart: '',
+      windowEnd: '',
+      overLimit: false,
+      allowKeep: true,
+      cardIds: [],
+      currentHasPhrase: false
+    };
+    if(!cardYmd) return empty;
+    var hits = [];
     var seen = {};
     (cards || []).forEach(function(row){
       if(!row) return;
       var id = String(row.id || (row.draft && row.draft.id) || '');
       var ymd = row.ymd || plannerDraftCardYmd(row.draft || row);
-      if(!cardYmd || !ymd || !plannerSafetyWindowContains(cardYmd, ymd)) return;
-      var has = row.hasSafety != null ? !!row.hasSafety : plannerContentHasSafetyPhrase(row.content);
-      if(!has) return;
-      var key = id || ('anon-' + ids.length);
+      if(!ymd || !plannerSafetyRowHasPhrase_(row)) return;
+      var key = id || ('anon-' + hits.length);
       if(seen[key]) return;
       seen[key] = true;
-      ids.push(key);
-      if(!currentId || id !== currentId) otherIds.push(key);
+      hits.push({ id: key, ymd: ymd, current: !!(currentId && id === currentId) });
     });
-    if(current.content && plannerContentHasSafetyPhrase(current.content)){
-      var curKey = currentId || 'current';
-      if(!seen[curKey] && cardYmd){
-        seen[curKey] = true;
-        ids.push(curKey);
+    var currentContent = current.content;
+    if(currentContent || current.sourceNote){
+      var curBlob = currentContent && typeof currentContent === 'object' ? Object.assign({}, currentContent) : {};
+      if(current.sourceNote && !curBlob.sourceNote) curBlob.sourceNote = current.sourceNote;
+      if(plannerContentHasSafetyPhrase(curBlob)){
+        var curKey = currentId || 'current';
+        if(!seen[curKey]){
+          seen[curKey] = true;
+          hits.push({ id: curKey, ymd: cardYmd, current: true });
+        } else {
+          hits.forEach(function(hit){ if(hit.id === curKey) hit.current = true; });
+        }
       }
+    }
+    var currentHasPhrase = hits.some(function(hit){ return hit.current; });
+    var bestCount = 0;
+    var bestOther = 0;
+    var bestStart = plannerAddDaysYmd(cardYmd, 1 - PLANNER_LINT.SAFETY_WINDOW_DAYS);
+    var bestIds = [];
+    var offset;
+    for(offset = 1 - PLANNER_LINT.SAFETY_WINDOW_DAYS; offset <= 0; offset++){
+      var start = plannerAddDaysYmd(cardYmd, offset);
+      var end = plannerAddDaysYmd(start, PLANNER_LINT.SAFETY_WINDOW_DAYS - 1);
+      var ids = [];
+      var others = 0;
+      hits.forEach(function(hit){
+        if(hit.ymd < start || hit.ymd > end) return;
+        ids.push(hit.id);
+        if(!hit.current) others += 1;
+      });
+      if(ids.length > bestCount || (ids.length === bestCount && others > bestOther)){
+        bestCount = ids.length;
+        bestOther = others;
+        bestStart = start;
+        bestIds = ids;
+      }
+      if(others > bestOther && ids.length >= bestCount){
+        bestOther = others;
+      }
+    }
+    // 다른 카드 한도는 현재 카드를 포함한 최대 구간과 별도로, 다른 카드만의 최대 건수를 쓴다.
+    var maxOther = 0;
+    for(offset = 1 - PLANNER_LINT.SAFETY_WINDOW_DAYS; offset <= 0; offset++){
+      var startOther = plannerAddDaysYmd(cardYmd, offset);
+      var endOther = plannerAddDaysYmd(startOther, PLANNER_LINT.SAFETY_WINDOW_DAYS - 1);
+      var otherN = 0;
+      hits.forEach(function(hit){
+        if(hit.current) return;
+        if(hit.ymd < startOther || hit.ymd > endOther) return;
+        otherN += 1;
+      });
+      if(otherN > maxOther) maxOther = otherN;
     }
     return {
       ymd: cardYmd,
-      count: ids.length,
-      otherCount: otherIds.length,
+      count: bestCount,
+      otherCount: maxOther,
       limit: PLANNER_LINT.SAFETY_CARD_LIMIT,
       windowDays: PLANNER_LINT.SAFETY_WINDOW_DAYS,
-      overLimit: ids.length > PLANNER_LINT.SAFETY_CARD_LIMIT,
-      allowKeep: otherIds.length < PLANNER_LINT.SAFETY_CARD_LIMIT,
-      cardIds: ids
+      windowStart: bestStart,
+      windowEnd: plannerAddDaysYmd(bestStart, PLANNER_LINT.SAFETY_WINDOW_DAYS - 1),
+      overLimit: currentHasPhrase && bestCount > PLANNER_LINT.SAFETY_CARD_LIMIT,
+      allowKeep: maxOther < PLANNER_LINT.SAFETY_CARD_LIMIT,
+      cardIds: bestIds,
+      currentHasPhrase: currentHasPhrase
     };
   }
   function plannerNewsBodyCore(text){
@@ -2287,7 +2382,7 @@ var PlannerSyncRules = (function(){
       var hasSafety = plannerLintHasPhrase(body, PLANNER_LINT.SAFETY);
       if(observe && hasSafety){
         add('news', channel + '.body', 'safety', '관찰만 하는 글에는 「하다가 불편하면 바로 멈추세요」를 넣지 않아요', findNewsExcerpt_(body, '멈추세요'));
-      } else if(hasSafety && parseInt(catId, 10) === 1 && !plannerNewsHasFollowAlongAction(title + '\n' + body) && !observe){
+      } else if(hasSafety && (parseInt(catId, 10) === 0 || parseInt(catId, 10) === 1 || parseInt(catId, 10) === 2) && !plannerNewsHasFollowAlongAction(title + '\n' + body) && !observe){
         add('news', channel + '.body', 'safety', '따라 하는 동작이 없는 소식에는 「하다가 불편하면 바로 멈추세요」를 넣지 않아요');
       }
     }
@@ -2560,8 +2655,9 @@ var PlannerSyncRules = (function(){
       }
     }
     var safetyWindow = input.safetyWindow;
-    if(safetyWindow && safetyWindow.overLimit){
-      add('card', 'safety', 'safety-quota', '이 카드 주변 2주 동안 「하다가 불편하면 바로 멈추세요」가 들어간 카드가 ' + safetyWindow.count + '건이에요. 2주에 많아야 ' + (safetyWindow.limit || PLANNER_LINT.SAFETY_CARD_LIMIT) + '건입니다');
+    if(safetyWindow && safetyWindow.overLimit && safetyWindow.currentHasPhrase){
+      var span = (safetyWindow.windowStart && safetyWindow.windowEnd) ? (safetyWindow.windowStart + '~' + safetyWindow.windowEnd) : '14일';
+      add('card', 'safety', 'safety-quota', span + ' 구간에 「하다가 불편하면 바로 멈추세요」가 들어간 카드가 ' + safetyWindow.count + '건이에요. 14일에 많아야 ' + (safetyWindow.limit || PLANNER_LINT.SAFETY_CARD_LIMIT) + '건입니다');
     }
     if((catId === 3 || catId === 4 || catId === 5) && plannerContentHasSafetyPhrase(input)){
       add('card', 'safety', 'safety', '강사·교육 글에는 「하다가 불편하면 바로 멈추세요」를 넣지 않아요');
@@ -2978,7 +3074,9 @@ var PlannerSyncRules = (function(){
     plannerNewsLooksObserveOnly: plannerNewsLooksObserveOnly,
     plannerNewsNeedsSafety: plannerNewsNeedsSafety,
     plannerTextHasSafetyPhrase: plannerTextHasSafetyPhrase,
+    plannerContentSafetyBlob: plannerContentSafetyBlob,
     plannerContentHasSafetyPhrase: plannerContentHasSafetyPhrase,
+    plannerApartnerNoteBlob: plannerApartnerNoteBlob,
     plannerDraftCardYmd: plannerDraftCardYmd,
     plannerSafetyWindowContains: plannerSafetyWindowContains,
     plannerSafetyPhraseWindowCount: plannerSafetyPhraseWindowCount,

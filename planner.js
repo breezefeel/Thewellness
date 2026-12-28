@@ -13925,8 +13925,8 @@ function getContentRulesV2Text_(catId){
     '5. 호칭: ' + (clinical ? '이 카테고리는 임상(CMT·도수치료)이므로 「환자」를 씁니다. 「회원」은 쓰지 마세요.' : '이 카테고리는 「회원」을 씁니다. 「환자」는 쓰지 마세요.') + ' 호칭을 바꿀 때는 조사까지 맞춥니다(회원이/환자가, 회원을/환자를, 회원과/환자와).',
     instructorPost
       ? '6. 강사 대상 글에는 안전 문구(「불편하면 멈추세요」 등)와 부가 효익(허리 부담 감소 등)을 넣지 않습니다.'
-      : (id === 1
-        ? '6. 「하다가 불편하면 바로 멈추세요」는 기본으로 넣지 않습니다. 리얼무브먼트에서 따라 하는 동작이 분명한 일반인 셀프 케어에만, 이 카드 날짜 전후 2주 동안 이 문구가 들어간 다른 카드가 2건 미만일 때 가끔 넣을 수 있습니다. 한 카드의 여러 채널에 있어도 1건입니다. 쓰레드는 「하다가 불편하면 바로 멈춰」도 같은 문구입니다. 거울 보기·서서 자세 살펴보기처럼 관찰만 하는 글에는 넣지 않습니다. 블로그 적신호는 「이럴 땐 병원에 가 보세요」 한 줄입니다.'
+      : ((id === 0 || id === 1 || id === 2)
+        ? '6. 「하다가 불편하면 바로 멈추세요」는 따라 하는 동작이 분명한 일반인 셀프 케어에만 씁니다. 이 카드 날짜가 들어가는 연속 14일 구간에서 다른 카드가 0건이면 넣고, 1건이면 필요할 때만 넣고, 2건이면 넣지 않습니다. 한 카드의 여러 채널에 있어도 1건입니다. 쓰레드는 「하다가 불편하면 바로 멈춰」도 같은 문구입니다. 거울 보기·서서 자세 살펴보기처럼 관찰만 하는 글에는 넣지 않습니다. 블로그 적신호는 「이럴 땐 병원에 가 보세요」 한 줄입니다.'
         : '6. 「하다가 불편하면 바로 멈추세요」와 「온라인 문진」은 넣지 않습니다. 블로그 적신호가 필요할 때만 「이럴 땐 병원에 가 보세요」 한 줄입니다.'),
     '7. 본문·캡션에 URL을 넣지 않습니다. 링크는 말미 링크 칸에만 있습니다.',
     '8. **, ---, > 금지. 이모지는 인스타 훅 끝 1개만 허용하고 그 밖에는 쓰지 않습니다.',
@@ -14002,7 +14002,7 @@ function getBlogStructureRulesText_(catId, draft){
     lines.push('- 셀프 케어 다음에는 충분히 긴 원리 설명을 둡니다(짧게 끝내지 말고 여러 문단). 원리 설명에는 네 가지가 모두 들어가야 합니다: ① 왜 아픈지(불편한지) ② 서로 연결된 구조 ③ 왜 이 순서(' + BLOG_SELFCARE_ORDER_TEXT_ + ')로 하는지 ④ 생활 속 원인. 원리 설명이 끝난 뒤에 CTA를 둡니다. CTA 뒤에 새 설명을 붙이지 마세요.');
     lines.push('- 분량: 본문(문제 제기·셀프 케어·원리 설명·CTA) 합쳐 공백 포함 **1,900자 안팎**(1,700~2,100자). 제목·태그·참고 문헌·끝 링크는 세지 않습니다. 일상·소개 글이라도 500자 근처에서 끊지 말고, 최소 900자 이상의 맥락을 담습니다.');
     lines.push('- 소제목은 서술형입니다. 「어떤 하루들이 있었을까요?」「그렇게 하루들이 이어졌습니다」 같은 기계적 질문·상투 감성은 쓰지 않습니다.');
-    if(id === 1) lines.push('- 안전 문구 「하다가 불편하면 바로 멈추세요」는 기본으로 넣지 않습니다. 따라 하는 동작이 분명한 인스타·소식에만 가끔 두고, 전후 2주 다른 카드에 이미 2건이면 넣지 않습니다. 관찰만 하는 글에는 넣지 않습니다. 쓰레드는 「멈춰」만 둡니다.');
+    if(id === 0 || id === 1 || id === 2) lines.push('- 안전 문구 「하다가 불편하면 바로 멈추세요」는 따라 하는 동작이 분명할 때만 둡니다. 이 카드 날짜가 들어가는 연속 14일 구간에서 다른 카드가 0건이면 넣고, 1건이면 필요할 때만, 2건이면 넣지 않습니다. 관찰만 하는 글에는 넣지 않습니다. 쓰레드는 「멈춰」만 둡니다.');
     lines.push('- 모바일 가독성: 번호 목록(1. ~ 4.)과 단계 항목 사이에는 빈 줄을 둡니다. 항목 제목은 짧게 두고, 긴 문단을 한 덩어리로 붙이지 않습니다. 붙여넣기 HTML에서 항목 제목은 굵게 나옵니다.');
     lines.push('- 블로그 셀프 케어 맨 끝은 「이럴 땐 병원에 가 보세요」 한 줄입니다. 「진료」는 쓰지 마세요. 도수·날씨처럼 셀프 케어가 아닌 글에는 안전 문구와 온라인 문진을 넣지 마세요.');
     if(id === 1 || id === 2){
@@ -14065,6 +14065,41 @@ function applyBlogWordRulesToBlock_(blog, catId){
   }
   return blog;
 }
+function safetyPhraseReserveYmd_(draftId){
+  var dates = [];
+  var pub = draftId && state.published && state.published[draftId];
+  function take(map){
+    if(!map || typeof map !== 'object') return;
+    Object.keys(map).forEach(function(key){
+      var at = map[key] && map[key].at;
+      if(!at) return;
+      var ymd = typeof opsPlanYmd_ === 'function' ? opsPlanYmd_(at) : '';
+      if(/^\d{4}-\d{2}-\d{2}$/.test(ymd)) dates.push(ymd);
+    });
+  }
+  if(pub){
+    take(pub.channelPlan);
+    take(pub.externalReserve);
+  }
+  dates.sort();
+  return dates[0] || '';
+}
+function safetyPhraseCardYmd_(draft){
+  var ov = String(draft && draft.dateOverride || '');
+  if(/^\d{4}-\d{2}-\d{2}$/.test(ov)) return ov;
+  return safetyPhraseReserveYmd_(draft && draft.id);
+}
+function safetyPhraseContentForCard_(draft, content){
+  var bag = content && typeof content === 'object' ? Object.assign({}, content) : {};
+  if(draft && draft.sourceNote && !bag.sourceNote) bag.sourceNote = draft.sourceNote;
+  return bag;
+}
+function safetyPhraseCardBlob_(content, draft){
+  if(typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerContentSafetyBlob){
+    return PlannerSyncRules.plannerContentSafetyBlob(safetyPhraseContentForCard_(draft, content));
+  }
+  return '';
+}
 function listSafetyPhraseCardRows_(){
   var rows = [];
   (CATEGORIES || []).forEach(function(cat, catId){
@@ -14075,9 +14110,10 @@ function listSafetyPhraseCardRows_(){
       rows.push({
         id: d.id,
         catId: catId,
-        ymd: (typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerDraftCardYmd) ? PlannerSyncRules.plannerDraftCardYmd(d) : '',
+        ymd: safetyPhraseCardYmd_(d),
         draft: d,
-        content: content
+        sourceNote: d.sourceNote || '',
+        content: safetyPhraseContentForCard_(d, content)
       });
     });
   });
@@ -14085,30 +14121,43 @@ function listSafetyPhraseCardRows_(){
 }
 function safetyPhraseWindowForDraft_(draft, content){
   if(typeof PlannerSyncRules === 'undefined' || !PlannerSyncRules.plannerSafetyPhraseWindowCount){
-    return { ymd: '', count: 0, otherCount: 0, limit: 2, windowDays: 14, overLimit: false, allowKeep: true, cardIds: [] };
+    return { ymd: '', count: 0, otherCount: 0, limit: 2, windowDays: 14, windowStart: '', windowEnd: '', overLimit: false, allowKeep: true, cardIds: [], currentHasPhrase: false };
   }
+  var ymd = safetyPhraseCardYmd_(draft);
   return PlannerSyncRules.plannerSafetyPhraseWindowCount(listSafetyPhraseCardRows_(), {
     id: draft && draft.id,
+    ymd: ymd,
     draft: draft,
-    content: content || null
+    sourceNote: draft && draft.sourceNote,
+    content: content ? safetyPhraseContentForCard_(draft, content) : null
   });
+}
+function safetyPhraseDraftForQuota_(draft, extra){
+  extra = extra || {};
+  var id = extra.safetyDraftId || (draft && draft.id) || '';
+  if(id && typeof findDraftByIdAnywhere_ === 'function'){
+    var found = findDraftByIdAnywhere_(id);
+    if(found) return found;
+  }
+  return draft || null;
 }
 function getSafetyPhraseQuotaPrompt_(draft, catId){
   var id = parseInt(catId, 10);
-  if(id !== 1) return '';
+  if(id !== 0 && id !== 1 && id !== 2) return '';
   var win = safetyPhraseWindowForDraft_(draft, null);
   var lines = [
     '[안전 문구 빈도 — 저장된 프롬프트보다 우선]',
-    '「하다가 불편하면 바로 멈추세요」는 기본으로 넣지 마세요. 쓰레드 「하다가 불편하면 바로 멈춰」도 같은 문구입니다.',
-    '따라 하는 동작이 분명한 일반인 셀프 케어에만 가끔 넣을 수 있습니다. 거울 보기·서서 자세 살펴보기처럼 관찰만 하는 글과 강사·교육 글에는 넣지 마세요.',
-    '한 카드의 블로그·인스타·쓰레드·소식·아파트너에 들어 있어도 카드 1건입니다. 2주 동안 많아야 2건입니다.'
+    '「하다가 불편하면 바로 멈추세요」는 따라 하는 동작이 분명한 일반인 셀프 케어에만 씁니다. 쓰레드 「하다가 불편하면 바로 멈춰」도 같은 문구입니다.',
+    '거울 보기·서서 자세 살펴보기처럼 관찰만 하는 글과 강사·교육 글에는 넣지 마세요.',
+    '한 카드의 블로그·인스타·쓰레드·소식·아파트너에 들어 있어도 카드 1건입니다. 이 카드 날짜가 들어가는 연속 14일 구간에서 많아야 2건입니다.'
   ];
   if(!win.ymd){
-    lines.push('이 카드 날짜가 없어 주변 카드 수를 셀 수 없습니다. 그래도 기본은 넣지 마세요.');
+    lines.push('이 카드 날짜가 없어 14일 구간을 셀 수 없습니다. 날짜가 없으면 이 문구를 넣지 마세요.');
   } else {
-    lines.push('이 카드 날짜(' + win.ymd + ') 전후 2주 동안, 다른 카드에 이 문구가 ' + win.otherCount + '건 있습니다. 한도는 2건입니다.');
-    if(!win.allowKeep) lines.push('한도에 도달했으므로 이번 글에는 이 문구를 넣지 마세요.');
-    else lines.push('한도 안이어도 기본은 넣지 말고, 따라 하는 동작이 분명할 때만 가끔 넣으세요.');
+    lines.push('이 카드 날짜(' + win.ymd + ')가 들어가는 연속 14일 구간 가운데, 다른 카드에 이 문구가 가장 많은 구간은 ' + win.otherCount + '건입니다. 한도는 2건입니다.');
+    if(win.otherCount <= 0) lines.push('다른 카드가 0건이고 따라 하는 동작이 분명하면 이 문구를 넣으세요.');
+    else if(win.otherCount === 1) lines.push('다른 카드가 1건이면 필요할 때만 넣으세요.');
+    else lines.push('다른 카드가 이미 2건이므로 이번 글에는 이 문구를 넣지 마세요.');
   }
   return lines.join('\n');
 }
@@ -14124,14 +14173,18 @@ function polishGeneratedContent_(content, catId, draft, extra){
   var hookSource = extra.hookSource || '';
   if(!hookSource && content.blog) hookSource = content.blog.title || content.blog.hook || content.blog.problem || '';
   if(!hookSource && draft) hookSource = draft.topic || '';
-  var win = safetyPhraseWindowForDraft_(draft, null);
+  var quotaDraft = safetyPhraseDraftForQuota_(draft, extra);
+  var win = safetyPhraseWindowForDraft_(quotaDraft, null);
+  var cardBlob = extra.cardBlob || '';
+  if(!cardBlob && extra.cardContent) cardBlob = safetyPhraseCardBlob_(extra.cardContent, quotaDraft);
   return PlannerDraftPolish.polishContent(content, {
     catId: catId,
     draftTopic: draft && draft.topic,
     forceTitle: !!extra.forceTitle,
     flowSteps: (draft && draft.articleFlow && draft.articleFlow.steps) || [],
     hookSource: hookSource,
-    allowSafetyPhrase: !!win.allowKeep
+    allowSafetyPhrase: !win.ymd || !!win.allowKeep,
+    cardBlob: cardBlob
   });
 }
 /** 한 칸만 다시 쓴 뒤에는 그 칸만 고친다. 다른 칸의 기존 글은 그대로 둔다. */
@@ -14145,7 +14198,7 @@ function polishRegenBlock_(content, blockName, newsCh, catId, draftId, field){
     else ['title', 'body', 'cta'].forEach(function(k){ if(typeof item[k] !== 'undefined') only[k] = item[k]; });
     var newsShell = { news: {} };
     newsShell.news[newsCh] = only;
-    polishGeneratedContent_(newsShell, catId, draft, { forceTitle: false });
+    polishGeneratedContent_(newsShell, catId, draft, { forceTitle: false, cardContent: content, safetyDraftId: draftId });
     Object.keys(only).forEach(function(k){ item[k] = newsShell.news[newsCh][k]; });
     return;
   }
@@ -14157,7 +14210,7 @@ function polishRegenBlock_(content, blockName, newsCh, catId, draftId, field){
   else slice = block;
   var shell = {};
   shell[blockName] = slice;
-  polishGeneratedContent_(shell, catId, draft, { forceTitle: false });
+  polishGeneratedContent_(shell, catId, draft, { forceTitle: false, cardContent: content, safetyDraftId: draftId });
   if(field) block[field] = slice[field];
 }
 /** 참고 문헌: 마무리 문장 뒤, 태그 앞. 링크 없이 한 줄씩 */
@@ -14554,7 +14607,7 @@ var DEFAULT_NEWS_CHANNELS_PROMPT = `목소리는 기본 지침의 [목소리와 
 [소식 형식]
 같은 소재를 네 채널로. 존댓말. URL은 넣지 않는다. 끝 행동은 하나. 소식 채널(네이버 플레이스·카카오·당근·아파트너)에는 프로필 링크가 없다. 「프로필 링크에서 온라인 문진으로 확인해 보세요.」는 쓰지 않는다. CTA는 네이버 「톡톡으로 문의해 주세요.」, 카카오 「카카오 채널로 문의해 주세요.」, 당근 「채팅으로 문의해 주세요.」 아파트너는 본문 마지막 줄로 위치를 안내하고 CTA 칸은 비우거나 URL 없는 문의 한 줄만 둔다. 교육(CMT·IFC·Re:Al)은 「과정 신청으로 이어가 주세요.」
 본문은 2~3줄 요약으로 끝내지 않는다. 독자가 무엇을 확인해야 하는지(구체 항목)와 왜 살펴보는지(목적)가 드러나게 쓰고, 문단 사이에 빈 줄을 둔다.
-「하다가 불편하면 바로 멈추세요」는 기본으로 넣지 않는다. 따라 하는 동작이 분명한 리얼무브먼트 셀프 케어에만, 전후 2주 다른 카드에 2건 미만일 때 가끔 쓴다. 거울 보기·서서 자세 살펴보기처럼 관찰만 하는 글에는 넣지 않는다. 도수·날씨·그 밖에는 넣지 않는다.
+「하다가 불편하면 바로 멈추세요」는 따라 하는 동작이 분명한 일반인(도수·리얼무브먼트·리얼페이스) 셀프 케어에만 쓴다. 이 카드 날짜가 들어가는 연속 14일 구간에서 다른 카드가 0건이면 넣고, 1건이면 필요할 때만, 2건이면 넣지 않는다. 거울 보기·서서 자세 살펴보기처럼 관찰만 하는 글에는 넣지 않는다. 강사·교육 글에는 넣지 않는다.
 신규는 맞는 사람과 다음 행동. 기존은 다음 수업. 원데이는 날짜·가격·오는 길을 앞에. 정규·교육은 적합성을 앞에, 가격은 말미.
 1) naver: 제목 + 본문 4~7문장 + CTA
 2) kakao: 본문 3~5문장 + 채널 CTA
@@ -16518,7 +16571,7 @@ const VOICE_AND_PRINCIPLES = `${VOICE_CORE_MARKER}
 끝 행동: 하나. 저장·공유·팔로우 금지. 일반 인스타는 「프로필 링크에서 온라인 문진으로 확인해 보세요.」 소식은 프로필 링크가 없으므로 네이버는 톡톡, 카카오는 카카오 채널, 당근은 채팅으로 안내한다(URL 없음). 아파트너 소식은 본문 마지막 줄을 「힐자계 힐링센터 · 커뮤니티 도서관 옆 · 1:1 예약제」로 두고, 「매주 한 번 나눠드려요」 같은 주기성 인사와 URL을 넣지 않는다. 교육 소식은 「과정 신청으로 이어가 주세요.」 교육 인스타에는 문의 문구를 넣지 않는다. 블로그는 네이버 예약(일반은 약수·인천, 리얼페이스는 인천만, 교육은 과정 신청). 블로그 말미 링크는 시스템이 붙인다.
 지점: 지점 줄은 그대로 「약수역 3분 · 작전역 2분 · 1:1 예약제」. 리얼페이스는 「작전역 2분 · 1:1 예약제」만. 아파트너는 「힐자계 힐링센터 · 커뮤니티 도서관 옆 · 1:1 예약제」. 쉼표 문장으로 풀어 쓰지 않는다.
 적신호: 블로그에만 「이럴 땐 병원에 가 보세요」. 「진료」는 쓰지 않는다. 인스타·쓰레드·릴스·소식에는 넣지 않는다.
-안전: 「하다가 불편하면 바로 멈추세요」는 기본으로 넣지 않는다. 따라 하는 동작이 분명한 일반인 셀프 케어에만, 전후 2주 동안 이 문구가 들어간 카드가 2건 미만일 때 가끔 인스타·소식에 넣고 쓰레드에는 「멈춰」. 한 카드의 여러 채널은 1건. 거울 보기·서서 자세 살펴보기처럼 관찰만 하는 글과 전문가·교육 글에는 넣지 않는다.
+안전: 「하다가 불편하면 바로 멈추세요」는 따라 하는 동작이 분명한 일반인 셀프 케어에만 쓴다. 이 카드 날짜가 들어가는 연속 14일 구간에서 다른 카드가 0건이면 넣고, 1건이면 필요할 때만, 2건이면 넣지 않는다. 쓰레드는 「멈춰」. 한 카드의 여러 채널은 1건. 거울 보기·서서 자세 살펴보기처럼 관찰만 하는 글과 전문가·교육 글에는 넣지 않는다.
 문장: 「~이 아닙니다」「~가 아닙니다」「~없습니다」「~하면 안 됩니다」로 대상을 정의하지 않는다. 그것이 무엇이고 누가 무엇을 하는지를 긍정문으로 쓴다. 「대부분」 금지. 본문은 리얼무브먼트·리얼페이스(띄어쓰기 없음). 매뉴얼. 👉 금지. 세션은 침대. 흐름 지시(짚는다·정리한다)는 본문에 쓰지 않는다.
 말투: 동네 운동 센터에서 편하게 이야기하듯 담백하게. 「실전」처럼 현장에서 쓰는 말을 우선한다. 소제목은 서술형. 「그렇게 하루들이 이어졌습니다」「어떤 하루들이 있었을까요?」「어떤 장면이 있었을까요?」「어떻게 마무리될까요?」 같은 상투 감성·기계적 질문형 소제목은 쓰지 않는다.
 예외: 일상 공유와 힐자계는 홍보가 아니다. 예약·문진·센터 이름을 넣지 않는다.`;
@@ -16770,7 +16823,7 @@ const CHANNEL_INSTA_FORMAT = `${VOICE_CORE_POINTER}
 [인스타 형식]
 존댓말. 캐러셀 없음.
 hook: 그 글의 주제·본문에서 만든 한 줄. 고정 틀 「테크닉 문제가 아닐 수 있습니다」는 쓰지 않는다.
-caption: 자가 점검으로 시작. ${INSTA_BULLET_GROUP_RULE} 그 다음 빈 줄로 나눈 블록 — 느껴지는 변화 / 브랜드가 실제로 하는 코칭 / 「프로필 링크에서 온라인 문진으로 확인해 보세요.」 / 지점 줄. 「하다가 불편하면 바로 멈추세요」는 기본으로 넣지 않고, 따라 하는 동작이 분명하며 전후 2주 한도 안일 때만 가끔 넣는다. 논문·연구를 인용하면 설계만 적지 말고 핵심 결과까지 적는다. 설계와 결과는 한 문단에 이어 붙이지 않고, 빈 줄로 나눈 [연구 결과] 블록에 둔다. 일반인 글은 통계 약어를 쉬운 말로 풀어 쓴다.
+caption: 자가 점검으로 시작. ${INSTA_BULLET_GROUP_RULE} 그 다음 빈 줄로 나눈 블록 — 느껴지는 변화 / 브랜드가 실제로 하는 코칭 / 「프로필 링크에서 온라인 문진으로 확인해 보세요.」 / 지점 줄. 「하다가 불편하면 바로 멈추세요」는 따라 하는 동작이 분명하고 연속 14일 한도 안일 때만 넣는다. 다른 카드가 0건이면 넣고, 1건이면 필요할 때만, 2건이면 넣지 않는다. 논문·연구를 인용하면 설계만 적지 말고 핵심 결과까지 적는다. 설계와 결과는 한 문단에 이어 붙이지 않고, 빈 줄로 나눈 [연구 결과] 블록에 둔다. 일반인 글은 통계 약어를 쉬운 말로 풀어 쓴다.
 끝 행동은 그 온라인 문진 한 줄. DM·톡톡으로 바꾸지 않는다.
 지점 줄: 리얼무브먼트·일반 글은 「약수역 3분 · 작전역 2분 · 1:1 예약제」. 리얼페이스는 「작전역 2분 · 1:1 예약제」만. 이 문장을 쉼표 문장으로 바꾸지 않는다.
 해시태그 6~8개. 리얼무브먼트는 약수역운동, 작전역운동. 리얼페이스는 작전역운동 등 인천. 약수역 태그 없음. 적신호·병원·진료 문장 없음. 도수 태그(도수치료·계양도수·약수역도수·자세교정) 없음.
@@ -16793,7 +16846,7 @@ ${BLOG_CONTENT_VOICE_RULE}
   categories: {
     0: { // 도수치료
       blog: `${DEFAULT_BLOG_TITLE_HOOK_RULE}\n${DEFAULT_GENERAL_AUDIENCE_BLOG_FLOW}\n\n[도수치료] 지금은 도수치료를 하지 않습니다. 일반 건강 정보로 쓰고 「도수치료에서는」「치료 방향」「교정」과 태그 도수치료·계양도수·약수역도수·자세교정은 쓰지 마세요. 끝은 일반 건강 정보로 맺고, 예약 링크는 붙이지 않는다.`,
-      insta: CHANNEL_INSTA_FORMAT + '\n\n[도수치료] 시술 안내가 아니라 일반 건강 정보. 지점 줄은 약수역 3분 · 작전역 2분 · 1:1 예약제 한 번만. 「하다가 불편하면 바로 멈추세요」와 「온라인 문진」은 넣지 마세요. 해시태그에 도수치료·계양도수·약수역도수·자세교정을 넣지 마세요.',
+      insta: CHANNEL_INSTA_FORMAT + '\n\n[도수치료] 시술 안내가 아니라 일반 건강 정보. 지점 줄은 약수역 3분 · 작전역 2분 · 1:1 예약제 한 번만. 「온라인 문진」은 넣지 마세요. 「하다가 불편하면 바로 멈추세요」는 따라 하는 동작이 분명하고 연속 14일 한도 안일 때만. 해시태그에 도수치료·계양도수·약수역도수·자세교정을 넣지 마세요.',
       image: DEFAULT_BLOG_INSTA_IMAGE_PROMPT,
       threads: DEFAULT_THREADS_SNS_PROMPT
     },
@@ -16805,7 +16858,7 @@ ${BLOG_CONTENT_VOICE_RULE}
     },
     2: { // 리얼 페이스
       blog: `${DEFAULT_BLOG_TITLE_HOOK_RULE}\n${DEFAULT_GENERAL_AUDIENCE_BLOG_FLOW}\n\n[리얼페이스] 얼굴·목·자세를 같이 보는 가벼운 습관. 본문 표기는 「리얼페이스」(띄어 쓰지 않음). 효과 보장·작은얼굴 단정 금지. 셀프 케어는 ①자극 ②스트레칭 ③자세·생활습관 ④기능운동.\n[말미 링크] 인천 예약 URL 하나만 시스템이 붙인다. 약수 링크를 쓰지 않는다.`,
-      insta: CHANNEL_INSTA_FORMAT + '\n\n[리얼페이스] 본문 표기는 「리얼페이스」. 지점 줄은 「작전역 2분 · 1:1 예약제」만. 약수역 문장·태그 없음. 해시태그는 작전역운동 등 인천. 「하다가 불편하면 바로 멈추세요」와 「온라인 문진」은 넣지 마세요.',
+      insta: CHANNEL_INSTA_FORMAT + '\n\n[리얼페이스] 본문 표기는 「리얼페이스」. 지점 줄은 「작전역 2분 · 1:1 예약제」만. 약수역 문장·태그 없음. 해시태그는 작전역운동 등 인천. 「온라인 문진」은 넣지 마세요. 「하다가 불편하면 바로 멈추세요」는 따라 하는 동작이 분명하고 연속 14일 한도 안일 때만.',
       image: DEFAULT_BLOG_INSTA_IMAGE_PROMPT,
       threads: DEFAULT_THREADS_SNS_PROMPT
     },
@@ -28298,7 +28351,7 @@ function setupPlannerServiceWorker_(){
   } catch(eOff){}
   // 첫 화면 이후에만 등록 — URL 이동 자체가 SW에 막히지 않게
   var registerLater_ = function(){
-    navigator.serviceWorker.register('planner-sw.js?v=473').then(function(reg){
+    navigator.serviceWorker.register('planner-sw.js?v=474').then(function(reg){
       try { reg.update(); } catch(eUp){}
       if(reg.waiting) suggestPlannerSwRefresh_('waiting');
       reg.addEventListener('updatefound', function(){
@@ -32610,8 +32663,17 @@ function lintPayloadForContent_(draft, catId, content, visible){
     reviewStatus: draft && typeof readStoredReviewStatus_ === 'function' ? readStoredReviewStatus_(draft) : '',
     hasScheduleAt: !!(draft && draftHasScheduleAt_(draft.id)),
     expectedComments: 4,
-    safetyWindow: safetyPhraseWindowForDraft_(draft, content)
+    safetyWindow: safetyPhraseLintWindow_(draft, content)
   };
+}
+function safetyPhraseLintWindow_(draft, content){
+  var bag = safetyPhraseContentForCard_(draft, content);
+  var has = false;
+  try {
+    has = typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerContentHasSafetyPhrase && PlannerSyncRules.plannerContentHasSafetyPhrase(bag);
+  } catch(eHas){ has = false; }
+  if(!has) return null;
+  return safetyPhraseWindowForDraft_(draft, bag);
 }
 function draftLintIssues_(draft, catId, content, visible){
   if(typeof PlannerSyncRules === 'undefined' || !PlannerSyncRules.plannerLintContent) return [];
@@ -33235,7 +33297,7 @@ function inspectChecklistCatalog_(){
     { id: 'reader', group: '공통', text: '단순 항목 유무가 아니라 실제 독자 시선으로 내용 충실도·맥락·모바일 가독성을 확인했다' },
     { id: 'news-thin', group: '소식', text: '소식 본문이 2~3줄 빈약한 요약이 아니고, 확인할 항목과 살펴보는 목적이 문단으로 나뉘어 있다' },
     { id: 'news-safety', group: '소식', text: '따라 하는 동작이 없는 관찰 글에 「하다가 불편하면 바로 멈추세요」가 없다' },
-    { id: 'safety-quota', group: '공통', text: '「하다가 불편하면 바로 멈추세요」(쓰레드 「멈춰」 포함)는 카드 날짜 전후 2주 동안 많아야 2건이고, 기본은 넣지 않는다' },
+    { id: 'safety-quota', group: '공통', text: '「하다가 불편하면 바로 멈추세요」(쓰레드 「멈춰」 포함)는 카드 날짜가 들어가는 연속 14일 구간에서 많아야 2건이다' },
     { id: 'news-cta', group: '소식', text: '프로필 링크·온라인 문진 문구가 없고, 네이버 톡톡·카카오 채널·당근 채팅으로 안내하며 URL이 없다' },
     { id: 'news-apartner', group: '소식', text: '아파트너는 매주 주기성 인사 문구가 없고, 본문 마지막 줄이 「힐자계 힐링센터 · 커뮤니티 도서관 옆 · 1:1 예약제」이며 URL이 없다' },
     { id: 'blog-space', group: '블로그', text: '번호 목록·단계 항목 사이 빈 줄, 항목 제목 굵게, 문단 뭉침 없이 모바일에서 읽힌다' },
@@ -33255,7 +33317,7 @@ function inspectRejectCatalog_(){
   return [
     '소식 본문이 2~3줄로 빈약하면 반려',
     '관찰만 하는 글에 「하다가 불편하면 바로 멈추세요」가 있으면 반려',
-    '카드 날짜 전후 2주 동안 「하다가 불편하면 바로 멈추세요」(쓰레드 「멈춰」 포함)가 들어간 카드가 2건을 넘으면 반려',
+    '카드 날짜가 들어가는 연속 14일 구간에서 「하다가 불편하면 바로 멈추세요」(쓰레드 「멈춰」 포함)가 들어간 카드가 2건을 넘으면 반려',
     '프로필 링크가 없는 소식 채널에 「프로필 링크」 문구가 있으면 반려',
     '소식에 URL이 있으면 반려',
     '아파트너에 「매주 한 번 나눠드려요」 같은 주기성 인사가 있거나 본문 마지막 줄이 「힐자계 힐링센터 · 커뮤니티 도서관 옆 · 1:1 예약제」가 아니면 반려',
@@ -33329,7 +33391,7 @@ function renderOpsWritingGuideHTML_(){
       '<li><strong>자연스러운 사람 말투</strong> · 「그렇게 하루들이 이어졌습니다」「어떤 장면이 있었을까요?」「어떤 하루들이 있었을까요?」 같은 AI 특유의 상투적 감성 어투나 기계적인 질문형 소제목 반복을 쓰지 않습니다. 소제목은 「추워질수록 강도보다 리듬이 먼저입니다」처럼 서술형입니다.</li>' +
       '<li>일상·소개 글 흐름은 계절·생활 리듬 → 실전 포인트와 동작의 실제 의미 → 1:1 세션에서 함께 맞추는 방식 → 담백한 마무리입니다.</li>' +
       '<li>메모에 없는 특정 회원 일화는 만들지 않습니다. 「실전」처럼 현장에서 쓰는 말을 우선합니다.</li>' +
-      '<li>「하다가 불편하면 바로 멈추세요」는 기본으로 넣지 않습니다. 따라 하는 동작이 분명한 글에만 가끔 두고, 카드 날짜 전후 2주 동안 많아야 2건입니다. 관찰·일상 글과 강사 대상 글에는 넣지 않습니다.</li>' +
+      '<li>「하다가 불편하면 바로 멈추세요」는 따라 하는 동작이 분명한 일반인 글에만 둡니다. 카드 날짜가 들어가는 연속 14일 구간에서 다른 카드가 0건이면 넣고, 1건이면 필요할 때만, 2건이면 넣지 않습니다. 관찰·일상 글과 강사 대상 글에는 넣지 않습니다.</li>' +
       '<li>리얼무브먼트 소식·인스타 지점 줄은 「약수역 3분 · 작전역 2분 · 1:1 예약제」입니다.</li>' +
     '</ul>' +
     '<h3 class="ops-inspect-h">팀원별 실무 가이드 · 2026-12-26</h3>' +
@@ -33353,11 +33415,14 @@ function safetyPhraseInspectHTML_(draft){
     }
   } catch(eHere){ here = ''; }
   if(!win.ymd){
-    return '<p class="sheet-inspect-safety">안전 문구 · 카드 날짜가 없어 주변 2주 건수를 셀 수 없습니다. 한도는 2주에 많아야 2건입니다.</p>';
+    return '<p class="sheet-inspect-safety">안전 문구 · 카드 날짜가 없어 14일 구간 건수를 세지 않습니다. 한도는 연속 14일에 많아야 2건입니다.</p>';
   }
-  var cls = 'sheet-inspect-safety' + (win.overLimit ? ' is-over' : '');
-  var warn = win.overLimit ? ' 한도를 넘었습니다.' : '';
-  return '<p class="' + cls + '">안전 문구 · 이 카드 날짜(' + escapeHtml(win.ymd) + ') 전후 2주 동안 「하다가 불편하면 바로 멈추세요」가 들어간 카드 ' +
+  var currentHas = here === '이 카드에 있음';
+  var warnOn = !!(win.overLimit && currentHas);
+  var cls = 'sheet-inspect-safety' + (warnOn ? ' is-over' : '');
+  var warn = warnOn ? ' 한도를 넘었습니다.' : '';
+  return '<p class="' + cls + '">안전 문구 · ' + escapeHtml(win.windowStart) + '~' + escapeHtml(win.windowEnd) +
+    ' 구간에 「하다가 불편하면 바로 멈추세요」가 들어간 카드 ' +
     win.count + '건 / 한도 ' + win.limit + '건' + (here ? ' · ' + here : '') + '.' + warn + '</p>';
 }
 function sheetInspectPanelHTML_(draft, tab){
@@ -36058,27 +36123,12 @@ function withContentGuide_(prompt){
   return head + '[콘텐츠 기준 — 콘텐츠_기준.md]\n' + guide + '\n\n---\n\n' + body;
 }
 
-function withSafetyPhraseQuotaForCurrentCall_(prompt, options){
-  if(options && options.skipSafetyQuota) return prompt;
-  var catId = null;
-  var draft = null;
-  try {
-    if(typeof genActiveJob !== 'undefined' && genActiveJob && genActiveJob.catId != null) catId = genActiveJob.catId;
-    else if(state.selectedCatId != null) catId = state.selectedCatId;
-    var draftId = (typeof genActiveJob !== 'undefined' && genActiveJob && genActiveJob.draftId) || state.selectedId;
-    if(draftId && typeof findDraftByIdAnywhere_ === 'function') draft = findDraftByIdAnywhere_(draftId);
-  } catch(eQuota){}
-  if(parseInt(catId, 10) !== 1) return prompt;
-  if(String(prompt || '').indexOf('[안전 문구 빈도') >= 0) return prompt;
-  return withSafetyPhraseQuotaPrompt_(prompt, draft, catId);
-}
 async function callClaudePlanner_(prompt, options){
   options = options || {};
   if(!options.skipContentGuide){
     await loadContentGuide_();
     prompt = withContentGuide_(prompt);
   }
-  prompt = withSafetyPhraseQuotaForCurrentCall_(prompt, options);
   if(state.plannerClaudeEnabled){
     var gasUrl = getPlannerGasUrl_();
     if(!gasUrl || location.protocol === 'file:') throw new Error('서버 AI는 웹 배포 페이지에서 사용할 수 있어요.');
@@ -47960,7 +48010,8 @@ function enqueueInstaFromBlog_(draftId, catId, topic, blog, opts){
   (async function(){
     try {
       var noteDraft = typeof findDraftByIdAnywhere_ === 'function' ? findDraftByIdAnywhere_(draftId) : null;
-      var insta = await generateInstaFromBlog_(catId, blogSnapshot, topic, noteDraft);
+      var noteSnap = { sourceNote: noteDraft && noteDraft.sourceNote ? String(noteDraft.sourceNote) : '' };
+      var insta = await generateInstaFromBlog_(catId, blogSnapshot, topic, noteSnap, { safetyDraftId: draftId });
       var content = getDraftContent_(draftId);
       if(content){
         content.insta = insta;
@@ -48253,7 +48304,7 @@ function tryNotifyThreadsReady_(topic, draftId, catId, ok, errMsg){
     n.onclick = function(){ n.close(); onClick(); };
   } catch(e){}
 }
-async function generateThreadsFromInsta_(catId, insta, topic, draft){
+async function generateThreadsFromInsta_(catId, insta, topic, draft, safetyOpts){
   var threadsGuide = getCatPromptForGeneration_(catId, 'threads') || DEFAULT_THREADS_SNS_PROMPT;
   var baseInfo = getBasePrompt();
   var hasCardNote = !!buildCardNotePriorityBlock_(draft);
@@ -48272,7 +48323,7 @@ async function generateThreadsFromInsta_(catId, insta, topic, draft){
     '카테고리: ' + (CATEGORIES[catId] ? CATEGORIES[catId].name : '') + '\n' +
     '주제: "' + (topic || '') + '"\n\n' +
     '[쓰레드 작성 지침]\n' + threadsGuide + expertScope + generalHint + '\n' +
-    getContentRulesV2Text_(catId) + '\n' + getSnsV2SpecificRules_(catId, 'threads') + '\n' + getSafetyPhraseQuotaPrompt_(draft, catId) + '\n\n' +
+    getContentRulesV2Text_(catId) + '\n' + getSnsV2SpecificRules_(catId, 'threads') + '\n' + getSafetyPhraseQuotaPrompt_(safetyPhraseDraftForQuota_(draft, safetyOpts), catId) + '\n\n' +
     '아래는 **확정·수정된 인스타 최종본**입니다. 인스타 문장을 그대로 옮기지 말고, **본문(훅)+댓글(해설)** 2단으로 **새로** 작성하세요.\n' +
     (hasCardNote ? '카드 메모가 있으면 인스타 문장을 유지한 채 뒤에 덧붙이지 말고, 본글과 댓글 4개를 메모 방향으로 처음부터 다시 쓰세요.\n' : '') +
     '\n' +
@@ -48285,7 +48336,7 @@ async function generateThreadsFromInsta_(catId, insta, topic, draft){
   var parsed = parsePlannerAiJsonObject_(text);
   var block = scrubNonManualPainWordInValue_(normalizeThreadsSnsBlock_(parsed.threads || parsed), catId);
   var shell = { threads: block };
-  polishGeneratedContent_(shell, catId, draft || { topic: topic || '' }, { forceTitle: false, hookSource: topic || '' });
+  polishGeneratedContent_(shell, catId, { topic: topic || '' }, { forceTitle: false, hookSource: topic || '', safetyDraftId: safetyOpts && safetyOpts.safetyDraftId });
   return shell.threads;
 }
 function enqueueThreadsFromInsta_(draftId, catId, topic, insta, opts){
@@ -48325,7 +48376,8 @@ function enqueueThreadsFromInsta_(draftId, catId, topic, insta, opts){
   (async function(){
     try {
       var noteDraftTh = typeof findDraftByIdAnywhere_ === 'function' ? findDraftByIdAnywhere_(draftId) : null;
-      var threads = await generateThreadsFromInsta_(catId, instaSnapshot, topic, noteDraftTh);
+      var noteSnapTh = { sourceNote: noteDraftTh && noteDraftTh.sourceNote ? String(noteDraftTh.sourceNote) : '' };
+      var threads = await generateThreadsFromInsta_(catId, instaSnapshot, topic, noteSnapTh, { safetyDraftId: draftId });
       var content = getDraftContent_(draftId);
       if(content){
         content.threads = threads;
@@ -48878,14 +48930,14 @@ var SHEET_FIELD_META_ = {
   'community.selfCare':    { block: 'community', label: '셀프 케어', step: true, instr: '집에서 따라 할 수 있는 셀프 케어를 단계별로. 각 단계는 새 줄에서 "👉"로 시작하고 동작·초/회/세트를 앞쪽에 명시하세요. 단계 사이에는 빈 줄을 넣으세요.' },
   'community.explanation': { block: 'community', label: '원리 설명', instr: '왜 그런지 원리를 쉬운 말로, 단정적인 인과 문장으로 설명하세요.' },
   'insta.hook':     { block: 'insta', label: '첫 줄 후킹', instr: '스크롤을 멈추게 하는 인스타 첫 줄 후킹 한 문장. **존댓말(해요체)**.' },
-  'insta.caption':  { block: 'insta', label: '캡션', instr: '자가 점검으로 시작. ' + INSTA_BULLET_GROUP_RULE + ' 빈 줄로 나눈 블록: 느껴지는 변화 / 브랜드 코칭 / 지점 줄. 「프로필 링크에서 온라인 문진으로 확인해 보세요.」는 리얼무브먼트에만. 「하다가 불편하면 바로 멈추세요」는 기본으로 넣지 말고, 따라 하는 동작이 분명하며 전후 2주 한도 안일 때만 가끔. 일상·소개·관찰 글에는 안전 문구를 넣지 마세요. 도수·날씨에는 넣지 마세요. 리얼페이스 지점 줄은 작전역 2분 · 1:1 예약제만. 그 외는 약수역 3분 · 작전역 2분 · 1:1 예약제를 한 번만. 「어떤 하루들이 있었을까요?」「그렇게 하루들이 이어졌습니다」 같은 상투 어투 금지. 논문·연구를 인용하면 설계만 적지 말고 핵심 결과까지. 설계와 결과는 한 긴 문단에 이어 붙이지 말고 [연구 결과] 블록으로 띄워 쓰세요. 일반인 글은 통계 약어를 쉬운 말로 풀어 쓰세요. 톡톡·DM·저장·공유·적신호 금지. 존댓말.' },
+  'insta.caption':  { block: 'insta', label: '캡션', instr: '자가 점검으로 시작. ' + INSTA_BULLET_GROUP_RULE + ' 빈 줄로 나눈 블록: 느껴지는 변화 / 브랜드 코칭 / 지점 줄. 「프로필 링크에서 온라인 문진으로 확인해 보세요.」는 리얼무브먼트에만. 「하다가 불편하면 바로 멈추세요」는 따라 하는 동작이 분명한 일반인 글에만, 연속 14일 구간 다른 카드가 0건이면 넣고 1건이면 필요할 때만, 2건이면 넣지 마세요. 일상·소개·관찰 글에는 안전 문구를 넣지 마세요. 리얼페이스 지점 줄은 작전역 2분 · 1:1 예약제만. 그 외는 약수역 3분 · 작전역 2분 · 1:1 예약제를 한 번만. 「어떤 하루들이 있었을까요?」「그렇게 하루들이 이어졌습니다」 같은 상투 어투 금지. 논문·연구를 인용하면 설계만 적지 말고 핵심 결과까지. 설계와 결과는 한 긴 문단에 이어 붙이지 말고 [연구 결과] 블록으로 띄워 쓰세요. 일반인 글은 통계 약어를 쉬운 말로 풀어 쓰세요. 톡톡·DM·저장·공유·적신호 금지. 존댓말.' },
   'insta.hashtags': { block: 'insta', label: '해시태그', array: true, instr: '해시태그 6~8개. 리얼무브먼트·도수는 약수역운동·작전역운동 포함. 리얼페이스는 작전역운동 등 인천. 약수 태그는 넣지 말 것.' },
   'threads.body':    { block: 'threads', label: '본문 (한 줄)', instr: '한 줄만. 「[상황] 시 회원이 [현상]하는 이유, 테크닉의 문제일까?」처럼 상황을 맨 앞에. 일반인 글은 자가 점검 질문으로 끝내 댓글을 유도. 일상·소개 글은 「어떤 하루들이 있었을까요?」처럼 기계적인 질문으로 열지 말고 생활 장면을 짧게. 해설·근거는 쓰지 마세요. **반말(구어체)**.' },
   'threads.comment': { block: 'threads', label: '댓글 (4개)', instr: '정확히 4개, 빈 줄로 나눈다. 각 1~2문장, 주어(강사/회원)를 밝힌다. 1 원리 2 방법1(동작→회원이 얻는 결과) 3 방법2(방법 이름 먼저→권유→동작) 4 자가 확인 3가지. 논문·연구를 인용하면 설계만 적지 말고 핵심 결과까지. 설계와 결과는 한 댓글에 길게 이어 붙이지 말고, 결과 댓글은 [연구 결과]로 띄워 쓰세요. 댓글 4개는 유지하세요. 일반인 글은 통계 약어를 쉬운 말로 풀어 쓰세요. 슬로건·CTA·링크 금지. 적신호·병원·시간 약속 댓글 금지. 반말.' },
   'thread.topicTitle': { block: 'thread', label: '오늘의 한 줄', threadNorm: true, instr: '담백한 관찰·장면 한 줄. 짧은 감탄 가능. 따뜻한 위로·과한 감성 금지.' },
   'thread.summary':    { block: 'thread', label: '본문 (일상 나눔)', threadNorm: true, instr: '관찰 → 핵심 한 가지 → (선택) 짧은 감탄·철학 1문장. 담백·구어체. 과한 감성·설교 금지.' },
   'news.title': { block: 'news', label: '제목 · 첫 줄', instr: '소식용 제목 한 줄. 존댓말·질문형 권장. 과장 금지. 원데이면 일정 힌트, 정규면 적합성·변화 힌트.' },
-  'news.body':  { block: 'news', label: '본문', instr: '현재 채널 톤. 2~3줄 요약으로 끝내지 말 것. 독자가 무엇을 확인하는지(구체 항목)와 왜 살펴보는지(목적)를 문단으로 나눠 적기. 문단 사이 빈 줄. 「하다가 불편하면 바로 멈추세요」는 기본으로 넣지 말고, 따라 하는 동작이 분명하며 전후 2주 한도 안일 때만 가끔. 관찰만 하는 글에는 넣지 말 것. 신규=확신, 기존=이어짐. 원데이=일정·가격 먼저, 정규=가치·적합성 먼저. 네이버=정보·신뢰, 카카오=짧고 친근, 당근=동네·생활형, 아파트너=단지 이웃 생활 글. 아파트너는 「매주 한 번 나눠드려요」 같은 주기성 인사 금지, 본문 마지막 줄은 「힐자계 힐링센터 · 커뮤니티 도서관 옆 · 1:1 예약제」, URL 금지. 존댓말.' },
+  'news.body':  { block: 'news', label: '본문', instr: '현재 채널 톤. 2~3줄 요약으로 끝내지 말 것. 독자가 무엇을 확인하는지(구체 항목)와 왜 살펴보는지(목적)를 문단으로 나눠 적기. 문단 사이 빈 줄. 「하다가 불편하면 바로 멈추세요」는 따라 하는 동작이 분명한 일반인 글에만, 연속 14일 구간 다른 카드가 0건이면 넣고 1건이면 필요할 때만, 2건이면 넣지 말 것. 관찰만 하는 글에는 넣지 말 것. 신규=확신, 기존=이어짐. 원데이=일정·가격 먼저, 정규=가치·적합성 먼저. 네이버=정보·신뢰, 카카오=짧고 친근, 당근=동네·생활형, 아파트너=단지 이웃 생활 글. 아파트너는 「매주 한 번 나눠드려요」 같은 주기성 인사 금지, 본문 마지막 줄은 「힐자계 힐링센터 · 커뮤니티 도서관 옆 · 1:1 예약제」, URL 금지. 존댓말.' },
   'news.cta':   { block: 'news', label: 'CTA', instr: '끝 행동 하나. 소식에는 프로필 링크·온라인 문진 문구를 쓰지 마세요. 네이버는 「톡톡으로 문의해 주세요.」, 카카오는 「카카오 채널로 문의해 주세요.」, 당근은 「채팅으로 문의해 주세요.」 아파트너는 CTA를 비우거나 URL 없는 문의 한 줄만. 도수·날씨는 CTA를 넣지 마세요. URL 없음. 지점 줄은 네이버·카카오·당근 본문에 「약수역 3분 · 작전역 2분 · 1:1 예약제」를 한 번만(리얼페이스는 작전역 2분 · 1:1 예약제만). 아파트너 본문 마지막 줄은 「힐자계 힐링센터 · 커뮤니티 도서관 옆 · 1:1 예약제」. 존댓말.' }
 };
 function fieldValueToString_(meta, block){
@@ -50669,7 +50721,7 @@ window.generateReelCaptionFromBlog_ = async function(btn){
       '아래 확정된 블로그를 바탕으로 릴스 캡션과 커버 파일명만 만드세요.\n' +
       '- reelCaption: 2~4줄. 첫 줄은 상황으로 시작. 블로그에 없는 내용 추가 금지. 블로그가 논문·연구를 인용했으면 설계만 옮기지 말고 핵심 결과도 남긴다. 설계와 결과는 한 줄에 길게 이어 붙이지 말고, 결과는 다음 줄에 쉬운 말로 둔다. URL·슬로건·CTA·이모지 금지. 해시태그 5개 이내(# 포함, 마지막 줄).\n' +
       '- coverFilename: yymmdd_프로그램_핵심어_cover.png 형식, 공백 없이.\n\n' +
-      getContentRulesV2Text_(catId) + '\n\n' +
+      getContentRulesV2Text_(catId) + '\n' + getSafetyPhraseQuotaPrompt_(typeof findDraftByIdAnywhere_ === 'function' ? findDraftByIdAnywhere_(state.selectedId) : null, catId) + '\n\n' +
       'JSON만: {"reelCaption":"...","coverFilename":"..."}\n\n' +
       '[블로그 원문]\n' + buildBlogSourceText_(content.blog, catId);
     var text = await callClaudePlanner_(prompt, { maxTokens: 900, timeoutMs: INSTA_BG_TIMEOUT_MS });
@@ -50681,6 +50733,14 @@ window.generateReelCaptionFromBlog_ = async function(btn){
     var cvEl = document.getElementById('sheet-reel-cover');
     if(cvEl && !cvEl.value.trim() && parsed.coverFilename) cvEl.value = String(parsed.coverFilename).trim();
     if(!content.insta || typeof content.insta !== 'object') content.insta = { hook: '', caption: '', carousel: [], hashtags: [] };
+    var reelShell = { insta: { reelCaption: cap } };
+    polishGeneratedContent_(reelShell, catId, typeof findDraftByIdAnywhere_ === 'function' ? findDraftByIdAnywhere_(state.selectedId) : null, {
+      forceTitle: false,
+      cardContent: content,
+      safetyDraftId: state.selectedId
+    });
+    cap = String((reelShell.insta && reelShell.insta.reelCaption) || cap).trim();
+    if(capEl){ capEl.value = cap; if(typeof autoGrowTextarea_ === 'function') autoGrowTextarea_(capEl); }
     content.insta.reelCaption = cap;
     if(cvEl && cvEl.value) content.insta.reelCoverFilename = String(cvEl.value || '').trim();
     markSheetUserEdited_();
@@ -51089,7 +51149,7 @@ function fieldInstrForCat_(meta, catId){
   if(meta && meta.block === 'news' && typeof getNewsChannel_ === 'function' && getNewsChannel_() === 'apartner'){
     var field = meta.__field || '';
     if(field === 'body'){
-      return '아파트너 소식 본문. 단지 이웃에게 나누는 생활 글. 2~3줄 요약으로 끝내지 말고 확인할 항목과 이유를 문단으로 나누세요. 「매주 한 번 나눠드려요」 같은 주기성 인사 문구는 넣지 마세요. 「하다가 불편하면 바로 멈추세요」는 기본으로 넣지 말고, 따라 하는 동작이 분명하며 전후 2주 한도 안일 때만 가끔. 관찰만 하는 글에는 넣지 마세요. URL 금지. 본문 마지막 줄은 반드시 「힐자계 힐링센터 · 커뮤니티 도서관 옆 · 1:1 예약제」(사이사이 중간점 ·). 약수역·작전역 지점 줄은 넣지 마세요. 존댓말.';
+      return '아파트너 소식 본문. 단지 이웃에게 나누는 생활 글. 2~3줄 요약으로 끝내지 말고 확인할 항목과 이유를 문단으로 나누세요. 「매주 한 번 나눠드려요」 같은 주기성 인사 문구는 넣지 마세요. 「하다가 불편하면 바로 멈추세요」는 따라 하는 동작이 분명한 일반인 글에만, 연속 14일 구간 다른 카드가 0건이면 넣고 1건이면 필요할 때만, 2건이면 넣지 마세요. 관찰만 하는 글에는 넣지 마세요. URL 금지. 본문 마지막 줄은 반드시 「힐자계 힐링센터 · 커뮤니티 도서관 옆 · 1:1 예약제」(사이사이 중간점 ·). 약수역·작전역 지점 줄은 넣지 마세요. 존댓말.';
     }
     if(field === 'cta'){
       return '아파트너 CTA는 비우거나 URL 없는 문의 한 줄만. 프로필 링크·온라인 문진·매주 주기성 인사 금지. 위치 안내는 본문 마지막 줄 「힐자계 힐링센터 · 커뮤니티 도서관 옆 · 1:1 예약제」에 둡니다.';
@@ -51136,7 +51196,7 @@ function getSnsV2SpecificRules_(catId, channel){
   }
   return lines.join('\n');
 }
-async function generateInstaFromBlog_(catId, blog, topic, draft){
+async function generateInstaFromBlog_(catId, blog, topic, draft, safetyOpts){
   var instaGuide = getCatPromptForGeneration_(catId, 'insta');
   var baseInfo = getBasePrompt();
   var hasCardNote = !!buildCardNotePriorityBlock_(draft);
@@ -51172,8 +51232,8 @@ async function generateInstaFromBlog_(catId, blog, topic, draft){
     (isGeneralAudienceCategory(catId)
       ? '- hook: 블로그 주제·본문에서 만든 한 줄 (25자 내외). 고정 틀을 반복하지 마세요. 회원·세션 일화 금지\n' +
         (dailyIntroIg
-          ? '- caption: 생활 장면으로 시작. 실전 포인트와 1:1에서 맞추는 방식을 짧은 문단으로. 자가 점검 불릿을 억지로 넣지 마세요. 「하다가 불편하면 바로 멈추세요」는 기본으로 넣지 말고, 따라 하는 동작이 분명하며 전후 2주 한도 안일 때만 가끔. 지점 줄과 끝 행동 한 줄. 상투 감성·기계적 질문 금지. 없는 회원 일화 금지. '
-          : '- caption: 자가 점검으로 시작. ' + INSTA_BULLET_GROUP_RULE + ' 빈 줄로 나눈 블록: 느껴지는 변화 / 브랜드가 실제로 하는 코칭 / 지점 줄. 「하다가 불편하면 바로 멈추세요」는 기본으로 넣지 마세요. ') +
+          ? '- caption: 생활 장면으로 시작. 실전 포인트와 1:1에서 맞추는 방식을 짧은 문단으로. 자가 점검 불릿을 억지로 넣지 마세요. 「하다가 불편하면 바로 멈추세요」는 따라 하는 동작이 분명하고 연속 14일 한도 안일 때만. 다른 카드가 0건이면 넣고, 1건이면 필요할 때만, 2건이면 넣지 마세요. 지점 줄과 끝 행동 한 줄. 상투 감성·기계적 질문 금지. 없는 회원 일화 금지. '
+          : '- caption: 자가 점검으로 시작. ' + INSTA_BULLET_GROUP_RULE + ' 빈 줄로 나눈 블록: 느껴지는 변화 / 브랜드가 실제로 하는 코칭 / 지점 줄. 「하다가 불편하면 바로 멈추세요」는 따라 하는 동작이 분명하고 연속 14일 한도 안일 때만. ') +
         (parseInt(catId, 10) === 2
           ? '지점 줄은 「작전역 2분 · 1:1 예약제」만.'
           : '지점 줄은 「약수역 3분 · 작전역 2분 · 1:1 예약제」.') +
@@ -51190,7 +51250,7 @@ async function generateInstaFromBlog_(catId, blog, topic, draft){
         ? '- hashtags: 6~8개 (# 없이). 지역 태그는 작전역운동 등 인천. 약수역 태그는 넣지 마세요.\n\n'
         : '- hashtags: 6~8개 (# 없이). 지역 태그 약수역운동, 작전역운동을 포함하세요.\n\n')
       : '- hashtags: **6~8개** (JSON에는 # 없이, 화면에서 #이 붙습니다). 브랜드 → 주제 → 대상·분야 → 원리 → 과정 순. 지역 태그는 넣지 않습니다\n- postTime: 추천 게시 시각 1개(KST, 예: 평일 19:30)\n\n') +
-    getContentRulesV2Text_(catId) + '\n' + getSnsV2SpecificRules_(catId, 'insta') + '\n' + getSafetyPhraseQuotaPrompt_(draft, catId) + '\n\n' +
+    getContentRulesV2Text_(catId) + '\n' + getSnsV2SpecificRules_(catId, 'insta') + '\n' + getSafetyPhraseQuotaPrompt_(safetyPhraseDraftForQuota_(draft, safetyOpts), catId) + '\n\n' +
     'JSON만:\n{"insta":{"hook":"...","caption":"...","carousel":[],"hashtags":["t1","t2"],"postTime":"..."}}\n\n' +
     '[블로그 원문]\n' + buildBlogSourceText_(blog, catId) +
     cardNoteRewriteReminder_(draft, 'insta');
@@ -51200,9 +51260,10 @@ async function generateInstaFromBlog_(catId, blog, topic, draft){
   var parsed = parsePlannerAiJsonObject_(text);
   var ig = scrubNonManualPainWordInValue_(normalizeInstaBlock_(parsed.insta || parsed), catId);
   var shell = { insta: ig };
-  polishGeneratedContent_(shell, catId, draft || { topic: topic || '', articleFlow: null }, {
+  polishGeneratedContent_(shell, catId, { topic: topic || '', articleFlow: null }, {
     forceTitle: false,
-    hookSource: (blog && (blog.title || blog.hook || blog.problem)) || topic || ''
+    hookSource: (blog && (blog.title || blog.hook || blog.problem)) || topic || '',
+    safetyDraftId: safetyOpts && safetyOpts.safetyDraftId
   });
   return shell.insta;
 }
@@ -53989,11 +54050,11 @@ window.genContent = async function(ev){
       isExpertCourseCategory(parseInt(catId, 10))
         ? '강사 교육 소식입니다. 안전 문구·지점 줄·온라인 문진을 쓰지 마세요. 끝 행동은 「과정 신청으로 이어가 주세요.」 한 줄(URL 없음).'
         : ((parseInt(catId, 10) === 0)
-          ? '도수 소식은 건강 정보로 끝냅니다. 「하다가 불편하면 바로 멈추세요」와 온라인 문진·치료·예약 CTA를 넣지 마세요. 지점 줄이 필요하면 「약수역 3분 · 작전역 2분 · 1:1 예약제」를 한 번만 쓰세요.'
+          ? '도수 소식은 건강 정보로 끝냅니다. 온라인 문진·치료·예약 CTA를 넣지 마세요. 「하다가 불편하면 바로 멈추세요」는 따라 하는 동작이 분명하고 연속 14일 한도 안일 때만. 지점 줄이 필요하면 「약수역 3분 · 작전역 2분 · 1:1 예약제」를 한 번만 쓰세요.'
           : ((parseInt(catId, 10) === 2)
-          ? '리얼페이스 소식은 인천만. 지점 줄은 그대로 「작전역 2분 · 1:1 예약제」 한 번만. 약수역 문장·태그를 넣지 마세요. 안전 문구와 온라인 문진은 넣지 마세요. CTA는 네이버 톡톡, 카카오 채널, 당근 채팅. URL 없음.'
+          ? '리얼페이스 소식은 인천만. 지점 줄은 그대로 「작전역 2분 · 1:1 예약제」 한 번만. 약수역 문장·태그를 넣지 마세요. 온라인 문진은 넣지 마세요. 「하다가 불편하면 바로 멈추세요」는 따라 하는 동작이 분명하고 연속 14일 한도 안일 때만. CTA는 네이버 톡톡, 카카오 채널, 당근 채팅. URL 없음.'
           : ((parseInt(catId, 10) === 1)
-          ? '리얼무브먼트 소식입니다. 본문은 2~3줄 요약으로 끝내지 말고, 확인할 항목과 살펴보는 이유를 문단으로 나누세요. 네이버·카카오·당근 지점 줄은 그대로 「약수역 3분 · 작전역 2분 · 1:1 예약제」를 한 번만. 같은 지점을 반복하지 마세요. 「하다가 불편하면 바로 멈추세요」는 기본으로 넣지 말고, 따라 하는 동작이 분명하며 전후 2주 한도 안일 때만 가끔. 관찰만 하는 글에는 넣지 마세요. CTA는 네이버 「톡톡으로 문의해 주세요.」, 카카오 「카카오 채널로 문의해 주세요.」, 당근 「채팅으로 문의해 주세요.」 아파트너는 「매주 한 번 나눠드려요」 같은 주기성 인사 없이, 본문 마지막 줄을 「힐자계 힐링센터 · 커뮤니티 도서관 옆 · 1:1 예약제」로 끝냅니다. 프로필 링크·온라인 문진·URL 없음.'
+          ? '리얼무브먼트 소식입니다. 본문은 2~3줄 요약으로 끝내지 말고, 확인할 항목과 살펴보는 이유를 문단으로 나누세요. 네이버·카카오·당근 지점 줄은 그대로 「약수역 3분 · 작전역 2분 · 1:1 예약제」를 한 번만. 같은 지점을 반복하지 마세요. 「하다가 불편하면 바로 멈추세요」는 따라 하는 동작이 분명하고 연속 14일 한도 안일 때만. 다른 카드가 0건이면 넣고, 1건이면 필요할 때만, 2건이면 넣지 마세요. 관찰만 하는 글에는 넣지 마세요. CTA는 네이버 「톡톡으로 문의해 주세요.」, 카카오 「카카오 채널로 문의해 주세요.」, 당근 「채팅으로 문의해 주세요.」 아파트너는 「매주 한 번 나눠드려요」 같은 주기성 인사 없이, 본문 마지막 줄을 「힐자계 힐링센터 · 커뮤니티 도서관 옆 · 1:1 예약제」로 끝냅니다. 프로필 링크·온라인 문진·URL 없음.'
           : '안전 문구와 온라인 문진은 넣지 마세요. 지점 줄은 「약수역 3분 · 작전역 2분 · 1:1 예약제」를 한 번만. CTA는 채널별 문의 한 줄. URL 없음.'))),
       '',
       getContentRulesV2Text_(catId),

@@ -28246,7 +28246,7 @@ function setupPlannerServiceWorker_(){
   } catch(eOff){}
   // 첫 화면 이후에만 등록 — URL 이동 자체가 SW에 막히지 않게
   var registerLater_ = function(){
-    navigator.serviceWorker.register('planner-sw.js?v=463').then(function(reg){
+    navigator.serviceWorker.register('planner-sw.js?v=464').then(function(reg){
       try { reg.update(); } catch(eUp){}
       if(reg.waiting) suggestPlannerSwRefresh_('waiting');
       reg.addEventListener('updatefound', function(){
@@ -32639,23 +32639,47 @@ function selectedThumbPhoto_(draftId){
   if(!item) return null;
   return { url: item.selectedUrl, fileName: item.selectedFileName || '' };
 }
-function rehydrateDirectorChoicesIntoContent_(draftId){
-  var draft = typeof findDraftByIdAnywhere_ === 'function' ? findDraftByIdAnywhere_(draftId) : null;
-  var bag = readDirectorChoices_(draft);
-  if(!draft || !bag || typeof PlannerSyncRules === 'undefined' || !PlannerSyncRules.plannerApplyDirectorChoiceToContent) return null;
+function directorChoiceApplyKey_(item){
+  if(!item) return '';
+  return [item.id || '', item.selectedId || '', item.selectedUrl || '', item.selectedText || '', item.selectedFileName || ''].join('|');
+}
+function loadedDraftContent_(draftId){
   var content = null;
   try { content = typeof getDraftContent_ === 'function' ? getDraftContent_(draftId) : null; } catch(eContent){ content = null; }
-  if(!content) content = { images: {} };
-  (bag.items || []).forEach(function(item){
-    if(!item) return;
-    if(item.kind === 'photo' && !item.selectedUrl) return;
-    if(item.kind !== 'photo' && !item.selectedText) return;
-    PlannerSyncRules.plannerApplyDirectorChoiceToContent(content, item);
-  });
-  if(!state.published[draftId]) state.published[draftId] = {};
-  state.published[draftId].content = content;
-  state.generatedOnly[draftId] = content;
+  if(!content || typeof content !== 'object') return null;
   return content;
+}
+function applyDirectorChoiceItemOnce_(draft, item){
+  if(!draft || !item) return false;
+  if(item.kind === 'photo' && !item.selectedUrl) return false;
+  if(item.kind !== 'photo' && !item.selectedText) return false;
+  var key = directorChoiceApplyKey_(item);
+  if(item.appliedKey && item.appliedKey === key) return false;
+  var content = loadedDraftContent_(draft.id);
+  if(!content) return false;
+  try {
+    if(typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerApplyDirectorChoiceToContent){
+      PlannerSyncRules.plannerApplyDirectorChoiceToContent(content, item);
+    }
+  } catch(eApply){ return false; }
+  item.appliedKey = key;
+  try { persistDraftContent_(draft.id, content, { userEdited: true }); } catch(eSave){}
+  return true;
+}
+function applyPendingDirectorChoicesOnce_(draftId){
+  var draft = typeof findDraftByIdAnywhere_ === 'function' ? findDraftByIdAnywhere_(draftId) : null;
+  var bag = readDirectorChoices_(draft);
+  if(!draft || !bag) return false;
+  if(!loadedDraftContent_(draftId)) return false;
+  var changed = false;
+  (bag.items || []).forEach(function(item){
+    if(applyDirectorChoiceItemOnce_(draft, item)) changed = true;
+  });
+  if(changed){
+    draft.directorChoices = bag;
+    try { stampDraftBrandOverride_(draftId, { directorChoices: bag }); } catch(eOv){}
+  }
+  return changed;
 }
 function readDirectorChoices_(draft){
   if(!draft) return null;
@@ -33349,7 +33373,7 @@ function mountSheetDirectorChoices_(){
   var draft = state.selectedId && typeof findDraftByIdAnywhere_ === 'function' ? findDraftByIdAnywhere_(state.selectedId) : null;
   if(!draft) return;
   var html = '';
-  try { rehydrateDirectorChoicesIntoContent_(draft.id); } catch(eHydrate){}
+  try { applyPendingDirectorChoicesOnce_(draft.id); } catch(eHydrate){}
   try { html = sheetDirectorChoicesHTML_(draft); } catch(eHtml){ html = ''; }
   var oldSummary = document.getElementById('sheet-choice-summary');
   if(oldSummary) oldSummary.remove();
@@ -33368,16 +33392,7 @@ function writeDirectorChoices_(draft, bag){
   finally { state._reviewLockSync = false; }
 }
 function applyDirectorChoiceSelection_(draft, item){
-  if(!draft || !item) return;
-  var content = null;
-  try { content = typeof getDraftContent_ === 'function' ? getDraftContent_(draft.id) : null; } catch(eContent){ content = null; }
-  if(!content) content = { images: {} };
-  try {
-    if(typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerApplyDirectorChoiceToContent){
-      PlannerSyncRules.plannerApplyDirectorChoiceToContent(content, item);
-    }
-  } catch(eApply){}
-  try { persistDraftContent_(draft.id, content, { userEdited: true }); } catch(eSave){}
+  applyDirectorChoiceItemOnce_(draft, item);
 }
 window.pickSheetDirectorChoice_ = function(draftId, itemId, candidateId){
   var draft = typeof findDraftByIdAnywhere_ === 'function' ? findDraftByIdAnywhere_(draftId) : null;
@@ -33397,8 +33412,8 @@ window.pickSheetDirectorChoice_ = function(draftId, itemId, candidateId){
     item.selectedUrl = '';
   }
   bag.status = 'pending';
-  writeDirectorChoices_(draft, bag);
   applyDirectorChoiceSelection_(draft, item);
+  writeDirectorChoices_(draft, bag);
   try { applySelectedThumbCopyToEditor_(draft.id, item); } catch(eCopy){}
   try { mountSheetDirectorChoices_(); } catch(eRemount){}
   try { renderMain(); } catch(eRender){}
@@ -33415,8 +33430,8 @@ window.saveSheetDirectorChoiceText_ = function(draftId, itemId, text){
     item.selectedId = match ? match.id : '';
   }
   bag.status = 'pending';
-  writeDirectorChoices_(draft, bag);
   applyDirectorChoiceSelection_(draft, item);
+  writeDirectorChoices_(draft, bag);
   try { mountSheetDirectorChoices_(); } catch(eRemount){}
 };
 function applySelectedThumbCopyToEditor_(draftId, item){
@@ -33478,8 +33493,58 @@ window.confirmSheetDirectorChoices_ = function(draftId){
   try { mountSheetInspectPanel_(); } catch(eInspect){}
   try { paintSheetReviewBar_(); } catch(eBar){}
   try { renderMain(); } catch(eRender){}
+  try { notifyChoicesCompletedAfterSave_(draftId, choicesNotifyPayload_(draft, bag)); } catch(eNotify){}
   if(typeof setAppToast === 'function') setAppToast('선택을 저장했습니다. 카드는 준비 중으로 돌아가 검수를 받습니다.', { duration: 3200, variant: 'ok' });
 };
+function choicesNotifyPayload_(draft, bag){
+  var base = reviewNotifyPayload_(draft);
+  base.event = 'choices_completed';
+  base.round = String(bag && (bag.completedAt || bag.requestedAt) || '');
+  return base;
+}
+function notifyChoicesCompletedAfterSave_(draftId, payload){
+  if(!draftId || !payload || payload.event !== 'choices_completed') return;
+  if(state && state._plannerSafeMode) return;
+  var round = String(payload.round || payload.at || '');
+  if(!state._choicesNotifySent) state._choicesNotifySent = {};
+  var sentKey = draftId + '|' + round;
+  if(state._choicesNotifySent[sentKey]) return;
+  state._choicesNotifySent[sentKey] = 'pending';
+  Promise.resolve().then(function(){
+    return plannerGasPushNow_();
+  }).then(function(push){
+    if(!push || push.ok === false || reviewSaveStillQueued_(draftId)){
+      throw new Error('not-saved');
+    }
+    if(typeof PlannerSyncSupabase === 'undefined' || !PlannerSyncSupabase.notifyReviewCompleted){
+      throw new Error('no-relay');
+    }
+    var body = {
+      event: 'choices_completed',
+      draftId: payload.draftId,
+      title: payload.title,
+      date: payload.date,
+      channels: payload.channels,
+      at: payload.at
+    };
+    return PlannerSyncSupabase.notifyReviewCompleted(body);
+  }).then(function(){
+    state._choicesNotifySent[sentKey] = 'sent';
+    var draft = typeof findDraftByIdAnywhere_ === 'function' ? findDraftByIdAnywhere_(draftId) : null;
+    var bag = readDirectorChoices_(draft);
+    if(draft && bag){
+      bag.notifiedAt = new Date().toISOString();
+      draft.directorChoices = bag;
+      try { stampDraftBrandOverride_(draftId, { directorChoices: bag }); } catch(eOv){}
+    }
+  }).catch(function(err){
+    delete state._choicesNotifySent[sentKey];
+    try { console.warn('[선택 알림]', err && err.message ? err.message : err); } catch(eLog){}
+    if(typeof setAppToast === 'function'){
+      setAppToast('선택은 저장됐습니다. 팀 알림은 보내지 못했어요.', { duration: 4200, variant: 'err' });
+    }
+  });
+}
 window.toggleSheetInspectCheck_ = function(draftId, key, checked){
   var row = readInspectCardState_(draftId);
   row.checks[key] = !!checked;
@@ -49163,22 +49228,8 @@ function draftContentFp_(content){
   if(!content || typeof PlannerFieldSync === 'undefined') return '';
   return PlannerFieldSync.historySnapshot(content).fp || '';
 }
-function restoreMissingChoiceFields_(draftId, content){
-  var draft = typeof findDraftByIdAnywhere_ === 'function' ? findDraftByIdAnywhere_(draftId) : null;
-  var bag = readDirectorChoices_(draft);
-  if(!content || !bag || typeof PlannerSyncRules === 'undefined' || !PlannerSyncRules.plannerApplyDirectorChoiceToContent) return content;
-  var images = content.images || {};
-  var missingPhoto = !images.selectedThumb || !images.selectedBody;
-  var missingNote = !(content.blog && content.blog.observeSentence) || !content.directorChoiceResults;
-  if(!missingPhoto && !missingNote) return content;
-  (bag.items || []).forEach(function(item){
-    if(item) PlannerSyncRules.plannerApplyDirectorChoiceToContent(content, item);
-  });
-  return content;
-}
 function persistDraftContent_(draftId, content, opts){
   opts = opts || {};
-  try { content = restoreMissingChoiceFields_(draftId, content) || content; } catch(eChoiceRestore){}
   flushSheetTitleBackgroundWork_({ save: false });
   var editedDraft = findDraftByIdAnywhere_(draftId);
   var nextFp = draftContentFp_(content);
@@ -52949,15 +53000,6 @@ scrubNonManualPainWordInValue_(content, catId);
 if(content.blog) applyBlogWordRulesToBlock_(content.blog, catId);
 polishGeneratedContent_(content, catId, draft, { forceTitle: !!String(draft && draft.topic || '').trim() });
 if(isExpertCourseCategory(catId) && content.blog) applyVerifiedEvidenceReferences_(content, draft);
-try {
-  var keptChoices = readDirectorChoices_(draft);
-  if(keptChoices && typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerApplyDirectorChoiceToContent){
-    (keptChoices.items || []).forEach(function(item){
-      if(item) PlannerSyncRules.plannerApplyDirectorChoiceToContent(content, item);
-    });
-  }
-} catch(eChoiceKeep){}
-
 if(!state.published[jobDraftId]) state.published[jobDraftId]={};
 state.published[jobDraftId].content = content;
 state.generatedOnly[jobDraftId] = content;

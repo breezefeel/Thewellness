@@ -240,7 +240,10 @@ var copyFn = src.slice(copyAt, src.indexOf('window.uploadThumbMakerToCloud_'));
 var downAt = src.indexOf('window.downloadThumbMakerPng_');
 var downFn = src.slice(downAt, src.indexOf('window.downloadAllDailyPhotos_'));
 assert(copyFn.indexOf('thumbCopyDownloadPlan_') >= 0 && copyFn.indexOf('카드 썸네일은 바꾸지 않았어요') >= 0, '복사은 완성 썸네일을 함부로 다시 쓰지 않는다');
+assert(copyFn.indexOf('thumbBlobToPng_') >= 0 && copyFn.indexOf("itemPayload['image/png']") >= 0, '완성 JPEG 복사는 클립보드에 넣기 전에 PNG로 바꾼다');
+assert(downFn.indexOf('thumbBlobToPng_') < 0 && downFn.indexOf('finishedThumbSavedBlob_') >= 0, '저장하기는 완성 JPEG를 그대로 내려받는다');
 assert(downFn.indexOf('thumbCopyDownloadPlan_') >= 0 && downFn.indexOf('초안에 저장') >= 0, '저장하기는 편집본을 카드에 바로 덮지 않고 초안에 저장을 안내한다');
+assert(grab('thumbBlobToPng_').indexOf("toBlob") >= 0 && grab('thumbBlobToPng_').indexOf("'image/png'") >= 0 && grab('thumbBlobToPng_').indexOf('naturalWidth') >= 0, 'PNG 변환은 원본 크기로 캔버스에 그린다');
 assert(src.slice(src.indexOf('window.downloadAllDailyPhotos_'), src.indexOf('function defaultTopicPhotoBranchForCat_')).indexOf('isThumbPhotoOnlyMode_') < 0, '일상 사진 일괄 저장은 그대로 둔다');
 var pickChoiceAt = src.indexOf('window.pickSheetDirectorChoice_');
 var saveChoiceAt = src.indexOf('window.saveSheetDirectorChoiceText_');
@@ -254,4 +257,50 @@ assert(css.indexOf('.sheet-prep-wait') >= 0 && css.indexOf('.sheet-inspect-done-
 assert(css.indexOf('@media (max-width: 640px)') >= 0 && css.indexOf('.sheet-actions .sheet-prep-wait') >= 0, '좁은 화면에서도 하단 상태 칸을 둔다');
 assert(!/한 번에|끝내기|페이스리프트|펴는|완치|진료|더웰니스|경락/.test(grab('sheetReviewButtonHTML_') + grab('inspectDoneButtonHTML_') + grab('sheetPrepWaitHTML_')), '새 문구에 금지어 없음');
 
-process.exit(fail ? 1 : 0);
+var pngCtx = {
+  Promise: Promise,
+  Error: Error,
+  URL: {
+    createObjectURL: function(){ return 'blob:thumb-saved'; },
+    revokeObjectURL: function(){ pngCtx.revoked = true; }
+  },
+  Image: function(){
+    var img = this;
+    Object.defineProperty(img, 'src', {
+      set: function(){
+        img.naturalWidth = 1080;
+        img.naturalHeight = 1350;
+        setTimeout(function(){ if(img.onload) img.onload(); }, 0);
+      }
+    });
+  },
+  document: {
+    createElement: function(tag){
+      if(tag !== 'canvas') throw new Error('canvas only');
+      var canvas = { width: 0, height: 0 };
+      canvas.getContext = function(){
+        return {
+          drawImage: function(img, x, y, w, h){
+            pngCtx.drawn = { w: w, h: h, canvasW: canvas.width, canvasH: canvas.height };
+          }
+        };
+      };
+      canvas.toBlob = function(cb, mime){
+        pngCtx.toBlobMime = mime;
+        cb({ type: mime, size: 12 });
+      };
+      return canvas;
+    }
+  }
+};
+vm.createContext(pngCtx);
+vm.runInContext(grab('thumbBlobToPng_'), pngCtx);
+pngCtx.thumbBlobToPng_({ type: 'image/jpeg' }).then(function(png){
+  assert(png && png.type === 'image/png', '완성 JPEG는 클립보드용 PNG blob으로 바뀐다');
+  assert(pngCtx.toBlobMime === 'image/png', 'PNG 변환은 image/png로 toBlob 한다');
+  assert(pngCtx.drawn && pngCtx.drawn.w === 1080 && pngCtx.drawn.h === 1350 && pngCtx.drawn.canvasW === 1080 && pngCtx.drawn.canvasH === 1350, 'PNG 변환은 저장된 원본 크기를 유지한다');
+  process.exit(fail ? 1 : 0);
+}).catch(function(err){
+  console.log('FAIL', (err && err.message) || err);
+  process.exit(1);
+});

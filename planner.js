@@ -28246,7 +28246,7 @@ function setupPlannerServiceWorker_(){
   } catch(eOff){}
   // 첫 화면 이후에만 등록 — URL 이동 자체가 SW에 막히지 않게
   var registerLater_ = function(){
-    navigator.serviceWorker.register('planner-sw.js?v=468').then(function(reg){
+    navigator.serviceWorker.register('planner-sw.js?v=469').then(function(reg){
       try { reg.update(); } catch(eUp){}
       if(reg.waiting) suggestPlannerSwRefresh_('waiting');
       reg.addEventListener('updatefound', function(){
@@ -44385,6 +44385,46 @@ async function finishedThumbSavedBlob_(){
   var blob = await res.blob();
   return { blob: blob, fileName: saved.fileName || 'thumbnail-saved.jpg' };
 }
+function thumbBlobToPng_(blob){
+  return new Promise(function(resolve, reject){
+    if(!blob){
+      reject(new Error('저장된 썸네일을 읽지 못했어요.'));
+      return;
+    }
+    var url = '';
+    try { url = URL.createObjectURL(blob); } catch(eUrl){
+      reject(eUrl);
+      return;
+    }
+    var img = new Image();
+    img.onload = function(){
+      try {
+        var w = img.naturalWidth || img.width || 0;
+        var h = img.naturalHeight || img.height || 0;
+        if(!w || !h) throw new Error('저장된 썸네일 크기를 읽지 못했어요.');
+        var canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        var ctx = canvas.getContext('2d');
+        if(!ctx) throw new Error('썸네일을 PNG로 바꾸지 못했어요.');
+        ctx.drawImage(img, 0, 0, w, h);
+        canvas.toBlob(function(png){
+          try { URL.revokeObjectURL(url); } catch(eRev){}
+          if(!png) reject(new Error('썸네일을 PNG로 바꾸지 못했어요.'));
+          else resolve(png);
+        }, 'image/png');
+      } catch(err){
+        try { URL.revokeObjectURL(url); } catch(eRev2){}
+        reject(err);
+      }
+    };
+    img.onerror = function(){
+      try { URL.revokeObjectURL(url); } catch(eRev3){}
+      reject(new Error('저장된 썸네일을 읽지 못했어요.'));
+    };
+    img.src = url;
+  });
+}
 function thumbCopyDownloadPlan_(){
   var edited = false;
   try { edited = !!ensureThumbMakerState_()._thumbUserEdited; } catch(eEd){ edited = false; }
@@ -44413,6 +44453,7 @@ window.copyThumbMakerPng_ = async function(btn){
       copy = persistThumbMakerFieldsFromDom_();
     }
     if(navigator.clipboard && typeof ClipboardItem !== 'undefined'){
+      if(plan.useSaved) blob = await thumbBlobToPng_(blob);
       var itemPayload = {};
       itemPayload['image/png'] = typeof Promise !== 'undefined' ? Promise.resolve(blob) : blob;
       await navigator.clipboard.write([new ClipboardItem(itemPayload)]);

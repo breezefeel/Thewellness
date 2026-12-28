@@ -52,7 +52,7 @@ assert(planner.indexOf('「그렇게 하루들이 이어졌습니다」') >= 0 &
 assert(planner.indexOf("label: '일상·소개'") >= 0 && planner.indexOf('DAILY_INTRO_BLOG_RULE') >= 0, '일상·소개 생성 틀');
 assert(planner.indexOf('1월 카드부터 [2027 연말 사전 신청 혜택] 문구가 없다') >= 0 && planner.indexOf('인스타 @dr.park_dc.pt는 2주에 한 번만') >= 0, '검수 체크리스트에 2027-01 교육 홍보 기준');
 assert(fnBody(ui, 'renderOpsEduTabHTML_').indexOf('2027-01부터') >= 0 && fnBody(ui, 'renderOpsEduTabHTML_').indexOf('매주 1회') >= 0 && fnBody(ui, 'renderOpsEduTabHTML_').indexOf('2주에 한 번만') >= 0, '교육 탭에 1월 홍보 빈도');
-assert(planner.indexOf('검수 완료</strong>는 원장님만 누릅니다') >= 0, '검수 완료는 원장만');
+assert(planner.indexOf('최종 결정은 원장님만 합니다') >= 0, '최종 결정은 원장만');
 assert(fnBody(ui, 'renderOpsCommonTabHTML_').indexOf('renderOpsStatusExtrasHTML_') < 0, '공통 본문에서 운영 참고를 뺌');
 assert(fnBody(ui, 'renderOpsCommonTabHTML_').indexOf('renderOpsChannelToolsHTML_') >= 0, '공통 채널 도구');
 assert(fnBody(ui, 'renderOpsCommonTabHTML_').indexOf('channels-more') < 0 && fnBody(ui, 'renderOpsCommonTabHTML_').indexOf('소식 끝 줄') < 0, '확장 후보와 소식 끝 줄은 공통 본문 밖');
@@ -175,7 +175,7 @@ uiCtx.collectOpsPlanByDay_ = function(){
 };
 uiCtx.getPublishChannelBadgeLabel_ = function(key){ return key === 'blog' ? '블로그' : key; };
 uiCtx.opsReviewBadgeHTML_ = function(name){
-  var labels = { prep: '준비 중', review: '검수 요청', reviewed: '검수 완료', scheduled: '예약 완료', rereview: '재검수 필요' };
+  var labels = { prep: '준비 중', choice: '검토 요청', review: '최종 검토', reviewed: '예약 진행 중', scheduled: '예약 완료', rereview: '재검수 필요' };
   if(!labels[name]) return '';
   return '<span class="ops-review-badge is-' + name + '">' + labels[name] + '</span>';
 };
@@ -222,7 +222,7 @@ var strip = uiCtx.renderOpsPlanStripHTML_(new Date(2026, 11, 17, 12, 0, 0));
 assert((strip.match(/is-today/g) || []).length === 1 && strip.indexOf('ops-plan-today') < 0 && strip.indexOf('data-plan-ymd="2026-12-17"') >= 0, '14일 중 오늘 카드는 하나이고 오늘 배지는 없다');
 assert(strip.indexOf('올라갈 글 · 2주') >= 0 && strip.indexOf('업로드 스케줄') >= 0 && strip.indexOf('openUploadScheduleModal_()') >= 0, '업로드 스케줄 버튼 유지');
 assert(strip.indexOf('ops-plan-legend') < 0 && strip.indexOf('ch-dot-blog') < 0 && strip.indexOf('색이 찬 점') < 0 && strip.indexOf('테두리만 있는 점') < 0, '채널 점·범례·점 안내 없음');
-assert(strip.indexOf('준비 중은 썸네일') >= 0 && strip.indexOf('날짜를 누르면 그 글이 열립니다') >= 0, '상태 안내는 남는다');
+assert(strip.indexOf('준비 중은 팀원이 글을 준비하는 글') >= 0 && strip.indexOf('날짜를 누르면 그 글이 열립니다') >= 0, '상태 안내는 남는다');
 assert(strip.indexOf('ops-share-week') < 0 && strip.indexOf('2주 순환 편성') < 0 && strip.indexOf('1주차') < 0, '띠에는 14줄 편성표가 없다');
 assert(strip.indexOf('물작메') < 0 && strip.indexOf('호호요가') < 0 && strip.indexOf('교육 카페') < 0 && strip.indexOf('>기본<') < 0, '띠 카드에 채널 배지 없음');
 assert(strip.indexOf('#0F6D67') >= 0 && strip.indexOf('#3574D7') >= 0 && strip.indexOf('#129F74') >= 0 && strip.indexOf('#E1671F') >= 0 && strip.indexOf('#1D3E99') >= 0 && strip.indexOf('#C81F47') >= 0, '2주 카드가 프로그램 색을 쓴다');
@@ -248,8 +248,8 @@ assert(/\.ops-plan-label\s*\{[^}]*color:\s*var\(--ops-plan-color/.test(planCss),
 assert(!/\.ops-plan-day\.is-today\s*\{[^}]*background:\s*color-mix/.test(planCss), '오늘 카드도 같은 파스텔 위를 유지한다');
 assert(strip.indexOf('준비 중') >= 0 && strip.indexOf('21:00') < 0 && strip.indexOf('19:30') < 0, '상태 배지는 있고 카드 시각은 없다');
 assert(/ops-review-badge is-scheduled">예약 완료<\/span><span class="ops-plan-extra">외 1<\/span>/.test(strip), '2건은 예약 완료 아래 외 1');
-assert(/ops-review-badge is-review">검수 요청<\/span><span class="ops-plan-extra">외 2<\/span>/.test(strip), '3건은 검수 요청 아래 외 2');
-assert(strip.indexOf('예약 완료 2') < 0 && strip.indexOf('검수 요청 3') < 0 && strip.indexOf('준비 중 2') < 0, '배지 문구에 건수를 붙이지 않음');
+assert(/ops-review-badge is-review">최종 검토<\/span><span class="ops-plan-extra">외 2<\/span>/.test(strip), '3건은 최종 검토 아래 외 2');
+assert(strip.indexOf('예약 완료 2') < 0 && strip.indexOf('최종 검토 3') < 0 && strip.indexOf('준비 중 2') < 0, '배지 문구에 건수를 붙이지 않음');
 assert(strip.indexOf('>12/21 주<') >= 0 && strip.indexOf('>12/28 주<') >= 0 && strip.indexOf('>12/14 주<') < 0, '목요일 시작 2주에는 다음 월요일 구분');
 assert((strip.match(/ops-plan-reel/g) || []).length === 4, '14일 중 릴스 요일 넷');
 var mondayStrip = uiCtx.renderOpsPlanStripHTML_(new Date(2026, 11, 14, 12, 0, 0));

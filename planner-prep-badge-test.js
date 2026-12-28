@@ -56,7 +56,7 @@ assert(R.plannerStripReviewState({ planned: true, published: true, hasVisual: tr
 assert(R.plannerResolveReviewState({ drafted: true, hasVisual: false }) === 'review', '저장 상태 값은 검토로 남고 화면만 준비 중');
 
 assert(R.plannerFooterShowsReview('prep', false, '') === true, '준비 중에도 검토 완료 버튼');
-assert(R.plannerReviewActionLabel('prep', false, '') === '검수 완료', '준비 중 버튼 문구는 검수 완료');
+assert(R.plannerReviewActionLabel('prep', false, '') === '최종 검토 완료', '준비 중 버튼 문구는 최종 검토 완료');
 assert(R.plannerFooterShowsReview('reviewed', false) === false, '검토 완료 카드의 버튼 조건은 그대로');
 
 assert(R.plannerMergeInspectDone(true, undefined, true, false, false) === true, '서버에 칸이 없으면 이 기기 검수 완료를 지우지 않음');
@@ -105,8 +105,8 @@ vm.createContext(foot);
   vm.runInContext(grab(n), foot);
 });
 var footHtml = foot.sheetFooterActionsHTML_('');
-assert(/data-review-action="mark-reviewed"/.test(footHtml) && />검수 완료</.test(footHtml), '준비 중 카드 하단에 검수 완료 버튼');
-assert(!/검수 요청/.test(footHtml), '준규 버튼은 검수이 검수 요청 버튼이 아님');
+assert(/data-review-action="mark-reviewed"/.test(footHtml) && />최종 검토 완료</.test(footHtml), '준비 중 카드 하단에 최종 검토 완료 버튼');
+assert(!/검수 마침/.test(footHtml), '준규 버튼은 검수이 검수 마침 버튼이 아님');
 
 var savedId = '';
 var inspectCtx = {
@@ -127,7 +127,7 @@ inspectCtx.setDraftInspectDone_('d9', true, { preventDefault: function(){}, stop
 assert(inspectCtx.draft.inspectDone === true, '검수 완료 버튼을 누르면 inspectDone');
 assert(inspectCtx.draft.reviewStatus === 'reviewed' && inspectCtx.draft.topic === '그대로' && inspectCtx.draft.dateOverride === '2026-12-16', '검수 완료는 기존 카드 값을 바꾸지 않음');
 assert(savedId === 'd9' && inspectCtx.ov.patch.inspectDone === true, '검수 완료는 기존 카드 저장으로 시트에 감');
-assert(inspectCtx.toast === '검수 요청으로 표시했습니다.', '검수 요청 안내');
+assert(inspectCtx.toast === '검수를 마쳤습니다. 최종 검토로 넘겼습니다.', '검수 마침 안내');
 inspectCtx.setDraftInspectDone_('d9', false, null);
 assert(inspectCtx.draft.inspectDone === false && inspectCtx.draft.reviewStatus === 'reviewed', '해제도 검토 상태는 그대로');
 
@@ -191,18 +191,18 @@ var back5 = round.CATEGORIES[5].drafts[0];
 assert(back1 && back1.reviewStatus === 'reviewed' && back1.inspectDone !== true && back1.topic === '그대로', '다시 열어도 검수 없는 카드는 그대로');
 assert(back5 && back5.inspectDone === true && back5.reviewStatus === 'review' && back5.topic === '검수', '다시 열어도 검수 완료와 검토 상태가 남음');
 
-assert(/준비 중은 썸네일·검수이 검수가 아직 안 끝난 글/.test(grab('renderOpsPlanStripHTML_')), '날짜 줄 아래에 준비 중 설명');
+assert(/준비 중은 팀원이 글을 준비하는 글/.test(grab('renderOpsPlanStripHTML_')), '날짜 줄 아래에 준비 중 설명');
 assert(/hasVisual: draftHasReviewVisual_\(draft\)/.test(grab('collectOpsPlanByDay_')) && /inspectDone: draftInspectDone_\(draft\)/.test(grab('collectOpsPlanByDay_')), '날짜 줄이 썸네일과 검수 완료를 본다');
 assert(grab('setDraftInspectDone_').indexOf('reviewStatus') < 0 && grab('setDraftInspectDone_').indexOf('saveFocusedDraftChange_') >= 0, '검수 버튼은 검토 상태를 쓰지 않고 카드 저장을 탄다');
 assert(/data-inspect-action/.test(grab('inspectDoneButtonHTML_')), '검수 완료는 카드 창 버튼');
 assert(/'inspectDone'/.test(grab('normalizeDraftRowForSync_')), '검수 완료는 카드 행 필드');
 assert(css.indexOf('.ops-review-badge.is-prep') >= 0, '준비 중 배지는 회색');
-assert(index.indexOf('planner.js?v=510') >= 0, 'planner.js 버전');
+assert(index.indexOf('planner.js?v=513') >= 0, 'planner.js 버전');
 assert(index.indexOf('planner-blog-html.js?v=3') >= 0, '블로그 서식 스크립트 버전');
-assert(index.indexOf('planner-sync-rules.js?v=446') >= 0, '상태 규칙 스크립트 버전');
-assert(index.indexOf('planner.css?v=454') >= 0, '스타일 버전');
-assert(sw.indexOf("var PLANNER_CACHE = 'planner-static-v479'") >= 0, '정적 캐시 버전');
-assert(src.indexOf("planner-sw.js?v=458") >= 0, '서비스워커 스크립트 버전');
+assert(index.indexOf('planner-sync-rules.js?v=447') >= 0, '상태 규칙 스크립트 버전');
+assert(index.indexOf('planner.css?v=456') >= 0, '스타일 버전');
+assert(sw.indexOf("var PLANNER_CACHE = 'planner-static-v482'") >= 0, '정적 캐시 버전');
+assert(src.indexOf("planner-sw.js?v=461") >= 0, '서비스워커 스크립트 버전');
 assert(grab('paintSheetReviewBar_').indexOf('inspectDoneButtonHTML_') < 0 && grab('paintSheetReviewBar_').indexOf('editorFormatCheckHTML_') < 0, '상단 바는 검수 요청 버튼과 서식 체크를 그리지 않는다');
 assert(!/한 번에|끝내기|페이스리프트|펴는|완치|진료|더웰니스|경락/.test(grab('paintSheetReviewBar_') + grab('renderOpsPlanStripHTML_') + grab('inspectDoneButtonHTML_')), '새 문구에 금지어 없음');
 

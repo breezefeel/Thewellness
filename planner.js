@@ -18302,7 +18302,7 @@ function setSyncEntity_(payload, key, wrapped){
 function normalizeDraftRowForSync_(draft){
   if(!draft || typeof draft !== 'object') return draft;
   var row = {};
-  ['id','topic','angle','series','step','pillar','rationale','writingBrief','roadmapStepId','reviewHold','reviewStatus','inspectDone','editorFormatChecked','programCatId',
+  ['id','topic','angle','series','step','pillar','rationale','writingBrief','roadmapStepId','reviewHold','reviewStatus','inspectDone','editorFormatChecked','directorChoices','programCatId',
     'shareMonth','createdAt','dateOverride','topicLocked','sourceNote','collab','youtubeAnalysis','updatedAt','activityAt','publishedChannels','dailyShareKind',
     'dailyThought','dailyWho','dailyWhat','dailyBody','articleKind','previousRoadmapStepId',
     'previousSeries','miscLocked','importDrawerSettled','drawerUserPlaced','articleFlow','evidenceList','evidenceCandidates'].forEach(function(k){
@@ -18315,6 +18315,12 @@ function normalizeDraftRowForSync_(draft){
       if(typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerNormalizeInspectDone){
         v = PlannerSyncRules.plannerNormalizeInspectDone(draft.inspectDone);
       }
+    }
+    if(k === 'directorChoices'){
+      if(typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerNormalizeDirectorChoices){
+        v = PlannerSyncRules.plannerNormalizeDirectorChoices(draft.directorChoices);
+      }
+      if(!v) return;
     }
     if(v == null || v === '') return;
     if(Array.isArray(v) && !v.length) return;
@@ -25876,6 +25882,7 @@ function collectExtraDrafts(){
         reviewStatus: d.reviewStatus,
         inspectDone: Object.prototype.hasOwnProperty.call(d, 'inspectDone') ? !!d.inspectDone : undefined,
         editorFormatChecked: Object.prototype.hasOwnProperty.call(d, 'editorFormatChecked') ? !!d.editorFormatChecked : undefined,
+        directorChoices: d.directorChoices,
         collab: d.collab,
         importDrawerSettled: d.importDrawerSettled,
         drawerUserPlaced: d.drawerUserPlaced,
@@ -28231,7 +28238,7 @@ function setupPlannerServiceWorker_(){
   } catch(eOff){}
   // 첫 화면 이후에만 등록 — URL 이동 자체가 SW에 막히지 않게
   var registerLater_ = function(){
-    navigator.serviceWorker.register('planner-sw.js?v=458').then(function(reg){
+    navigator.serviceWorker.register('planner-sw.js?v=461').then(function(reg){
       try { reg.update(); } catch(eUp){}
       if(reg.waiting) suggestPlannerSwRefresh_('waiting');
       reg.addEventListener('updatefound', function(){
@@ -32599,6 +32606,18 @@ function scheduledBodyCosmeticOnly_(draftId){
   try { sameWords = !PlannerSyncRules.plannerPublishBodyChanged(prior, content); } catch(eSame){ return false; }
   return !!(rawChanged && sameWords);
 }
+function readDirectorChoices_(draft){
+  if(!draft) return null;
+  var raw = draft.directorChoices;
+  var ov = state.draftBrandOverrides && state.draftBrandOverrides[draft.id];
+  if((!raw || typeof raw !== 'object') && ov && ov.directorChoices) raw = ov.directorChoices;
+  if(typeof PlannerSyncRules === 'undefined' || !PlannerSyncRules.plannerNormalizeDirectorChoices) return raw && typeof raw === 'object' ? raw : null;
+  return PlannerSyncRules.plannerNormalizeDirectorChoices(raw);
+}
+function draftDirectorChoicesPending_(draft){
+  if(!draft || typeof PlannerSyncRules === 'undefined' || !PlannerSyncRules.plannerDirectorChoicesPending) return false;
+  return PlannerSyncRules.plannerDirectorChoicesPending(readDirectorChoices_(draft));
+}
 function resolveDraftReviewState_(draft){
   if(!draft || typeof PlannerSyncRules === 'undefined' || !PlannerSyncRules.plannerResolveReviewState) return '';
   var stored = readStoredReviewStatus_(draft);
@@ -32616,7 +32635,12 @@ function resolveDraftReviewState_(draft){
   });
   var ready = false;
   try { ready = draftReviewReady_(draft); } catch(eReady){ ready = false; }
-  if(stateName === 'review' && !ready) return 'prep';
+  if(stateName === 'review' && !ready) stateName = 'prep';
+  var pendingChoices = false;
+  try { pendingChoices = draftDirectorChoicesPending_(draft); } catch(eChoice){ pendingChoices = false; }
+  if(pendingChoices && stateName !== 'reviewed' && stateName !== 'scheduled' && stateName !== 'rereview' && stateName !== 'published'){
+    return 'choice';
+  }
   if(!stateName){
     var plannedDay = /^\d{4}-\d{2}-\d{2}$/.test(String(draft.dateOverride || ''));
     var publishedNow = typeof draftHasAnyPublish_ === 'function' ? draftHasAnyPublish_(draft.id) : false;
@@ -32710,7 +32734,7 @@ function notifyReviewCompletedAfterSave_(draftId, payload){
     delete state._reviewNotifySent[draftId];
     try { console.warn('[검토 알림]', err && err.message ? err.message : err); } catch(eLog){}
     if(typeof setAppToast === 'function'){
-      setAppToast('검수 완료는 저장됐습니다. 발행 알림은 보내지 못했어요.', { duration: 4200, variant: 'err' });
+      setAppToast('최종 검토 완료는 저장됐습니다. 발행 알림은 보내지 못했어요.', { duration: 4200, variant: 'err' });
     }
   });
 }
@@ -32765,7 +32789,7 @@ function setDraftReviewStatus_(draftId, status, ev, opts){
     return;
   }
   if(norm === 'reviewed' && thumbMakerEditsUnsavedForOpenDraft_(draftId)){
-    if(!confirmThumbUnsaved_('검수 완료를 계속할까요?')) return;
+    if(!confirmThumbUnsaved_('최종 검토 완료를 계속할까요?')) return;
   }
   var prev = readStoredReviewStatus_(draft);
   var notifyPlan = (typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerReviewNotifyPlan)
@@ -32785,7 +32809,7 @@ function setDraftReviewStatus_(draftId, status, ev, opts){
   if(typeof setAppToast === 'function'){
     var keepsBooking = false;
     try { keepsBooking = norm === 'reviewed' && draftHasScheduleAt_(draftId); } catch(eKeep){ keepsBooking = false; }
-    setAppToast(norm === 'reviewed' ? (keepsBooking ? '검수 완료로 표시했습니다. 예약은 그대로 있어요.' : '검수 완료로 표시했습니다.') : '예약 완료로 표시했습니다.', { duration: 2800, variant: 'ok' });
+    setAppToast(norm === 'reviewed' ? (keepsBooking ? '최종 검토를 마쳤습니다. 예약은 그대로 있어요.' : '최종 검토를 마쳤습니다. 예약 진행 중으로 넘어갑니다.') : '예약 완료로 표시했습니다.', { duration: 2800, variant: 'ok' });
   }
   if(norm === 'reviewed'){
     try { rememberPublishBodyBaseline_(draftId, typeof getDraftContent_ === 'function' ? getDraftContent_(draftId) : null); } catch(eBase){}
@@ -32817,7 +32841,7 @@ function reviewConfirmMessageForDraft_(draft){
     return PlannerSyncRules.plannerReviewConfirmMessage(dateLabel, title);
   }
   var name = String(title || '').replace(/\s+/g, ' ').trim() || '제목 없는 글';
-  return (dateLabel ? dateLabel + ' ' : '') + '「' + name + '」 카드를 검수 완료로 바꿀까요? 검수 완료가 되면 예약이 진행됩니다.';
+  return (dateLabel ? dateLabel + ' ' : '') + '「' + name + '」 카드를 최종 검토 완료로 바꿀까요? 완료하면 바로 예약이 진행됩니다.';
 }
 function closeReviewConfirmDialog_(apply){
   var ov = document.getElementById('review-confirm-overlay');
@@ -32843,7 +32867,7 @@ function openReviewConfirmDialog_(draft, onApply){
       '<p id="review-confirm-msg" class="review-confirm-msg">' + escapeHtml(msg) + '</p>' +
       '<div class="review-confirm-actions">' +
         '<button type="button" class="review-confirm-cancel" data-review-confirm="cancel">취소</button>' +
-        '<button type="button" class="review-confirm-ok" data-review-confirm="apply">검수 완료로 바꾸기</button>' +
+        '<button type="button" class="review-confirm-ok" data-review-confirm="apply">최종 검토 완료로 바꾸기</button>' +
       '</div>' +
     '</div>';
   document.body.appendChild(ov);
@@ -32928,7 +32952,7 @@ function paintDraftReviewChrome_(draftId){
   var html = renderDraftReviewBadgeHTML_(draft);
   var action = renderDraftReviewActionHTML_(draft);
   document.querySelectorAll('.draft-card[data-draft-id="' + draftId + '"]').forEach(function(card){
-    if(stateName === 'review' || stateName === 'prep' || stateName === 'rereview' || stateName === 'reviewed' || stateName === 'scheduled') card.setAttribute('data-review-status', stateName);
+    if(typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerReviewStateVisible && PlannerSyncRules.plannerReviewStateVisible(stateName)) card.setAttribute('data-review-status', stateName);
     else card.removeAttribute('data-review-status');
     var row = card.querySelector('.card-review-row');
     if(row){
@@ -32954,7 +32978,7 @@ function rememberPublishBodyBaseline_(draftId, content){
   state._publishBodyBaseline[draftId] = snap;
 }
 function armReviewReopenedNotice_(){
-  state._reviewReopenedNotice = '본문을 수정해서 검수 완료를 해제했습니다.';
+  state._reviewReopenedNotice = '본문을 수정해서 최종 검토 완료를 해제했습니다.';
   setTimeout(function(){
     if(!state._reviewReopenedNotice || typeof setAppToast !== 'function') return;
     setAppToast('', { duration: 4200, variant: 'ok' });
@@ -32978,7 +33002,7 @@ function renderDraftReviewBadgeHTML_(draft){
   if(!draft) return '';
   var stateName = '';
   try { stateName = resolveDraftReviewState_(draft); } catch(eSt){ stateName = ''; }
-  if(stateName !== 'review' && stateName !== 'prep' && stateName !== 'rereview' && stateName !== 'reviewed' && stateName !== 'scheduled') return '';
+  if(!(typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerReviewStateVisible && PlannerSyncRules.plannerReviewStateVisible(stateName))) return '';
   var label = PlannerSyncRules.plannerReviewStateLabel(stateName);
   return '<div class="card-review-row is-badge-only" data-review-status="' + stateName + '" data-draft-id="' + escapeHtml(draft.id) + '">' +
     '<span class="ops-review-badge is-' + stateName + '">' + escapeHtml(label) + '</span></div>';
@@ -32993,7 +33017,7 @@ function renderDraftReviewActionHTML_(draft){
   if(stateName !== 'review' && stateName !== 'prep' && stateName !== 'rereview') return '';
   label = (typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerReviewActionLabel)
     ? PlannerSyncRules.plannerReviewActionLabel(stateName, false, stored)
-    : '검수 완료';
+    : '최종 검토 완료';
   return '<div class="card-review-actions" data-review-surface="list" onpointerdown="event.stopPropagation()" onclick="event.stopPropagation()">' +
     listMarkReviewedButtonHTML_(draft.id, label, 'card-review-act', '') + '</div>';
 }
@@ -33016,8 +33040,8 @@ function inspectDoneButtonHTML_(draft){
   var done = false;
   try { done = draftInspectDone_(draft); } catch(eDone){ done = false; }
   var next = done ? 'false' : 'true';
-  var label = done ? '검수 요청됨' : '검수 요청';
-  var title = done ? '검수 요청을 해제합니다' : '검수이가 디자인·품질 검수를 마치면 누릅니다';
+  var label = done ? '검수 마침됨' : '검수 마침';
+  var title = done ? '검수 마침을 해제합니다' : '검수이가 디자인·품질 검수를 마치면 누릅니다. 카드는 최종 검토로 넘어갑니다';
   return '<button type="button" class="ops-review-act is-inspect' + (done ? ' is-done' : '') + '" data-inspect-action="' + (done ? 'clear' : 'mark') + '" data-draft-id="' + escapeHtml(draft.id) + '" title="' + escapeHtml(title) + '" onclick="setDraftInspectDone_(\'' + jsAttrString_(draft.id) + '\',' + next + ', event)">' + label + '</button>';
 }
 /** 카드 필드 inspectDone. 검수이가 카드 창에서 누른다. reviewStatus 는 바꾸지 않는다. */
@@ -33040,7 +33064,7 @@ function setDraftInspectDone_(draftId, done, ev){
   try { paintSheetReviewBar_(); } catch(eBar){}
   try { renderMain(); } catch(eRender){}
   if(typeof setAppToast === 'function'){
-    setAppToast(next ? '검수 요청으로 표시했습니다.' : '검수 요청을 해제했습니다.', { duration: 2800, variant: 'ok' });
+    setAppToast(next ? '검수를 마쳤습니다. 최종 검토로 넘겼습니다.' : '검수 마침을 해제했습니다.', { duration: 2800, variant: 'ok' });
   }
 }
 window.setDraftInspectDone_ = setDraftInspectDone_;
@@ -33123,7 +33147,8 @@ function renderOpsInspectGuideHTML_(){
     '<ul class="ops-inspect-list">' +
       '<li>검수이는 글·이미지를 직접 수정하거나 게시하지 않습니다.</li>' +
       '<li>기준에 못 미치면 구체적 사유와 함께 반려합니다.</li>' +
-      '<li>통과하면 <strong>검수 요청</strong>까지만 누릅니다. <strong>검수 완료</strong>는 원장님만 누릅니다.</li>' +
+      '<li>통과하면 <strong>검수 마침</strong>까지만 누릅니다. 카드는 <strong>최종 검토</strong>로 넘어가고, 최종 결정은 원장님만 합니다.</li>' +
+      '<li>원장님이 고를 사진·문구가 있으면 카드는 <strong>검토 요청</strong>으로 보이고, 선택이 끝나면 다시 <strong>준비 중</strong>으로 돌아가 검수를 받습니다.</li>' +
     '</ul>' +
     '<h3 class="ops-inspect-h">채널별 필수 검수 기준</h3>' +
     '<ul class="ops-inspect-list">' + items + '</ul>' +
@@ -33167,9 +33192,9 @@ function sheetInspectPanelHTML_(draft, tab){
   }).join('');
   var done = false;
   try { done = draftInspectDone_(draft); } catch(eDone){ done = false; }
-  return '<details class="sheet-inspect-panel" id="sheet-inspect-panel"' + (done ? '' : ' open') + '>' +
+  return '<details class="sheet-inspect-panel" id="sheet-inspect-panel">' +
     '<summary>검수이 체크리스트 · 플래너에서 카드별로 검토</summary>' +
-    '<p class="sheet-inspect-note">글·이미지는 직접 고치거나 게시하지 않습니다. 미달이면 사유를 적고 반려하고, 통과하면 검수 요청만 누릅니다. 검수 완료는 원장님만 누릅니다.</p>' +
+    '<p class="sheet-inspect-note">글·이미지는 직접 고치거나 게시하지 않습니다. 미달이면 사유를 적고 반려하고, 통과하면 검수 마침만 누릅니다. 최종 검토 완료는 원장님만 누릅니다.</p>' +
     '<div class="sheet-inspect-list">' + checks + '</div>' +
     '<label class="sheet-inspect-reject-label" for="sheet-inspect-reject">반려 사유</label>' +
     '<textarea id="sheet-inspect-reject" class="sheet-inspect-reject" rows="2" placeholder="기준 미달이면 어느 채널의 무엇이 부족한지 적어 주세요." onchange="saveSheetInspectReject_(\'' + jsAttrString_(draft.id) + '\', this.value)">' + escapeHtml(stateRow.rejectNote) + '</textarea>' +
@@ -33189,8 +33214,142 @@ function mountSheetInspectPanel_(){
   var tabs = body.querySelector('.sheet-tabs-scroll');
   if(tabs) tabs.insertAdjacentHTML('afterend', html);
   else body.insertAdjacentHTML('afterbegin', html);
+  try { mountSheetDirectorChoices_(); } catch(eChoiceMount){}
 }
 window.mountSheetInspectPanel_ = mountSheetInspectPanel_;
+function sheetDirectorChoiceItemHTML_(draftId, item){
+  if(!item) return '';
+  var done = false;
+  try { done = PlannerSyncRules.plannerDirectorChoiceItemDone(item); } catch(eDone){ done = false; }
+  var body = '';
+  if(item.kind === 'photo'){
+    body = '<div class="sheet-choice-photos">' + (item.candidates || []).map(function(c){
+      var on = item.selectedId === c.id || (!!item.selectedUrl && item.selectedUrl === c.url);
+      return '<button type="button" class="sheet-choice-photo' + (on ? ' is-on' : '') + '" data-choice-photo="' + escapeHtml(c.id) + '" onclick="pickSheetDirectorChoice_(\'' + jsAttrString_(draftId) + '\',\'' + jsAttrString_(item.id) + '\',\'' + jsAttrString_(c.id) + '\')">' +
+        '<img src="' + escapeHtml(c.url) + '" alt="' + escapeHtml(c.label || item.label || '사진 후보') + '">' +
+        (c.label ? '<span>' + escapeHtml(c.label) + '</span>' : '') +
+      '</button>';
+    }).join('') + '</div>';
+  } else {
+    body = '<div class="sheet-choice-texts">' + (item.candidates || []).map(function(c){
+      var on = item.selectedId === c.id || (!item.selectedId && item.selectedText === c.text);
+      return '<button type="button" class="sheet-choice-text' + (on ? ' is-on' : '') + '" onclick="pickSheetDirectorChoice_(\'' + jsAttrString_(draftId) + '\',\'' + jsAttrString_(item.id) + '\',\'' + jsAttrString_(c.id) + '\')">' +
+        escapeHtml(c.text) + '</button>';
+    }).join('') + '</div>';
+    if(item.allowCustom !== false){
+      body += '<label class="sheet-choice-custom-label" for="sheet-choice-custom-' + escapeHtml(item.id) + '">직접 고치기</label>' +
+        '<textarea id="sheet-choice-custom-' + escapeHtml(item.id) + '" class="sheet-choice-custom" rows="3" placeholder="후보를 고른 뒤 문장을 다듬어도 됩니다." onchange="saveSheetDirectorChoiceText_(\'' + jsAttrString_(draftId) + '\',\'' + jsAttrString_(item.id) + '\', this.value)">' + escapeHtml(item.selectedText || '') + '</textarea>';
+    }
+  }
+  return '<section class="sheet-choice-item' + (done ? ' is-done' : '') + '" data-choice-item="' + escapeHtml(item.id) + '">' +
+    '<h3>' + escapeHtml(item.label) + (done ? ' · 선택됨' : ' · 선택해 주세요') + '</h3>' + body + '</section>';
+}
+function sheetDirectorChoicesHTML_(draft){
+  var bag = readDirectorChoices_(draft);
+  if(!bag || !PlannerSyncRules.plannerDirectorChoicesPending(bag)) return '';
+  var items = (bag.items || []).map(function(item){ return sheetDirectorChoiceItemHTML_(draft.id, item); }).join('');
+  var allOn = false;
+  try { allOn = PlannerSyncRules.plannerDirectorChoicesAllSelected(bag); } catch(eAll){ allOn = false; }
+  return '<section class="sheet-choice-panel" id="sheet-choice-panel">' +
+    '<h2>검토 요청 · 원장님이 고를 항목</h2>' +
+    '<p class="sheet-choice-note">사진은 눌러서 고르고, 문장은 후보를 고르거나 직접 고친 뒤 확정합니다. 모두 고르면 팀 준비로 돌아갑니다.</p>' +
+    items +
+    '<div class="sheet-choice-actions">' +
+      '<button type="button" class="ops-review-act is-choice-done"' + (allOn ? '' : ' disabled') + ' onclick="confirmSheetDirectorChoices_(\'' + jsAttrString_(draft.id) + '\')">선택 완료 · 준비 중으로</button>' +
+    '</div></section>';
+}
+function mountSheetDirectorChoices_(){
+  var body = document.getElementById('sheet-body');
+  if(!body) return;
+  var old = document.getElementById('sheet-choice-panel');
+  if(old) old.remove();
+  var draft = state.selectedId && typeof findDraftByIdAnywhere_ === 'function' ? findDraftByIdAnywhere_(state.selectedId) : null;
+  if(!draft) return;
+  var html = '';
+  try { html = sheetDirectorChoicesHTML_(draft); } catch(eHtml){ html = ''; }
+  if(!html) return;
+  body.insertAdjacentHTML('afterbegin', html);
+  try { body.scrollTop = 0; } catch(eScroll){}
+}
+window.mountSheetDirectorChoices_ = mountSheetDirectorChoices_;
+function writeDirectorChoices_(draft, bag){
+  if(!draft || !bag) return;
+  draft.directorChoices = bag;
+  try { stampDraftActivity_(draft); } catch(eAct){}
+  try { stampDraftBrandOverride_(draft.id, { directorChoices: bag }); } catch(eOv){}
+  state._reviewLockSync = true;
+  try { saveFocusedDraftChange_(draft.id); }
+  finally { state._reviewLockSync = false; }
+}
+function applyDirectorChoiceSelection_(draft, item){
+  if(!draft || !item) return;
+  var content = null;
+  try { content = typeof getDraftContent_ === 'function' ? getDraftContent_(draft.id) : null; } catch(eContent){ content = null; }
+  if(!content) return;
+  try {
+    if(typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerApplyDirectorChoiceToContent){
+      PlannerSyncRules.plannerApplyDirectorChoiceToContent(content, item);
+    }
+  } catch(eApply){}
+  try { persistDraftContent_(draft.id, content, { userEdited: true }); } catch(eSave){}
+}
+window.pickSheetDirectorChoice_ = function(draftId, itemId, candidateId){
+  var draft = typeof findDraftByIdAnywhere_ === 'function' ? findDraftByIdAnywhere_(draftId) : null;
+  var bag = readDirectorChoices_(draft);
+  if(!draft || !bag) return;
+  var item = (bag.items || []).filter(function(row){ return row.id === itemId; })[0];
+  if(!item) return;
+  var cand = (item.candidates || []).filter(function(row){ return row.id === candidateId; })[0];
+  if(!cand) return;
+  item.selectedId = cand.id;
+  if(item.kind === 'photo'){
+    item.selectedUrl = cand.url;
+    item.selectedText = cand.label || '';
+  } else {
+    item.selectedText = cand.text;
+    item.selectedUrl = '';
+  }
+  bag.status = 'pending';
+  writeDirectorChoices_(draft, bag);
+  applyDirectorChoiceSelection_(draft, item);
+  try { mountSheetDirectorChoices_(); } catch(eRemount){}
+  try { renderMain(); } catch(eRender){}
+};
+window.saveSheetDirectorChoiceText_ = function(draftId, itemId, text){
+  var draft = typeof findDraftByIdAnywhere_ === 'function' ? findDraftByIdAnywhere_(draftId) : null;
+  var bag = readDirectorChoices_(draft);
+  if(!draft || !bag) return;
+  var item = (bag.items || []).filter(function(row){ return row.id === itemId; })[0];
+  if(!item || item.kind === 'photo') return;
+  item.selectedText = String(text || '').trim();
+  if(item.selectedText){
+    var match = (item.candidates || []).filter(function(row){ return row.text === item.selectedText; })[0];
+    item.selectedId = match ? match.id : '';
+  }
+  bag.status = 'pending';
+  writeDirectorChoices_(draft, bag);
+  applyDirectorChoiceSelection_(draft, item);
+  try { mountSheetDirectorChoices_(); } catch(eRemount){}
+};
+window.confirmSheetDirectorChoices_ = function(draftId){
+  var draft = typeof findDraftByIdAnywhere_ === 'function' ? findDraftByIdAnywhere_(draftId) : null;
+  var bag = readDirectorChoices_(draft);
+  if(!draft || !bag) return;
+  if(!PlannerSyncRules.plannerDirectorChoicesAllSelected(bag)){
+    if(typeof setAppToast === 'function') setAppToast('아직 고르지 않은 항목이 있습니다.', { duration: 2800, variant: 'err' });
+    return;
+  }
+  (bag.items || []).forEach(function(item){ applyDirectorChoiceSelection_(draft, item); });
+  bag.status = 'done';
+  bag.completedAt = new Date().toISOString();
+  draft.inspectDone = false;
+  try { stampDraftBrandOverride_(draftId, { inspectDone: false, directorChoices: bag }); } catch(eOv){}
+  writeDirectorChoices_(draft, bag);
+  try { mountSheetInspectPanel_(); } catch(eInspect){}
+  try { paintSheetReviewBar_(); } catch(eBar){}
+  try { renderMain(); } catch(eRender){}
+  if(typeof setAppToast === 'function') setAppToast('선택을 저장했습니다. 카드는 준비 중으로 돌아가 검수를 받습니다.', { duration: 3200, variant: 'ok' });
+};
 window.toggleSheetInspectCheck_ = function(draftId, key, checked){
   var row = readInspectCardState_(draftId);
   row.checks[key] = !!checked;
@@ -33289,9 +33448,10 @@ function renderOpsReviewQueueHTML_(days){
       '<div class="ops-review-queue-title">' + escapeHtml(title) + '</div>' +
       '<ul class="ops-review-queue-list">' + lis + '</ul></div>';
   }
-  return rows('rereview', '재검수 필요 · 다시 확인해 주세요', 'mark-reviewed', 'reviewed', '검수 완료', 'ops-review-reopened') +
-    rows('review', '검수 요청', 'mark-reviewed', 'reviewed', '검수 완료', 'ops-review-queue') +
-    rows('reviewed', '검수 완료 · 예약 대기', '', '', '', 'ops-review-approved');
+  return rows('choice', '검토 요청 · 고를 항목이 있습니다', '', '', '', 'ops-review-choice') +
+    rows('rereview', '재검수 필요 · 다시 확인해 주세요', 'mark-reviewed', 'reviewed', '최종 검토 완료', 'ops-review-reopened') +
+    rows('review', '최종 검토', 'mark-reviewed', 'reviewed', '최종 검토 완료', 'ops-review-queue') +
+    rows('reviewed', '예약 진행 중', '', '', '', 'ops-review-approved');
 }
 function collectOpsPlanByDay_(){
   var days = {};
@@ -33351,12 +33511,13 @@ function collectOpsPlanByDay_(){
           done: false,
           bodyUnchanged: bodyUnchanged,
           hasVisual: draftHasReviewVisual_(draft),
-          inspectDone: draftInspectDone_(draft)
+          inspectDone: draftInspectDone_(draft),
+          directorChoices: readDirectorChoices_(draft)
         });
       } else {
         reviewState = resolveDraftReviewState_(draft);
       }
-      if(reviewState !== 'review' && reviewState !== 'prep' && reviewState !== 'rereview' && reviewState !== 'reviewed' && reviewState !== 'scheduled') return;
+      if(!(typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerReviewStateVisible && PlannerSyncRules.plannerReviewStateVisible(reviewState))) return;
       var ms = reviewMarkMs_(draft, reviewState);
       if(!ms) return;
       var channels = draftSavedChannelKeys_(draft);
@@ -33528,7 +33689,7 @@ function renderOpsPlanStripHTML_(when){
     var dt = new Date(origin.getFullYear(), origin.getMonth(), origin.getDate() + i, 12, 0, 0, 0);
     var ymd = opsPlanYmd_(dt);
     var items = days[ymd] || [];
-    var reviewCounts = { rereview: 0, prep: 0, review: 0, reviewed: 0, scheduled: 0 };
+    var reviewCounts = { rereview: 0, choice: 0, prep: 0, review: 0, reviewed: 0, scheduled: 0 };
     var seenReview = {};
     items.forEach(function(it){
       if(!it || it.kind !== 'review' || !Object.prototype.hasOwnProperty.call(reviewCounts, it.reviewState)) return;
@@ -33536,7 +33697,7 @@ function renderOpsPlanStripHTML_(when){
       seenReview[it.draftId] = true;
       reviewCounts[it.reviewState] += 1;
     });
-    var badges = ['rereview', 'prep', 'review', 'reviewed', 'scheduled'].map(function(name){
+    var badges = ['rereview', 'choice', 'prep', 'review', 'reviewed', 'scheduled'].map(function(name){
       var n = reviewCounts[name];
       if(!n) return '';
       var badge = opsReviewBadgeHTML_(name, n);
@@ -33559,7 +33720,7 @@ function renderOpsPlanStripHTML_(when){
     '<div class="ops-plan-strip-head"><strong>올라갈 글 · 2주</strong>' +
       '<button type="button" class="ops-upload-sched-btn" onclick="openUploadScheduleModal_()">업로드 스케줄</button></div>' +
     '<div class="ops-plan-row">' + chips + '</div>' +
-    '<p class="ops-kw-chip-hint">준비 중은 썸네일·검수이 검수가 아직 안 끝난 글, 검수 요청은 준규 님 확인을 기다리는 글, 검수 완료는 예약을 기다리는 글, 예약 완료는 그 날 확인할 글입니다. 재검수 필요는 예약 뒤 본문이 바뀐 글, 또는 예약 뒤 검수 완료(재확인)를 아직 누르지 않은 글입니다. 날짜를 누르면 그 글이 열립니다.</p>' +
+    '<p class="ops-kw-chip-hint">준비 중은 팀원이 글을 준비하는 글, 검토 요청은 원장님이 사진·문구를 고를 글, 최종 검토는 검수까지 끝나 원장님 결정을 기다리는 글, 예약 진행 중은 최종 검토가 끝나 발행 예약을 기다리는 글, 예약 완료는 그 날 확인할 글입니다. 재검수 필요는 예약 뒤 본문이 바뀐 글, 또는 예약 뒤 최종 검토 완료(재확인)를 아직 누르지 않은 글입니다. 날짜를 누르면 그 글이 열립니다.</p>' +
     renderOpsReviewQueueHTML_(days) + '</div>';
 }
 function paintOpsPlanStrip_(){
@@ -33601,7 +33762,7 @@ function openOpsPlanDay_(ymd){
       var ch = it.keys.map(getPublishChannelBadgeLabel_).filter(Boolean).join(' · ');
       var action = '';
       if(it.reviewState === 'review' || it.reviewState === 'rereview' || it.reviewState === 'prep'){
-        action = listMarkReviewedButtonHTML_(it.draftId, '검수 완료', 'ops-review-act', ' data-act="' + i + '"');
+        action = listMarkReviewedButtonHTML_(it.draftId, '최종 검토 완료', 'ops-review-act', ' data-act="' + i + '"');
       }
       return '<div class="ops-plan-pick-row" data-review-status="' + escapeHtml(it.reviewState || '') + '" data-draft-id="' + escapeHtml(it.draftId) + '">' +
         '<button type="button" class="ops-review-open" data-card-open="1" data-i="' + i + '">' +
@@ -34568,7 +34729,7 @@ function draftCardHTML(d, cat, isRec, draftIndex, compactInSeries, cardOpts) {
   var reviewAction = '';
   try {
     var reviewStateName = resolveDraftReviewState_(d);
-    if(reviewStateName === 'review' || reviewStateName === 'prep' || reviewStateName === 'rereview' || reviewStateName === 'reviewed' || reviewStateName === 'scheduled'){
+    if(typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerReviewStateVisible && PlannerSyncRules.plannerReviewStateVisible(reviewStateName)){
       reviewStateAttr = ' data-review-status="' + reviewStateName + '"';
     }
     reviewControls = renderDraftReviewBadgeHTML_(d);
@@ -46070,6 +46231,8 @@ function renderSheetEmpty(draft, cat) {
       <button type="button" onclick="genContent(event)" style="background:linear-gradient(135deg,#2DD4BF,#0EA5E9);color:#fff;border:none;border-radius:12px;padding:13px 28px;font-size:14px;font-weight:800;cursor:pointer;font-family:inherit;">초안 생성하기</button>
     </div>`;
   setSheetActionsHtml_('');
+  try { mountSheetInspectPanel_(); } catch(eInspectEmpty){}
+  try { mountSheetDirectorChoices_(); } catch(eChoiceEmpty){}
   bindSheetIntentFoldGrow_();
   scheduleWorkshopTextareaGrow_(document.getElementById('sheet-body'));
   scrollSheetBodyToStart_();
@@ -46305,6 +46468,7 @@ function renderSheetContent(content, opts) {
 
   document.getElementById('sheet-body').innerHTML = bodyHTML;
   try { mountSheetInspectPanel_(); } catch(eInspectPanel){}
+  try { mountSheetDirectorChoices_(); } catch(eChoicePanel){}
   setSheetActionsHtml_(sheetActionsHTMLForTab_(tab));
   if(typeof PlannerSocial !== 'undefined' && document.querySelector('#sheet-body [data-social-slot]')) PlannerSocial.hydrate();
   restoreTextFieldFocus_(focusSnap);
@@ -50162,7 +50326,7 @@ function sheetReviewButtonHTML_(){
   if(!show) return '';
   var label = (typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerReviewActionLabel)
     ? PlannerSyncRules.plannerReviewActionLabel(stateName, dirty, stored)
-    : '검수 완료';
+    : '최종 검토 완료';
   return '<button type="button" class="btn-sheet-review" data-review-surface="sheet" data-review-action="mark-reviewed" data-draft-id="' +
     escapeHtml(draft.id) + '" onclick="onSheetMarkReviewed_(event)">' + label + '</button>';
 }
@@ -50298,7 +50462,7 @@ async function onSheetMarkReviewed_(ev){
   var saved = persistOpenSheetEdits_();
   if(!saved.ok){
     if(ev){ try { ev.preventDefault(); ev.stopPropagation(); } catch(eEv){} }
-    setAppToast('저장하지 못해서 검수 완료로 바꾸지 않았어요. ' + (saved.message || ''), { duration: 4200, variant: 'err' });
+    setAppToast('저장하지 못해서 최종 검토 완료로 바꾸지 않았어요. ' + (saved.message || ''), { duration: 4200, variant: 'err' });
     return;
   }
   if(!reviewActionEventIsDeliberate_(ev, state.selectedId, 'reviewed')) return;
@@ -50306,7 +50470,7 @@ async function onSheetMarkReviewed_(ev){
   var thumb = await saveOpenThumbToDraftIfNeeded_();
   if(!thumb.ok){
     if(ev){ try { ev.preventDefault(); ev.stopPropagation(); } catch(eEv2){} }
-    setAppToast('저장하지 못해서 검수 완료로 바꾸지 않았어요. ' + (thumb.message || ''), { duration: 4200, variant: 'err' });
+    setAppToast('저장하지 못해서 최종 검토 완료로 바꾸지 않았어요. ' + (thumb.message || ''), { duration: 4200, variant: 'err' });
     return;
   }
   reviewActionPointerKey_ = pointerKey;

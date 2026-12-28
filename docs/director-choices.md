@@ -25,7 +25,7 @@
 }
 ```
 
-선택의 기준 저장 위치는 **`value.value.directorChoices`** 입니다. `value.directorChoices`나 행 맨 바깥에 두면 플래너가 카드 필드로 읽지 않습니다. 저장·동기화·재생성 뒤에도 이 칸을 기준으로 고른 값을 다시 채웁니다.
+선택의 기준 저장 위치는 **`value.value.directorChoices`** 입니다. `value.directorChoices`나 행 맨 바깥에 두면 플래너가 카드 필드로 읽지 않습니다. 「원장님이 고른 것」 요약은 이 칸을 보여 줍니다. 고른 값은 고르거나 선택 완료할 때 카드 내용에 한 번만 반영합니다. 그 뒤 문구를 고쳐도 카드를 다시 열거나 저장한다고 처음 고른 값으로 되돌리거나 문장을 다시 붙이지 않습니다. 카드 내용이 아직 없으면 빈 초안을 만들지 않고, 내용이 생긴 뒤 한 번 반영합니다. 새 검토 요청을 다시 받아 완료하면 그 회차만 한 번 반영합니다.
 
 override 행 `override:<카드ID>`의 `value`는 감싸지 않은 객체입니다. 여기에 `reviewStatus`가 있으면 카드 행과 함께 읽습니다. 카드 행에 `directorChoices`가 없으면 `override:<카드ID>`의 `value.directorChoices`도 읽습니다.
 
@@ -61,6 +61,23 @@ override 행 `override:<카드ID>`의 `value`는 감싸지 않은 객체입니�
 | 예약 완료 | 채널 예약 시각이 있거나 `reviewStatus: "scheduled"` | 발행이 |
 
 봇은 `reviewed`를 쓰지 않습니다.
+
+## 선택 완료 알림
+
+원장님이 「선택 완료 · 준비 중으로」를 누르면, 저장이 서버에 반영된 뒤 기존 `review-notify` 함수로 한 번 알립니다. 이벤트 이름은 `choices_completed`이고, `review_completed`로 보내지 않습니다. 같은 완료 회차는 한 번만 보냅니다.
+
+```json
+{
+  "event": "choices_completed",
+  "draftId": "d3-c1795000000001",
+  "title": "카드 제목",
+  "date": "2026-12-29",
+  "channels": ["blog", "insta"],
+  "at": "2026-12-28T01:00:00.000Z"
+}
+```
+
+함수는 서버 draft 또는 override에 `directorChoices.status`가 `done`인 카드만 전달합니다. 이 이벤트를 받으려면 `supabase/functions/review-notify/index.ts`를 Supabase에 다시 배포해야 합니다. 이 저장소 작업에서는 배포하지 않습니다.
 
 ## 검토 요청 JSON
 

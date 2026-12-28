@@ -648,7 +648,8 @@ var PlannerSyncRules = (function(){
       selectedId: String(raw.selectedId || '').trim(),
       selectedUrl: String(raw.selectedUrl || raw.selectedSrc || '').trim(),
       selectedText: String(raw.selectedText || raw.selectedValue || '').trim(),
-      selectedFileName: String(raw.selectedFileName || raw.fileName || '').trim()
+      selectedFileName: String(raw.selectedFileName || raw.fileName || '').trim(),
+      appliedKey: String(raw.appliedKey || '').trim()
     };
   }
   function plannerDirectorChoiceItemDone(item){
@@ -668,6 +669,7 @@ var PlannerSyncRules = (function(){
       status: status,
       requestedAt: String(raw.requestedAt || '').trim(),
       completedAt: String(raw.completedAt || '').trim(),
+      notifiedAt: String(raw.notifiedAt || '').trim(),
       items: items
     };
   }

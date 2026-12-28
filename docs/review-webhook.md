@@ -32,6 +32,8 @@
 
 `channels`는 `blog`, `insta`, `threads` 같은 칸 이름입니다. 함수는 서버에 `reviewStatus`가 `reviewed`로 저장된 카드만 전달합니다. 아직 저장 전이면 보내지 않습니다.
 
+선택 완료는 같은 함수로 `event`만 `choices_completed`로 보냅니다. 본문 모양은 위와 같고, 서버에 `directorChoices.status`가 `done`인 카드만 전달합니다. `review_completed`와 섞지 않습니다. 이 이벤트를 쓰려면 함수를 다시 배포해야 합니다.
+
 ## 배포
 
 함수 코드는 `supabase/functions/review-notify/index.ts` 입니다. 대시보드에서 함수를 만들 때는 그 파일 전체를 붙여 넣습니다. JWT 확인은 켜 둡니다.

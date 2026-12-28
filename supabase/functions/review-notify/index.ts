@@ -32,6 +32,16 @@ function statusOf(value: unknown){
   return raw
 }
 
+function choicesDone(value: unknown){
+  if(!value || typeof value !== 'object') return false
+  const row = value as Record<string, unknown>
+  const inner = row.value && typeof row.value === 'object'
+    ? (row.value as Record<string, unknown>).directorChoices
+    : null
+  const bag = (inner && typeof inner === 'object' ? inner : row.directorChoices) as Record<string, unknown> | null
+  return !!bag && String(bag.status || '') === 'done'
+}
+
 function headerValue(key: string){
   const prefix = Deno.env.get('REVIEW_WEBHOOK_PREFIX')
   if(prefix == null || prefix === '') return 'Bearer ' + key
@@ -56,17 +66,26 @@ Deno.serve(async (req) => {
 
   let body: Record<string, unknown> = {}
   try { body = await req.json() } catch(_e){ return json({ ok: false, message: 'bad body' }, 400) }
-  if(body.event !== 'review_completed') return json({ ok: false, message: 'bad event' }, 400)
+  const eventName = String(body.event || '')
+  if(eventName !== 'review_completed' && eventName !== 'choices_completed') return json({ ok: false, message: 'bad event' }, 400)
   const draftId = String(body.draftId || '').trim()
   if(!draftId) return json({ ok: false, message: 'draft' }, 400)
 
   const keys = ['draft:' + draftId, 'override:' + draftId]
   const rows = await supabase.from('planner_entities').select('key,value,deleted').in('key', keys)
   if(rows.error) return json({ ok: false, message: 'read' }, 500)
-  const reviewed = ((rows.data || []) as EntityRow[]).some(function(row){
-    return !!row && !row.deleted && statusOf(row.value) === 'reviewed'
-  })
-  if(!reviewed) return json({ ok: false, message: 'not reviewed' }, 409)
+  const list = (rows.data || []) as EntityRow[]
+  if(eventName === 'review_completed'){
+    const reviewed = list.some(function(row){
+      return !!row && !row.deleted && statusOf(row.value) === 'reviewed'
+    })
+    if(!reviewed) return json({ ok: false, message: 'not reviewed' }, 409)
+  } else {
+    const done = list.some(function(row){
+      return !!row && !row.deleted && choicesDone(row.value)
+    })
+    if(!done) return json({ ok: false, message: 'choices not done' }, 409)
+  }
 
   const url = String(Deno.env.get('REVIEW_WEBHOOK_URL') || '').trim()
   const key = String(Deno.env.get('REVIEW_WEBHOOK_KEY') || '')
@@ -75,7 +94,7 @@ Deno.serve(async (req) => {
 
   const channels = Array.isArray(body.channels) ? body.channels.map(function(ch){ return String(ch) }) : []
   const outbound = {
-    event: 'review_completed',
+    event: eventName,
     draftId: draftId,
     title: String(body.title || ''),
     date: String(body.date || ''),

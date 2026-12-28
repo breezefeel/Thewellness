@@ -102,6 +102,44 @@ assert(grab('mountSheetDirectorChoices_').indexOf("insertAdjacentHTML('afterbegi
 assert(css.indexOf('.sheet-choice-photo') >= 0 && css.indexOf('.ops-review-badge.is-choice') >= 0, '사진 후보와 검토 요청 배지 스타일');
 assert(grab('sheetDirectorChoiceItemHTML_').indexOf('직접 고치기') >= 0, '문장은 직접 고칠 수 있다');
 assert(src.indexOf('window.confirmSheetDirectorChoices_') >= 0 && src.indexOf('draft.inspectDone = false') >= 0, '선택을 마치면 검수를 다시 받는다');
+assert(grab('mountSheetDirectorChoices_').indexOf('rehydrateDirectorChoicesIntoContent_') < 0, '카드를 열 때 고른 값을 다시 덮어쓰지 않는다');
+assert(src.indexOf('function restoreMissingChoiceFields_') < 0 && grab('persistDraftContent_').indexOf('plannerApplyDirectorChoiceToContent') < 0, '저장할 때 고른 값을 다시 넣지 않는다');
+assert(grab('applyDirectorChoiceItemOnce_').indexOf('appliedKey') >= 0 && grab('applyDirectorChoiceItemOnce_').indexOf('{ images: {} }') < 0, '선택은 한 번만 반영하고 빈 초안을 만들지 않는다');
+assert(grab('loadedDraftContent_').indexOf('getDraftContent_') >= 0, '내용이 없으면 반영을 건너뛴다');
+assert(grab('choicesNotifyPayload_').indexOf("base.event = 'choices_completed'") >= 0, '선택 완료 알림 이벤트는 choices_completed');
+assert(grab('notifyChoicesCompletedAfterSave_').indexOf("event: 'choices_completed'") >= 0 && grab('notifyChoicesCompletedAfterSave_').indexOf('review_completed') < 0, '선택 완료 알림은 review_completed로 보내지 않는다');
+assert(grab('notifyChoicesCompletedAfterSave_').indexOf('_plannerSafeMode') >= 0, '안전 모드에서는 선택 알림을 보내지 않는다');
+var notifySrc = fs.readFileSync(path.join(dir, 'supabase/functions/review-notify/index.ts'), 'utf8');
+assert(notifySrc.indexOf("eventName !== 'choices_completed'") >= 0 && notifySrc.indexOf('choicesDone') >= 0, '알림 함수는 choices_completed를 받는다');
+assert(notifySrc.indexOf("event: eventName") >= 0 && notifySrc.indexOf("event: 'review_completed'") < 0, '알림 함수는 받은 이벤트 이름을 그대로 전달한다');
+assert(docs.indexOf('choices_completed') >= 0 && docs.indexOf('다시 배포') >= 0, '문서는 선택 완료 알림과 재배포를 적는다');
+var keptApply = R.plannerNormalizeDirectorChoices({ status: 'done', items: [{ id: 'thumb-copy', kind: 'text', target: 'thumb-copy', selectedText: '처음 문구', appliedKey: 'thumb-copy|||처음 문구|' }] });
+assert(keptApply.items[0].appliedKey.indexOf('처음 문구') >= 0, '한 번 반영한 표시는 카드 선택 칸에 남는다');
+
+var applyCtx = {
+  state: { published: {}, generatedOnly: {} },
+  PlannerSyncRules: R,
+  findDraftByIdAnywhere_: function(){ return applyCtx.draft; },
+  getDraftContent_: function(){ return applyCtx.content; },
+  persistDraftContent_: function(id, content){ applyCtx.saved = content; applyCtx.stateSaved = true; },
+  draft: { id: 'd1' },
+  content: null,
+  saved: null
+};
+vm.createContext(applyCtx);
+['directorChoiceApplyKey_', 'loadedDraftContent_', 'applyDirectorChoiceItemOnce_'].forEach(function(name){
+  vm.runInContext(grab(name), applyCtx);
+});
+var item = { id: 'thumb-copy', kind: 'text', target: 'thumb-copy', selectedText: '처음 문구' };
+assert(applyCtx.applyDirectorChoiceItemOnce_(applyCtx.draft, item) === false && applyCtx.stateSaved !== true, '내용이 없으면 빈 초안을 만들지 않는다');
+assert(!applyCtx.state.published.d1 && !applyCtx.state.generatedOnly.d1, '내용이 없을 때 published·generated를 비우지 않는다');
+applyCtx.content = { images: { thumbMakerState: { v: 1, fields: { hero: '처음 문구' } } } };
+assert(applyCtx.applyDirectorChoiceItemOnce_(applyCtx.draft, item) === true, '내용이 있으면 선택을 한 번 반영한다');
+applyCtx.content.images.thumbMakerState.fields.hero = '나중에 고친 문구';
+assert(applyCtx.applyDirectorChoiceItemOnce_(applyCtx.draft, item) === false, '같은 선택은 다시 반영하지 않는다');
+assert(applyCtx.content.images.thumbMakerState.fields.hero === '나중에 고친 문구', '나중에 고친 썸네일 문구는 그대로 남는다');
+item.selectedText = '새 회차 문구';
+assert(applyCtx.applyDirectorChoiceItemOnce_(applyCtx.draft, item) === true && applyCtx.content.images.thumbMakerState.fields.hero === '새 회차 문구', '새 선택 회차는 한 번 반영한다');
 assert(grab('setDraftReviewStatus_').indexOf("norm !== 'reviewed' && norm !== 'scheduled'") >= 0, '최종 승인은 기존 reviewed 저장을 유지한다');
 assert(!/한 번에|끝내기|페이스리프트|펴는|완치|진료|더웰니스|경락/.test(grab('sheetDirectorChoicesHTML_') + grab('sheetInspectPanelHTML_')), '새 문구에 금지어 없음');
 

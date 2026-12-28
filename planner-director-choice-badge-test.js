@@ -31,18 +31,27 @@ assert(index.indexOf('id="sheet-choice-badges"') >= 0, '카드 헤더에 선택 
 assert(index.indexOf('id="sheet-choice-badges"') < index.indexOf('id="sheet-edit-info"'), '배지는 카드 정보 왼쪽에 있다');
 assert(css.indexOf('.sheet-choice-badge.is-todo') >= 0 && css.indexOf('.sheet-choice-badge.is-saved') >= 0, '선택 전·후 배지 색이 다르다');
 assert(css.indexOf('.sheet-choice-badge-check') >= 0, '저장된 배지에 체크 표시가 있다');
-assert(css.indexOf('@media (max-width: 640px)') >= 0 && css.indexOf('.sheet-choice-badges { order: 1;') >= 0, '좁은 화면에서 배지가 제목 아래, 카드 정보·닫기와 같이 있다');
+assert(css.indexOf('@media (max-width: 640px)') >= 0 && css.indexOf('.sheet-header.has-choice-badges .sheet-choice-badges { order: 1;') >= 0, '좁은 화면에서 배지가 있을 때만 제목 아래, 카드 정보·닫기와 같이 있다');
+assert(css.indexOf('.sheet-header.has-choice-badges .sheet-title { flex: 1 1 100%;') >= 0 && !/(^|\n)\s*\.sheet-title \{[^}]*flex:\s*1 1 100%/.test(css), '배지 없는 카드 헤더는 두 줄로 바꾸지 않는다');
+assert(css.indexOf('.sheet-choice-badge.is-saving') >= 0, '저장 중 배지 스타일이 있다');
 assert(docs.indexOf('배지 색은 이 칸이 서버에 반영된 뒤에만') >= 0, '문서는 서버 반영 뒤에만 배지 색을 바꾼다고 적는다');
 var pickSrc = src.slice(src.indexOf('window.pickSheetDirectorChoice_'), src.indexOf('window.previewSheetDirectorChoiceText_'));
 var saveSrc = src.slice(src.indexOf('window.saveSheetDirectorChoiceText_'), src.indexOf('function applySheetDirectorChoiceCustomTextsLocal_'));
 assert(pickSrc.indexOf('persistDirectorChoicesToServer_') >= 0, '고르면 서버 저장을 기다린다');
 assert(saveSrc.indexOf('persistDirectorChoicesToServer_') >= 0, '직접 고친 문장도 서버 저장을 기다린다');
 assert(grab('failDirectorChoiceSave_').indexOf('선택을 저장하지 못했습니다') >= 0, '저장 실패는 알리고 이전 상태로 되돌린다');
+assert(grab('restoreDirectorChoiceContentFields_').indexOf('observeSentence') >= 0 && grab('restoreDirectorChoiceSave_').indexOf('loadedDraftContent_') >= 0, '저장 실패 되돌리기는 선택 칸만 이전 값으로 돌린다');
 assert(src.indexOf('oninput="saveSheetDirectorChoiceText_') < 0, '직접 입력은 키마다 저장하지 않는다');
+assert(grab('flushSheetDirectorChoiceCustomTexts_').indexOf('sheetChoiceCustomIsDirty_') >= 0, '직접 고치기 칸은 사용자가 입력한 경우에만 저장한다');
+assert(src.slice(src.indexOf('window.toggleSheetDirectorChoiceBadge_'), src.indexOf('function sheetDirectorChoiceSummaryHTML_')).indexOf('flushSheetDirectorChoiceCustomTexts_') >= 0, '다른 배지나 접기를 누르면 입력한 문장을 먼저 저장한다');
+assert(src.slice(src.indexOf('window.toggleSheetDirectorChoiceBadge_'), src.indexOf('function sheetDirectorChoiceSummaryHTML_')).indexOf('revealSheetChoicePanel_') >= 0, '배지를 눌러 열면 패널이 보이게 스크롤한다');
 assert(grab('settleDirectorChoicesBeforeClose_').indexOf('confirmSheetDirectorChoices_') >= 0, '모두 고른 채 닫으면 선택 완료와 같다');
-assert(grab('closeSheet').indexOf('choicesSettled') >= 0, '닫기 버튼과 다른 닫기 경로가 같은 완료 처리를 탄다');
+assert(grab('closeSheet').indexOf('sheetChoiceCloseNeedsWait_') >= 0 && grab('closeSheet').indexOf('state.selectedId !== closeDraftId') >= 0, '선택 없는 카드는 바로 닫고, 기다리는 사이 다른 카드는 닫지 않는다');
 assert(grab('sheetDirectorChoicesHTML_').indexOf('선택 완료 · 준비 중으로') < 0, '선택 패널에 별도 완료 버튼을 두지 않는다');
-assert(R.plannerFooterShowsChoiceComplete('choice') === true, '하단 선택 완료 버튼은 그대로 둔다');
+assert(grab('sheetDirectorChoiceItemHTML_').indexOf('<h3>') < 0 && grab('sheetDirectorChoicesHTML_').indexOf('<h2>') >= 0, '패널 제목과 항목 제목이 같은 말로 두 번 나오지 않는다');
+assert(grab('sheetChoiceHintHTML_').indexOf('모두 고르고 닫으면 팀 준비로 넘어갑니다') >= 0 && grab('sheetReviewButtonHTML_').indexOf('sheetChoiceHintHTML_') >= 0, '검토 요청 하단은 닫기 안내만 둔다');
+var requestCloseSrc = src.slice(src.indexOf('window.requestCloseSheet_'), src.indexOf('function syncSheetLeaveThumbNote_'));
+assert(requestCloseSrc.indexOf('settleSheetDirtyAfterDirectorChoices_') >= 0, '선택으로 생긴 변경은 닫기 전에 저장된 것으로 정리한다');
 
 var pending = {
   status: 'pending',
@@ -143,11 +152,49 @@ vm.createContext(pushCtx);
 vm.runInContext(grab('directorChoicePushSaved_'), pushCtx);
 assert(pushCtx.directorChoicePushSaved_({ ok: true }, 'd1') === true, '서버 저장이 반영되면 성공');
 assert(pushCtx.directorChoicePushSaved_({ ok: false }, 'd1') === false, '서버 저장 실패는 실패');
+assert(pushCtx.directorChoicePushSaved_({ ok: false, skipped: true }, 'd1') === false, '모의 동기화가 건너뛰면 성공으로 보지 않는다');
+assert(pushCtx.directorChoicePushSaved_({ ok: true, conflict: true }, 'd1') === false, '충돌이면 성공으로 보지 않는다');
 pushCtx.queued = true;
 assert(pushCtx.directorChoicePushSaved_({ ok: true }, 'd1') === false, '아직 대기열에 있으면 반영으로 보지 않는다');
 pushCtx.queued = false;
 pushCtx.safe = true;
 assert(pushCtx.directorChoicePushSaved_({ ok: false, skipped: true, safeMode: true }, 'd1') === true, '동기화를 멈춘 확인 화면에서는 이 기기 저장을 반영으로 본다');
+pushCtx.safe = false;
+
+var restoreCtx = {};
+vm.createContext(restoreCtx);
+vm.runInContext(grab('restoreDirectorChoiceContentFields_'), restoreCtx);
+var prevSnap = {
+  blog: { draft: '처음 본문', observeSentence: '' },
+  images: { selectedThumbCopy: '', thumbMakerState: { fields: { hero: '처음 문구' } } },
+  directorChoiceResults: {}
+};
+var liveNow = {
+  blog: { draft: '저장 중 고친 본문', observeSentence: '고른 문장' },
+  images: { selectedThumbCopy: '고른 문구', thumbMakerState: { fields: { hero: '고른 문구' } } },
+  directorChoiceResults: { observe: { value: '고른 문장' } }
+};
+var restored = restoreCtx.restoreDirectorChoiceContentFields_(prevSnap, liveNow, { kind: 'text', selectedText: '고른 문구' });
+assert(restored.blog.draft === '저장 중 고친 본문', '저장 실패 되돌리기는 저장 중 고친 본문을 남긴다');
+assert(!restored.blog.observeSentence && !restored.images.selectedThumbCopy, '저장 실패 되돌리기는 선택 칸만 이전으로 돌린다');
+assert(restored.images.thumbMakerState.fields.hero === '처음 문구', '실패한 문구 선택이 편집기 문구를 바꿨으면 이전 문구로 돌린다');
+
+var waitCtx = {
+  PlannerSyncRules: R,
+  state: { selectedId: 'd1', _directorChoiceSavingItem: '', _sheetChoiceCustomDirty: {} },
+  findDraftByIdAnywhere_: function(){ return waitCtx.draft; },
+  readDirectorChoices_: function(d){ return d && d.directorChoices; },
+  draft: { id: 'd1', directorChoices: null }
+};
+vm.createContext(waitCtx);
+vm.runInContext(grab('sheetChoiceCloseNeedsWait_'), waitCtx);
+assert(waitCtx.sheetChoiceCloseNeedsWait_('d1') === false, '선택 항목이 없으면 닫기를 기다리지 않는다');
+waitCtx.draft.directorChoices = { status: 'done', items: [{ id: 'observe', kind: 'text', selectedText: '문장' }] };
+assert(waitCtx.sheetChoiceCloseNeedsWait_('d1') === false, '이미 끝난 선택은 닫기를 기다리지 않는다');
+waitCtx.draft.directorChoices = { status: 'pending', items: [{ id: 'observe', kind: 'text', selectedText: '', candidates: [{ id: 'o1', text: '문장' }] }] };
+assert(waitCtx.sheetChoiceCloseNeedsWait_('d1') === false, '일부만 고른 대기 카드는 저장 중이 아니면 바로 닫을 수 있다');
+waitCtx.draft.directorChoices.items[0].selectedText = '문장';
+assert(waitCtx.sheetChoiceCloseNeedsWait_('d1') === true, '모두 고른 대기 카드는 닫을 때 선택 완료를 기다린다');
 
 var closeDraft = {
   id: 'd1',

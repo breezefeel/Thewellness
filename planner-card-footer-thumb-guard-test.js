@@ -26,7 +26,7 @@ function grab(name){
   throw new Error('unclosed ' + name);
 }
 
-assert(R.plannerFooterShowsChoiceComplete('choice') === true, '검토 요청은 선택 완료');
+assert(R.plannerFooterShowsChoiceComplete('choice') === true, '검토 요청은 선택 안내');
 assert(R.plannerFooterShowsPrepWait('prep') === true, '준비 중은 검수 대기');
 assert(R.plannerFooterShowsReview('review', false, 'review') === true, '최종 검토는 승인 버튼');
 assert(R.plannerFooterShowsReview('rereview', false, 'review') === true, '재검수 필요는 승인 버튼');
@@ -53,7 +53,7 @@ function footerFor(stateName, bag, extra){
     isDailyShareCategory: function(){ return false; }
   };
   vm.createContext(ctx);
-  ['sheetUsesReviewFooter_', 'sheetSaveButtonHTML_', 'directorChoicesReadyForFooter_', 'sheetChoiceCompleteButtonHTML_', 'sheetPrepWaitHTML_', 'sheetReviewButtonHTML_', 'sheetFooterActionsHTML_', 'sheetActionsHTMLForTab_'].forEach(function(n){
+  ['sheetUsesReviewFooter_', 'sheetSaveButtonHTML_', 'directorChoicesReadyForFooter_', 'sheetChoiceHintHTML_', 'sheetChoiceCompleteButtonHTML_', 'sheetPrepWaitHTML_', 'sheetReviewButtonHTML_', 'sheetFooterActionsHTML_', 'sheetActionsHTMLForTab_'].forEach(function(n){
     vm.runInContext(grab(n), ctx);
   });
   return ctx.sheetActionsHTMLForTab_('images');
@@ -64,11 +64,11 @@ var pendingBag = {
   items: [{ id: 'thumb-photo', kind: 'photo', selectedId: '', candidates: [{ id: 'p1', url: 'https://example.com/a.jpg' }] }]
 };
 var choiceHtml = footerFor('choice', pendingBag);
-assert(/선택 완료/.test(choiceHtml) && /disabled/.test(choiceHtml) && !/최종 검토 완료/.test(choiceHtml), '검토 요청 하단은 아직 고르지 않으면 선택 완료가 비활성');
+assert(/모두 고르고 닫으면 팀 준비로 넘어갑니다/.test(choiceHtml) && !/선택 완료/.test(choiceHtml) && !/최종 검토 완료/.test(choiceHtml), '검토 요청 하단은 선택 완료 버튼 없이 닫기 안내만 둔다');
 pendingBag.items[0].selectedId = 'p1';
 pendingBag.items[0].selectedUrl = 'https://example.com/a.jpg';
 var choiceReady = footerFor('choice', pendingBag);
-assert(/선택 완료/.test(choiceReady) && !/disabled/.test(choiceReady), '모두 고르면 선택 완료를 누를 수 있다');
+assert(/모두 고르고 닫으면 팀 준비로 넘어갑니다/.test(choiceReady) && !/선택 완료/.test(choiceReady), '모두 골라도 하단은 닫기 안내만 둔다');
 var prepHtml = footerFor('prep');
 assert(/준비 중 · 검수 대기/.test(prepHtml) && !/최종 검토 완료/.test(prepHtml) && !/선택 완료/.test(prepHtml), '준비 중 하단은 검수 대기만');
 var prepNoThumb = footerFor('prep', null, { inspectDone: true, visual: false });
@@ -114,15 +114,15 @@ var paintCtx = {
   setSheetActionsHtml_: function(html){ footEl.html = html; }
 };
 vm.createContext(paintCtx);
-['sheetUsesReviewFooter_', 'sheetSaveButtonHTML_', 'directorChoicesReadyForFooter_', 'sheetChoiceCompleteButtonHTML_', 'sheetPrepWaitHTML_', 'sheetReviewButtonHTML_', 'sheetFooterActionsHTML_', 'sheetActionsHTMLForTab_', 'paintSheetFooter_'].forEach(function(n){
+['sheetUsesReviewFooter_', 'sheetSaveButtonHTML_', 'directorChoicesReadyForFooter_', 'sheetChoiceHintHTML_', 'sheetChoiceCompleteButtonHTML_', 'sheetPrepWaitHTML_', 'sheetReviewButtonHTML_', 'sheetFooterActionsHTML_', 'sheetActionsHTMLForTab_', 'paintSheetFooter_'].forEach(function(n){
   vm.runInContext(grab(n), paintCtx);
 });
 footEl.html = paintCtx.sheetActionsHTMLForTab_('blog');
 footEl.attrs['data-footer-html'] = footEl.html;
-assert(/disabled/.test(footEl.html), '처음에는 선택 완료가 비활성');
+assert(/모두 고르고 닫으면 팀 준비로 넘어갑니다/.test(footEl.html) && !/선택 완료/.test(footEl.html), '처음에도 하단은 닫기 안내만 둔다');
 liveBag.items[0].selectedText = '앉을 때 골반을 먼저 봅니다.';
 paintCtx.paintSheetFooter_();
-assert(/선택 완료/.test(footEl.html) && !/disabled/.test(footEl.html), '직접 고친 문장이 저장되면 하단 선택 완료가 바로 켜진다');
+assert(/모두 고르고 닫으면 팀 준비로 넘어갑니다/.test(footEl.html) && !/선택 완료/.test(footEl.html), '문장을 골라도 하단은 닫기 안내만 둔다');
 
 var closeAt = src.indexOf('window.onSheetChoiceComplete_');
 var closeFn = closeAt >= 0 ? src.slice(closeAt, src.indexOf('function settleSheetDirtyAfterDirectorChoices_')) : '';
@@ -130,7 +130,7 @@ assert(closeFn.indexOf('settleSheetDirtyAfterDirectorChoices_') >= 0 && closeFn.
 var confirmChoiceAt = src.indexOf('window.confirmSheetDirectorChoices_');
 var confirmChoiceFn = confirmChoiceAt >= 0 ? src.slice(confirmChoiceAt, src.indexOf('window.onSheetChoiceComplete_')) : '';
 assert(confirmChoiceFn.indexOf('applySheetDirectorChoiceCustomTextsLocal_') >= 0, '선택 완료는 직접 고친 문장을 먼저 읽는다');
-assert(grab('sheetDirectorChoiceItemHTML_').indexOf('oninput="previewSheetDirectorChoiceText_()"') >= 0, '직접 고치기 입력 중에는 하단 버튼만 맞춘다');
+assert(grab('sheetDirectorChoiceItemHTML_').indexOf('oninput="previewSheetDirectorChoiceText_(this)"') >= 0, '직접 고치기 입력 중에는 입력 표시만 켠다');
 assert(grab('sheetDirectorChoiceItemHTML_').indexOf('onblur=') >= 0 && grab('sheetDirectorChoiceItemHTML_').indexOf('oninput="saveSheetDirectorChoiceText_') < 0, '직접 고치기는 입력마다 서버에 쓰지 않는다');
 var saveChoiceSrc = src.slice(src.indexOf('window.saveSheetDirectorChoiceText_'), src.indexOf('function flushSheetDirectorChoiceCustomTexts_'));
 assert(saveChoiceSrc.indexOf('next === String(item.selectedText') >= 0 && saveChoiceSrc.indexOf('return true;') >= 0, '같은 문장이면 저장과 다시 그리기를 건너뛴다');

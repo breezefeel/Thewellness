@@ -42,7 +42,7 @@ assert(R.plannerReviewStateLabel('review') === '최종 검토', '기존 review �
 assert(R.plannerReviewStateLabel('reviewed') === '예약 진행 중', 'reviewed 화면 이름은 예약 진행 중');
 assert(R.plannerNormalizeReviewStatus('reviewed') === 'reviewed', '예약 승인 저장 값은 reviewed 그대로');
 assert(R.plannerFooterShowsReview('choice', false, '') === false, '검토 요청 카드에는 최종 검토 버튼을 두지 않는다');
-assert(R.plannerFooterShowsChoiceComplete('choice') === true, '검토 요청 하단은 선택 완료를 보여 준다');
+assert(R.plannerFooterShowsChoiceComplete('choice') === true, '검토 요청 하단은 선택 안내를 보여 줄 수 있다');
 
 var picked = R.plannerNormalizeDirectorChoices(pending);
 picked.items[0].selectedId = 'p1';
@@ -103,7 +103,7 @@ assert(grab('sheetDirectorChoicesHTML_').indexOf('_sheetChoiceOpenItem') >= 0 &&
 assert(grab('closeSheet').indexOf('settleDirectorChoicesBeforeClose_') >= 0, '카드를 닫을 때 모두 고른 선택을 마친다');
 var choiceCloseAt = src.indexOf('window.onSheetChoiceComplete_');
 var choiceCloseFn = choiceCloseAt >= 0 ? src.slice(choiceCloseAt, src.indexOf('function choicesNotifyPayload_')) : '';
-assert(grab('sheetChoiceCompleteButtonHTML_').indexOf('선택 완료') >= 0 && grab('sheetReviewButtonHTML_').indexOf('sheetChoiceCompleteButtonHTML_') >= 0 && choiceCloseFn.indexOf('confirmSheetDirectorChoices_') >= 0 && choiceCloseFn.indexOf('requestCloseSheet_') >= 0, '검토 요청 하단 선택 완료는 기존 저장 뒤 카드를 닫는다');
+assert(grab('sheetChoiceHintHTML_').indexOf('모두 고르고 닫으면 팀 준비로 넘어갑니다') >= 0 && grab('sheetReviewButtonHTML_').indexOf('sheetChoiceHintHTML_') >= 0 && grab('sheetReviewButtonHTML_').indexOf('선택 완료') < 0, '검토 요청 하단은 선택 완료 버튼 없이 닫기 안내만 둔다');
 assert(grab('thumbSavedImageUrl_').indexOf('https') < 0, '완성 썸네일 주소는 https를 따로 허용하지 않는다');
 assert(docs.indexOf('"target": "blog.explanation"') < 0, '문서 예시는 explanation을 덮어쓰는 target으로 쓰지 않는다');
 

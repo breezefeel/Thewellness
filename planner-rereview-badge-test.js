@@ -41,12 +41,12 @@ assert(R.plannerStripReviewState({ planned: true, scheduled: true, reviewStatus:
 assert(R.plannerStripReviewState({ planned: true, scheduled: true, reviewStatus: 'reviewed' }) === 'scheduled', '재확인이 끝난 카드의 띠는 예약 완료');
 
 // 2) 버튼 문구: 재확인과 본문 수정을 구분한다
-assert(R.plannerReviewActionLabel('rereview', false, 'scheduled') === '검수 완료 (재확인)', '12/4 재확인 카드 버튼');
-assert(R.plannerReviewActionLabel('rereview', false, '') === '검수 완료 (재확인)', '저장값 없는 예약 카드 버튼도 재확인');
-assert(R.plannerReviewActionLabel('scheduled', false, 'scheduled') === '검수 완료 (재확인)', '예전 표시 상태가 예약 완료여도 같은 문구');
-assert(R.plannerReviewActionLabel('rereview', false, 'review') === '검수 완료', '본문이 바뀐 카드는 검수 완료');
-assert(R.plannerReviewActionLabel('rereview', true, 'scheduled') === '검수 완료', '고치는 중이면 재확인 문구를 쓰지 않는다');
-assert(R.plannerReviewActionLabel('reviewed', false, 'reviewed') === '검수 완료', '검수 완료 카드 기본 문구');
+assert(R.plannerReviewActionLabel('rereview', false, 'scheduled') === '최종 검토 완료 (재확인)', '12/4 재확인 카드 버튼');
+assert(R.plannerReviewActionLabel('rereview', false, '') === '최종 검토 완료 (재확인)', '저장값 없는 예약 카드 버튼도 재확인');
+assert(R.plannerReviewActionLabel('scheduled', false, 'scheduled') === '최종 검토 완료 (재확인)', '예전 표시 상태가 예약 완료여도 같은 문구');
+assert(R.plannerReviewActionLabel('rereview', false, 'review') === '최종 검토 완료', '본문이 바뀐 카드는 최종 검토 완료');
+assert(R.plannerReviewActionLabel('rereview', true, 'scheduled') === '최종 검토 완료', '고치는 중이면 재확인 문구를 쓰지 않는다');
+assert(R.plannerReviewActionLabel('reviewed', false, 'reviewed') === '최종 검토 완료', '예약 진행 중 카드 기본 문구');
 
 // 3) 화면이 같은 헬퍼를 쓴다
 assert(/plannerNeedsRereview\(card\)/.test(fs.readFileSync(path.join(dir, 'planner-sync-rules.js'), 'utf8')), '표시 상태는 plannerNeedsRereview를 따른다');
@@ -56,7 +56,7 @@ assert(/plannerResolveReviewState/.test(grab('resolveDraftReviewState_')), '카�
 assert(!/확인이 필요한 글입니다|본문을 다시 확인했다면|예약한 뒤 본문이 바뀌었습니다/.test(grab('paintSheetReviewBar_')), '카드 상세 상단 안내 줄을 두지 않는다');
 assert(/plannerReviewActionLabel/.test(grab('sheetReviewButtonHTML_')), '하단 버튼이 재확인과 검수 완료를 나눈다');
 assert(/다시 확인해 주세요/.test(grab('renderOpsReviewQueueHTML_')), '현황 목록 묶음이 재확인 카드도 담는다');
-assert(/검수 완료\(재확인\)를 아직 누르지 않은 글/.test(grab('renderOpsPlanStripHTML_')), '2주 띠 안내가 재확인 카드를 포함한다');
+assert(/최종 검토 완료\(재확인\)를 아직 누르지 않은 글/.test(grab('renderOpsPlanStripHTML_')), '2주 띠 안내가 재확인 카드를 포함한다');
 assert(!/한 번에|끝내기|페이스리프트|펴는|완치|진료|더웰니스|경락/.test(grab('paintSheetReviewBar_') + grab('renderOpsReviewQueueHTML_') + grab('renderOpsPlanStripHTML_') + grab('sheetReviewButtonHTML_')), '새 문구에 금지어 없음');
 
 process.exit(fail ? 1 : 0);

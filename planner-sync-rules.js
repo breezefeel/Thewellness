@@ -525,7 +525,7 @@ var PlannerSyncRules = (function(){
   }
 
   // 카드 검토 상태. 저장 값은 review | reviewed | scheduled. 옛 화면 문구도 같은 코드로 읽는다.
-  // 화면 이름은 준비 중 · 검수 요청 · 재검수 필요 · 검수 완료 · 예약 완료. 이 함수는 그 이름을 저장하지 않는다.
+  // 화면 이름은 준비 중 · 검토 요청 · 최종 검토 · 재검수 필요 · 예약 진행 중 · 예약 완료. 이 함수는 그 이름을 저장하지 않는다.
   function plannerNormalizeReviewStatus(value){
     var s = String(value == null ? '' : value).trim();
     if(!s) return '';
@@ -591,12 +591,195 @@ var PlannerSyncRules = (function(){
   }
   function plannerReviewStateLabel(state){
     if(state === 'prep') return '준비 중';
-    if(state === 'review') return '검수 요청';
+    if(state === 'choice') return '검토 요청';
+    if(state === 'review') return '최종 검토';
     if(state === 'rereview') return '재검수 필요';
-    if(state === 'reviewed') return '검수 완료';
+    if(state === 'reviewed') return '예약 진행 중';
     if(state === 'scheduled') return '예약 완료';
     if(state === 'published') return '발행완료';
     return '';
+  }
+  function plannerReviewStateVisible(state){
+    return state === 'prep' || state === 'choice' || state === 'review' || state === 'rereview' || state === 'reviewed' || state === 'scheduled';
+  }
+  function plannerDirectorChoiceKind_(raw){
+    var s = String(raw == null ? '' : raw).trim().toLowerCase();
+    if(s === 'photo' || s === 'image' || s === 'thumb' || s === 'thumbnail' || s === '사진') return 'photo';
+    return 'text';
+  }
+  function plannerNormalizeDirectorChoiceCandidate(raw, kind){
+    if(raw == null) return null;
+    if(typeof raw === 'string'){
+      var only = String(raw).trim();
+      if(!only) return null;
+      if(kind === 'photo') return { id: only, url: only, label: '' };
+      return { id: only, text: only, label: '' };
+    }
+    if(typeof raw !== 'object') return null;
+    var id = String(raw.id || raw.key || '').trim();
+    var label = String(raw.label || raw.title || '').trim();
+    if(kind === 'photo'){
+      var url = String(raw.url || raw.src || raw.dataUrl || raw.imageUrl || '').trim();
+      if(!url && !id) return null;
+      if(!id) id = url;
+      if(!url) return null;
+      return { id: id, url: url, label: label, fileName: String(raw.fileName || '').trim() };
+    }
+    var text = String(raw.text || raw.value || raw.body || label || '').trim();
+    if(!text) return null;
+    if(!id) id = text;
+    return { id: id, text: text, label: label };
+  }
+  function plannerNormalizeDirectorChoiceItem(raw){
+    if(!raw || typeof raw !== 'object') return null;
+    var id = String(raw.id || raw.key || '').trim();
+    if(!id) return null;
+    var kind = plannerDirectorChoiceKind_(raw.kind || raw.type);
+    var candidates = Array.isArray(raw.candidates) ? raw.candidates.map(function(c){
+      return plannerNormalizeDirectorChoiceCandidate(c, kind);
+    }).filter(Boolean).slice(0, 12) : [];
+    return {
+      id: id,
+      kind: kind,
+      label: String(raw.label || raw.title || id).trim() || id,
+      target: String(raw.target || raw.path || '').trim(),
+      candidates: candidates,
+      allowCustom: kind === 'text' ? raw.allowCustom !== false : false,
+      selectedId: String(raw.selectedId || '').trim(),
+      selectedUrl: String(raw.selectedUrl || raw.selectedSrc || '').trim(),
+      selectedText: String(raw.selectedText || raw.selectedValue || '').trim(),
+      selectedFileName: String(raw.selectedFileName || raw.fileName || '').trim()
+    };
+  }
+  function plannerDirectorChoiceItemDone(item){
+    item = item || {};
+    if(item.kind === 'photo') return !!(String(item.selectedId || '').trim() || String(item.selectedUrl || '').trim());
+    return !!String(item.selectedText || '').trim();
+  }
+  function plannerNormalizeDirectorChoices(raw){
+    if(!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    var items = Array.isArray(raw.items) ? raw.items.map(plannerNormalizeDirectorChoiceItem).filter(Boolean) : [];
+    if(!items.length) return null;
+    var status = String(raw.status || '').trim();
+    if(status !== 'done' && status !== 'pending'){
+      status = items.every(plannerDirectorChoiceItemDone) ? 'done' : 'pending';
+    }
+    return {
+      status: status,
+      requestedAt: String(raw.requestedAt || '').trim(),
+      completedAt: String(raw.completedAt || '').trim(),
+      items: items
+    };
+  }
+  function plannerDirectorChoicesPending(raw){
+    var bag = plannerNormalizeDirectorChoices(raw);
+    if(!bag) return false;
+    if(bag.status === 'done') return false;
+    return true;
+  }
+  function plannerDirectorChoicesAllSelected(raw){
+    var bag = plannerNormalizeDirectorChoices(raw);
+    if(!bag) return false;
+    return bag.items.every(plannerDirectorChoiceItemDone);
+  }
+  var DIRECTOR_CHOICE_ROOTS_ = { images: 1, insta: 1, blog: 1, threads: 1, thread: 1, news: 1, community: 1 };
+  var DIRECTOR_CHOICE_REPLACE_ = {
+    'insta.hook': 1,
+    'blog.title': 1,
+    'blog.observeSentence': 1,
+    'images.thumbMakerState.fields.hero': 1,
+    'thumb-copy': 1
+  };
+  var DIRECTOR_CHOICE_APPEND_ = {
+    'blog.explanation': 1,
+    'blog.draft': 1,
+    'blog.problem': 1,
+    'blog.selfCare': 1,
+    'blog.hook': 1,
+    'insta.caption': 1,
+    'threads.body': 1,
+    'threads.comment': 1,
+    'threads.text': 1
+  };
+  function plannerChoicePhotoSlot_(item){
+    var target = String(item && item.target || '').trim().toLowerCase();
+    if(!target) return '';
+    if(target === 'thumb' || target === 'thumbnail' || target === 'images.selectedthumb' || target === 'selectedthumb') return 'thumb';
+    if(target === 'body' || target === 'images.selectedbody' || target === 'selectedbody') return 'body';
+    return '';
+  }
+  function plannerChoicePhotoRecord_(item, url){
+    return {
+      url: url,
+      fileName: String(item && (item.selectedFileName || item.fileName) || '').trim(),
+      selectedId: String(item && item.selectedId || '').trim()
+    };
+  }
+  function plannerEnsureObject_(parent, key){
+    if(!parent[key] || typeof parent[key] !== 'object' || Array.isArray(parent[key])) parent[key] = {};
+    return parent[key];
+  }
+  function plannerApplyThumbCopyChoice_(content, value){
+    var images = plannerEnsureObject_(content, 'images');
+    images.selectedThumbCopy = value;
+    var state = plannerEnsureObject_(images, 'thumbMakerState');
+    if(state.v == null) state.v = 1;
+    var fields = plannerEnsureObject_(state, 'fields');
+    fields.hero = value;
+  }
+  function plannerAppendChoiceText_(prev, text){
+    var cur = String(prev || '');
+    var add = String(text || '').trim();
+    if(!add) return cur;
+    if(cur.indexOf(add) >= 0) return cur;
+    if(!cur.trim()) return add;
+    return cur.replace(/\s+$/, '') + '\n\n' + add;
+  }
+  function plannerWriteChoicePath_(content, target, value, mode){
+    var parts = String(target || '').split('.').filter(Boolean);
+    if(parts.length < 2 || !DIRECTOR_CHOICE_ROOTS_[parts[0]]) return false;
+    var cur = content;
+    for(var i = 0; i < parts.length - 1; i++){
+      cur = plannerEnsureObject_(cur, parts[i]);
+    }
+    var leaf = parts[parts.length - 1];
+    if(mode === 'append') cur[leaf] = plannerAppendChoiceText_(cur[leaf], value);
+    else cur[leaf] = value;
+    return true;
+  }
+  function plannerApplyDirectorChoiceToContent(content, item){
+    if(!content || typeof content !== 'object' || !item) return content;
+    var target = String(item.target || '').trim();
+    var value = item.kind === 'photo' ? String(item.selectedUrl || '').trim() : String(item.selectedText || '').trim();
+    if(!value) return content;
+    if(item.kind === 'photo'){
+      var slot = plannerChoicePhotoSlot_(item);
+      var images = plannerEnsureObject_(content, 'images');
+      if(slot === 'thumb') images.selectedThumb = plannerChoicePhotoRecord_(item, value);
+      else if(slot === 'body') images.selectedBody = plannerChoicePhotoRecord_(item, value);
+    } else if(target === 'blog.observeSentence' || (!target && /observe|관찰/.test(String(item.id || '') + String(item.label || '')))){
+      plannerWriteChoicePath_(content, 'blog.observeSentence', value, 'replace');
+    } else if(target === 'thumb-copy' || target === 'images.thumbMakerState.fields.hero' || target === 'images.thumbMakerSaved.fields.hero'){
+      plannerApplyThumbCopyChoice_(content, value);
+    } else if(DIRECTOR_CHOICE_APPEND_[target] || (target.indexOf('news.') === 0 && /\.body$/.test(target))){
+      plannerWriteChoicePath_(content, target, value, 'append');
+      if(target === 'blog.explanation' || target === 'blog.draft'){
+        plannerWriteChoicePath_(content, 'blog.observeSentence', value, 'replace');
+      }
+    } else if(DIRECTOR_CHOICE_REPLACE_[target]){
+      plannerWriteChoicePath_(content, target, value, 'replace');
+    } else if(target){
+      if(!content.directorChoiceNotes || typeof content.directorChoiceNotes !== 'object') content.directorChoiceNotes = {};
+      content.directorChoiceNotes[item.id] = value;
+    }
+    if(!content.directorChoiceResults || typeof content.directorChoiceResults !== 'object') content.directorChoiceResults = {};
+    content.directorChoiceResults[item.id] = {
+      kind: item.kind,
+      target: target,
+      selectedId: item.selectedId || '',
+      value: value
+    };
+    return content;
   }
   // 검수이 검수 완료. true·검수 완료·done 만 완료. 없는 값은 완료가 아니다.
   function plannerNormalizeInspectDone(value){
@@ -889,6 +1072,7 @@ var PlannerSyncRules = (function(){
   // 예약 완료 카드는 고치지 않아도 준규 님이 검토 완료를 다시 눌러 재확인할 수 있다(저장값이 이미 검토 완료면 제외).
   // 재확인이 필요한 예약 카드는 plannerResolveReviewState가 rereview를 돌려 주므로 첫 줄에서 버튼이 보인다.
   function plannerFooterShowsReview(stateName, dirty, storedStatus){
+    if(stateName === 'choice') return false;
     if(stateName === 'review' || stateName === 'rereview' || stateName === 'prep') return true;
     if(dirty && (stateName === 'reviewed' || stateName === 'scheduled')) return true;
     if(stateName === 'scheduled' && plannerNormalizeReviewStatus(storedStatus) !== 'reviewed') return true;
@@ -899,9 +1083,9 @@ var PlannerSyncRules = (function(){
   function plannerReviewActionLabel(stateName, dirty, storedStatus){
     var stored = plannerNormalizeReviewStatus(storedStatus);
     if(!dirty && (stateName === 'scheduled' || stateName === 'rereview') && stored !== 'reviewed' && stored !== 'review'){
-      return '검수 완료 (재확인)';
+      return '최종 검토 완료 (재확인)';
     }
-    return '검수 완료';
+    return '최종 검토 완료';
   }
   // 목록에서 검수 완료를 누를 때 확인창. 날짜는 12/21처럼 월/일. 제목이 없으면 자리만 남긴다.
   function plannerReviewConfirmDateLabel(ms){
@@ -915,7 +1099,7 @@ var PlannerSyncRules = (function(){
     var when = String(dateLabel || '').trim();
     var name = String(title || '').replace(/\s+/g, ' ').trim() || '제목 없는 글';
     var head = (when ? when + ' ' : '') + '「' + name + '」';
-    return head + ' 카드를 검수 완료로 바꿀까요? 검수 완료가 되면 예약이 진행됩니다.';
+    return head + ' 카드를 최종 검토 완료로 바꿀까요? 완료하면 바로 예약이 진행됩니다.';
   }
   // 저장값 검토 상태를 고른다. 카드 행과 override가 '검토 ↔ 검토 완료·예약 완료'로 갈리면 더 최근에 쓴 쪽을 따른다.
   // (카드 행만 review로 풀렸는데 override가 옛 reviewed로 남아 재검토 필요가 안 보이던 경우)
@@ -941,8 +1125,12 @@ var PlannerSyncRules = (function(){
     var state = plannerResolveReviewState(card);
     if(state === 'published') return '';
     if(state === 'review' && !plannerReviewReady(card)) state = 'prep';
-    if(state === 'review' || state === 'prep' || state === 'rereview' || state === 'reviewed' || state === 'scheduled') return state;
-    if(card.planned && !card.scheduled && !card.published) return plannerReviewReady(card) ? 'review' : 'prep';
+    if((state === 'review' || state === 'prep' || state === '') && plannerDirectorChoicesPending(card.directorChoices)) return 'choice';
+    if(plannerReviewStateVisible(state)) return state;
+    if(card.planned && !card.scheduled && !card.published){
+      if(plannerDirectorChoicesPending(card.directorChoices)) return 'choice';
+      return plannerReviewReady(card) ? 'review' : 'prep';
+    }
     return '';
   }
 
@@ -964,6 +1152,11 @@ var PlannerSyncRules = (function(){
     // 에디터 서식 확인은 검수 상태(review/reviewed/scheduled)와 따로 둔다.
     if(Object.prototype.hasOwnProperty.call(incoming, 'editorFormatChecked')){
       target.editorFormatChecked = incoming.editorFormatChecked === true;
+    }
+    if(Object.prototype.hasOwnProperty.call(incoming, 'directorChoices')){
+      var choices = plannerNormalizeDirectorChoices(incoming.directorChoices);
+      if(choices) target.directorChoices = choices;
+      else delete target.directorChoices;
     }
     return target;
   }
@@ -2579,6 +2772,13 @@ var PlannerSyncRules = (function(){
     plannerMergePostEvents: plannerMergePostEvents,
     plannerNoteDraftActivity: plannerNoteDraftActivity,
     plannerKeepDraftCardMeta: plannerKeepDraftCardMeta,
+    plannerNormalizeDirectorChoices: plannerNormalizeDirectorChoices,
+    plannerDirectorChoicesPending: plannerDirectorChoicesPending,
+    plannerDirectorChoicesAllSelected: plannerDirectorChoicesAllSelected,
+    plannerDirectorChoiceItemDone: plannerDirectorChoiceItemDone,
+    plannerApplyDirectorChoiceToContent: plannerApplyDirectorChoiceToContent,
+    plannerChoicePhotoSlot: plannerChoicePhotoSlot_,
+    plannerReviewStateVisible: plannerReviewStateVisible,
     plannerNormalizeReviewStatus: plannerNormalizeReviewStatus,
     plannerNormalizeInspectDone: plannerNormalizeInspectDone,
     plannerMergeInspectDone: plannerMergeInspectDone,

@@ -24,14 +24,15 @@ function grab(name){
 }
 
 assert(R.plannerReviewStateLabel('prep') === '준비 중', '준비 중');
-assert(R.plannerReviewStateLabel('review') === '검수 요청', '검토 배지는 검수 요청');
+assert(R.plannerReviewStateLabel('choice') === '검토 요청', '선택 배지는 검토 요청');
+assert(R.plannerReviewStateLabel('review') === '최종 검토', '검토 배지는 최종 검토');
 assert(R.plannerReviewStateLabel('rereview') === '재검수 필요', '재검토 필요 배지는 재검수 필요');
-assert(R.plannerReviewStateLabel('reviewed') === '검수 완료', '검토 완료 배지는 검수 완료');
+assert(R.plannerReviewStateLabel('reviewed') === '예약 진행 중', '검토 완료 배지는 예약 진행 중');
 assert(R.plannerReviewStateLabel('scheduled') === '예약 완료', '예약 완료');
-assert(R.plannerReviewActionLabel('review', false, 'review') === '검수 완료', '준규 버튼은 검수 완료');
-assert(R.plannerReviewActionLabel('prep', false, '') === '검수 완료', '준비 중에도 준규 버튼은 검수 완료');
-assert(R.plannerReviewActionLabel('rereview', false, 'scheduled') === '검수 완료 (재확인)', '재확인 버튼');
-assert(R.plannerReviewActionLabel('rereview', false, 'review') === '검수 완료', '본문이 바뀐 재검수는 검수 완료');
+assert(R.plannerReviewActionLabel('review', false, 'review') === '최종 검토 완료', '준규 버튼은 최종 검토 완료');
+assert(R.plannerReviewActionLabel('prep', false, '') === '최종 검토 완료', '준비 중에도 준규 버튼은 최종 검토 완료');
+assert(R.plannerReviewActionLabel('rereview', false, 'scheduled') === '최종 검토 완료 (재확인)', '재확인 버튼');
+assert(R.plannerReviewActionLabel('rereview', false, 'review') === '최종 검토 완료', '본문이 바뀐 재검수는 최종 검토 완료');
 
 assert(R.plannerNormalizeReviewStatus('review') === 'review', '저장 코드 review');
 assert(R.plannerNormalizeReviewStatus('reviewed') === 'reviewed', '저장 코드 reviewed');
@@ -41,7 +42,10 @@ assert(R.plannerNormalizeReviewStatus('검토 완료') === 'reviewed', '옛 검�
 assert(R.plannerNormalizeReviewStatus('검토완료') === 'reviewed', '붙인 옛 검토완료도 reviewed');
 assert(R.plannerNormalizeReviewStatus('예약 완료') === 'scheduled', '옛 예약 완료 문구도 scheduled');
 assert(R.plannerNormalizeReviewStatus('예약완료') === 'scheduled', '붙인 예약완료도 scheduled');
-assert(R.plannerNormalizeReviewStatus('검수 요청') === '', '새 화면 이름은 시트 값으로 저장되지 않음');
+assert(R.plannerNormalizeReviewStatus('검수 요청') === '', '옛 화면 이름은 시트 값으로 저장되지 않음');
+assert(R.plannerNormalizeReviewStatus('최종 검토') === '', '최종 검토 문구는 reviewStatus로 쓰지 않음');
+assert(R.plannerNormalizeReviewStatus('검토 요청') === '', '검토 요청 문구는 reviewStatus로 쓰지 않음');
+assert(R.plannerNormalizeReviewStatus('예약 진행 중') === '', '예약 진행 중 문구는 reviewStatus로 쓰지 않음');
 assert(R.plannerNormalizeReviewStatus('검수 완료') === '', '새 검수 완료 문구는 reviewStatus로 쓰지 않음');
 assert(R.plannerNormalizeReviewStatus('재검수 필요') === '', '재검수 필요는 저장 상태가 아님');
 assert(R.plannerReviewNotifyPlan('review', 'reviewed').notify === true, 'reviewed로 바뀔 때만 알림');
@@ -61,21 +65,23 @@ assert(supa.indexOf("functions.invoke('review-notify'") >= 0, '알림은 review-
 assert(supa.indexOf('검수 완료') < 0 && supa.indexOf('검수 요청') < 0, 'supabase 클라이언트에 새 화면 이름이 없음');
 
 var inspectFn = grab('inspectDoneButtonHTML_');
-assert(inspectFn.indexOf('검수 요청됨') >= 0 && inspectFn.indexOf('검수 요청') >= 0, '검수이 버튼은 검수 요청·검수 요청됨');
-assert(inspectFn.indexOf('검수 완료') < 0, '검수이 버튼 이름에 검수 완료가 없음');
+assert(inspectFn.indexOf('검수 마침됨') >= 0 && inspectFn.indexOf('검수 마침') >= 0, '검수이 버튼은 검수 마침·검수 마침됨');
+assert(inspectFn.indexOf('최종 검토 완료') < 0, '검수이 버튼 이름에 최종 검토 완료가 없음');
 assert(grab('setDraftInspectDone_').indexOf('draft.inspectDone = next') >= 0, '검수이 버튼은 inspectDone만 토글');
 assert(grab('setDraftInspectDone_').indexOf('reviewStatus') < 0, '검수이 버튼은 reviewStatus를 쓰지 않음');
 
 var strip = grab('renderOpsPlanStripHTML_');
-assert(strip.indexOf('준비 중은 썸네일·검수이 검수가 아직 안 끝난 글') >= 0, '준비 중 설명');
-assert(strip.indexOf('검수 요청은 준규 님 확인을 기다리는 글') >= 0, '검수 요청 설명');
-assert(strip.indexOf('검수 완료는 예약을 기다리는 글') >= 0, '검수 완료 설명');
+assert(strip.indexOf('준비 중은 팀원이 글을 준비하는 글') >= 0, '준비 중 설명');
+assert(strip.indexOf('검토 요청은 원장님이 사진·문구를 고를 글') >= 0, '검토 요청 설명');
+assert(strip.indexOf('최종 검토는 검수까지 끝나 원장님 결정을 기다리는 글') >= 0, '최종 검토 설명');
+assert(strip.indexOf('예약 진행 중은 최종 검토가 끝나 발행 예약을 기다리는 글') >= 0, '예약 진행 중 설명');
 assert(strip.indexOf('예약 완료는 그 날 확인할 글입니다') >= 0, '예약 완료 설명');
 assert(strip.indexOf('재검수 필요') >= 0, '재검수 필요 설명');
 var queue = grab('renderOpsReviewQueueHTML_');
 assert(queue.indexOf('재검수 필요 · 다시 확인해 주세요') >= 0, '목록 필터 재검수 필요');
-assert(queue.indexOf("'검수 요청'") >= 0, '목록 필터 검수 요청');
-assert(queue.indexOf('검수 완료 · 예약 대기') >= 0, '목록 필터 검수 완료');
+assert(queue.indexOf("'최종 검토'") >= 0, '목록 필터 최종 검토');
+assert(queue.indexOf('검토 요청 · 고를 항목이 있습니다') >= 0, '목록 필터 검토 요청');
+assert(queue.indexOf("'예약 진행 중'") >= 0, '목록 필터 예약 진행 중');
 assert(queue.indexOf("'reviewed'") >= 0 && queue.indexOf('mark-reviewed') >= 0, '목록 버튼은 저장 코드 reviewed를 넘김');
 assert(queue.indexOf('listMarkReviewedButtonHTML_') >= 0 && queue.indexOf("nextStatus === 'reviewed'") >= 0 && queue.indexOf('setDraftReviewStatus_') < 0, '목록 줄 버튼은 확인 함수로 간다');
 var listBtn = grab('listMarkReviewedButtonHTML_');
@@ -90,12 +96,12 @@ var openClick = src.slice(openAt, src.indexOf('function clearTopicDropHighlights
 assert(openAt >= 0 && openClick.indexOf('openDetail(') >= 0 && openClick.indexOf('setDraftReviewStatus_') < 0 && openClick.indexOf('[data-action]') >= 0, '제목·본문을 눌러 열 때는 상태를 바꾸지 않는다');
 var hashOpen = grab('onPlannerHashChange_');
 assert(hashOpen.indexOf('open\\/([^/]+)\\/(\\d+)') >= 0 && hashOpen.indexOf('openDetail(') >= 0, 'open 해시로 카드를 여는 경로는 그대로다');
-assert(R.plannerReviewConfirmMessage('12/21', '거울 앞에서 내 자세 살펴보기') === '12/21 「거울 앞에서 내 자세 살펴보기」 카드를 검수 완료로 바꿀까요? 검수 완료가 되면 예약이 진행됩니다.', '확인 문구');
+assert(R.plannerReviewConfirmMessage('12/21', '거울 앞에서 내 자세 살펴보기') === '12/21 「거울 앞에서 내 자세 살펴보기」 카드를 최종 검토 완료로 바꿀까요? 완료하면 바로 예약이 진행됩니다.', '확인 문구');
 assert(R.plannerReviewConfirmDateLabel(new Date(2026, 11, 21, 12).getTime()) === '12/21', '확인 날짜는 월/일');
-assert(R.plannerReviewConfirmMessage('', '') === '「제목 없는 글」 카드를 검수 완료로 바꿀까요? 검수 완료가 되면 예약이 진행됩니다.', '날짜·제목이 없어도 확인 문구');
+assert(R.plannerReviewConfirmMessage('', '') === '「제목 없는 글」 카드를 최종 검토 완료로 바꿀까요? 완료하면 바로 예약이 진행됩니다.', '날짜·제목이 없어도 확인 문구');
 var confirmFn = grab('requestListMarkReviewed_');
 assert(confirmFn.indexOf('openReviewConfirmDialog_') >= 0 && confirmFn.indexOf('confirmed: true') >= 0 && confirmFn.indexOf('취소') < 0, '목록 검수는 확인 뒤에만 저장한다');
 var dialogFn = grab('openReviewConfirmDialog_');
-assert(dialogFn.indexOf('취소') >= 0 && dialogFn.indexOf('검수 완료로 바꾸기') >= 0 && dialogFn.indexOf('data-review-confirm="cancel"') >= 0, '확인창 버튼');
+assert(dialogFn.indexOf('취소') >= 0 && dialogFn.indexOf('최종 검토 완료로 바꾸기') >= 0 && dialogFn.indexOf('data-review-confirm="cancel"') >= 0, '확인창 버튼');
 
 process.exit(fail ? 1 : 0);

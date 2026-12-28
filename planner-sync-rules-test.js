@@ -669,11 +669,11 @@ var barSrc = plannerSrc.slice(plannerSrc.indexOf('function paintSheetReviewBar_(
 assert(barSrc.indexOf('mark-scheduled') < 0 && barSrc.indexOf('>예약 완료<') < 0 && barSrc.indexOf('예약하기') < 0, 'sheet status bar has no 예약 완료 or 예약하기 button');
 assert(barSrc.indexOf('>검수 완료<') < 0 && barSrc.indexOf('아래 검수 완료를 누르면') < 0 && barSrc.indexOf('editorFormatCheckHTML_') < 0 && barSrc.indexOf('inspectDoneButtonHTML_') < 0 && barSrc.indexOf('paintSheetFooter_()') >= 0, 'status bar drops the notice and still refreshes the footer');
 var queueSrc = plannerSrc.slice(plannerSrc.indexOf('function renderOpsReviewQueueHTML_'), plannerSrc.indexOf('function collectOpsPlanByDay_'));
-assert(queueSrc.indexOf('>예약 완료<') < 0 && queueSrc.indexOf('검수 완료 · 예약 대기') >= 0, '예약 대기 목록 keeps the label and drops the button');
+assert(queueSrc.indexOf('>예약 완료<') < 0 && queueSrc.indexOf('예약 진행 중') >= 0, '예약 대기 목록 keeps the label and drops the button');
 var daySrc = plannerSrc.slice(plannerSrc.indexOf('function openOpsPlanDay_'), plannerSrc.indexOf('function openOpsSchedulePicker_'));
-assert(daySrc.indexOf('>예약 완료<') < 0 && daySrc.indexOf('검수 완료') >= 0 && daySrc.indexOf('listMarkReviewedButtonHTML_') >= 0, 'date picker keeps 검수 완료 and drops 예약 완료');
+assert(daySrc.indexOf('>예약 완료<') < 0 && daySrc.indexOf('최종 검토 완료') >= 0 && daySrc.indexOf('listMarkReviewedButtonHTML_') >= 0, 'date picker keeps 최종 검토 완료 and drops 예약 완료');
 var moreSrc = plannerSrc.slice(plannerSrc.indexOf('function renderDraftReviewActionHTML_'), plannerSrc.indexOf('function renderDraftReviewControlsHTML_'));
-assert(moreSrc.indexOf('예약 완료') < 0 && moreSrc.indexOf('검수 완료') >= 0, 'card 자세히 keeps only 검수 완료');
+assert(moreSrc.indexOf('예약 완료') < 0 && moreSrc.indexOf('최종 검토 완료') >= 0, 'card 자세히 keeps only 최종 검토 완료');
 assert(plannerSrc.indexOf('설정 · 도움말') >= 0 && plannerSrc.indexOf('sheet-blog-help') >= 0, 'blog guidance is folded');
 assert(plannerSrc.indexOf('점검 ') >= 0 && plannerSrc.indexOf('badge-lint') >= 0, 'card list can show the lint badge');
 var handover = fs.readFileSync(path.join(__dirname, 'docs/업무현황.md'), 'utf8');
@@ -760,7 +760,7 @@ assert(plannerSrc.indexOf('draftGenFlight_') >= 0, 'a second draft generation fo
 assert(plannerSrc.indexOf('reviewActionEventIsDeliberate_') >= 0 && plannerSrc.indexOf('shieldReviewActions_') >= 0, 'opening a card cannot also press 검토 완료');
 var footSrc = extractFn(plannerSrc, 'sheetFooterActionsHTML_');
 var reviewBtnSrc = extractFn(plannerSrc, 'sheetReviewButtonHTML_');
-assert(footSrc.indexOf('sheetReviewButtonHTML_()') >= 0 && reviewBtnSrc.indexOf('plannerFooterShowsReview') >= 0 && reviewBtnSrc.indexOf('검수 완료') >= 0 && reviewBtnSrc.indexOf('mark-reviewed') >= 0, 'footer offers 검수 완료 while the card needs review, is being edited, or is a booked card to reconfirm');
+assert(footSrc.indexOf('sheetReviewButtonHTML_()') >= 0 && reviewBtnSrc.indexOf('plannerFooterShowsReview') >= 0 && reviewBtnSrc.indexOf('최종 검토 완료') >= 0 && reviewBtnSrc.indexOf('mark-reviewed') >= 0, 'footer offers 최종 검토 완료 while the card needs review, is being edited, or is a booked card to reconfirm');
 assert(footSrc.indexOf('>직접 올리기<') >= 0 && footSrc.indexOf('onSheetDirectPublish_') >= 0, 'direct publish keeps the copy-and-open action');
 assert(footSrc.indexOf('sheetSaveButtonHTML_()') >= 0, 'text-tab footer keeps a save button');
 assert(footSrc.indexOf('예약하기') < 0 && footSrc.indexOf('>닫기<') < 0 && footSrc.indexOf('지금 올리기') < 0 && footSrc.indexOf('직접 올림') < 0 && reviewBtnSrc.indexOf('예약 완료<') < 0, 'text-tab footer drops close, schedule, 예약 완료, and the old labels');
@@ -821,7 +821,7 @@ assert(R.plannerResolveReviewState({ reviewStatus: 'review', scheduled: false })
 assert(R.plannerResolveReviewState({ published: true, scheduled: true, reviewStatus: 'reviewed' }) === 'published', 'published still wins over a reservation');
 assert(R.plannerResolveReviewState({ reviewStatus: 'scheduled' }) === 'scheduled', 'explicit 예약 완료');
 assert(R.plannerResolveReviewState({}) === '', 'an empty card has no review state');
-assert(R.plannerReviewStateLabel('reviewed') === '검수 완료', 'reviewed label');
+assert(R.plannerReviewStateLabel('reviewed') === '예약 진행 중', 'reviewed label');
 assert(R.plannerReviewNotifyPlan('', 'reviewed').notify === true, 'first transition to reviewed notifies');
 assert(R.plannerReviewNotifyPlan('review', '검토 완료').notify === true, 'korean reviewed label still notifies once');
 assert(R.plannerReviewNotifyPlan('reviewed', 'reviewed').notify === false, 'staying reviewed does not notify again');
@@ -847,7 +847,7 @@ assert(R.plannerStripReviewState({ planned: true, done: true, reviewStatus: 'rev
 assert(R.plannerStripReviewState({ planned: true, deleted: true }) === '', 'a deleted card is excluded');
 assert(R.plannerStripReviewState({}) === '', 'a card with no planned date and no status is not added');
 assert(plannerSrc.indexOf('plannerClearReviewOnBodyEdit') >= 0, 'saving a body edit can reopen review');
-assert(plannerSrc.indexOf('본문을 수정해서 검수 완료를 해제했습니다.') >= 0, 'reopening review tells the user in one line');
+assert(plannerSrc.indexOf('본문을 수정해서 최종 검토 완료를 해제했습니다.') >= 0, 'reopening review tells the user in one line');
 assert(plannerSrc.indexOf('plannerStripReviewState') >= 0, 'the two-week strip can show an empty planned card');
 var planFn = plannerSrc.slice(plannerSrc.indexOf('function collectOpsPlanByDay_'), plannerSrc.indexOf('function renderOpsPlanStripHTML_'));
 assert(planFn.indexOf('plannerStripReviewState') >= 0 && planFn.indexOf('.reviewStatus =') < 0, 'the strip decides the badge without writing reviewStatus');

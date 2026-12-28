@@ -77,22 +77,22 @@ function footerCtx(stateName, dirty, tab){
 ['blog', 'insta', 'threads', 'news', 'thread', 'community', 'images'].forEach(function(tab){
   var h = footerCtx('scheduled', true, tab).sheetActionsHTMLForTab_(tab);
   assert(/>저장</.test(h), tab + ': 저장 버튼이 항상 보인다');
-  assert(/>검수 완료</.test(h) && /data-review-action="mark-reviewed"/.test(h), tab + ': 예약 완료 카드를 고치면 검수 완료가 보인다');
+  assert(/>최종 검토 완료</.test(h) && /data-review-action="mark-reviewed"/.test(h), tab + ': 예약 완료 카드를 고치면 최종 검토 완료가 보인다');
   assert(!/예약 완료<|mark-scheduled|예약하기</.test(h), tab + ': 하단에 예약 완료·예약하기 버튼은 없다');
 });
 var clean = footerCtx('scheduled', false, 'news').sheetActionsHTMLForTab_('news');
-assert(/>저장</.test(clean) && />검수 완료 \(재확인\)</.test(clean) && />직접 올리기</.test(clean) && !/mark-scheduled|예약 완료</.test(clean), '고치기 전 예약 완료 카드: 저장·검수 완료(재확인)·직접 올리기, 예약 완료 버튼 없음');
+assert(/>저장</.test(clean) && />최종 검토 완료 \(재확인\)</.test(clean) && />직접 올리기</.test(clean) && !/mark-scheduled|예약 완료</.test(clean), '고치기 전 예약 완료 카드: 저장·최종 검토 완료(재확인)·직접 올리기, 예약 완료 버튼 없음');
 var confirmedCtx = footerCtx('scheduled', false, 'news');
 confirmedCtx.readStoredReviewStatus_ = function(){ return 'reviewed'; };
-assert(!/>검수 완료/.test(confirmedCtx.sheetActionsHTMLForTab_('news')), '이미 재확인한 예약 카드는 버튼이 다시 뜨지 않는다');
+assert(!/>최종 검토 완료/.test(confirmedCtx.sheetActionsHTMLForTab_('news')), '이미 재확인한 예약 카드는 버튼이 다시 뜨지 않는다');
 assert(/plannerReviewActionLabel/.test(grab('renderDraftReviewActionHTML_')), '카드 목록 자세히 버튼 문구도 같은 재확인 규칙을 쓴다');
 assert(/plannerPickStoredReviewStatus/.test(grab('readStoredReviewStatus_')), '저장값을 고를 때 더 최근 값을 따른다');
 var rereviewBody = footerCtx('rereview', false, 'insta');
 rereviewBody.readStoredReviewStatus_ = function(){ return 'review'; };
-assert(/>검수 완료</.test(rereviewBody.sheetActionsHTMLForTab_('insta')) && !/재확인/.test(rereviewBody.sheetActionsHTMLForTab_('insta')), '본문이 바뀐 재검수 필요 카드는 고치지 않아도 검수 완료');
+assert(/>최종 검토 완료</.test(rereviewBody.sheetActionsHTMLForTab_('insta')) && !/재확인/.test(rereviewBody.sheetActionsHTMLForTab_('insta')), '본문이 바뀐 재검수 필요 카드는 고치지 않아도 최종 검토 완료');
 var rereviewReconfirm = footerCtx('rereview', false, 'insta');
 rereviewReconfirm.readStoredReviewStatus_ = function(){ return 'scheduled'; };
-assert(/>검수 완료 \(재확인\)</.test(rereviewReconfirm.sheetActionsHTMLForTab_('insta')), '재확인이 필요한 예약 카드는 검수 완료(재확인)');
+assert(/>최종 검토 완료 \(재확인\)</.test(rereviewReconfirm.sheetActionsHTMLForTab_('insta')), '재확인이 필요한 예약 카드는 최종 검토 완료(재확인)');
 
 // 3) 연결
 assert(/paintSheetFooter_\(\)/.test(grab('paintSheetReviewBar_')), '검토 상태를 다시 그릴 때 하단도 맞춘다');
@@ -100,7 +100,7 @@ assert(/paintSheetFooter_\(\)/.test(src.slice(src.indexOf('window.onSheetFieldIn
 assert(/scheduled: scheduledNow/.test(grab('reopenReviewIfBodyChanged_')), '예약 카드도 본문 수정 시 검토로 되돌린다');
 assert(/sheetActionsHTMLForTab_\(tab\)/.test(src), '시트를 그릴 때 같은 하단 함수를 쓴다');
 assert(/rows\('rereview'/.test(grab('renderOpsReviewQueueHTML_')), '현황 목록에 재검토 필요 묶음');
-assert(/'rereview', 'prep', 'review', 'reviewed', 'scheduled'/.test(grab('renderOpsPlanStripHTML_')), '날짜 칩 배지에 재검토 필요가 먼저이고 준비 중이 검토보다 앞');
+assert(/'rereview', 'choice', 'prep', 'review', 'reviewed', 'scheduled'/.test(grab('renderOpsPlanStripHTML_')), '날짜 칩 배지에 재검토 필요가 먼저이고 검토 요청이 준비 중보다 앞');
 assert(/\.ops-review-badge\.is-rereview/.test(css), '재검토 필요 배지 색');
 assert(!/한 번에|끝내기|페이스리프트|펴는|완치|진료|더웰니스|경락/.test(grab('sheetReviewButtonHTML_') + grab('paintSheetReviewBar_') + grab('renderOpsReviewQueueHTML_')), '새 문구에 금지어 없음');
 process.exit(fail ? 1 : 0);

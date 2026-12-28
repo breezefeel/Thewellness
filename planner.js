@@ -28246,7 +28246,7 @@ function setupPlannerServiceWorker_(){
   } catch(eOff){}
   // 첫 화면 이후에만 등록 — URL 이동 자체가 SW에 막히지 않게
   var registerLater_ = function(){
-    navigator.serviceWorker.register('planner-sw.js?v=467').then(function(reg){
+    navigator.serviceWorker.register('planner-sw.js?v=468').then(function(reg){
       try { reg.update(); } catch(eUp){}
       if(reg.waiting) suggestPlannerSwRefresh_('waiting');
       reg.addEventListener('updatefound', function(){
@@ -40883,6 +40883,33 @@ function thumbHasFinishedSavedJpeg_(content){
     return false;
   }
 }
+function thumbPreviewGestureLocked_(){
+  if(!thumbHasFinishedSavedJpeg_()) return false;
+  try {
+    var st = ensureThumbMakerState_();
+    return !(st && st._thumbPhotoAdjust);
+  } catch(eLock){
+    return true;
+  }
+}
+function syncThumbPhotoAdjustButton_(){
+  var btn = document.getElementById('thumb-photo-adjust');
+  if(!btn) return;
+  var on = false;
+  try { on = !!ensureThumbMakerState_()._thumbPhotoAdjust; } catch(eOn){ on = false; }
+  btn.classList.toggle('on', on);
+  btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  btn.textContent = on ? '사진 위치 조정 끝' : '사진 위치 조정';
+}
+window.toggleThumbPhotoAdjust_ = function(){
+  var st = ensureThumbMakerState_();
+  st._thumbPhotoAdjust = !st._thumbPhotoAdjust;
+  try { syncThumbPreviewGestureMode_(); } catch(eGest){}
+  try { syncThumbPhotoAdjustButton_(); } catch(eBtn){}
+  if(typeof setAppToast === 'function'){
+    setAppToast(st._thumbPhotoAdjust ? '사진 위치를 드래그·휠로 조정할 수 있어요. 카드 썸네일은 「초안에 저장」을 눌러야 바뀝니다.' : '미리보기 위에서는 다시 화면을 스크롤합니다.', { duration: 2800, variant: 'ok' });
+  }
+};
 function thumbDraftNeedsSaveBeforeAction_(st, cardState, generatedFp, catId, hasSavedJpeg){
   if(!st) return false;
   // 완성 JPEG가 있으면 검토 완료·저장·직접 올리기로 다시 쓰지 않는다.
@@ -41194,6 +41221,7 @@ function settleThumbDirtyOnSheetSave_(draftId){
 function beginThumbWorkspaceRestore_(draftId, catId, content){
   var st = ensureThumbMakerState_();
   st._thumbUserEdited = false;
+  st._thumbPhotoAdjust = false;
   st._thumbRestoring = true;
   st._wsRestoreGen = (st._wsRestoreGen || 0) + 1;
   var gen = st._wsRestoreGen;
@@ -42972,8 +43000,16 @@ function renderThumbMakerCard_(content){
   var savedThumbReady = !addForm && !!thumbSavedImageUrl_(content);
   html += '<div class="thumb-maker-photo-badge" id="thumb-photo-badge"' + ((st.bgDataUrl || savedThumbReady) ? ' style="display:none"' : '') + '>' + (photoOnly ? '사진 필요' : '배경 사진 필요') + '</div>';
   html += '</div>';
-  html += '<p class="thumb-maker-click-hint">사진을 <strong>드래그</strong>·핀치·휠로 확대·이동' +
-    (photoOnly ? '.' : '. <strong>글자</strong>를 누르면 입력칸으로 이동합니다.') +
+  if(savedThumbReady){
+    html += '<div class="thumb-maker-adjust-row">' +
+      '<button type="button" class="thumb-maker-mode-btn" id="thumb-photo-adjust" aria-pressed="' + (st._thumbPhotoAdjust ? 'true' : 'false') + '" onclick="toggleThumbPhotoAdjust_()">' +
+      (st._thumbPhotoAdjust ? '사진 위치 조정 끝' : '사진 위치 조정') +
+      '</button></div>';
+  }
+  html += '<p class="thumb-maker-click-hint">' + (savedThumbReady && !st._thumbPhotoAdjust
+    ? '완성 썸네일이 있어 미리보기 위에서는 화면을 스크롤합니다. 위치를 바꾸려면 <strong>사진 위치 조정</strong>을 누르세요.'
+    : ('사진을 <strong>드래그</strong>·핀치·휠로 확대·이동' +
+      (photoOnly ? '.' : '. <strong>글자</strong>를 누르면 입력칸으로 이동합니다.'))) +
     (typeof isPhoneOrTablet === 'function' && isPhoneOrTablet() ? ' 모바일은 <strong>공유·저장</strong> → 이미지 저장.' : '') +
     '</p>';
   if(!addForm){
@@ -43302,7 +43338,7 @@ function thumbBaseFileName_(name){
 function syncThumbPreviewGestureMode_(){
   var canvas = document.getElementById('thumb-preview-canvas');
   if(!canvas) return;
-  canvas.style.touchAction = thumbHasFinishedSavedJpeg_() ? 'pan-y' : 'none';
+  canvas.style.touchAction = thumbPreviewGestureLocked_() ? 'pan-y' : 'none';
 }
 function bindThumbMakerCanvasInteractions_(){
   var canvas = document.getElementById('thumb-preview-canvas');
@@ -43351,7 +43387,7 @@ window.onThumbMakerPointerDown_ = function(ev){
   var st = ensureThumbMakerState_();
   var loc = thumbCanvasLocalXY_(ev, canvas);
   if(!loc) return;
-  if(thumbHasFinishedSavedJpeg_()){
+  if(thumbPreviewGestureLocked_()){
     st.dragPan = {
       pointerId: ev.pointerId,
       startClientX: ev.clientX,
@@ -43424,7 +43460,12 @@ window.onThumbMakerPointerMove_ = function(ev){
   }
   var drag = st.dragPan;
   if(!drag || drag.done || drag.pointerId !== ev.pointerId) return;
-  if(drag.scrollOnly) return;
+  if(drag.scrollOnly){
+    var sdx = ev.clientX - drag.startClientX;
+    var sdy = ev.clientY - drag.startClientY;
+    if((sdx * sdx + sdy * sdy) >= 36) drag.moved = true;
+    return;
+  }
   var dx = ev.clientX - drag.startClientX;
   var dy = ev.clientY - drag.startClientY;
   if(!drag.moved && (dx * dx + dy * dy) < 36) return;
@@ -43464,13 +43505,22 @@ window.onThumbMakerPointerUp_ = function(ev){
   if(!drag || drag.done || (ev && drag.pointerId !== ev.pointerId)) return;
   drag.done = true;
   var hitKey = drag.hitKey;
-  var moved = drag.moved;
+  var moved = !!drag.moved;
+  if(ev && drag.startClientX != null){
+    var upDx = ev.clientX - drag.startClientX;
+    var upDy = ev.clientY - drag.startClientY;
+    if((upDx * upDx + upDy * upDy) >= 36) moved = true;
+  }
+  var cancelled = !!(ev && (ev.type === 'pointercancel' || ev.type === 'lostpointercapture'));
+  var scrollOnly = !!drag.scrollOnly;
   st.dragPan = null;
   if(wrap) wrap.classList.remove('is-panning');
+  if(scrollOnly && (cancelled || moved)) return;
   if(!moved && hitKey){
     focusThumbMakerField_(hitKey);
     return;
   }
+  if(scrollOnly) return;
   if(!moved){
     st.activeField = null;
     highlightThumbField_(null);
@@ -43658,7 +43708,7 @@ window.nudgeThumbTypeScale_ = function(delta){
 
 window.onThumbMakerWheel_ = function(ev){
   if(!ev) return;
-  if(thumbHasFinishedSavedJpeg_()) return;
+  if(thumbPreviewGestureLocked_()) return;
   try { ev.preventDefault(); } catch(e){}
   var dy = ev.deltaY || 0;
   if(!dy) return;
@@ -44326,24 +44376,66 @@ window.downloadSavedThumbMaker_ = async function(){
   }
 };
 
+async function finishedThumbSavedBlob_(){
+  var content = resolveThumbMakerContent_();
+  var saved = content && content.images && content.images.thumbMakerSaved;
+  var savedSrc = syncDataUrlForRequest_(saved && saved.dataUrl);
+  if(!saved || !saved.dataUrl || !savedSrc || savedSrc.indexOf('data:') !== 0) return null;
+  var res = await fetch(savedSrc);
+  var blob = await res.blob();
+  return { blob: blob, fileName: saved.fileName || 'thumbnail-saved.jpg' };
+}
+function thumbCopyDownloadPlan_(){
+  var edited = false;
+  try { edited = !!ensureThumbMakerState_()._thumbUserEdited; } catch(eEd){ edited = false; }
+  if(!thumbHasFinishedSavedJpeg_()) return { useSaved: false, replace: true };
+  if(!edited) return { useSaved: true, replace: false };
+  var replace = false;
+  try {
+    if(typeof window !== 'undefined' && typeof window.confirm === 'function'){
+      replace = window.confirm('완성 썸네일을 지금 편집한 내용으로 바꿀까요?\n바꾸지 않으면 카드의 완성본은 그대로 둡니다. 바꾸려면 나중에 「초안에 저장」을 눌러도 됩니다.');
+    }
+  } catch(eAsk){ replace = false; }
+  return { useSaved: false, replace: !!replace };
+}
 window.copyThumbMakerPng_ = async function(btn){
   if(btn){ btn.disabled = true; btn.textContent = '복사 중…'; }
   try {
-    var blob = await exportThumbMakerPngBlob_({ mime: 'image/png' });
-    var copy = persistThumbMakerFieldsFromDom_();
+    var plan = thumbCopyDownloadPlan_();
+    var blob = null;
+    var copy = null;
+    if(plan.useSaved){
+      var savedCopy = await finishedThumbSavedBlob_();
+      if(!savedCopy) throw new Error('저장된 썸네일을 읽지 못했어요.');
+      blob = savedCopy.blob;
+    } else {
+      blob = await exportThumbMakerPngBlob_({ mime: 'image/png' });
+      copy = persistThumbMakerFieldsFromDom_();
+    }
     if(navigator.clipboard && typeof ClipboardItem !== 'undefined'){
       var itemPayload = {};
       itemPayload['image/png'] = typeof Promise !== 'undefined' ? Promise.resolve(blob) : blob;
       await navigator.clipboard.write([new ClipboardItem(itemPayload)]);
-      await persistThumbMakerToDraft_(copy, { explicitSave: true });
-      setAppToast('클립보드 복사 · 카드에도 저장 · 최근 5개 갤러리에 보관했어요.', { duration: 2600, variant: 'ok' });
-      try { warnThumbChangedAfterReserve_(state.selectedId); } catch(eWarnCopy){}
+      if(plan.replace){
+        await persistThumbMakerToDraft_(copy || persistThumbMakerFieldsFromDom_(), { explicitSave: true });
+        setAppToast('클립보드 복사 · 카드에도 저장 · 최근 5개 갤러리에 보관했어요.', { duration: 2600, variant: 'ok' });
+        try { warnThumbChangedAfterReserve_(state.selectedId); } catch(eWarnCopy){}
+      } else {
+        setAppToast(plan.useSaved ? '저장된 썸네일을 복사했어요. 카드 썸네일은 바꾸지 않았어요.' : '편집한 미리보기를 복사했어요. 카드 썸네일은 바꾸지 않았어요. 바꾸려면 「초안에 저장」을 누르세요.', { duration: 3200, variant: 'ok' });
+      }
     } else {
-      var result = await saveThumbMakerBlob_(blob, thumbMakerExportFileName_(copy) + thumbMakerExportExt_());
-      await persistThumbMakerToDraft_(copy, { explicitSave: true });
-      if(result === 'aborted') setAppToast('공유를 취소했어요. 카드에는 저장했어요.', { duration: 2200, variant: 'ok' });
-      else setAppToast('이미지 복사 미지원 → 파일 저장 · 카드에도 저장했어요.', { duration: 2800, variant: 'ok' });
-      try { warnThumbChangedAfterReserve_(state.selectedId); } catch(eWarnCopy2){}
+      var fileName = plan.useSaved ? ((await finishedThumbSavedBlob_()) || {}).fileName : (thumbMakerExportFileName_(copy) + thumbMakerExportExt_());
+      var result = await saveThumbMakerBlob_(blob, fileName || 'thumbnail-saved.jpg');
+      if(plan.replace){
+        await persistThumbMakerToDraft_(copy || persistThumbMakerFieldsFromDom_(), { explicitSave: true });
+        if(result === 'aborted') setAppToast('공유를 취소했어요. 카드에는 저장했어요.', { duration: 2200, variant: 'ok' });
+        else setAppToast('이미지 복사 미지원 → 파일 저장 · 카드에도 저장했어요.', { duration: 2800, variant: 'ok' });
+        try { warnThumbChangedAfterReserve_(state.selectedId); } catch(eWarnCopy2){}
+      } else if(result === 'aborted'){
+        setAppToast('공유를 취소했어요. 카드 썸네일은 바꾸지 않았어요.', { duration: 2200, variant: 'ok' });
+      } else {
+        setAppToast('이미지 복사 미지원 → 파일로 저장했어요. 카드 썸네일은 바꾸지 않았어요.', { duration: 2800, variant: 'ok' });
+      }
     }
   } catch(err){
     setAppToast((err && err.message) || '복사에 실패했어요.', { duration: 2500, variant: 'err' });
@@ -44376,17 +44468,31 @@ window.downloadThumbMakerPng_ = async function(btn){
   var ios = typeof isPhoneOrTablet === 'function' && isPhoneOrTablet();
   if(btn){ btn.disabled = true; btn.textContent = ios ? '준비 중…' : '저장 중…'; }
   try {
-    var blob = await exportThumbMakerPngBlob_();
-    var copy = persistThumbMakerFieldsFromDom_();
-    var fileName = thumbMakerExportFileName_(copy) + thumbMakerExportExt_();
+    var plan = thumbCopyDownloadPlan_();
+    var blob = null;
+    var copy = null;
+    var fileName = '';
+    if(plan.useSaved){
+      var savedDown = await finishedThumbSavedBlob_();
+      if(!savedDown) throw new Error('저장된 썸네일을 읽지 못했어요.');
+      blob = savedDown.blob;
+      fileName = savedDown.fileName;
+    } else {
+      blob = await exportThumbMakerPngBlob_();
+      copy = persistThumbMakerFieldsFromDom_();
+      fileName = thumbMakerExportFileName_(copy) + thumbMakerExportExt_();
+    }
     // 저장하기는 이 기기에 내려받기만 한다. 클라우드(Supabase)에는 「클라우드에도 저장」 버튼을 눌렀을 때만 올린다.
     var cloudOk = false;
     if(btn) btn.textContent = ios ? '준비 중…' : '저장 중…';
     var result = await saveThumbMakerBlob_(blob, fileName);
-    var savedOk = await persistThumbMakerToDraft_(copy, { explicitSave: true });
+    var savedOk = false;
+    if(plan.replace) savedOk = await persistThumbMakerToDraft_(copy || persistThumbMakerFieldsFromDom_(), { explicitSave: true });
     var jpegMode = isThumbPhotoOnlyMode_();
     if(result === 'aborted'){
-      setAppToast(cloudOk ? 'Supabase에는 저장했어요. 공유는 취소됐어요.' : '공유를 취소했어요.', { duration: 2200, variant: 'ok' });
+      setAppToast(cloudOk ? 'Supabase에는 저장했어요. 공유는 취소됐어요.' : (plan.replace ? '공유를 취소했어요.' : '공유를 취소했어요. 카드 썸네일은 바꾸지 않았어요.'), { duration: 2200, variant: 'ok' });
+    } else if(result === 'shared' && !plan.replace){
+      setAppToast('공유 시트에서 「이미지 저장」을 선택하세요. 카드 썸네일은 바꾸지 않았어요.', { duration: 2800, variant: 'ok' });
     } else if(result === 'shared'){
       setAppToast(
         cloudOk
@@ -44395,6 +44501,13 @@ window.downloadThumbMakerPng_ = async function(btn){
             ? '공유 시트에서 저장 · 카드에도 저장 · 최근 5개 갤러리에 보관했어요.'
             : '공유 시트에서 「이미지 저장」을 선택하세요.'),
         { duration: 2800, variant: 'ok' }
+      );
+    } else if(!plan.replace){
+      setAppToast(
+        plan.useSaved
+          ? '저장된 썸네일을 내려받았어요. 카드 썸네일은 바꾸지 않았어요.'
+          : '편집한 미리보기를 내려받았어요. 카드 썸네일은 바꾸지 않았어요. 바꾸려면 「초안에 저장」을 누르세요.',
+        { duration: 3200, variant: 'ok' }
       );
     } else {
       setAppToast(

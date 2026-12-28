@@ -2680,6 +2680,8 @@ background: #FFFBEB; border-radius: 8px; border: 1px solid #FDE68A;
 .thumb-maker-click-hint {
   font-size: 11px; color: #6B7280; margin: 8px 0 0; line-height: 1.45;
 }
+.thumb-maker-adjust-row { margin: 8px 0 0; }
+.thumb-maker-adjust-row .thumb-maker-mode-btn { min-height: 36px; }
 .thumb-maker-mode-row {
   display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px;
   align-items: center;

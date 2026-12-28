@@ -1870,6 +1870,8 @@ var PlannerSyncRules = (function(){
     BLOG_HARD_SHORT: 900,
     SAFETY: '하다가 불편하면 바로 멈추세요.',
     SAFETY_THREADS: '하다가 불편하면 바로 멈춰.',
+    SAFETY_CARD_LIMIT: 2,
+    SAFETY_WINDOW_DAYS: 14,
     CTA: '온라인 문진',
     THUMB_RATIO: 4 / 5,
     CHIRO: [0, 3],
@@ -2090,6 +2092,119 @@ var PlannerSyncRules = (function(){
     if(plannerNewsLooksObserveOnly(text)) return false;
     return plannerNewsHasFollowAlongAction(text);
   }
+  /** 「하다가 불편하면 바로 멈추세요」와 쓰레드 「멈춰」 변형을 같은 문구로 본다. */
+  function plannerTextHasSafetyPhrase(text){
+    var t = String(text == null ? '' : text);
+    if(/하다가\s*불편하면\s*바로\s*멈추세요/.test(t)) return true;
+    if(/하다가\s*불편하면\s*바로\s*멈춰/.test(t)) return true;
+    return t.replace(/\r\n?/g, '\n').split('\n').some(function(line){
+      return /^멈춰\.?$/.test(String(line || '').trim());
+    });
+  }
+  function plannerPushSafetyText_(parts, value){
+    if(typeof value === 'string' && value) parts.push(value);
+  }
+  function plannerContentSafetyBlob(content){
+    if(!content || typeof content !== 'object') return '';
+    var parts = [];
+    var blog = content.blog;
+    if(blog && typeof blog === 'object'){
+      ['title', 'problem', 'selfCare', 'explanation', 'hook', 'draft', 'cta', 'outlineText', 'references'].forEach(function(k){
+        plannerPushSafetyText_(parts, blog[k]);
+      });
+      if(Array.isArray(blog.outline)) plannerPushSafetyText_(parts, blog.outline.join('\n'));
+    }
+    var ig = content.insta;
+    if(ig && typeof ig === 'object'){
+      plannerPushSafetyText_(parts, ig.hook);
+      plannerPushSafetyText_(parts, ig.caption);
+      plannerPushSafetyText_(parts, ig.reelCaption);
+    }
+    var th = content.threads;
+    if(th && typeof th === 'object'){
+      plannerPushSafetyText_(parts, th.body);
+      plannerPushSafetyText_(parts, th.comment);
+    }
+    var news = content.news;
+    if(news && typeof news === 'object'){
+      ['naver', 'kakao', 'karrot', 'apartner'].forEach(function(ch){
+        var item = news[ch];
+        if(!item || typeof item !== 'object') return;
+        plannerPushSafetyText_(parts, item.title);
+        plannerPushSafetyText_(parts, item.body);
+        plannerPushSafetyText_(parts, item.cta);
+      });
+    }
+    var community = content.community;
+    if(community && typeof community === 'object'){
+      ['title', 'problem', 'selfCare', 'explanation'].forEach(function(k){
+        plannerPushSafetyText_(parts, community[k]);
+      });
+    }
+    return parts.join('\n');
+  }
+  function plannerContentHasSafetyPhrase(content){
+    return plannerTextHasSafetyPhrase(plannerContentSafetyBlob(content));
+  }
+  function plannerDraftCardYmd(draft){
+    if(!draft) return '';
+    var raw = draft.dateOverride || draft.scheduledDate || draft.cardDate || draft.date || draft.ymd || '';
+    var m = String(raw || '').trim().match(/(\d{4}-\d{2}-\d{2})/);
+    return m ? m[1] : '';
+  }
+  function plannerYmdDiffDays(fromYmd, toYmd){
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(String(fromYmd || '')) || !/^\d{4}-\d{2}-\d{2}$/.test(String(toYmd || ''))) return null;
+    var a = Date.UTC(+fromYmd.slice(0, 4), +fromYmd.slice(5, 7) - 1, +fromYmd.slice(8, 10));
+    var b = Date.UTC(+toYmd.slice(0, 4), +toYmd.slice(5, 7) - 1, +toYmd.slice(8, 10));
+    return Math.round((b - a) / 86400000);
+  }
+  /** 카드 날짜 앞뒤 14일(전후 2주, 양끝 포함). */
+  function plannerSafetyWindowContains(cardYmd, otherYmd){
+    var diff = plannerYmdDiffDays(cardYmd, otherYmd);
+    return diff != null && Math.abs(diff) <= PLANNER_LINT.SAFETY_WINDOW_DAYS;
+  }
+  /**
+   * 카드 날짜 전후 2주 안의 카드 가운데, 안전 문구가 들어간 카드를 센다.
+   * 한 카드의 여러 채널에 있어도 1건. 현재 카드는 otherCount에서 뺀다.
+   */
+  function plannerSafetyPhraseWindowCount(cards, current){
+    current = current || {};
+    var currentId = String(current.id || (current.draft && current.draft.id) || '');
+    var cardYmd = current.ymd || plannerDraftCardYmd(current.draft || current);
+    var ids = [];
+    var otherIds = [];
+    var seen = {};
+    (cards || []).forEach(function(row){
+      if(!row) return;
+      var id = String(row.id || (row.draft && row.draft.id) || '');
+      var ymd = row.ymd || plannerDraftCardYmd(row.draft || row);
+      if(!cardYmd || !ymd || !plannerSafetyWindowContains(cardYmd, ymd)) return;
+      var has = row.hasSafety != null ? !!row.hasSafety : plannerContentHasSafetyPhrase(row.content);
+      if(!has) return;
+      var key = id || ('anon-' + ids.length);
+      if(seen[key]) return;
+      seen[key] = true;
+      ids.push(key);
+      if(!currentId || id !== currentId) otherIds.push(key);
+    });
+    if(current.content && plannerContentHasSafetyPhrase(current.content)){
+      var curKey = currentId || 'current';
+      if(!seen[curKey] && cardYmd){
+        seen[curKey] = true;
+        ids.push(curKey);
+      }
+    }
+    return {
+      ymd: cardYmd,
+      count: ids.length,
+      otherCount: otherIds.length,
+      limit: PLANNER_LINT.SAFETY_CARD_LIMIT,
+      windowDays: PLANNER_LINT.SAFETY_WINDOW_DAYS,
+      overLimit: ids.length > PLANNER_LINT.SAFETY_CARD_LIMIT,
+      allowKeep: otherIds.length < PLANNER_LINT.SAFETY_CARD_LIMIT,
+      cardIds: ids
+    };
+  }
   function plannerNewsBodyCore(text){
     return String(text == null ? '' : text).replace(/\r\n?/g, '\n')
       .replace(/약수역 3분 · 작전역 2분 · 1:1 예약제/g, '')
@@ -2172,8 +2287,6 @@ var PlannerSyncRules = (function(){
       var hasSafety = plannerLintHasPhrase(body, PLANNER_LINT.SAFETY);
       if(observe && hasSafety){
         add('news', channel + '.body', 'safety', '관찰만 하는 글에는 「하다가 불편하면 바로 멈추세요」를 넣지 않아요', findNewsExcerpt_(body, '멈추세요'));
-      } else if(plannerNewsNeedsSafety(catId, title + '\n' + body) && !hasSafety){
-        add('news', channel + '.body', 'safety', '따라 하는 동작이 있는 셀프케어 소식에는 「하다가 불편하면 바로 멈추세요」가 필요해요');
       } else if(hasSafety && parseInt(catId, 10) === 1 && !plannerNewsHasFollowAlongAction(title + '\n' + body) && !observe){
         add('news', channel + '.body', 'safety', '따라 하는 동작이 없는 소식에는 「하다가 불편하면 바로 멈추세요」를 넣지 않아요');
       }
@@ -2445,6 +2558,13 @@ var PlannerSyncRules = (function(){
       if(plannerNormalizeReviewStatus(input.reviewStatus) === 'scheduled' && !input.hasScheduleAt){
         add('card', 'schedule', 'schedule', '예약 완료인데 예약 일시가 없어요');
       }
+    }
+    var safetyWindow = input.safetyWindow;
+    if(safetyWindow && safetyWindow.overLimit){
+      add('card', 'safety', 'safety-quota', '이 카드 주변 2주 동안 「하다가 불편하면 바로 멈추세요」가 들어간 카드가 ' + safetyWindow.count + '건이에요. 2주에 많아야 ' + (safetyWindow.limit || PLANNER_LINT.SAFETY_CARD_LIMIT) + '건입니다');
+    }
+    if((catId === 3 || catId === 4 || catId === 5) && plannerContentHasSafetyPhrase(input)){
+      add('card', 'safety', 'safety', '강사·교육 글에는 「하다가 불편하면 바로 멈추세요」를 넣지 않아요');
     }
     return issues;
   }
@@ -2857,6 +2977,13 @@ var PlannerSyncRules = (function(){
     plannerNewsHasFollowAlongAction: plannerNewsHasFollowAlongAction,
     plannerNewsLooksObserveOnly: plannerNewsLooksObserveOnly,
     plannerNewsNeedsSafety: plannerNewsNeedsSafety,
+    plannerTextHasSafetyPhrase: plannerTextHasSafetyPhrase,
+    plannerContentHasSafetyPhrase: plannerContentHasSafetyPhrase,
+    plannerDraftCardYmd: plannerDraftCardYmd,
+    plannerSafetyWindowContains: plannerSafetyWindowContains,
+    plannerSafetyPhraseWindowCount: plannerSafetyPhraseWindowCount,
+    PLANNER_SAFETY_CARD_LIMIT: PLANNER_LINT.SAFETY_CARD_LIMIT,
+    PLANNER_SAFETY_WINDOW_DAYS: PLANNER_LINT.SAFETY_WINDOW_DAYS,
     plannerLintNumberedItems: plannerLintNumberedItems,
     plannerLintContent: plannerLintContent,
     plannerOutlineFromText: plannerOutlineFromText,

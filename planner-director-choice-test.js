@@ -42,6 +42,7 @@ assert(R.plannerReviewStateLabel('review') === '최종 검토', '기존 review �
 assert(R.plannerReviewStateLabel('reviewed') === '예약 진행 중', 'reviewed 화면 이름은 예약 진행 중');
 assert(R.plannerNormalizeReviewStatus('reviewed') === 'reviewed', '예약 승인 저장 값은 reviewed 그대로');
 assert(R.plannerFooterShowsReview('choice', false, '') === false, '검토 요청 카드에는 최종 검토 버튼을 두지 않는다');
+assert(R.plannerFooterShowsChoiceComplete('choice') === true, '검토 요청 하단은 선택 완료를 보여 준다');
 
 var picked = R.plannerNormalizeDirectorChoices(pending);
 picked.items[0].selectedId = 'p1';
@@ -71,6 +72,10 @@ assert(content.images.thumbMakerState.fileName === 'source.jpg', '썸네일 편�
 assert(R.plannerHasReviewVisual({ images: { selectedThumb: content.images.selectedThumb } }) === false, '고른 원본만으로는 검토용 썸네일이 아니다');
 assert(content.images.thumbMakerState.fields.hero === '임상에서 바로 쓰는 기준' && content.images.selectedThumbCopy === '임상에서 바로 쓰는 기준', '썸네일 문구는 편집기가 읽는 fields.hero에 반영된다');
 assert(content.images.thumbMakerSaved.fields.hero === '기존 문구' && content.images.thumbMakerSaved.dataUrl === 'data:image/jpeg;base64,KEEP', '썸네일 문구만으로 완성 이미지는 바꾸지 않는다');
+var jpegOnly = { images: { thumbMakerSaved: { dataUrl: 'data:image/jpeg;base64,KEEP', fileName: 'outside.jpg', fields: { hero: '밖 문구' } } } };
+R.plannerApplyDirectorChoiceToContent(jpegOnly, picked.items[1]);
+assert(jpegOnly.images.selectedThumbCopy === '임상에서 바로 쓰는 기준' && !jpegOnly.images.thumbMakerState, '편집 상태가 없는 완성 썸네일 카드에는 가짜 thumbMakerState를 만들지 않는다');
+assert(jpegOnly.images.thumbMakerSaved.fileName === 'outside.jpg' && jpegOnly.images.thumbMakerSaved.dataUrl === 'data:image/jpeg;base64,KEEP', '문구 선택은 밖에서 만든 완성 JPEG를 바꾸지 않는다');
 assert(content.directorChoiceResults['thumb-photo'].value === 'https://example.com/a.jpg', '봇이 읽을 선택 결과가 남는다');
 R.plannerApplyDirectorChoiceToContent(content, { id: 'body-photo', kind: 'photo', target: 'body', selectedUrl: 'https://example.com/body.jpg', selectedFileName: 'body.jpg' });
 assert(content.images.selectedBody && content.images.selectedBody.url === 'https://example.com/body.jpg', '고른 본문 사진은 selectedBody에 남는다');
@@ -90,6 +95,10 @@ assert(docs.indexOf('blog.observeSentence') >= 0 && docs.indexOf('images.selecte
 assert(docs.indexOf('images.thumbMakerState.fields.hero') >= 0 && docs.indexOf('원장님이 고른 것') >= 0, '문서는 편집기 문구 칸과 선택 요약을 적는다');
 assert(grab('normalizeImagesBlock').indexOf('selectedThumb') >= 0 && grab('normalizeBlogBlock').indexOf('observeSentence') >= 0, '정규화는 선택 사진과 관찰 문장을 남긴다');
 assert(src.indexOf('id="sheet-choice-summary"') >= 0 && grab('sheetDirectorChoiceSummaryHTML_').indexOf('복사') >= 0, '선택이 끝나면 고른 값 요약이 보인다');
+assert(grab('sheetDirectorChoiceSummaryHTML_').indexOf('selectedThumbPhoto_') >= 0 && grab('sheetDirectorChoiceSummaryHTML_').indexOf('고른 사진을 썸네일 배경으로') >= 0, '썸네일 배경 버튼은 고른 썸네일 사진이 있을 때만 그린다');
+var choiceCloseAt = src.indexOf('window.onSheetChoiceComplete_');
+var choiceCloseFn = choiceCloseAt >= 0 ? src.slice(choiceCloseAt, src.indexOf('function choicesNotifyPayload_')) : '';
+assert(grab('sheetChoiceCompleteButtonHTML_').indexOf('선택 완료') >= 0 && grab('sheetReviewButtonHTML_').indexOf('sheetChoiceCompleteButtonHTML_') >= 0 && choiceCloseFn.indexOf('confirmSheetDirectorChoices_') >= 0 && choiceCloseFn.indexOf('requestCloseSheet_') >= 0, '검토 요청 하단 선택 완료는 기존 저장 뒤 카드를 닫는다');
 assert(grab('thumbSavedImageUrl_').indexOf('https') < 0, '완성 썸네일 주소는 https를 따로 허용하지 않는다');
 assert(docs.indexOf('"target": "blog.explanation"') < 0, '문서 예시는 explanation을 덮어쓰는 target으로 쓰지 않는다');
 

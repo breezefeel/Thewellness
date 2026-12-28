@@ -83,6 +83,8 @@ assert(card.focusX === 0.62 && card.focusY === 0.22 && card.zoom === 1.24 && car
 assert(cardJson.indexOf('data:image') < 0 && cardJson.indexOf('bgDataUrl') < 0, 'card state JSON has no image payload');
 assert(cardJson.length < ctx.THUMB_CARD_STATE_MAX_CHARS, 'card state stays under the sync JSON cap');
 assert(ctx.thumbMakerEditFingerprint_(editor) === ctx.thumbMakerEditFingerprint_(card), 'saving the same edit does not look unsaved');
+assert(ctx.thumbCardStateIsUsable_({ v: 1, fields: { hero: '선택 문구' } }, 1) === false, '선택 문구만 있는 상태는 편집 복원 기준으로 쓰지 않는다');
+assert(ctx.thumbCardStateIsUsable_(card, 1) === true, '저장된 편집 상태는 복원할 수 있다');
 
 var images = {
   thumbMakerSaved: {
@@ -196,8 +198,17 @@ ctx.settleThumbDirtyOnSheetSave_('d-news');
 assert(ctx.thumbSaves === 0 && ctx.st._thumbUserEdited === false, '저장은 고치지 않은 썸네일 경고만 지우고 다시 쓰지 않는다');
 ctx.st._thumbUserEdited = true;
 ctx.st.fileName = '자동 복원.jpg';
+ctx.thumbHasFinishedSavedJpeg_ = function(){ return false; };
 ctx.settleThumbDirtyOnSheetSave_('d-news');
-assert(ctx.thumbSaves === 1, '저장은 실제로 고친 썸네일을 카드에 남긴다');
+assert(ctx.thumbSaves === 1, '완성 JPEG가 없으면 저장은 실제로 고친 썸네일을 카드에 남긴다');
+ctx.thumbSaves = 0;
+ctx.st._thumbUserEdited = true;
+ctx.thumbHasFinishedSavedJpeg_ = function(){ return true; };
+ctx.toasts = [];
+ctx.setAppToast = function(msg){ ctx.toasts.push(String(msg || '')); };
+ctx.settleThumbDirtyOnSheetSave_('d-news');
+assert(ctx.thumbSaves === 0 && ctx.st._thumbUserEdited === true, '완성 JPEG가 있으면 일반 저장은 썸네일을 덮어쓰지 않는다');
+assert(ctx.toasts.length === 1 && ctx.toasts[0].indexOf('초안에 저장') >= 0, '완성 JPEG를 고친 채 저장하면 초안에 저장을 안내한다');
 
 if(fail){
   console.log(fail + ' failed');

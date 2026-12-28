@@ -1242,11 +1242,19 @@ body.review-actions-shielded [data-inspect-action] { pointer-events: none; }
 .sheet-section-drag { cursor: grab; letter-spacing: -1px; user-select: none; }
 .cb.is-section-dragging { opacity: .55; }
 .cb.is-section-drop { outline: 2px solid #2DD4BF; outline-offset: 2px; }
-.sheet-review-actions .ops-review-act.is-inspect {
+.sheet-review-actions .ops-review-act.is-inspect,
+.sheet-inspect-actions .ops-review-act.is-inspect {
   background: #F3F4F6; color: #374151; border: 1px solid #D1D5DB;
 }
-.sheet-review-actions .ops-review-act.is-inspect.is-done {
+.sheet-review-actions .ops-review-act.is-inspect.is-done,
+.sheet-inspect-actions .ops-review-act.is-inspect.is-done {
   background: #E5E7EB; color: #6B7280;
+}
+.sheet-inspect-done-status {
+  display: inline-flex; align-items: center; min-height: 36px;
+  padding: 6px 10px; border-radius: 10px;
+  background: #ECFDF5; color: #047857; border: 1px solid #A7F3D0;
+  font-size: 13px; font-weight: 800;
 }
 .sheet-review-bar {
   display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px;
@@ -2298,6 +2306,13 @@ background: #1e3a6e; color: #fff; border: none; border-radius: 12px;
 font-weight: 800; cursor: pointer; font-family: inherit; min-height: 44px;
 -webkit-tap-highlight-color: transparent;
 }
+.sheet-actions .btn-sheet-review[disabled] { opacity: .45; cursor: not-allowed; }
+.sheet-actions .sheet-prep-wait {
+flex: 1 1 0; min-width: 0; display: inline-flex; align-items: center; justify-content: center;
+text-align: center; padding: 9px 6px; min-height: 44px; border-radius: 12px;
+background: #F3F4F6; color: #374151; font-size: 12px; font-weight: 800;
+line-height: 1.25; word-break: keep-all;
+}
 .sheet-intent-fold {
   margin: 0 0 10px;
   border: 1px solid #E5E7EB;
@@ -2665,6 +2680,8 @@ background: #FFFBEB; border-radius: 8px; border: 1px solid #FDE68A;
 .thumb-maker-click-hint {
   font-size: 11px; color: #6B7280; margin: 8px 0 0; line-height: 1.45;
 }
+.thumb-maker-adjust-row { margin: 8px 0 0; }
+.thumb-maker-adjust-row .thumb-maker-mode-btn { min-height: 36px; }
 .thumb-maker-mode-row {
   display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px;
   align-items: center;

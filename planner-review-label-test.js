@@ -30,7 +30,8 @@ assert(R.plannerReviewStateLabel('rereview') === '재검수 필요', '재검토 
 assert(R.plannerReviewStateLabel('reviewed') === '예약 진행 중', '검토 완료 배지는 예약 진행 중');
 assert(R.plannerReviewStateLabel('scheduled') === '예약 완료', '예약 완료');
 assert(R.plannerReviewActionLabel('review', false, 'review') === '최종 검토 완료', '준규 버튼은 최종 검토 완료');
-assert(R.plannerReviewActionLabel('prep', false, '') === '최종 검토 완료', '준비 중에도 준규 버튼은 최종 검토 완료');
+assert(R.plannerReviewActionLabel('prep', false, '') === '최종 검토 완료', '준비 중 문구 규칙은 최종 검토 완료를 유지한다');
+assert(R.plannerFooterShowsReview('prep', false, '') === false && R.plannerListShowsReviewAction('prep') === false, '준비 중에는 최종 검토 완료 버튼을 그리지 않는다');
 assert(R.plannerReviewActionLabel('rereview', false, 'scheduled') === '최종 검토 완료 (재확인)', '재확인 버튼');
 assert(R.plannerReviewActionLabel('rereview', false, 'review') === '최종 검토 완료', '본문이 바뀐 재검수는 최종 검토 완료');
 
@@ -65,10 +66,12 @@ assert(supa.indexOf("functions.invoke('review-notify'") >= 0, '알림은 review-
 assert(supa.indexOf('검수 완료') < 0 && supa.indexOf('검수 요청') < 0, 'supabase 클라이언트에 새 화면 이름이 없음');
 
 var inspectFn = grab('inspectDoneButtonHTML_');
-assert(inspectFn.indexOf('검수 마침됨') >= 0 && inspectFn.indexOf('검수 마침') >= 0, '검수이 버튼은 검수 마침·검수 마침됨');
+assert(inspectFn.indexOf('검수 마침됨') >= 0 && inspectFn.indexOf('검수 마침') >= 0 && inspectFn.indexOf('검수 마침 해제') >= 0, '검수이 버튼은 검수 마침·검수 마침됨·해제를 나눈다');
 assert(inspectFn.indexOf('최종 검토 완료') < 0, '검수이 버튼 이름에 최종 검토 완료가 없음');
 assert(grab('setDraftInspectDone_').indexOf('draft.inspectDone = next') >= 0, '검수이 버튼은 inspectDone만 토글');
 assert(grab('setDraftInspectDone_').indexOf('reviewStatus') < 0, '검수이 버튼은 reviewStatus를 쓰지 않음');
+assert(grab('setDraftInspectDone_').indexOf('mountSheetInspectPanel_') >= 0, '검수 마침 뒤 체크리스트 버튼을 다시 그린다');
+assert(grab('setDraftInspectDone_').indexOf('검수 마침을 해제할까요?') >= 0, '검수 마침 해제는 확인을 받는다');
 
 var strip = grab('renderOpsPlanStripHTML_');
 assert(strip.indexOf('준비 중은 팀원이 글을 준비하는 글') >= 0, '준비 중 설명');

@@ -724,7 +724,10 @@ var PlannerSyncRules = (function(){
   function plannerApplyThumbCopyChoice_(content, value){
     var images = plannerEnsureObject_(content, 'images');
     images.selectedThumbCopy = value;
-    var state = plannerEnsureObject_(images, 'thumbMakerState');
+    // 완성 JPEG만 있고 편집 상태가 없는 카드에는 가짜 thumbMakerState를 만들지 않는다.
+    // 빈 상태를 만들면 카드를 열 때 기본 문구로 복원되고, 검토 완료가 완성본을 덮어쓸 수 있다.
+    var state = images.thumbMakerState;
+    if(!state || typeof state !== 'object' || Array.isArray(state)) return;
     if(state.v == null) state.v = 1;
     var fields = plannerEnsureObject_(state, 'fields');
     fields.hero = value;
@@ -1069,16 +1072,27 @@ var PlannerSyncRules = (function(){
     if(!plannerPublishBodyChanged(beforeContent, afterContent)) return '';
     return 'review';
   }
-  // 카드 상세 하단에 검토 완료 버튼을 둘지. 검토·재검토 필요이거나, 검토 완료·예약 완료 카드를 고치는 중이면 보인다.
+  // 카드 상세 하단에 검토 완료 버튼을 둘지. 최종 검토·재검수 필요이거나, 검토 완료·예약 완료 카드를 고치는 중이면 보인다.
+  // 준비 중·검토 요청에는 두지 않는다. 준비 중은 검수 마침 뒤에만 최종 검토가 된다.
   // 발행된 카드는 두지 않는다. 예약 완료 버튼은 어디에도 두지 않는다(발행이가 정한다).
   // 예약 완료 카드는 고치지 않아도 준규 님이 검토 완료를 다시 눌러 재확인할 수 있다(저장값이 이미 검토 완료면 제외).
   // 재확인이 필요한 예약 카드는 plannerResolveReviewState가 rereview를 돌려 주므로 첫 줄에서 버튼이 보인다.
+  // 예약 진행 중(reviewed)은 고치지 않았으면 버튼이 없고, 고치는 중에만 다시 최종 검토 완료를 받는다.
   function plannerFooterShowsReview(stateName, dirty, storedStatus){
-    if(stateName === 'choice') return false;
-    if(stateName === 'review' || stateName === 'rereview' || stateName === 'prep') return true;
+    if(stateName === 'choice' || stateName === 'prep') return false;
+    if(stateName === 'review' || stateName === 'rereview') return true;
     if(dirty && (stateName === 'reviewed' || stateName === 'scheduled')) return true;
     if(stateName === 'scheduled' && plannerNormalizeReviewStatus(storedStatus) !== 'reviewed') return true;
     return false;
+  }
+  function plannerFooterShowsChoiceComplete(stateName){
+    return stateName === 'choice';
+  }
+  function plannerFooterShowsPrepWait(stateName){
+    return stateName === 'prep';
+  }
+  function plannerListShowsReviewAction(stateName){
+    return stateName === 'review' || stateName === 'rereview';
   }
   // 하단·자세히 버튼 문구. 예약 뒤 본문이 바뀐 카드(저장값 review)는 '검수 완료'.
   // 예약만 되고 재확인 전인 카드는 '검수 완료 (재확인)'. 저장값은 바꾸지 않는다.
@@ -2792,6 +2806,9 @@ var PlannerSyncRules = (function(){
     plannerResolveReviewState: plannerResolveReviewState,
     plannerReviewStateLabel: plannerReviewStateLabel,
     plannerFooterShowsReview: plannerFooterShowsReview,
+    plannerFooterShowsChoiceComplete: plannerFooterShowsChoiceComplete,
+    plannerFooterShowsPrepWait: plannerFooterShowsPrepWait,
+    plannerListShowsReviewAction: plannerListShowsReviewAction,
     plannerReviewActionLabel: plannerReviewActionLabel,
     plannerReviewConfirmDateLabel: plannerReviewConfirmDateLabel,
     plannerReviewConfirmMessage: plannerReviewConfirmMessage,

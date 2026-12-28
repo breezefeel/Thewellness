@@ -51,7 +51,11 @@ assert(grab('sheetDirectorChoicesHTML_').indexOf('선택 완료 · 준비 중으
 assert(grab('sheetDirectorChoiceItemHTML_').indexOf('<h3>') < 0 && grab('sheetDirectorChoicesHTML_').indexOf('<h2>') >= 0, '패널 제목과 항목 제목이 같은 말로 두 번 나오지 않는다');
 assert(grab('sheetChoiceHintHTML_').indexOf('모두 고르고 닫으면 팀 준비로 넘어갑니다') >= 0 && grab('sheetReviewButtonHTML_').indexOf('sheetChoiceHintHTML_') >= 0, '검토 요청 하단은 닫기 안내만 둔다');
 var requestCloseSrc = src.slice(src.indexOf('window.requestCloseSheet_'), src.indexOf('function syncSheetLeaveThumbNote_'));
-assert(requestCloseSrc.indexOf('settleSheetDirtyAfterDirectorChoices_') >= 0, '선택으로 생긴 변경은 닫기 전에 저장된 것으로 정리한다');
+assert(requestCloseSrc.indexOf('settleSheetDirtyAfterDirectorChoices_') >= 0 && requestCloseSrc.indexOf('closeBag.items') >= 0, '선택 항목이 있는 카드에서만 닫기 전에 선택 변경을 정리한다');
+assert(css.indexOf('.sheet-actions .sheet-choice-hint') >= 0 && css.indexOf('order: -1') >= 0, '좁은 화면에서는 하단 안내를 버튼 위 한 줄로 올린다');
+assert(grab('resetSheetChoiceCustomDirty_').indexOf('_sheetChoiceCustomDirty = {}') >= 0 && grab('openDetail').indexOf('resetSheetChoiceCustomDirty_') >= 0 && grab('closeSheetUiOnly_').indexOf('resetSheetChoiceCustomDirty_') >= 0, '카드를 열고 닫을 때 직접 고치기 입력 표시를 비운다');
+assert(grab('failDirectorChoiceSave_').indexOf('resetSheetChoiceCustomDirty_') >= 0, '저장 실패 때도 직접 고치기 입력 표시를 비운다');
+assert(grab('sheetChoiceCustomDirtyKey_').indexOf('draftId') >= 0 && grab('sheetChoiceCloseNeedsWait_').indexOf('directorChoiceSaveBusy_') >= 0, '같은 항목 id라도 카드별로 구분하고, 저장 작업이 줄에 있으면 닫기를 기다린다');
 
 var pending = {
   status: 'pending',
@@ -195,6 +199,20 @@ waitCtx.draft.directorChoices = { status: 'pending', items: [{ id: 'observe', ki
 assert(waitCtx.sheetChoiceCloseNeedsWait_('d1') === false, '일부만 고른 대기 카드는 저장 중이 아니면 바로 닫을 수 있다');
 waitCtx.draft.directorChoices.items[0].selectedText = '문장';
 assert(waitCtx.sheetChoiceCloseNeedsWait_('d1') === true, '모두 고른 대기 카드는 닫을 때 선택 완료를 기다린다');
+waitCtx.draft.directorChoices.items[0].selectedText = '';
+waitCtx.directorChoiceSaveBusy_ = function(){ return true; };
+assert(waitCtx.sheetChoiceCloseNeedsWait_('d1') === true, '후보를 누른 뒤 저장 작업이 줄에 있으면 닫기를 기다린다');
+
+var dirtyCtx = { state: { selectedId: 'd1', _sheetChoiceCustomDirty: {} } };
+vm.createContext(dirtyCtx);
+['sheetChoiceCustomDirtyKey_', 'markSheetChoiceCustomDirty_', 'clearSheetChoiceCustomDirty_', 'sheetChoiceCustomIsDirty_', 'resetSheetChoiceCustomDirty_'].forEach(function(n){
+  vm.runInContext(grab(n), dirtyCtx);
+});
+dirtyCtx.markSheetChoiceCustomDirty_('observe', 'd1');
+assert(dirtyCtx.sheetChoiceCustomIsDirty_('observe', 'd1') === true, '입력한 카드의 observe만 표시한다');
+assert(dirtyCtx.sheetChoiceCustomIsDirty_('observe', 'd2') === false, '다른 카드의 같은 observe id는 더러워지지 않는다');
+dirtyCtx.resetSheetChoiceCustomDirty_();
+assert(dirtyCtx.sheetChoiceCustomIsDirty_('observe', 'd1') === false, '초기화하면 입력 표시가 비워진다');
 
 var closeDraft = {
   id: 'd1',

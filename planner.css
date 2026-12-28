@@ -2298,6 +2298,18 @@ flex-shrink: 0; font-family: inherit;
 .sheet-choice-panel-head h2 { margin: 0; }
 .sheet-choice-item-status { margin: 0 0 8px; font-size: 12px; font-weight: 700; color: #6B7280; }
 .sheet-choice-hint { display: inline-flex; align-items: center; font-size: 12px; font-weight: 700; color: #6B7280; line-height: 1.35; }
+.sheet-actions:has(.sheet-choice-hint) { flex-wrap: wrap; }
+@media (max-width: 640px) {
+  .sheet-actions .sheet-choice-hint {
+    flex: 1 1 100%;
+    width: 100%;
+    order: -1;
+    justify-content: center;
+    text-align: center;
+    padding: 0 0 2px;
+    white-space: nowrap;
+  }
+}
 .sheet-choice-fold {
   flex: 0 0 auto; margin: 0; padding: 4px 8px; border: 1px solid #F9A8D4; border-radius: 8px;
   background: #fff; color: #9D174D; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer;

@@ -83,6 +83,8 @@ assert(card.focusX === 0.62 && card.focusY === 0.22 && card.zoom === 1.24 && car
 assert(cardJson.indexOf('data:image') < 0 && cardJson.indexOf('bgDataUrl') < 0, 'card state JSON has no image payload');
 assert(cardJson.length < ctx.THUMB_CARD_STATE_MAX_CHARS, 'card state stays under the sync JSON cap');
 assert(ctx.thumbMakerEditFingerprint_(editor) === ctx.thumbMakerEditFingerprint_(card), 'saving the same edit does not look unsaved');
+assert(ctx.thumbCardStateIsUsable_({ v: 1, fields: { hero: '선택 문구' } }, 1) === false, '선택 문구만 있는 상태는 편집 복원 기준으로 쓰지 않는다');
+assert(ctx.thumbCardStateIsUsable_(card, 1) === true, '저장된 편집 상태는 복원할 수 있다');
 
 var images = {
   thumbMakerSaved: {

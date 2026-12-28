@@ -102,8 +102,14 @@ assert(ctx.thumbDraftNeedsSaveBeforeAction_(matched, matchedCard, matched._thumb
 
 var moved = editorBase();
 moved.focusY = 0.85;
+moved._thumbUserEdited = true;
 moved._thumbGeneratedFp = ctx.thumbMakerEditFingerprint_(editorBase());
 assert(ctx.thumbDraftNeedsSaveBeforeAction_(moved, matchedCard, moved._thumbGeneratedFp, 1, true) === true, '위치를 바꾸면 초안에 저장한다');
+var drifted = editorBase();
+drifted.fields.hero = '기본 문구';
+drifted._thumbUserEdited = false;
+drifted._thumbGeneratedFp = ctx.thumbMakerEditFingerprint_(editorBase());
+assert(ctx.thumbDraftNeedsSaveBeforeAction_(drifted, null, drifted._thumbGeneratedFp, 1, true) === false, '완성 JPEG가 있고 편집기를 고치지 않았으면 다시 쓰지 않는다');
 
 var fresh = editorBase();
 fresh._thumbGeneratedFp = ctx.thumbMakerEditFingerprint_(fresh);
@@ -242,7 +248,7 @@ ctx.onSheetMarkReviewed_(ev()).then(function(){
   assert(reviewFn.indexOf('setDraftReviewStatus_') > reviewFn.indexOf('await saveOpenThumbToDraftIfNeeded_'), '검토 완료 표시는 썸네일 저장 뒤다');
   assert(src.indexOf('persistThumbMakerToDraft_(copy, { allowOffscreen: true })') >= 0, '다른 탭에서도 초안에 저장과 같은 기록 함수를 쓴다');
   var sw = fs.readFileSync(path.join(dir, 'planner-sw.js'), 'utf8');
-  assert(sw.indexOf("var PLANNER_CACHE = 'planner-static-v485'") >= 0, '정적 캐시 키를 올렸다');
+  assert(sw.indexOf("var PLANNER_CACHE = 'planner-static-v486'") >= 0, '정적 캐시 키를 올렸다');
 
   if(fail){
     console.log(fail + ' failed');

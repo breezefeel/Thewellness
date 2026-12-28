@@ -55,8 +55,10 @@ assert(R.plannerStripReviewState({ planned: true, scheduled: true, reviewStatus:
 assert(R.plannerStripReviewState({ planned: true, published: true, hasVisual: true, inspectDone: true }) === '', '발행된 글은 배지 없음');
 assert(R.plannerResolveReviewState({ drafted: true, hasVisual: false }) === 'review', '저장 상태 값은 검토로 남고 화면만 준비 중');
 
-assert(R.plannerFooterShowsReview('prep', false, '') === true, '준비 중에도 검토 완료 버튼');
-assert(R.plannerReviewActionLabel('prep', false, '') === '최종 검토 완료', '준비 중 버튼 문구는 최종 검토 완료');
+assert(R.plannerFooterShowsReview('prep', false, '') === false, '준비 중에는 최종 검토 완료 버튼을 두지 않는다');
+assert(R.plannerFooterShowsPrepWait('prep') === true, '준비 중에는 검수 대기 상태를 보여 준다');
+assert(R.plannerListShowsReviewAction('prep') === false, '준비 중 목록에도 최종 검토 완료 버튼을 두지 않는다');
+assert(R.plannerReviewActionLabel('prep', false, '') === '최종 검토 완료', '준비 중 문구 규칙은 최종 검토 완료를 유지한다');
 assert(R.plannerFooterShowsReview('reviewed', false) === false, '검토 완료 카드의 버튼 조건은 그대로');
 
 assert(R.plannerMergeInspectDone(true, undefined, true, false, false) === true, '서버에 칸이 없으면 이 기기 검수 완료를 지우지 않음');
@@ -101,12 +103,12 @@ var foot = {
   isDailyShareCategory: function(){ return false; }
 };
 vm.createContext(foot);
-['sheetUsesReviewFooter_', 'sheetSaveButtonHTML_', 'sheetReviewButtonHTML_', 'sheetFooterActionsHTML_'].forEach(function(n){
+['sheetUsesReviewFooter_', 'sheetSaveButtonHTML_', 'sheetChoiceCompleteButtonHTML_', 'sheetPrepWaitHTML_', 'sheetReviewButtonHTML_', 'sheetFooterActionsHTML_'].forEach(function(n){
   vm.runInContext(grab(n), foot);
 });
 var footHtml = foot.sheetFooterActionsHTML_('');
-assert(/data-review-action="mark-reviewed"/.test(footHtml) && />최종 검토 완료</.test(footHtml), '준비 중 카드 하단에 최종 검토 완료 버튼');
-assert(!/검수 마침/.test(footHtml), '준규 버튼은 검수이 검수 마침 버튼이 아님');
+assert(/준비 중 · 검수 대기/.test(footHtml) && !/data-review-action="mark-reviewed"/.test(footHtml) && !/>최종 검토 완료</.test(footHtml), '준비 중 카드 하단은 검수 대기만 보여 준다');
+assert(!/검수 마침/.test(footHtml), '준비 중 하단은 검수이 검수 마침 버튼이 아님');
 
 var savedId = '';
 var inspectCtx = {
@@ -197,12 +199,12 @@ assert(grab('setDraftInspectDone_').indexOf('reviewStatus') < 0 && grab('setDraf
 assert(/data-inspect-action/.test(grab('inspectDoneButtonHTML_')), '검수 완료는 카드 창 버튼');
 assert(/'inspectDone'/.test(grab('normalizeDraftRowForSync_')), '검수 완료는 카드 행 필드');
 assert(css.indexOf('.ops-review-badge.is-prep') >= 0, '준비 중 배지는 회색');
-assert(index.indexOf('planner.js?v=516') >= 0, 'planner.js 버전');
+assert(index.indexOf('planner.js?v=517') >= 0, 'planner.js 버전');
 assert(index.indexOf('planner-blog-html.js?v=3') >= 0, '블로그 서식 스크립트 버전');
-assert(index.indexOf('planner-sync-rules.js?v=450') >= 0, '상태 규칙 스크립트 버전');
-assert(index.indexOf('planner.css?v=457') >= 0, '스타일 버전');
-assert(sw.indexOf("var PLANNER_CACHE = 'planner-static-v485'") >= 0, '정적 캐시 버전');
-assert(src.indexOf("planner-sw.js?v=464") >= 0, '서비스워커 스크립트 버전');
+assert(index.indexOf('planner-sync-rules.js?v=451') >= 0, '상태 규칙 스크립트 버전');
+assert(index.indexOf('planner.css?v=458') >= 0, '스타일 버전');
+assert(sw.indexOf("var PLANNER_CACHE = 'planner-static-v486'") >= 0, '정적 캐시 버전');
+assert(src.indexOf("planner-sw.js?v=465") >= 0, '서비스워커 스크립트 버전');
 assert(grab('paintSheetReviewBar_').indexOf('inspectDoneButtonHTML_') < 0 && grab('paintSheetReviewBar_').indexOf('editorFormatCheckHTML_') < 0, '상단 바는 검수 요청 버튼과 서식 체크를 그리지 않는다');
 assert(!/한 번에|끝내기|페이스리프트|펴는|완치|진료|더웰니스|경락/.test(grab('paintSheetReviewBar_') + grab('renderOpsPlanStripHTML_') + grab('inspectDoneButtonHTML_')), '새 문구에 금지어 없음');
 

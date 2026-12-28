@@ -28246,7 +28246,7 @@ function setupPlannerServiceWorker_(){
   } catch(eOff){}
   // 첫 화면 이후에만 등록 — URL 이동 자체가 SW에 막히지 않게
   var registerLater_ = function(){
-    navigator.serviceWorker.register('planner-sw.js?v=465').then(function(reg){
+    navigator.serviceWorker.register('planner-sw.js?v=466').then(function(reg){
       try { reg.update(); } catch(eUp){}
       if(reg.waiting) suggestPlannerSwRefresh_('waiting');
       reg.addEventListener('updatefound', function(){
@@ -33344,7 +33344,7 @@ function sheetDirectorChoiceItemHTML_(draftId, item){
     }).join('') + '</div>';
     if(item.allowCustom !== false){
       body += '<label class="sheet-choice-custom-label" for="sheet-choice-custom-' + escapeHtml(item.id) + '">직접 고치기</label>' +
-        '<textarea id="sheet-choice-custom-' + escapeHtml(item.id) + '" class="sheet-choice-custom" rows="3" placeholder="후보를 고른 뒤 문장을 다듬어도 됩니다." onchange="saveSheetDirectorChoiceText_(\'' + jsAttrString_(draftId) + '\',\'' + jsAttrString_(item.id) + '\', this.value)">' + escapeHtml(item.selectedText || '') + '</textarea>';
+        '<textarea id="sheet-choice-custom-' + escapeHtml(item.id) + '" class="sheet-choice-custom" data-choice-item="' + escapeHtml(item.id) + '" rows="3" placeholder="후보를 고른 뒤 문장을 다듬어도 됩니다." oninput="saveSheetDirectorChoiceText_(\'' + jsAttrString_(draftId) + '\',\'' + jsAttrString_(item.id) + '\', this.value, { keepDom: true })" onchange="saveSheetDirectorChoiceText_(\'' + jsAttrString_(draftId) + '\',\'' + jsAttrString_(item.id) + '\', this.value)" onblur="saveSheetDirectorChoiceText_(\'' + jsAttrString_(draftId) + '\',\'' + jsAttrString_(item.id) + '\', this.value)">' + escapeHtml(item.selectedText || '') + '</textarea>';
     }
   }
   return '<section class="sheet-choice-item' + (done ? ' is-done' : '') + '" data-choice-item="' + escapeHtml(item.id) + '">' +
@@ -33447,7 +33447,8 @@ window.pickSheetDirectorChoice_ = function(draftId, itemId, candidateId){
   try { paintSheetFooter_(); } catch(eFootPick){}
   try { renderMain(); } catch(eRender){}
 };
-window.saveSheetDirectorChoiceText_ = function(draftId, itemId, text){
+window.saveSheetDirectorChoiceText_ = function(draftId, itemId, text, opts){
+  opts = opts || {};
   var draft = typeof findDraftByIdAnywhere_ === 'function' ? findDraftByIdAnywhere_(draftId) : null;
   var bag = readDirectorChoices_(draft);
   if(!draft || !bag) return;
@@ -33457,13 +33458,27 @@ window.saveSheetDirectorChoiceText_ = function(draftId, itemId, text){
   if(item.selectedText){
     var match = (item.candidates || []).filter(function(row){ return row.text === item.selectedText; })[0];
     item.selectedId = match ? match.id : '';
+  } else {
+    item.selectedId = '';
   }
   bag.status = 'pending';
   applyDirectorChoiceSelection_(draft, item);
   writeDirectorChoices_(draft, bag);
-  try { mountSheetDirectorChoices_(); } catch(eRemount){}
+  if(!opts.keepDom){
+    try { mountSheetDirectorChoices_(); } catch(eRemount){}
+  }
   try { paintSheetFooter_(); } catch(eFootText){}
 };
+function flushSheetDirectorChoiceCustomTexts_(draftId){
+  if(!draftId || typeof document === 'undefined' || !document.querySelectorAll) return;
+  var nodes = document.querySelectorAll('.sheet-choice-custom');
+  for(var i = 0; i < nodes.length; i++){
+    var el = nodes[i];
+    var itemId = el.getAttribute('data-choice-item') || String(el.id || '').replace(/^sheet-choice-custom-/, '');
+    if(!itemId) continue;
+    try { saveSheetDirectorChoiceText_(draftId, itemId, el.value, { keepDom: true }); } catch(eFlush){}
+  }
+}
 function applySelectedThumbCopyToEditor_(draftId, item){
   if(!item || item.kind === 'photo') return;
   var target = String(item.target || '');
@@ -33507,6 +33522,7 @@ window.useSelectedThumbPhoto_ = function(draftId){
   });
 };
 window.confirmSheetDirectorChoices_ = function(draftId){
+  try { flushSheetDirectorChoiceCustomTexts_(draftId); } catch(eFlushChoice){}
   var draft = typeof findDraftByIdAnywhere_ === 'function' ? findDraftByIdAnywhere_(draftId) : null;
   var bag = readDirectorChoices_(draft);
   if(!draft || !bag) return false;
@@ -33536,10 +33552,27 @@ window.onSheetChoiceComplete_ = function(ev){
   var ok = false;
   try { ok = confirmSheetDirectorChoices_(draftId) === true; } catch(eConfirm){ ok = false; }
   if(!ok) return;
+  try { settleSheetDirtyAfterDirectorChoices_(draftId); } catch(eSettleChoice){}
   try { requestCloseSheet_(); } catch(eClose){
     try { closeSheet({ force: true }); } catch(eForce){}
   }
 };
+function settleSheetDirtyAfterDirectorChoices_(draftId){
+  if(!draftId || !state || state.selectedId !== draftId) return;
+  var content = null;
+  try { content = typeof getDraftContent_ === 'function' ? getDraftContent_(draftId) : null; } catch(eContent){ content = null; }
+  var working = null;
+  try { working = typeof sheetWorkingContentClone_ === 'function' ? sheetWorkingContentClone_() : null; } catch(eWork){ working = null; }
+  var same = false;
+  try {
+    same = !!(content && working && typeof draftContentFp_ === 'function' && draftContentFp_(working) && draftContentFp_(working) === draftContentFp_(content));
+  } catch(eFp){ same = false; }
+  if(!same && (state._sheetUserEdited || state._sheetDomDirty || (typeof sheetPendingTitleChanged_ === 'function' && sheetPendingTitleChanged_()))) return;
+  try { captureSheetBaseline_(draftId); } catch(eBase){
+    state._sheetUserEdited = false;
+    state._sheetDomDirty = false;
+  }
+}
 function choicesNotifyPayload_(draft, bag){
   var base = reviewNotifyPayload_(draft);
   base.event = 'choices_completed';
@@ -41063,6 +41096,7 @@ function recoverThumbBackground_(gen, draftId, row){
 }
 function markThumbUserEdited_(){
   var st = ensureThumbMakerState_();
+  if(st._thumbRestoring) return;
   st._thumbUserEdited = true;
 }
 function acceptThumbBaselineIfUntouched_(){
@@ -41100,6 +41134,7 @@ function settleThumbDirtyOnSheetSave_(draftId){
 function beginThumbWorkspaceRestore_(draftId, catId, content){
   var st = ensureThumbMakerState_();
   st._thumbUserEdited = false;
+  st._thumbRestoring = true;
   st._wsRestoreGen = (st._wsRestoreGen || 0) + 1;
   var gen = st._wsRestoreGen;
   st._savedThumbPreview = thumbSavedImageUrl_(content);
@@ -41137,6 +41172,13 @@ function beginThumbWorkspaceRestore_(draftId, catId, content){
         } else {
           maybeAutoloadDailyRefPhoto_(0);
         }
+        if(gen === st._wsRestoreGen && st.draftId === draftId){
+          st._thumbRestoring = false;
+          st._thumbUserEdited = false;
+          try { acceptThumbBaselineIfUntouched_(); } catch(eBaseDone){}
+        }
+      }).catch(function(){
+        if(gen === st._wsRestoreGen && st.draftId === draftId) st._thumbRestoring = false;
       });
     }
     if(source === 'local'){
@@ -43458,6 +43500,7 @@ window.focusThumbMakerField_ = function(key){
 
 window.onThumbMakerFieldChange_ = function(){
   var st = ensureThumbMakerState_();
+  if(st._thumbRestoring) return;
   markThumbUserEdited_();
   if(st.activeField === 'hero') st.heroLineLocked = true;
   persistThumbMakerFieldsFromDom_();
@@ -50602,7 +50645,13 @@ function sheetChoiceCompleteButtonHTML_(){
     escapeHtml(draft.id) + '"' + (allOn ? '' : ' disabled') + ' onclick="onSheetChoiceComplete_(event)">선택 완료</button>';
 }
 function sheetPrepWaitHTML_(){
-  return '<span class="sheet-prep-wait" role="status">준비 중 · 검수 대기</span>';
+  var draft = state.selectedId && typeof findDraftByIdAnywhere_ === 'function' ? findDraftByIdAnywhere_(state.selectedId) : null;
+  var inspected = false;
+  var visual = false;
+  try { inspected = !!(draft && typeof draftInspectDone_ === 'function' && draftInspectDone_(draft)); } catch(eIns){ inspected = false; }
+  try { visual = !!(draft && typeof draftHasReviewVisual_ === 'function' && draftHasReviewVisual_(draft)); } catch(eVis){ visual = false; }
+  var label = (inspected && !visual) ? '준비 중 · 썸네일 없음' : '준비 중 · 검수 대기';
+  return '<span class="sheet-prep-wait" role="status">' + label + '</span>';
 }
 /** 검토 완료 버튼. 최종 검토·재검수 필요이거나 검토 완료·예약 완료 카드를 고치는 중일 때만. 준비 중·검토 요청에는 두지 않는다. */
 function sheetReviewButtonHTML_(){
@@ -50658,7 +50707,7 @@ function paintSheetFooter_(){
   var overlay = document.getElementById('detail-overlay');
   if(!el || !overlay || !overlay.classList.contains('open') || !state.selectedId || !state.activeTab) return;
   if(!el.querySelector('.btn-pub, .btn-save-draft')) return;
-  if(el.querySelector('button:disabled')) return;
+  if(el.querySelector('.btn-save-draft:disabled, .btn-pub:disabled')) return;
   var html = sheetActionsHTMLForTab_(state.activeTab);
   if(el.getAttribute('data-footer-html') === html) return;
   el.setAttribute('data-footer-html', html);

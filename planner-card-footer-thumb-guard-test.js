@@ -36,15 +36,18 @@ assert(R.plannerFooterShowsReview('scheduled', false, 'scheduled') === true, '�
 assert(R.plannerListShowsReviewAction('review') && R.plannerListShowsReviewAction('rereview'), '목록 승인 버튼은 최종 검토·재검수 필요');
 assert(!R.plannerListShowsReviewAction('prep') && !R.plannerListShowsReviewAction('choice'), '목록은 준비 중·검토 요청에 승인 버튼을 두지 않는다');
 
-function footerFor(stateName, bag){
+function footerFor(stateName, bag, extra){
+  extra = extra || {};
   var ctx = {
     PlannerSyncRules: R,
     state: { selectedId: 'd1', selectedCatId: 1, activeTab: 'images', published: {}, _sheetUserEdited: false, _sheetDomDirty: false },
     escapeHtml: function(s){ return String(s); },
-    findDraftByIdAnywhere_: function(id){ return { id: id, directorChoices: bag || null }; },
+    findDraftByIdAnywhere_: function(id){ return { id: id, directorChoices: bag || null, inspectDone: !!extra.inspectDone }; },
     resolveDraftReviewState_: function(){ return stateName; },
     readStoredReviewStatus_: function(){ return ''; },
     readDirectorChoices_: function(d){ return d && d.directorChoices; },
+    draftInspectDone_: function(d){ return !!(d && d.inspectDone); },
+    draftHasReviewVisual_: function(){ return !!extra.visual; },
     getPublishKeyForTab_: function(t){ return t; },
     isExplicitTabPublished_: function(){ return false; },
     isDailyShareCategory: function(){ return false; }
@@ -68,8 +71,86 @@ var choiceReady = footerFor('choice', pendingBag);
 assert(/선택 완료/.test(choiceReady) && !/disabled/.test(choiceReady), '모두 고르면 선택 완료를 누를 수 있다');
 var prepHtml = footerFor('prep');
 assert(/준비 중 · 검수 대기/.test(prepHtml) && !/최종 검토 완료/.test(prepHtml) && !/선택 완료/.test(prepHtml), '준비 중 하단은 검수 대기만');
+var prepNoThumb = footerFor('prep', null, { inspectDone: true, visual: false });
+assert(/준비 중 · 썸네일 없음/.test(prepNoThumb) && !/검수 대기/.test(prepNoThumb) && !/최종 검토 완료/.test(prepNoThumb), '검수만 끝나고 썸네일이 없으면 썸네일 없음을 보여 준다');
 var reviewHtml = footerFor('review');
 assert(/최종 검토 완료/.test(reviewHtml) && /mark-reviewed/.test(reviewHtml), '검수 마침 뒤 최종 검토에서만 승인 버튼');
+
+var liveBag = {
+  status: 'pending',
+  items: [{ id: 'observe', kind: 'text', label: '실전 관찰 문장', target: 'blog.observeSentence', allowCustom: true, selectedText: '', candidates: [{ id: 'o1', text: '앉을 때 골반을 먼저 봅니다.' }] }]
+};
+var footEl = {
+  html: '',
+  attrs: {},
+  querySelector: function(sel){
+    if(sel === '.btn-pub, .btn-save-draft') return this.html.indexOf('btn-save-draft') >= 0 ? {} : null;
+    if(sel === '.btn-save-draft:disabled, .btn-pub:disabled') return /btn-save-draft[^>]*disabled|btn-pub[^>]*disabled/.test(this.html) ? {} : null;
+    if(sel === 'button:disabled') return /disabled/.test(this.html) ? {} : null;
+    return null;
+  },
+  getAttribute: function(k){ return this.attrs[k] || ''; },
+  setAttribute: function(k, v){ this.attrs[k] = v; }
+};
+var paintCtx = {
+  PlannerSyncRules: R,
+  state: { selectedId: 'd1', selectedCatId: 1, activeTab: 'blog', published: {}, _sheetUserEdited: false, _sheetDomDirty: false },
+  document: {
+    getElementById: function(id){
+      if(id === 'sheet-actions') return footEl;
+      if(id === 'detail-overlay') return { classList: { contains: function(){ return true; } } };
+      return null;
+    },
+    querySelectorAll: function(){ return []; }
+  },
+  escapeHtml: function(s){ return String(s); },
+  findDraftByIdAnywhere_: function(){ return { id: 'd1', directorChoices: liveBag }; },
+  resolveDraftReviewState_: function(){ return 'choice'; },
+  readStoredReviewStatus_: function(){ return ''; },
+  readDirectorChoices_: function(){ return liveBag; },
+  getPublishKeyForTab_: function(t){ return t; },
+  isExplicitTabPublished_: function(){ return false; },
+  isDailyShareCategory: function(){ return false; },
+  setSheetActionsHtml_: function(html){ footEl.html = html; }
+};
+vm.createContext(paintCtx);
+['sheetUsesReviewFooter_', 'sheetSaveButtonHTML_', 'sheetChoiceCompleteButtonHTML_', 'sheetPrepWaitHTML_', 'sheetReviewButtonHTML_', 'sheetFooterActionsHTML_', 'sheetActionsHTMLForTab_', 'paintSheetFooter_'].forEach(function(n){
+  vm.runInContext(grab(n), paintCtx);
+});
+footEl.html = paintCtx.sheetActionsHTMLForTab_('blog');
+footEl.attrs['data-footer-html'] = footEl.html;
+assert(/disabled/.test(footEl.html), '처음에는 선택 완료가 비활성');
+liveBag.items[0].selectedText = '앉을 때 골반을 먼저 봅니다.';
+paintCtx.paintSheetFooter_();
+assert(/선택 완료/.test(footEl.html) && !/disabled/.test(footEl.html), '직접 고친 문장이 저장되면 하단 선택 완료가 바로 켜진다');
+
+var closeAt = src.indexOf('window.onSheetChoiceComplete_');
+var closeFn = closeAt >= 0 ? src.slice(closeAt, src.indexOf('function settleSheetDirtyAfterDirectorChoices_')) : '';
+assert(closeFn.indexOf('settleSheetDirtyAfterDirectorChoices_') >= 0 && closeFn.indexOf('requestCloseSheet_') >= 0, '선택 완료 뒤 선택 저장분을 정리하고 닫기를 시도한다');
+var confirmChoiceAt = src.indexOf('window.confirmSheetDirectorChoices_');
+var confirmChoiceFn = confirmChoiceAt >= 0 ? src.slice(confirmChoiceAt, src.indexOf('window.onSheetChoiceComplete_')) : '';
+assert(confirmChoiceFn.indexOf('flushSheetDirectorChoiceCustomTexts_') >= 0, '선택 완료는 직접 고친 문장을 먼저 읽는다');
+assert(grab('sheetDirectorChoiceItemHTML_').indexOf('onblur=') >= 0 && grab('sheetDirectorChoiceItemHTML_').indexOf('keepDom: true') >= 0, '직접 고치기는 입력 중·포커스를 벗어날 때 저장한다');
+
+var settleCtx = {
+  state: { selectedId: 'd1', _sheetUserEdited: true, _sheetDomDirty: true },
+  getDraftContent_: function(){ return { blog: { observeSentence: '고른 문장', draft: '본문' } }; },
+  sheetWorkingContentClone_: function(){ return settleCtx.working; },
+  draftContentFp_: function(c){ return JSON.stringify(c); },
+  sheetPendingTitleChanged_: function(){ return false; },
+  captureSheetBaseline_: function(){ settleCtx.captured = true; settleCtx.state._sheetUserEdited = false; settleCtx.state._sheetDomDirty = false; },
+  working: { blog: { observeSentence: '고른 문장', draft: '본문' } },
+  captured: false
+};
+vm.createContext(settleCtx);
+vm.runInContext(grab('settleSheetDirtyAfterDirectorChoices_'), settleCtx);
+settleCtx.settleSheetDirtyAfterDirectorChoices_('d1');
+assert(settleCtx.captured === true && settleCtx.state._sheetUserEdited === false, '선택만 반영된 카드는 닫을 때 미저장으로 보지 않는다');
+settleCtx.captured = false;
+settleCtx.state._sheetUserEdited = true;
+settleCtx.working = { blog: { observeSentence: '고른 문장', draft: '고친 본문' } };
+settleCtx.settleSheetDirtyAfterDirectorChoices_('d1');
+assert(settleCtx.captured === false && settleCtx.state._sheetUserEdited === true, '선택과 무관한 본문 수정은 닫기 보호를 유지한다');
 
 var listCtx = {
   PlannerSyncRules: R,
@@ -120,6 +201,16 @@ assert(grab('persistThumbMakerToDraft_').indexOf('explicitSave') >= 0 && grab('p
 assert(grab('thumbDraftNeedsSaveBeforeAction_').indexOf('hasSavedJpeg && !st._thumbUserEdited') >= 0, '검토 완료 자동 저장은 실제 편집 뒤에만');
 assert(grab('thumbCloseNeedsConfirm_').indexOf('_thumbUserEdited') >= 0, '닫기 경고는 실제 편집 뒤에만');
 assert(grab('applySelectedThumbCopyToEditor_').indexOf('markThumbUserEdited_') < 0, '선택 문구를 편집기에 넣는 것만으로는 썸네일 편집으로 보지 않는다');
+assert(grab('markThumbUserEdited_').indexOf('_thumbRestoring') >= 0, '복원 중에는 썸네일 편집 표시를 켜지 않는다');
+assert(grab('beginThumbWorkspaceRestore_').indexOf('_thumbRestoring = true') >= 0, '카드를 열 때 복원 중 표시를 켠다');
+var pickChoiceAt = src.indexOf('window.pickSheetDirectorChoice_');
+var saveChoiceAt = src.indexOf('window.saveSheetDirectorChoiceText_');
+var pickChoiceFn = pickChoiceAt >= 0 ? src.slice(pickChoiceAt, saveChoiceAt) : '';
+var saveChoiceFn = saveChoiceAt >= 0 ? src.slice(saveChoiceAt, src.indexOf('function flushSheetDirectorChoiceCustomTexts_')) : '';
+assert(pickChoiceFn.indexOf('markThumbUserEdited_') < 0 && saveChoiceFn.indexOf('markThumbUserEdited_') < 0, '선택을 고르는 것만으로는 썸네일 편집 표시를 켜지 않는다');
+assert(R.plannerHasReviewVisual({ cafe: { media: [{ path: 'poster.jpg' }] } }) === false, '카페 미디어만으로는 검토용 썸네일로 보지 않는다');
+assert(R.plannerHasReviewVisual({ news: { naver: { body: '소식 본문' } } }) === false, '소식 글만으로는 검토용 썸네일이 아니다');
+assert(R.plannerReviewReady({ inspectDone: true, news: { naver: { body: '소식 본문' } } }) === false, '검수만 끝난 글 카드는 최종 검토로 넘어가지 않는다');
 assert(css.indexOf('.sheet-prep-wait') >= 0 && css.indexOf('.sheet-inspect-done-status') >= 0, '준비 중·검수 마침됨 스타일');
 assert(css.indexOf('@media (max-width: 640px)') >= 0 && css.indexOf('.sheet-actions .sheet-prep-wait') >= 0, '좁은 화면에서도 하단 상태 칸을 둔다');
 assert(!/한 번에|끝내기|페이스리프트|펴는|완치|진료|더웰니스|경락/.test(grab('sheetReviewButtonHTML_') + grab('inspectDoneButtonHTML_') + grab('sheetPrepWaitHTML_')), '새 문구에 금지어 없음');

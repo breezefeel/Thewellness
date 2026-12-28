@@ -129,11 +129,11 @@ var closeFn = closeAt >= 0 ? src.slice(closeAt, src.indexOf('function settleShee
 assert(closeFn.indexOf('settleSheetDirtyAfterDirectorChoices_') >= 0 && closeFn.indexOf('requestCloseSheet_') >= 0, '선택 완료 뒤 선택 저장분을 정리하고 닫기를 시도한다');
 var confirmChoiceAt = src.indexOf('window.confirmSheetDirectorChoices_');
 var confirmChoiceFn = confirmChoiceAt >= 0 ? src.slice(confirmChoiceAt, src.indexOf('window.onSheetChoiceComplete_')) : '';
-assert(confirmChoiceFn.indexOf('flushSheetDirectorChoiceCustomTexts_') >= 0, '선택 완료는 직접 고친 문장을 먼저 읽는다');
+assert(confirmChoiceFn.indexOf('applySheetDirectorChoiceCustomTextsLocal_') >= 0, '선택 완료는 직접 고친 문장을 먼저 읽는다');
 assert(grab('sheetDirectorChoiceItemHTML_').indexOf('oninput="previewSheetDirectorChoiceText_()"') >= 0, '직접 고치기 입력 중에는 하단 버튼만 맞춘다');
 assert(grab('sheetDirectorChoiceItemHTML_').indexOf('onblur=') >= 0 && grab('sheetDirectorChoiceItemHTML_').indexOf('oninput="saveSheetDirectorChoiceText_') < 0, '직접 고치기는 입력마다 서버에 쓰지 않는다');
 var saveChoiceSrc = src.slice(src.indexOf('window.saveSheetDirectorChoiceText_'), src.indexOf('function flushSheetDirectorChoiceCustomTexts_'));
-assert(saveChoiceSrc.indexOf('next === String(item.selectedText') >= 0 && saveChoiceSrc.indexOf('return;') >= 0, '같은 문장이면 저장과 다시 그리기를 건너뛴다');
+assert(saveChoiceSrc.indexOf('next === String(item.selectedText') >= 0 && saveChoiceSrc.indexOf('return true;') >= 0, '같은 문장이면 저장과 다시 그리기를 건너뛴다');
 
 var settleCtx = {
   state: {

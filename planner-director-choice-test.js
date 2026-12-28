@@ -42,7 +42,7 @@ assert(R.plannerReviewStateLabel('review') === '최종 검토', '기존 review �
 assert(R.plannerReviewStateLabel('reviewed') === '예약 진행 중', 'reviewed 화면 이름은 예약 진행 중');
 assert(R.plannerNormalizeReviewStatus('reviewed') === 'reviewed', '예약 승인 저장 값은 reviewed 그대로');
 assert(R.plannerFooterShowsReview('choice', false, '') === false, '검토 요청 카드에는 최종 검토 버튼을 두지 않는다');
-assert(R.plannerFooterShowsChoiceComplete('choice') === true, '검토 요청 하단은 선택 완료를 보여 준다');
+assert(R.plannerFooterShowsChoiceComplete('choice') === true, '검토 요청 하단은 선택 안내를 보여 줄 수 있다');
 
 var picked = R.plannerNormalizeDirectorChoices(pending);
 picked.items[0].selectedId = 'p1';
@@ -93,12 +93,17 @@ var docs = fs.readFileSync(path.join(dir, 'docs/director-choices.md'), 'utf8');
 assert(docs.indexOf('value.value.directorChoices') >= 0, '문서는 directorChoices 위치를 value.value로 적는다');
 assert(docs.indexOf('blog.observeSentence') >= 0 && docs.indexOf('images.selectedThumb') >= 0 && docs.indexOf('images.selectedBody') >= 0, '문서는 선택 사진 칸을 적는다');
 assert(docs.indexOf('images.thumbMakerState.fields.hero') >= 0 && docs.indexOf('원장님이 고른 것') >= 0, '문서는 편집기 문구 칸과 선택 요약을 적는다');
+assert(docs.indexOf('카드 정보') >= 0 && docs.indexOf('배지') >= 0 && docs.indexOf('닫기') >= 0, '문서는 헤더 배지와 닫기로 선택 완료를 적는다');
 assert(grab('normalizeImagesBlock').indexOf('selectedThumb') >= 0 && grab('normalizeBlogBlock').indexOf('observeSentence') >= 0, '정규화는 선택 사진과 관찰 문장을 남긴다');
 assert(src.indexOf('id="sheet-choice-summary"') >= 0 && grab('sheetDirectorChoiceSummaryHTML_').indexOf('복사') >= 0, '선택이 끝나면 고른 값 요약이 보인다');
 assert(grab('sheetDirectorChoiceSummaryHTML_').indexOf('selectedThumbPhoto_') >= 0 && grab('sheetDirectorChoiceSummaryHTML_').indexOf('고른 사진을 썸네일 배경으로') >= 0, '썸네일 배경 버튼은 고른 썸네일 사진이 있을 때만 그린다');
+var indexHtml = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
+assert(indexHtml.indexOf('id="sheet-choice-badges"') >= 0 && grab('sheetDirectorChoiceBadgesHTML_').indexOf('is-todo') >= 0 && grab('sheetDirectorChoiceBadgesHTML_').indexOf('is-saved') >= 0, '헤더에 선택 전·후 배지가 있다');
+assert(grab('sheetDirectorChoicesHTML_').indexOf('_sheetChoiceOpenItem') >= 0 && grab('mountSheetDirectorChoices_').indexOf('paintSheetDirectorChoiceBadges_') >= 0, '선택 패널은 배지를 눌렀을 때만 연다');
+assert(grab('closeSheet').indexOf('settleDirectorChoicesBeforeClose_') >= 0, '카드를 닫을 때 모두 고른 선택을 마친다');
 var choiceCloseAt = src.indexOf('window.onSheetChoiceComplete_');
 var choiceCloseFn = choiceCloseAt >= 0 ? src.slice(choiceCloseAt, src.indexOf('function choicesNotifyPayload_')) : '';
-assert(grab('sheetChoiceCompleteButtonHTML_').indexOf('선택 완료') >= 0 && grab('sheetReviewButtonHTML_').indexOf('sheetChoiceCompleteButtonHTML_') >= 0 && choiceCloseFn.indexOf('confirmSheetDirectorChoices_') >= 0 && choiceCloseFn.indexOf('requestCloseSheet_') >= 0, '검토 요청 하단 선택 완료는 기존 저장 뒤 카드를 닫는다');
+assert(grab('sheetChoiceHintHTML_').indexOf('모두 고르고 닫으면 팀 준비로 넘어갑니다') >= 0 && grab('sheetReviewButtonHTML_').indexOf('sheetChoiceHintHTML_') >= 0 && grab('sheetReviewButtonHTML_').indexOf('선택 완료') < 0, '검토 요청 하단은 선택 완료 버튼 없이 닫기 안내만 둔다');
 assert(grab('thumbSavedImageUrl_').indexOf('https') < 0, '완성 썸네일 주소는 https를 따로 허용하지 않는다');
 assert(docs.indexOf('"target": "blog.explanation"') < 0, '문서 예시는 explanation을 덮어쓰는 target으로 쓰지 않는다');
 
@@ -107,7 +112,7 @@ assert(kept.directorChoices && kept.directorChoices.items.length === 2, '카드 
 
 assert(grab('normalizeDraftRowForSync_').indexOf('directorChoices') >= 0, '선택 항목은 카드 행 필드');
 assert(src.indexOf('id="sheet-choice-panel"') >= 0, '카드 창에 선택 패널이 있다');
-assert(grab('mountSheetDirectorChoices_').indexOf("insertAdjacentHTML('afterbegin'") >= 0, '카드를 열면 선택 항목이 맨 위에 보인다');
+assert(grab('mountSheetDirectorChoices_').indexOf("insertAdjacentHTML('afterbegin'") >= 0, '배지를 누르면 선택 항목이 맨 위에 열린다');
 assert(css.indexOf('.sheet-choice-photo') >= 0 && css.indexOf('.ops-review-badge.is-choice') >= 0, '사진 후보와 검토 요청 배지 스타일');
 assert(grab('sheetDirectorChoiceItemHTML_').indexOf('직접 고치기') >= 0, '문장은 직접 고칠 수 있다');
 assert(src.indexOf('window.confirmSheetDirectorChoices_') >= 0 && src.indexOf('draft.inspectDone = false') >= 0, '선택을 마치면 검수를 다시 받는다');

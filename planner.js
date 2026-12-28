@@ -28246,7 +28246,7 @@ function setupPlannerServiceWorker_(){
   } catch(eOff){}
   // 첫 화면 이후에만 등록 — URL 이동 자체가 SW에 막히지 않게
   var registerLater_ = function(){
-    navigator.serviceWorker.register('planner-sw.js?v=469').then(function(reg){
+    navigator.serviceWorker.register('planner-sw.js?v=472').then(function(reg){
       try { reg.update(); } catch(eUp){}
       if(reg.waiting) suggestPlannerSwRefresh_('waiting');
       reg.addEventListener('updatefound', function(){
@@ -33346,16 +33346,143 @@ function sheetDirectorChoiceItemHTML_(draftId, item){
     }).join('') + '</div>';
     if(item.allowCustom !== false){
       body += '<label class="sheet-choice-custom-label" for="sheet-choice-custom-' + escapeHtml(item.id) + '">직접 고치기</label>' +
-        '<textarea id="sheet-choice-custom-' + escapeHtml(item.id) + '" class="sheet-choice-custom" data-choice-item="' + escapeHtml(item.id) + '" rows="3" placeholder="후보를 고른 뒤 문장을 다듬어도 됩니다." oninput="previewSheetDirectorChoiceText_()" onchange="saveSheetDirectorChoiceText_(\'' + jsAttrString_(draftId) + '\',\'' + jsAttrString_(item.id) + '\', this.value)" onblur="saveSheetDirectorChoiceText_(\'' + jsAttrString_(draftId) + '\',\'' + jsAttrString_(item.id) + '\', this.value)">' + escapeHtml(item.selectedText || '') + '</textarea>';
+        '<textarea id="sheet-choice-custom-' + escapeHtml(item.id) + '" class="sheet-choice-custom" data-choice-item="' + escapeHtml(item.id) + '" rows="3" placeholder="후보를 고른 뒤 문장을 다듬어도 됩니다." oninput="previewSheetDirectorChoiceText_(this)" onchange="saveSheetDirectorChoiceText_(\'' + jsAttrString_(draftId) + '\',\'' + jsAttrString_(item.id) + '\', this.value)" onblur="saveSheetDirectorChoiceText_(\'' + jsAttrString_(draftId) + '\',\'' + jsAttrString_(item.id) + '\', this.value)">' + escapeHtml(item.selectedText || '') + '</textarea>';
     }
   }
   return '<section class="sheet-choice-item' + (done ? ' is-done' : '') + '" data-choice-item="' + escapeHtml(item.id) + '">' +
-    '<h3>' + escapeHtml(item.label) + (done ? ' · 선택됨' : ' · 선택해 주세요') + '</h3>' + body + '</section>';
+    '<p class="sheet-choice-item-status">' + (done ? '선택됨' : '선택해 주세요') + '</p>' + body + '</section>';
 }
-function sheetDirectorChoiceSummaryHTML_(draft, bag){
+function directorChoiceBadgeLabel_(item){
+  if(!item) return '선택';
+  var target = String(item.target || '');
+  var label = String(item.label || '');
+  var slot = '';
+  try {
+    if(typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerChoicePhotoSlot){
+      slot = PlannerSyncRules.plannerChoicePhotoSlot(item) || '';
+    }
+  } catch(eSlot){ slot = ''; }
+  if(item.kind === 'photo'){
+    if(slot === 'thumb' || target === 'thumb' || target === 'images.selectedThumb' || /썸네일/.test(label)) return '썸네일';
+    if(slot === 'body' || target === 'body' || target === 'images.selectedBody' || /본문/.test(label)) return '사진';
+    return '사진';
+  }
+  if(target === 'thumb-copy' || target === 'images.thumbMakerState.fields.hero' || /썸네일 문구|문구/.test(label)) return '문구';
+  if(target === 'blog.observeSentence' || /관찰|문장/.test(label)) return '문장';
+  if(label && label.length <= 4) return label;
+  return label ? label.slice(0, 4) : '문장';
+}
+function cloneDirectorChoicesBag_(bag){
+  if(!bag) return null;
+  try { return JSON.parse(JSON.stringify(bag)); } catch(eClone){ return null; }
+}
+function directorChoiceItemSaved_(item){
+  if(!item) return false;
+  try { return !!PlannerSyncRules.plannerDirectorChoiceItemDone(item); } catch(eDone){ return false; }
+}
+function directorChoiceBadgeBag_(draft){
+  if(draft && state && state._directorChoiceConfirmedDraftId === draft.id && state._directorChoiceConfirmedBag){
+    return state._directorChoiceConfirmedBag;
+  }
+  return readDirectorChoices_(draft);
+}
+function rememberDirectorChoiceConfirmed_(draft, bag){
+  if(!state) return;
+  state._directorChoiceConfirmedDraftId = draft && draft.id ? draft.id : '';
+  state._directorChoiceConfirmedBag = cloneDirectorChoicesBag_(bag);
+}
+function sheetDirectorChoiceBadgesHTML_(draft){
+  var bag = directorChoiceBadgeBag_(draft);
+  if(!draft || !bag || !(bag.items || []).length) return '';
+  return (bag.items || []).map(function(item){
+    if(!item) return '';
+    var saved = directorChoiceItemSaved_(item);
+    var saving = state && state._directorChoiceSavingItem === item.id;
+    var open = state && state._sheetChoiceOpenItem === item.id;
+    var name = directorChoiceBadgeLabel_(item);
+    return '<button type="button" class="sheet-choice-badge' + (saving ? ' is-saving' : (saved ? ' is-saved' : ' is-todo')) + (open ? ' is-open' : '') + '"' +
+      ' data-choice-badge="' + escapeHtml(item.id) + '"' +
+      ' aria-pressed="' + (open ? 'true' : 'false') + '"' +
+      ' aria-busy="' + (saving ? 'true' : 'false') + '"' +
+      ' aria-label="' + escapeHtml((item.label || name) + (saving ? ' · 저장 중' : (saved ? ' · 저장됨' : ' · 선택해 주세요'))) + '"' +
+      ' onclick="toggleSheetDirectorChoiceBadge_(\'' + jsAttrString_(draft.id) + '\',\'' + jsAttrString_(item.id) + '\')">' +
+      '<span class="sheet-choice-badge-check" aria-hidden="true">✓</span>' + escapeHtml(saving ? '저장 중' : name) +
+    '</button>';
+  }).join('');
+}
+function sheetChoiceCustomDirtyKey_(itemId, draftId){
+  return String(draftId || (state && state.selectedId) || '') + '|' + String(itemId || '');
+}
+function markSheetChoiceCustomDirty_(itemId, draftId){
+  if(!itemId || !state) return;
+  if(!state._sheetChoiceCustomDirty) state._sheetChoiceCustomDirty = {};
+  state._sheetChoiceCustomDirty[sheetChoiceCustomDirtyKey_(itemId, draftId)] = true;
+}
+function clearSheetChoiceCustomDirty_(itemId, draftId){
+  if(!state) return;
+  if(!itemId){
+    state._sheetChoiceCustomDirty = {};
+    return;
+  }
+  if(!state._sheetChoiceCustomDirty) return;
+  delete state._sheetChoiceCustomDirty[sheetChoiceCustomDirtyKey_(itemId, draftId)];
+}
+function sheetChoiceCustomIsDirty_(itemId, draftId){
+  return !!(state && state._sheetChoiceCustomDirty && state._sheetChoiceCustomDirty[sheetChoiceCustomDirtyKey_(itemId, draftId)]);
+}
+function resetSheetChoiceCustomDirty_(){
+  if(!state) return;
+  state._sheetChoiceCustomDirty = {};
+  state._directorChoiceSavingItem = '';
+}
+function syncSheetChoiceCustomField_(itemId, text, draftId){
+  if(!itemId || typeof document === 'undefined' || !document.getElementById) return;
+  var el = document.getElementById('sheet-choice-custom-' + itemId);
+  if(el) el.value = text == null ? '' : String(text);
+  clearSheetChoiceCustomDirty_(itemId, draftId);
+}
+function paintSheetDirectorChoiceBadges_(){
+  if(typeof document === 'undefined' || !document.getElementById) return;
+  var host = document.getElementById('sheet-choice-badges');
+  if(!host) return;
+  var draft = state && state.selectedId && typeof findDraftByIdAnywhere_ === 'function' ? findDraftByIdAnywhere_(state.selectedId) : null;
+  var html = '';
+  try { html = draft ? sheetDirectorChoiceBadgesHTML_(draft) : ''; } catch(eHtml){ html = ''; }
+  host.innerHTML = html || '';
+  host.hidden = !html;
+  var header = host.parentNode;
+  if(header && header.classList){
+    if(html) header.classList.add('has-choice-badges');
+    else header.classList.remove('has-choice-badges');
+  }
+}
+window.paintSheetDirectorChoiceBadges_ = paintSheetDirectorChoiceBadges_;
+function revealSheetChoicePanel_(){
+  var panel = null;
+  try { panel = document.getElementById('sheet-choice-panel') || document.getElementById('sheet-choice-summary'); } catch(ePanel){ panel = null; }
+  if(!panel) return;
+  try { panel.scrollIntoView({ block: 'start', inline: 'nearest' }); } catch(eScroll){
+    var body = document.getElementById('sheet-body');
+    if(body) body.scrollTop = 0;
+  }
+}
+window.toggleSheetDirectorChoiceBadge_ = function(draftId, itemId){
+  if(!state || state.selectedId !== draftId) return;
+  Promise.resolve(flushSheetDirectorChoiceCustomTexts_(draftId)).then(function(){
+    if(!state || state.selectedId !== draftId) return;
+    var opening = state._sheetChoiceOpenItem !== itemId;
+    state._sheetChoiceOpenItem = opening ? itemId : '';
+    try { mountSheetDirectorChoices_(); } catch(eMount){}
+    if(opening){
+      try { revealSheetChoicePanel_(); } catch(eReveal){}
+    }
+  });
+};
+function sheetDirectorChoiceSummaryHTML_(draft, bag, itemId){
   if(!draft || !bag || bag.status !== 'done') return '';
   var rows = (bag.items || []).map(function(item){
     if(!item) return '';
+    if(itemId && item.id !== itemId) return '';
     var value = item.kind === 'photo' ? String(item.selectedUrl || '') : String(item.selectedText || '');
     if(!value) return '';
     var preview = item.kind === 'photo'
@@ -33383,17 +33510,19 @@ function sheetDirectorChoiceSummaryHTML_(draft, bag){
 function sheetDirectorChoicesHTML_(draft){
   var bag = readDirectorChoices_(draft);
   if(!bag) return '';
-  if(!PlannerSyncRules.plannerDirectorChoicesPending(bag)) return sheetDirectorChoiceSummaryHTML_(draft, bag);
-  var items = (bag.items || []).map(function(item){ return sheetDirectorChoiceItemHTML_(draft.id, item); }).join('');
-  var allOn = false;
-  try { allOn = PlannerSyncRules.plannerDirectorChoicesAllSelected(bag); } catch(eAll){ allOn = false; }
-  return '<section class="sheet-choice-panel" id="sheet-choice-panel">' +
-    '<h2>검토 요청 · 원장님이 고를 항목</h2>' +
-    '<p class="sheet-choice-note">사진은 눌러서 고르고, 문장은 후보를 고르거나 직접 고친 뒤 확정합니다. 모두 고르면 팀 준비로 돌아갑니다.</p>' +
-    items +
-    '<div class="sheet-choice-actions">' +
-      '<button type="button" class="ops-review-act is-choice-done"' + (allOn ? '' : ' disabled') + ' onclick="confirmSheetDirectorChoices_(\'' + jsAttrString_(draft.id) + '\')">선택 완료 · 준비 중으로</button>' +
-    '</div></section>';
+  var openId = state && state._sheetChoiceOpenItem;
+  if(!openId) return '';
+  var item = (bag.items || []).filter(function(row){ return row && row.id === openId; })[0];
+  if(!item) return '';
+  if(!PlannerSyncRules.plannerDirectorChoicesPending(bag)) return sheetDirectorChoiceSummaryHTML_(draft, bag, openId);
+  return '<section class="sheet-choice-panel" id="sheet-choice-panel" data-choice-open="' + escapeHtml(item.id) + '">' +
+    '<div class="sheet-choice-panel-head">' +
+      '<h2>' + escapeHtml(item.label || directorChoiceBadgeLabel_(item)) + '</h2>' +
+      '<button type="button" class="sheet-choice-fold" onclick="toggleSheetDirectorChoiceBadge_(\'' + jsAttrString_(draft.id) + '\',\'' + jsAttrString_(item.id) + '\')">접기</button>' +
+    '</div>' +
+    '<p class="sheet-choice-note">사진은 눌러서 고르고, 문장은 후보를 고르거나 직접 고친 뒤 칸을 벗어나면 저장됩니다. 모두 고른 뒤 닫으면 팀 준비로 돌아갑니다.</p>' +
+    sheetDirectorChoiceItemHTML_(draft.id, item) +
+  '</section>';
 }
 function mountSheetDirectorChoices_(){
   var body = document.getElementById('sheet-body');
@@ -33401,15 +33530,19 @@ function mountSheetDirectorChoices_(){
   var old = document.getElementById('sheet-choice-panel');
   if(old) old.remove();
   var draft = state.selectedId && typeof findDraftByIdAnywhere_ === 'function' ? findDraftByIdAnywhere_(state.selectedId) : null;
+  try { paintSheetDirectorChoiceBadges_(); } catch(eBadge){}
   if(!draft) return;
   var html = '';
   try { applyPendingDirectorChoicesOnce_(draft.id); } catch(eHydrate){}
+  if(!state._directorChoiceConfirmedDraftId || state._directorChoiceConfirmedDraftId !== draft.id){
+    rememberDirectorChoiceConfirmed_(draft, readDirectorChoices_(draft));
+    try { paintSheetDirectorChoiceBadges_(); } catch(eBadge2){}
+  }
   try { html = sheetDirectorChoicesHTML_(draft); } catch(eHtml){ html = ''; }
   var oldSummary = document.getElementById('sheet-choice-summary');
   if(oldSummary) oldSummary.remove();
   if(!html) return;
   body.insertAdjacentHTML('afterbegin', html);
-  try { body.scrollTop = 0; } catch(eScroll){}
 }
 window.mountSheetDirectorChoices_ = mountSheetDirectorChoices_;
 function writeDirectorChoices_(draft, bag){
@@ -33424,70 +33557,245 @@ function writeDirectorChoices_(draft, bag){
 function applyDirectorChoiceSelection_(draft, item){
   applyDirectorChoiceItemOnce_(draft, item);
 }
-window.pickSheetDirectorChoice_ = function(draftId, itemId, candidateId){
-  var draft = typeof findDraftByIdAnywhere_ === 'function' ? findDraftByIdAnywhere_(draftId) : null;
-  var bag = readDirectorChoices_(draft);
-  if(!draft || !bag) return;
-  var item = (bag.items || []).filter(function(row){ return row.id === itemId; })[0];
-  if(!item) return;
-  var cand = (item.candidates || []).filter(function(row){ return row.id === candidateId; })[0];
-  if(!cand) return;
-  item.selectedId = cand.id;
-  if(item.kind === 'photo'){
-    item.selectedUrl = cand.url;
-    item.selectedText = cand.label || '';
-    item.selectedFileName = cand.fileName || '';
-  } else {
-    item.selectedText = cand.text;
-    item.selectedUrl = '';
+function directorChoicePushSaved_(push, draftId){
+  try {
+    if(typeof plannerSafeModeBlocksSync_ === 'function' && plannerSafeModeBlocksSync_()) return true;
+  } catch(eSafe){}
+  if(!push || push.ok !== true || push.conflict) return false;
+  try {
+    if(typeof reviewSaveStillQueued_ === 'function' && reviewSaveStillQueued_(draftId)) return false;
+  } catch(eQueued){}
+  return true;
+}
+function persistDirectorChoicesToServer_(draftId){
+  if(typeof plannerGasPushNow_ !== 'function') return Promise.resolve(false);
+  return Promise.resolve().then(function(){
+    return plannerGasPushNow_();
+  }).then(function(push){
+    return directorChoicePushSaved_(push, draftId);
+  }).catch(function(){ return false; });
+}
+function restoreDirectorChoiceContentFields_(prevSnap, live, failedItem){
+  var next = null;
+  try { next = live ? JSON.parse(JSON.stringify(live)) : (prevSnap ? JSON.parse(JSON.stringify(prevSnap)) : null); } catch(eLive){ next = live || prevSnap || null; }
+  if(!next) return prevSnap || live || null;
+  if(!prevSnap) return next;
+  if(!next.images || typeof next.images !== 'object') next.images = {};
+  var prevImages = prevSnap.images && typeof prevSnap.images === 'object' ? prevSnap.images : {};
+  if(prevImages.selectedThumb) next.images.selectedThumb = prevImages.selectedThumb;
+  else delete next.images.selectedThumb;
+  if(prevImages.selectedBody) next.images.selectedBody = prevImages.selectedBody;
+  else delete next.images.selectedBody;
+  if(prevImages.selectedThumbCopy) next.images.selectedThumbCopy = prevImages.selectedThumbCopy;
+  else delete next.images.selectedThumbCopy;
+  if(prevSnap.directorChoiceResults) next.directorChoiceResults = prevSnap.directorChoiceResults;
+  else delete next.directorChoiceResults;
+  if(prevSnap.directorChoiceNotes) next.directorChoiceNotes = prevSnap.directorChoiceNotes;
+  else delete next.directorChoiceNotes;
+  if(!next.blog || typeof next.blog !== 'object') next.blog = {};
+  var prevBlog = prevSnap.blog && typeof prevSnap.blog === 'object' ? prevSnap.blog : {};
+  if(prevBlog.observeSentence) next.blog.observeSentence = prevBlog.observeSentence;
+  else delete next.blog.observeSentence;
+  var failedText = failedItem && failedItem.kind !== 'photo' ? String(failedItem.selectedText || '').trim() : '';
+  if(failedText && next.images.thumbMakerState && next.images.thumbMakerState.fields && String(next.images.thumbMakerState.fields.hero || '').trim() === failedText){
+    if(prevImages.thumbMakerState && prevImages.thumbMakerState.fields){
+      next.images.thumbMakerState.fields.hero = prevImages.thumbMakerState.fields.hero;
+    }
   }
-  bag.status = 'pending';
-  applyDirectorChoiceSelection_(draft, item);
-  writeDirectorChoices_(draft, bag);
-  try { applySelectedThumbCopyToEditor_(draft.id, item); } catch(eCopy){}
-  try { mountSheetDirectorChoices_(); } catch(eRemount){}
-  try { paintSheetFooter_(); } catch(eFootPick){}
+  return next;
+}
+function restoreDirectorChoiceSave_(draft, prevBag, prevContentSnap, failedItem){
+  if(!draft) return;
+  if(prevBag) writeDirectorChoices_(draft, prevBag);
+  if(typeof persistDraftContent_ === 'function'){
+    var live = loadedDraftContent_(draft.id);
+    var restored = restoreDirectorChoiceContentFields_(prevContentSnap, live, failedItem);
+    if(restored){
+      try { persistDraftContent_(draft.id, restored, { userEdited: true }); } catch(eRestore){}
+    }
+  }
+}
+function snapshotDirectorChoiceContent_(draftId){
+  var content = loadedDraftContent_(draftId);
+  if(!content) return null;
+  try { return JSON.parse(JSON.stringify(content)); } catch(eSnap){ return null; }
+}
+var _directorChoiceSaveChain_ = Promise.resolve();
+var _directorChoiceSavePending_ = 0;
+function directorChoiceSaveBusy_(){
+  return _directorChoiceSavePending_ > 0 || !!(state && state._directorChoiceSavingItem);
+}
+function enqueueDirectorChoiceSave_(job){
+  _directorChoiceSavePending_++;
+  var run = _directorChoiceSaveChain_.then(job, job);
+  _directorChoiceSaveChain_ = run.then(function(){
+    _directorChoiceSavePending_ = Math.max(0, _directorChoiceSavePending_ - 1);
+  }, function(){
+    _directorChoiceSavePending_ = Math.max(0, _directorChoiceSavePending_ - 1);
+  });
+  return run;
+}
+function afterDirectorChoiceSaved_(draft, item, opts){
+  opts = opts || {};
+  if(state) state._directorChoiceSavingItem = '';
+  rememberDirectorChoiceConfirmed_(draft, readDirectorChoices_(draft));
+  try { if(item) applySelectedThumbCopyToEditor_(draft.id, item); } catch(eCopy){}
+  try { settleSheetDirtyAfterDirectorChoices_(draft.id); } catch(eSettlePick){}
+  if(!opts.keepDom){
+    try { mountSheetDirectorChoices_(); } catch(eRemount){}
+  } else {
+    try { paintSheetDirectorChoiceBadges_(); } catch(eBadge){}
+  }
+  try { paintSheetFooter_(); } catch(eFoot){}
   try { renderMain(); } catch(eRender){}
+}
+function failDirectorChoiceSave_(draft, prevBag, prevContentSnap, failedItem){
+  if(state) state._directorChoiceSavingItem = '';
+  try { resetSheetChoiceCustomDirty_(); } catch(eDirtyFail){}
+  restoreDirectorChoiceSave_(draft, prevBag, prevContentSnap, failedItem);
+  rememberDirectorChoiceConfirmed_(draft, prevBag);
+  try { mountSheetDirectorChoices_(); } catch(eRemount){}
+  try { paintSheetFooter_(); } catch(eFoot){}
+  if(typeof setAppToast === 'function') setAppToast('선택을 저장하지 못했습니다. 다시 골라 주세요.', { duration: 3200, variant: 'err' });
+}
+window.pickSheetDirectorChoice_ = function(draftId, itemId, candidateId){
+  return enqueueDirectorChoiceSave_(function(){
+    var draft = typeof findDraftByIdAnywhere_ === 'function' ? findDraftByIdAnywhere_(draftId) : null;
+    var bag = readDirectorChoices_(draft);
+    if(!draft || !bag) return false;
+    if(bag.status === 'done') return false;
+    var item = (bag.items || []).filter(function(row){ return row.id === itemId; })[0];
+    if(!item) return false;
+    var cand = (item.candidates || []).filter(function(row){ return row.id === candidateId; })[0];
+    if(!cand) return false;
+    var prevBag = cloneDirectorChoicesBag_(directorChoiceBadgeBag_(draft) || bag);
+    var prevContentSnap = snapshotDirectorChoiceContent_(draftId);
+    item.selectedId = cand.id;
+    if(item.kind === 'photo'){
+      item.selectedUrl = cand.url;
+      item.selectedText = cand.label || '';
+      item.selectedFileName = cand.fileName || '';
+    } else {
+      item.selectedText = cand.text;
+      item.selectedUrl = '';
+      syncSheetChoiceCustomField_(item.id, item.selectedText, draftId);
+    }
+    bag.status = 'pending';
+    if(state) state._directorChoiceSavingItem = item.id;
+    try { paintSheetDirectorChoiceBadges_(); } catch(eSaving){}
+    applyDirectorChoiceSelection_(draft, item);
+    writeDirectorChoices_(draft, bag);
+    var failedItem = cloneDirectorChoicesBag_({ items: [item] });
+    failedItem = failedItem && failedItem.items ? failedItem.items[0] : item;
+    return persistDirectorChoicesToServer_(draftId).then(function(ok){
+      if(!ok){
+        failDirectorChoiceSave_(draft, prevBag, prevContentSnap, failedItem);
+        return false;
+      }
+      afterDirectorChoiceSaved_(draft, item);
+      return true;
+    });
+  });
 };
-window.previewSheetDirectorChoiceText_ = function(){
+window.previewSheetDirectorChoiceText_ = function(el){
+  var itemId = el && el.getAttribute ? (el.getAttribute('data-choice-item') || String(el.id || '').replace(/^sheet-choice-custom-/, '')) : '';
+  if(itemId) markSheetChoiceCustomDirty_(itemId, state && state.selectedId);
   try { paintSheetFooter_(); } catch(ePrev){}
 };
 window.saveSheetDirectorChoiceText_ = function(draftId, itemId, text, opts){
   opts = opts || {};
+  return enqueueDirectorChoiceSave_(function(){
+    var draft = typeof findDraftByIdAnywhere_ === 'function' ? findDraftByIdAnywhere_(draftId) : null;
+    var bag = readDirectorChoices_(draft);
+    if(!draft || !bag) return false;
+    if(bag.status === 'done') return false;
+    var item = (bag.items || []).filter(function(row){ return row.id === itemId; })[0];
+    if(!item || item.kind === 'photo') return false;
+    var next = String(text || '').trim();
+    if(!opts.force && !sheetChoiceCustomIsDirty_(itemId, draftId)){
+      try { paintSheetFooter_(); } catch(eClean){}
+      return true;
+    }
+    if(next === String(item.selectedText || '').trim()){
+      clearSheetChoiceCustomDirty_(itemId, draftId);
+      try { paintSheetFooter_(); } catch(eSame){}
+      return true;
+    }
+    var prevBag = cloneDirectorChoicesBag_(directorChoiceBadgeBag_(draft) || bag);
+    var prevContentSnap = snapshotDirectorChoiceContent_(draftId);
+    item.selectedText = next;
+    if(item.selectedText){
+      var match = (item.candidates || []).filter(function(row){ return row.text === item.selectedText; })[0];
+      item.selectedId = match ? match.id : '';
+    } else {
+      item.selectedId = '';
+    }
+    bag.status = 'pending';
+    if(state) state._directorChoiceSavingItem = item.id;
+    try { paintSheetDirectorChoiceBadges_(); } catch(eSavingText){}
+    applyDirectorChoiceSelection_(draft, item);
+    writeDirectorChoices_(draft, bag);
+    var failedItem = { kind: 'text', selectedText: next };
+    return persistDirectorChoicesToServer_(draftId).then(function(ok){
+      if(!ok){
+        failDirectorChoiceSave_(draft, prevBag, prevContentSnap, failedItem);
+        return false;
+      }
+      clearSheetChoiceCustomDirty_(itemId, draftId);
+      afterDirectorChoiceSaved_(draft, item, { keepDom: !!opts.keepDom });
+      return true;
+    });
+  });
+};
+function applySheetDirectorChoiceCustomTextsLocal_(draftId){
+  if(!draftId || typeof document === 'undefined' || !document.querySelectorAll) return false;
   var draft = typeof findDraftByIdAnywhere_ === 'function' ? findDraftByIdAnywhere_(draftId) : null;
   var bag = readDirectorChoices_(draft);
-  if(!draft || !bag) return;
-  var item = (bag.items || []).filter(function(row){ return row.id === itemId; })[0];
-  if(!item || item.kind === 'photo') return;
-  var next = String(text || '').trim();
-  if(next === String(item.selectedText || '').trim()){
-    try { paintSheetFooter_(); } catch(eSame){}
-    return;
-  }
-  item.selectedText = next;
-  if(item.selectedText){
-    var match = (item.candidates || []).filter(function(row){ return row.text === item.selectedText; })[0];
-    item.selectedId = match ? match.id : '';
-  } else {
-    item.selectedId = '';
-  }
-  bag.status = 'pending';
-  applyDirectorChoiceSelection_(draft, item);
-  writeDirectorChoices_(draft, bag);
-  if(!opts.keepDom){
-    try { mountSheetDirectorChoices_(); } catch(eRemount){}
-  }
-  try { paintSheetFooter_(); } catch(eFootText){}
-};
-function flushSheetDirectorChoiceCustomTexts_(draftId){
-  if(!draftId || typeof document === 'undefined' || !document.querySelectorAll) return;
+  if(!draft || !bag || bag.status === 'done') return false;
+  var changed = false;
   var nodes = document.querySelectorAll('.sheet-choice-custom');
   for(var i = 0; i < nodes.length; i++){
     var el = nodes[i];
     var itemId = el.getAttribute('data-choice-item') || String(el.id || '').replace(/^sheet-choice-custom-/, '');
     if(!itemId) continue;
-    try { saveSheetDirectorChoiceText_(draftId, itemId, el.value, { keepDom: true }); } catch(eFlush){}
+    var item = (bag.items || []).filter(function(row){ return row.id === itemId; })[0];
+    if(!item || item.kind === 'photo') continue;
+    if(!sheetChoiceCustomIsDirty_(itemId, draftId)) continue;
+    var next = String(el.value || '').trim();
+    if(next === String(item.selectedText || '').trim()){
+      clearSheetChoiceCustomDirty_(itemId, draftId);
+      continue;
+    }
+    item.selectedText = next;
+    if(item.selectedText){
+      var match = (item.candidates || []).filter(function(row){ return row.text === item.selectedText; })[0];
+      item.selectedId = match ? match.id : '';
+    } else {
+      item.selectedId = '';
+    }
+    applyDirectorChoiceSelection_(draft, item);
+    changed = true;
   }
+  if(changed){
+    bag.status = 'pending';
+    writeDirectorChoices_(draft, bag);
+  }
+  return changed;
+}
+function flushSheetDirectorChoiceCustomTexts_(draftId){
+  if(!draftId || typeof document === 'undefined' || !document.querySelectorAll) return Promise.resolve(true);
+  var jobs = [];
+  var nodes = document.querySelectorAll('.sheet-choice-custom');
+  for(var i = 0; i < nodes.length; i++){
+    var el = nodes[i];
+    var itemId = el.getAttribute('data-choice-item') || String(el.id || '').replace(/^sheet-choice-custom-/, '');
+    if(!itemId || !sheetChoiceCustomIsDirty_(itemId, draftId)) continue;
+    jobs.push(saveSheetDirectorChoiceText_(draftId, itemId, el.value, { keepDom: true }));
+  }
+  if(!jobs.length) return Promise.resolve(true);
+  return Promise.all(jobs).then(function(rows){
+    return rows.every(function(ok){ return ok !== false; });
+  });
 }
 function applySelectedThumbCopyToEditor_(draftId, item){
   if(!item || item.kind === 'photo') return;
@@ -33532,7 +33840,7 @@ window.useSelectedThumbPhoto_ = function(draftId){
   });
 };
 window.confirmSheetDirectorChoices_ = function(draftId){
-  try { flushSheetDirectorChoiceCustomTexts_(draftId); } catch(eFlushChoice){}
+  try { applySheetDirectorChoiceCustomTextsLocal_(draftId); } catch(eFlushChoice){}
   var draft = typeof findDraftByIdAnywhere_ === 'function' ? findDraftByIdAnywhere_(draftId) : null;
   var bag = readDirectorChoices_(draft);
   if(!draft || !bag) return false;
@@ -33546,26 +33854,52 @@ window.confirmSheetDirectorChoices_ = function(draftId){
   draft.inspectDone = false;
   try { stampDraftBrandOverride_(draftId, { inspectDone: false, directorChoices: bag }); } catch(eOv){}
   writeDirectorChoices_(draft, bag);
+  rememberDirectorChoiceConfirmed_(draft, bag);
   try { mountSheetInspectPanel_(); } catch(eInspect){}
   try { paintSheetReviewBar_(); } catch(eBar){}
+  try { paintSheetDirectorChoiceBadges_(); } catch(eBadgeDone){}
   try { renderMain(); } catch(eRender){}
   try { notifyChoicesCompletedAfterSave_(draftId, choicesNotifyPayload_(draft, bag)); } catch(eNotify){}
   if(typeof setAppToast === 'function') setAppToast('선택을 저장했습니다. 카드는 준비 중으로 돌아가 검수를 받습니다.', { duration: 3200, variant: 'ok' });
   return true;
 };
+function settleDirectorChoicesBeforeClose_(draftId){
+  return Promise.resolve(_directorChoiceSaveChain_).then(function(){
+    return flushSheetDirectorChoiceCustomTexts_(draftId);
+  }).then(function(){
+    var draft = typeof findDraftByIdAnywhere_ === 'function' ? findDraftByIdAnywhere_(draftId) : null;
+    var bag = readDirectorChoices_(draft);
+    if(!draft || !bag) return false;
+    if(bag.status === 'done') return false;
+    var pending = false;
+    try { pending = PlannerSyncRules.plannerDirectorChoicesPending(bag); } catch(ePending){ pending = false; }
+    if(!pending) return false;
+    var allOn = false;
+    try { allOn = PlannerSyncRules.plannerDirectorChoicesAllSelected(bag); } catch(eAll){ allOn = false; }
+    if(!allOn) return false;
+    var ok = false;
+    try { ok = confirmSheetDirectorChoices_(draftId) === true; } catch(eConfirm){ ok = false; }
+    if(ok){
+      try { settleSheetDirtyAfterDirectorChoices_(draftId); } catch(eSettleChoice){}
+    }
+    return ok;
+  });
+}
 window.onSheetChoiceComplete_ = function(ev){
   if(ev){
     try { ev.preventDefault(); ev.stopPropagation(); } catch(eEv){}
   }
   var draftId = state && state.selectedId;
   if(!draftId) return;
-  var ok = false;
-  try { ok = confirmSheetDirectorChoices_(draftId) === true; } catch(eConfirm){ ok = false; }
-  if(!ok) return;
-  try { settleSheetDirtyAfterDirectorChoices_(draftId); } catch(eSettleChoice){}
-  try { requestCloseSheet_(); } catch(eClose){
-    try { closeSheet({ force: true }); } catch(eForce){}
-  }
+  Promise.resolve(flushSheetDirectorChoiceCustomTexts_(draftId)).then(function(){
+    var ok = false;
+    try { ok = confirmSheetDirectorChoices_(draftId) === true; } catch(eConfirm){ ok = false; }
+    if(!ok) return;
+    try { settleSheetDirtyAfterDirectorChoices_(draftId); } catch(eSettleChoice){}
+    try { requestCloseSheet_(); } catch(eClose){
+      try { closeSheet({ force: true }); } catch(eForce){}
+    }
+  });
 };
 function sheetContentSansDirectorChoices_(content){
   var copy = null;
@@ -38874,6 +39208,11 @@ function closeSheetUiOnly_(){
   }
   state.selectedId = null;
   state.selectedCatId = null;
+  state._sheetChoiceOpenItem = '';
+  state._directorChoiceConfirmedDraftId = '';
+  state._directorChoiceConfirmedBag = null;
+  try { resetSheetChoiceCustomDirty_(); } catch(eDirtyClose){}
+  try { paintSheetDirectorChoiceBadges_(); } catch(eChoiceBadges){}
   try { paintSheetReviewBar_(); } catch(eReviewBar){}
   var closeGen = ++_detailCloseGen_;
   setTimeout(function(){
@@ -46628,6 +46967,10 @@ function openDetail(draftId, catId, tab, opts) {
   state.activeTab = resolveOpenDetailTab_(tab, catId);
   state._sheetUserEdited = false;
   state._sheetDomDirty = false;
+  state._sheetChoiceOpenItem = '';
+  state._directorChoiceConfirmedDraftId = '';
+  state._directorChoiceConfirmedBag = null;
+  try { resetSheetChoiceCustomDirty_(); } catch(eDirtyOpen){}
   const content = getDraftContent_(draftId);
   document.getElementById('sheet-title').textContent = stripClinicBlogTitlePrefix_(draft.topic);
   document.getElementById('sheet-title').classList.remove('is-echo');
@@ -50892,15 +51235,11 @@ function directorChoicesReadyForFooter_(bag){
   });
   return PlannerSyncRules.plannerDirectorChoicesAllSelected({ status: bag.status, items: items });
 }
+function sheetChoiceHintHTML_(){
+  return '<span class="sheet-choice-hint" role="status">모두 고르고 닫으면 팀 준비로 넘어갑니다</span>';
+}
 function sheetChoiceCompleteButtonHTML_(){
-  var draft = state.selectedId && typeof findDraftByIdAnywhere_ === 'function' ? findDraftByIdAnywhere_(state.selectedId) : null;
-  if(!draft) return '';
-  var bag = null;
-  try { bag = readDirectorChoices_(draft); } catch(eBag){ bag = null; }
-  var allOn = false;
-  try { allOn = !!directorChoicesReadyForFooter_(bag); } catch(eAll){ allOn = false; }
-  return '<button type="button" class="btn-sheet-review is-choice-complete" data-choice-action="complete" data-draft-id="' +
-    escapeHtml(draft.id) + '"' + (allOn ? '' : ' disabled') + ' onclick="onSheetChoiceComplete_(event)">선택 완료</button>';
+  return sheetChoiceHintHTML_();
 }
 function sheetPrepWaitHTML_(){
   var draft = state.selectedId && typeof findDraftByIdAnywhere_ === 'function' ? findDraftByIdAnywhere_(state.selectedId) : null;
@@ -50920,7 +51259,7 @@ function sheetReviewButtonHTML_(){
   if((typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerFooterShowsChoiceComplete)
     ? PlannerSyncRules.plannerFooterShowsChoiceComplete(stateName)
     : stateName === 'choice'){
-    return sheetChoiceCompleteButtonHTML_();
+    return sheetChoiceHintHTML_();
   }
   if((typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerFooterShowsPrepWait)
     ? PlannerSyncRules.plannerFooterShowsPrepWait(stateName)
@@ -51553,10 +51892,48 @@ function setSheetActionsHtml_(inner){
   actionsEl.setAttribute('data-footer-html', inner || '');
   scheduleAppToastLift_();
 }
+function sheetChoiceCloseNeedsWait_(draftId){
+  if(!draftId) return false;
+  var draft = typeof findDraftByIdAnywhere_ === 'function' ? findDraftByIdAnywhere_(draftId) : null;
+  var bag = null;
+  try { bag = readDirectorChoices_(draft); } catch(eBag){ bag = null; }
+  if(!bag) return false;
+  if(bag.status === 'done') return false;
+  var pending = false;
+  try { pending = PlannerSyncRules.plannerDirectorChoicesPending(bag); } catch(ePending){ pending = false; }
+  if(!pending) return false;
+  if(typeof directorChoiceSaveBusy_ === 'function' && directorChoiceSaveBusy_()) return true;
+  if(state && state._directorChoiceSavingItem) return true;
+  if(state && state._sheetChoiceCustomDirty){
+    var prefix = String(draftId) + '|';
+    var dirtyIds = Object.keys(state._sheetChoiceCustomDirty);
+    for(var i = 0; i < dirtyIds.length; i++){
+      if(dirtyIds[i].indexOf(prefix) === 0 && state._sheetChoiceCustomDirty[dirtyIds[i]]) return true;
+    }
+  }
+  var allOn = false;
+  try { allOn = PlannerSyncRules.plannerDirectorChoicesAllSelected(bag); } catch(eAll){ allOn = false; }
+  return !!allOn;
+}
 function closeSheet(opts){
   opts = opts || {};
   if(!opts.force){
     requestCloseSheet_(opts);
+    return;
+  }
+  if(!opts.choicesSettled && state && state.selectedId && sheetChoiceCloseNeedsWait_(state.selectedId)){
+    if(state._sheetChoiceClosePending) return;
+    state._sheetChoiceClosePending = true;
+    var closeDraftId = state.selectedId;
+    Promise.resolve(settleDirectorChoicesBeforeClose_(closeDraftId)).then(function(){
+      state._sheetChoiceClosePending = false;
+      if(!state || state.selectedId !== closeDraftId) return;
+      closeSheet({ force: true, choicesSettled: true });
+    }).catch(function(){
+      state._sheetChoiceClosePending = false;
+      if(!state || state.selectedId !== closeDraftId) return;
+      closeSheet({ force: true, choicesSettled: true });
+    });
     return;
   }
   var ov = document.getElementById('detail-overlay');
@@ -51663,6 +52040,11 @@ window.requestCloseSheet_ = function(opts){
   var ov = document.getElementById('detail-overlay');
   if(!(ov && ov.classList.contains('open'))) return;
   cancelSheetQuietSave_();
+  try {
+    var closeDraft = state.selectedId && typeof findDraftByIdAnywhere_ === 'function' ? findDraftByIdAnywhere_(state.selectedId) : null;
+    var closeBag = closeDraft ? readDirectorChoices_(closeDraft) : null;
+    if(closeBag && (closeBag.items || []).length) settleSheetDirtyAfterDirectorChoices_(state.selectedId);
+  } catch(eChoiceDirty){}
   var thumbDirty = false;
   try { thumbDirty = thumbMakerEditsUnsavedForOpenDraft_(state.selectedId); } catch(eThumbDirty){ thumbDirty = false; }
   if(!sheetHasUnsavedChanges_()){

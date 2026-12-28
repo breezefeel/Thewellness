@@ -31,7 +31,7 @@ assert(inspectHtml.indexOf('<details class="sheet-inspect-panel"') >= 0, '체크
 var pending = {
   status: 'pending',
   items: [
-    { id: 'thumb-photo', kind: 'photo', label: '썸네일 사진', target: 'images.selectedThumb', candidates: [{ id: 'p1', url: 'https://example.com/a.jpg', label: '후보 1' }] },
+    { id: 'thumb-photo', kind: 'photo', label: '썸네일 사진', target: 'thumb', candidates: [{ id: 'p1', url: 'https://example.com/a.jpg', label: '후보 1', fileName: 'a.jpg' }] },
     { id: 'thumb-copy', kind: 'text', label: '썸네일 문구', target: 'insta.hook', allowCustom: true, candidates: [{ id: 't1', text: '임상에서 바로 쓰는 기준' }] }
   ]
 };
@@ -46,6 +46,7 @@ assert(R.plannerFooterShowsReview('choice', false, '') === false, '검토 요청
 var picked = R.plannerNormalizeDirectorChoices(pending);
 picked.items[0].selectedId = 'p1';
 picked.items[0].selectedUrl = 'https://example.com/a.jpg';
+picked.items[0].selectedFileName = 'a.jpg';
 picked.items[1].selectedId = 't1';
 picked.items[1].selectedText = '임상에서 바로 쓰는 기준';
 assert(R.plannerDirectorChoicesAllSelected(picked) === true, '사진과 문장을 모두 고르면 확정할 수 있다');
@@ -53,12 +54,26 @@ picked.status = 'done';
 assert(R.plannerDirectorChoicesPending(picked) === false, '확정한 선택은 검토 요청이 아니다');
 assert(R.plannerStripReviewState({ planned: true, drafted: true, directorChoices: picked }) === 'prep', '선택이 끝나면 준비 중');
 
-var content = { insta: {}, images: {} };
+var content = { insta: {}, images: {}, blog: { explanation: '기존 원리 설명입니다.' } };
 R.plannerApplyDirectorChoiceToContent(content, picked.items[0]);
 R.plannerApplyDirectorChoiceToContent(content, picked.items[1]);
-assert(content.images.selectedThumb === 'https://example.com/a.jpg', '고른 사진은 카드 내용에 반영된다');
+assert(content.images.thumbMakerSaved.dataUrl === 'https://example.com/a.jpg' && content.images.thumbMakerSaved.fileName === 'a.jpg', '고른 썸네일 사진은 thumbMakerSaved에 반영된다');
+assert(content.images.thumbMakerState.fileName === 'a.jpg', '고른 썸네일 파일 이름은 thumbMakerState에도 남는다');
+assert(R.plannerHasReviewVisual({ images: content.images }) === true, '고른 썸네일 사진은 검토용 비주얼로 잡힌다');
 assert(content.insta.hook === '임상에서 바로 쓰는 기준', '고른 문장은 카드 내용에 반영된다');
 assert(content.directorChoiceResults['thumb-photo'].value === 'https://example.com/a.jpg', '봇이 읽을 선택 결과가 남는다');
+R.plannerApplyDirectorChoiceToContent(content, { id: 'body-photo', kind: 'photo', target: 'body', selectedUrl: 'https://example.com/body.jpg' });
+assert(content.images.gptVisuals && content.images.gptVisuals[0].dataUrl === 'https://example.com/body.jpg', '고른 본문 사진은 gptVisuals 본문 컷에 반영된다');
+R.plannerApplyDirectorChoiceToContent(content, { id: 'observe', kind: 'text', label: '실전 관찰 문장', target: 'blog.observeSentence', selectedText: '앉을 때 골반을 먼저 봅니다.' });
+assert(content.blog.observeSentence === '앉을 때 골반을 먼저 봅니다.' && content.blog.explanation === '기존 원리 설명입니다.', '관찰 문장은 별도 칸에 두고 본문을 덮어쓰지 않는다');
+R.plannerApplyDirectorChoiceToContent(content, { id: 'observe-old', kind: 'text', target: 'blog.explanation', selectedText: '앉을 때 골반을 먼저 봅니다.' });
+assert(content.blog.explanation.indexOf('기존 원리 설명입니다.') === 0 && content.blog.explanation.indexOf('앉을 때 골반을 먼저 봅니다.') > 0, '예전 explanation target은 본문 뒤에 덧붙인다');
+assert(R.plannerPickStoredReviewStatus('', 0, 'reviewed', 10) === 'reviewed', 'override에만 있는 reviewed도 읽는다');
+assert(R.plannerReviewStateLabel(R.plannerResolveReviewState({ reviewStatus: R.plannerPickStoredReviewStatus('', 0, 'reviewed', 10) })) === '예약 진행 중', 'override reviewed는 예약 진행 중으로 보인다');
+var docs = fs.readFileSync(path.join(dir, 'docs/director-choices.md'), 'utf8');
+assert(docs.indexOf('value.value.directorChoices') >= 0, '문서는 directorChoices 위치를 value.value로 적는다');
+assert(docs.indexOf('blog.observeSentence') >= 0 && docs.indexOf('images.thumbMakerSaved.dataUrl') >= 0 && docs.indexOf('images.gptVisuals') >= 0, '문서는 실제 반영 칸을 적는다');
+assert(docs.indexOf('"target": "blog.explanation"') < 0, '문서 예시는 explanation을 덮어쓰는 target으로 쓰지 않는다');
 
 var kept = R.plannerKeepDraftCardMeta({ id: 'd1', topic: '제목' }, { directorChoices: pending });
 assert(kept.directorChoices && kept.directorChoices.items.length === 2, '카드 메타에 선택 항목이 남는다');

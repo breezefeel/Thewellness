@@ -647,7 +647,8 @@ var PlannerSyncRules = (function(){
       allowCustom: kind === 'text' ? raw.allowCustom !== false : false,
       selectedId: String(raw.selectedId || '').trim(),
       selectedUrl: String(raw.selectedUrl || raw.selectedSrc || '').trim(),
-      selectedText: String(raw.selectedText || raw.selectedValue || '').trim()
+      selectedText: String(raw.selectedText || raw.selectedValue || '').trim(),
+      selectedFileName: String(raw.selectedFileName || raw.fileName || '').trim()
     };
   }
   function plannerDirectorChoiceItemDone(item){
@@ -682,21 +683,102 @@ var PlannerSyncRules = (function(){
     return bag.items.every(plannerDirectorChoiceItemDone);
   }
   var DIRECTOR_CHOICE_ROOTS_ = { images: 1, insta: 1, blog: 1, threads: 1, thread: 1, news: 1, community: 1 };
+  var DIRECTOR_CHOICE_REPLACE_ = {
+    'insta.hook': 1,
+    'blog.title': 1,
+    'blog.observeSentence': 1,
+    'images.thumbMakerSaved.fields.hero': 1,
+    'images.thumbMakerState.fields.hero': 1
+  };
+  var DIRECTOR_CHOICE_APPEND_ = {
+    'blog.explanation': 1,
+    'blog.draft': 1,
+    'blog.problem': 1,
+    'blog.selfCare': 1,
+    'blog.hook': 1,
+    'insta.caption': 1,
+    'threads.body': 1,
+    'threads.comment': 1,
+    'threads.text': 1
+  };
+  function plannerChoicePhotoSlot_(item){
+    var target = String(item && item.target || '').toLowerCase();
+    var id = String(item && item.id || '').toLowerCase();
+    if(/body|본문|gptvisual|dailyphoto|selectedbody/.test(target) || /body/.test(id)) return 'body';
+    return 'thumb';
+  }
+  function plannerEnsureObject_(parent, key){
+    if(!parent[key] || typeof parent[key] !== 'object' || Array.isArray(parent[key])) parent[key] = {};
+    return parent[key];
+  }
+  function plannerApplyThumbPhotoChoice_(content, item, url){
+    var images = plannerEnsureObject_(content, 'images');
+    var saved = plannerEnsureObject_(images, 'thumbMakerSaved');
+    saved.dataUrl = url;
+    if(item.selectedFileName) saved.fileName = String(item.selectedFileName);
+    else if(!saved.fileName) saved.fileName = 'director-thumb.jpg';
+    if(!saved.savedAt) saved.savedAt = new Date().toISOString();
+    var state = plannerEnsureObject_(images, 'thumbMakerState');
+    if(saved.fileName) state.fileName = saved.fileName;
+    images.selectedThumb = url;
+  }
+  function plannerApplyBodyPhotoChoice_(content, url){
+    var images = plannerEnsureObject_(content, 'images');
+    var list = Array.isArray(images.gptVisuals) ? images.gptVisuals : [];
+    var hit = null;
+    for(var i = 0; i < list.length; i++){
+      if(list[i] && list[i].role && list[i].role !== 'thumbnail'){ hit = list[i]; break; }
+    }
+    if(!hit){
+      hit = { role: 'body', title: '본문 사진' };
+      list.push(hit);
+    }
+    hit.dataUrl = url;
+    hit.url = url;
+    images.gptVisuals = list;
+    images.selectedBody = url;
+  }
+  function plannerAppendChoiceText_(prev, text){
+    var cur = String(prev || '');
+    var add = String(text || '').trim();
+    if(!add) return cur;
+    if(cur.indexOf(add) >= 0) return cur;
+    if(!cur.trim()) return add;
+    return cur.replace(/\s+$/, '') + '\n\n' + add;
+  }
+  function plannerWriteChoicePath_(content, target, value, mode){
+    var parts = String(target || '').split('.').filter(Boolean);
+    if(parts.length < 2 || !DIRECTOR_CHOICE_ROOTS_[parts[0]]) return false;
+    var cur = content;
+    for(var i = 0; i < parts.length - 1; i++){
+      cur = plannerEnsureObject_(cur, parts[i]);
+    }
+    var leaf = parts[parts.length - 1];
+    if(mode === 'append') cur[leaf] = plannerAppendChoiceText_(cur[leaf], value);
+    else cur[leaf] = value;
+    return true;
+  }
   function plannerApplyDirectorChoiceToContent(content, item){
     if(!content || typeof content !== 'object' || !item) return content;
     var target = String(item.target || '').trim();
-    if(!target) return content;
-    var parts = target.split('.').filter(Boolean);
-    if(parts.length < 2 || !DIRECTOR_CHOICE_ROOTS_[parts[0]]) return content;
     var value = item.kind === 'photo' ? String(item.selectedUrl || '').trim() : String(item.selectedText || '').trim();
     if(!value) return content;
-    var cur = content;
-    for(var i = 0; i < parts.length - 1; i++){
-      var key = parts[i];
-      if(!cur[key] || typeof cur[key] !== 'object') cur[key] = {};
-      cur = cur[key];
+    if(item.kind === 'photo'){
+      if(plannerChoicePhotoSlot_(item) === 'body') plannerApplyBodyPhotoChoice_(content, value);
+      else plannerApplyThumbPhotoChoice_(content, item, value);
+    } else if(target === 'blog.observeSentence' || (!target && /observe|관찰/.test(String(item.id || '') + String(item.label || '')))){
+      plannerWriteChoicePath_(content, 'blog.observeSentence', value, 'replace');
+    } else if(DIRECTOR_CHOICE_APPEND_[target] || (target.indexOf('news.') === 0 && /\.body$/.test(target))){
+      plannerWriteChoicePath_(content, target, value, 'append');
+      if(target === 'blog.explanation' || target === 'blog.draft'){
+        plannerWriteChoicePath_(content, 'blog.observeSentence', value, 'replace');
+      }
+    } else if(DIRECTOR_CHOICE_REPLACE_[target]){
+      plannerWriteChoicePath_(content, target, value, 'replace');
+    } else if(target){
+      if(!content.directorChoiceNotes || typeof content.directorChoiceNotes !== 'object') content.directorChoiceNotes = {};
+      content.directorChoiceNotes[item.id] = value;
     }
-    cur[parts[parts.length - 1]] = value;
     if(!content.directorChoiceResults || typeof content.directorChoiceResults !== 'object') content.directorChoiceResults = {};
     content.directorChoiceResults[item.id] = {
       kind: item.kind,
@@ -731,7 +813,8 @@ var PlannerSyncRules = (function(){
     if((!images || typeof images !== 'object') && card.content && card.content.images) images = card.content.images;
     images = images || {};
     var saved = images.thumbMakerSaved;
-    if(saved && typeof saved === 'object' && (saved.dataUrl || saved.fileName)) return true;
+    if(saved && typeof saved === 'object' && (saved.dataUrl || saved.fileName || saved.sourceUrl)) return true;
+    if(String(images.selectedThumb || '').trim()) return true;
     var daily = images.dailyPhotos;
     if(Array.isArray(daily) && daily.some(function(p){ return !!(p && (p.dataUrl || p.fileName)); })) return true;
     var ig = card.insta;

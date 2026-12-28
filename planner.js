@@ -12957,8 +12957,14 @@ function mergeIncomingDraftEntity_(localEnt, serverVal){
   var serverInspectNorm = !serverHasInspect ? undefined : ((typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerNormalizeInspectDone)
     ? PlannerSyncRules.plannerNormalizeInspectDone(serverRow.inspectDone) : !!serverRow.inspectDone);
   var sameInspect = nextInspect === serverInspectNorm;
+  var localChoices = (typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerNormalizeDirectorChoices)
+    ? PlannerSyncRules.plannerNormalizeDirectorChoices(localRow.directorChoices) : (localRow.directorChoices || null);
+  var serverChoices = (typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerNormalizeDirectorChoices)
+    ? PlannerSyncRules.plannerNormalizeDirectorChoices(serverRow.directorChoices) : (serverRow.directorChoices || null);
+  var nextChoices = preferLocalMeta ? (localChoices || serverChoices) : (serverChoices || localChoices);
+  var sameChoices = JSON.stringify(nextChoices || null) === JSON.stringify(serverChoices || null);
   if(activity === (serverRow.activityAt || '') && created === (serverRow.createdAt || '') &&
-     channels.length === serverChannels.length && sameOv && sameLock && sameStatus && sameInspect) return serverVal;
+     channels.length === serverChannels.length && sameOv && sameLock && sameStatus && sameInspect && sameChoices) return serverVal;
   var row = Object.assign({}, serverRow);
   if(activity) row.activityAt = activity;
   if(created) row.createdAt = created;
@@ -12978,6 +12984,8 @@ function mergeIncomingDraftEntity_(localEnt, serverVal){
   if(nextInspect === true) row.inspectDone = true;
   else if(nextInspect === false) row.inspectDone = false;
   else delete row.inspectDone;
+  if(nextChoices) row.directorChoices = nextChoices;
+  else delete row.directorChoices;
   if(!wrapped) return row;
   var copy = Object.assign({}, serverVal);
   copy.value = row;
@@ -28238,7 +28246,7 @@ function setupPlannerServiceWorker_(){
   } catch(eOff){}
   // 첫 화면 이후에만 등록 — URL 이동 자체가 SW에 막히지 않게
   var registerLater_ = function(){
-    navigator.serviceWorker.register('planner-sw.js?v=461').then(function(reg){
+    navigator.serviceWorker.register('planner-sw.js?v=462').then(function(reg){
       try { reg.update(); } catch(eUp){}
       if(reg.waiting) suggestPlannerSwRefresh_('waiting');
       reg.addEventListener('updatefound', function(){
@@ -32606,13 +32614,26 @@ function scheduledBodyCosmeticOnly_(draftId){
   try { sameWords = !PlannerSyncRules.plannerPublishBodyChanged(prior, content); } catch(eSame){ return false; }
   return !!(rawChanged && sameWords);
 }
+function directorChoicesStamp_(bag, fallbackIso){
+  var ms = Date.parse((bag && (bag.completedAt || bag.requestedAt)) || fallbackIso || '') || 0;
+  return ms;
+}
 function readDirectorChoices_(draft){
   if(!draft) return null;
-  var raw = draft.directorChoices;
   var ov = state.draftBrandOverrides && state.draftBrandOverrides[draft.id];
-  if((!raw || typeof raw !== 'object') && ov && ov.directorChoices) raw = ov.directorChoices;
-  if(typeof PlannerSyncRules === 'undefined' || !PlannerSyncRules.plannerNormalizeDirectorChoices) return raw && typeof raw === 'object' ? raw : null;
-  return PlannerSyncRules.plannerNormalizeDirectorChoices(raw);
+  var fromDraft = draft.directorChoices;
+  var fromOv = ov && ov.directorChoices;
+  var normalize = (typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerNormalizeDirectorChoices)
+    ? PlannerSyncRules.plannerNormalizeDirectorChoices
+    : function(raw){ return raw && typeof raw === 'object' ? raw : null; };
+  var draftBag = normalize(fromDraft);
+  var ovBag = normalize(fromOv);
+  if(draftBag && ovBag){
+    var draftMs = directorChoicesStamp_(draftBag, draft.activityAt || draft.updatedAt);
+    var ovMs = directorChoicesStamp_(ovBag, ov && ov.updatedAt);
+    return ovMs > draftMs ? ovBag : draftBag;
+  }
+  return draftBag || ovBag || null;
 }
 function draftDirectorChoicesPending_(draft){
   if(!draft || typeof PlannerSyncRules === 'undefined' || !PlannerSyncRules.plannerDirectorChoicesPending) return false;
@@ -33285,7 +33306,7 @@ function applyDirectorChoiceSelection_(draft, item){
   if(!draft || !item) return;
   var content = null;
   try { content = typeof getDraftContent_ === 'function' ? getDraftContent_(draft.id) : null; } catch(eContent){ content = null; }
-  if(!content) return;
+  if(!content) content = { images: {} };
   try {
     if(typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerApplyDirectorChoiceToContent){
       PlannerSyncRules.plannerApplyDirectorChoiceToContent(content, item);
@@ -33305,6 +33326,7 @@ window.pickSheetDirectorChoice_ = function(draftId, itemId, candidateId){
   if(item.kind === 'photo'){
     item.selectedUrl = cand.url;
     item.selectedText = cand.label || '';
+    item.selectedFileName = cand.fileName || '';
   } else {
     item.selectedText = cand.text;
     item.selectedUrl = '';
@@ -40732,7 +40754,8 @@ function thumbSavedImageUrl_(content){
   var saved = content && content.images && content.images.thumbMakerSaved;
   var raw = String((saved && saved.dataUrl) || '');
   var url = (typeof syncDataUrlForRequest_ === 'function') ? syncDataUrlForRequest_(raw) : raw;
-  return /^data:image\//.test(url) ? url : '';
+  if(/^data:image\//.test(url) || /^https:\/\//i.test(url)) return url;
+  return '';
 }
 function thumbRefIndexForFileName_(fileName){
   if(!fileName) return -1;
@@ -42767,6 +42790,11 @@ function thumbMakerSavedBoxHtml_(content){
     var head = '<div class="thumb-maker-saved-hd">' + (photoOnly ? '초안에 저장된 4:5 JPEG' : '초안에 저장된 썸네일') +
       (when ? ' <span class="thumb-maker-saved-at">' + escapeHtml(when) + '</span>' : '') +
       '</div>';
+    if(src && /^https:\/\//i.test(src)){
+      return '<div class="thumb-maker-saved-box">' + head +
+        '<img class="thumb-maker-saved-img" src="' + String(src).replace(/"/g, '') + '" alt="' + (photoOnly ? '저장된 4:5 미리보기' : '저장된 썸네일 미리보기') + '">' +
+        '</div>';
+    }
     if(!src || src.indexOf('data:') !== 0){
       return '<div class="thumb-maker-saved-box">' + head +
         '<p class="thumb-maker-saved-missing">' + SYNC_BINARY_UNAVAILABLE_MSG_ + '</p>' +

@@ -53,7 +53,7 @@ function footerFor(stateName, bag, extra){
     isDailyShareCategory: function(){ return false; }
   };
   vm.createContext(ctx);
-  ['sheetUsesReviewFooter_', 'sheetSaveButtonHTML_', 'sheetChoiceCompleteButtonHTML_', 'sheetPrepWaitHTML_', 'sheetReviewButtonHTML_', 'sheetFooterActionsHTML_', 'sheetActionsHTMLForTab_'].forEach(function(n){
+  ['sheetUsesReviewFooter_', 'sheetSaveButtonHTML_', 'directorChoicesReadyForFooter_', 'sheetChoiceCompleteButtonHTML_', 'sheetPrepWaitHTML_', 'sheetReviewButtonHTML_', 'sheetFooterActionsHTML_', 'sheetActionsHTMLForTab_'].forEach(function(n){
     vm.runInContext(grab(n), ctx);
   });
   return ctx.sheetActionsHTMLForTab_('images');
@@ -114,7 +114,7 @@ var paintCtx = {
   setSheetActionsHtml_: function(html){ footEl.html = html; }
 };
 vm.createContext(paintCtx);
-['sheetUsesReviewFooter_', 'sheetSaveButtonHTML_', 'sheetChoiceCompleteButtonHTML_', 'sheetPrepWaitHTML_', 'sheetReviewButtonHTML_', 'sheetFooterActionsHTML_', 'sheetActionsHTMLForTab_', 'paintSheetFooter_'].forEach(function(n){
+['sheetUsesReviewFooter_', 'sheetSaveButtonHTML_', 'directorChoicesReadyForFooter_', 'sheetChoiceCompleteButtonHTML_', 'sheetPrepWaitHTML_', 'sheetReviewButtonHTML_', 'sheetFooterActionsHTML_', 'sheetActionsHTMLForTab_', 'paintSheetFooter_'].forEach(function(n){
   vm.runInContext(grab(n), paintCtx);
 });
 footEl.html = paintCtx.sheetActionsHTMLForTab_('blog');
@@ -130,27 +130,46 @@ assert(closeFn.indexOf('settleSheetDirtyAfterDirectorChoices_') >= 0 && closeFn.
 var confirmChoiceAt = src.indexOf('window.confirmSheetDirectorChoices_');
 var confirmChoiceFn = confirmChoiceAt >= 0 ? src.slice(confirmChoiceAt, src.indexOf('window.onSheetChoiceComplete_')) : '';
 assert(confirmChoiceFn.indexOf('flushSheetDirectorChoiceCustomTexts_') >= 0, '선택 완료는 직접 고친 문장을 먼저 읽는다');
-assert(grab('sheetDirectorChoiceItemHTML_').indexOf('onblur=') >= 0 && grab('sheetDirectorChoiceItemHTML_').indexOf('keepDom: true') >= 0, '직접 고치기는 입력 중·포커스를 벗어날 때 저장한다');
+assert(grab('sheetDirectorChoiceItemHTML_').indexOf('oninput="previewSheetDirectorChoiceText_()"') >= 0, '직접 고치기 입력 중에는 하단 버튼만 맞춘다');
+assert(grab('sheetDirectorChoiceItemHTML_').indexOf('onblur=') >= 0 && grab('sheetDirectorChoiceItemHTML_').indexOf('oninput="saveSheetDirectorChoiceText_') < 0, '직접 고치기는 입력마다 서버에 쓰지 않는다');
+var saveChoiceSrc = src.slice(src.indexOf('window.saveSheetDirectorChoiceText_'), src.indexOf('function flushSheetDirectorChoiceCustomTexts_'));
+assert(saveChoiceSrc.indexOf('next === String(item.selectedText') >= 0 && saveChoiceSrc.indexOf('return;') >= 0, '같은 문장이면 저장과 다시 그리기를 건너뛴다');
 
 var settleCtx = {
-  state: { selectedId: 'd1', _sheetUserEdited: true, _sheetDomDirty: true },
-  getDraftContent_: function(){ return { blog: { observeSentence: '고른 문장', draft: '본문' } }; },
+  state: {
+    selectedId: 'd1',
+    _sheetUserEdited: true,
+    _sheetDomDirty: true,
+    _sheetBaselineDraftId: 'd1',
+    _sheetBaselineContent: { blog: { draft: '본문' } },
+    _sheetPendingTitle: null
+  },
+  getDraftContent_: function(){ return settleCtx.live; },
   sheetWorkingContentClone_: function(){ return settleCtx.working; },
   draftContentFp_: function(c){ return JSON.stringify(c); },
-  sheetPendingTitleChanged_: function(){ return false; },
-  captureSheetBaseline_: function(){ settleCtx.captured = true; settleCtx.state._sheetUserEdited = false; settleCtx.state._sheetDomDirty = false; },
+  sheetPendingTitleChanged_: function(){ return !!settleCtx.state._sheetPendingTitle; },
+  captureSheetBaseline_: function(){ settleCtx.captured = true; settleCtx.state._sheetUserEdited = false; settleCtx.state._sheetDomDirty = false; settleCtx.state._sheetPendingTitle = null; },
+  live: { blog: { observeSentence: '고른 문장', draft: '본문' } },
   working: { blog: { observeSentence: '고른 문장', draft: '본문' } },
   captured: false
 };
 vm.createContext(settleCtx);
-vm.runInContext(grab('settleSheetDirtyAfterDirectorChoices_'), settleCtx);
+['sheetContentSansDirectorChoices_', 'sheetContentCompareKey_', 'sheetOnlyDirectorChoicesChangedSinceBaseline_', 'settleSheetDirtyAfterDirectorChoices_'].forEach(function(n){
+  vm.runInContext(grab(n), settleCtx);
+});
 settleCtx.settleSheetDirtyAfterDirectorChoices_('d1');
 assert(settleCtx.captured === true && settleCtx.state._sheetUserEdited === false, '선택만 반영된 카드는 닫을 때 미저장으로 보지 않는다');
 settleCtx.captured = false;
 settleCtx.state._sheetUserEdited = true;
+settleCtx.live = { blog: { observeSentence: '고른 문장', draft: '고친 본문' } };
 settleCtx.working = { blog: { observeSentence: '고른 문장', draft: '고친 본문' } };
 settleCtx.settleSheetDirtyAfterDirectorChoices_('d1');
-assert(settleCtx.captured === false && settleCtx.state._sheetUserEdited === true, '선택과 무관한 본문 수정은 닫기 보호를 유지한다');
+assert(settleCtx.captured === false && settleCtx.state._sheetUserEdited === true, '탭을 옮겨 본문이 이미 반영돼도 선택과 무관한 수정은 닫기 보호를 유지한다');
+settleCtx.state._sheetPendingTitle = '고친 제목';
+settleCtx.live = { blog: { observeSentence: '고른 문장', draft: '본문' } };
+settleCtx.working = settleCtx.live;
+settleCtx.settleSheetDirtyAfterDirectorChoices_('d1');
+assert(settleCtx.captured === false && settleCtx.state._sheetPendingTitle === '고친 제목', '고친 제목은 선택 완료 뒤에도 지우지 않는다');
 
 var listCtx = {
   PlannerSyncRules: R,
@@ -198,11 +217,19 @@ var thumbPicked = {
 assert(summaryCtx.sheetDirectorChoiceSummaryHTML_({ id: 'd1' }, thumbPicked).indexOf('고른 사진을 썸네일 배경으로') >= 0, '썸네일 사진을 골랐으면 배경 버튼이 있다');
 
 assert(grab('persistThumbMakerToDraft_').indexOf('explicitSave') >= 0 && grab('persistThumbMakerToDraft_').indexOf('_thumbUserEdited') >= 0, '완성 JPEG는 편집기에서 고치거나 직접 저장할 때만 덮어쓴다');
-assert(grab('thumbDraftNeedsSaveBeforeAction_').indexOf('hasSavedJpeg && !st._thumbUserEdited') >= 0, '검토 완료 자동 저장은 실제 편집 뒤에만');
+assert(grab('thumbDraftNeedsSaveBeforeAction_').indexOf('if(hasSavedJpeg) return false;') >= 0, '완성 JPEG는 검토 완료가 자동으로 다시 쓰지 않는다');
 assert(grab('thumbCloseNeedsConfirm_').indexOf('_thumbUserEdited') >= 0, '닫기 경고는 실제 편집 뒤에만');
 assert(grab('applySelectedThumbCopyToEditor_').indexOf('markThumbUserEdited_') < 0, '선택 문구를 편집기에 넣는 것만으로는 썸네일 편집으로 보지 않는다');
 assert(grab('markThumbUserEdited_').indexOf('_thumbRestoring') >= 0, '복원 중에는 썸네일 편집 표시를 켜지 않는다');
 assert(grab('beginThumbWorkspaceRestore_').indexOf('_thumbRestoring = true') >= 0, '카드를 열 때 복원 중 표시를 켠다');
+assert(grab('beginThumbWorkspaceRestore_').indexOf('clearRestoreFlag_') >= 0 && grab('beginThumbWorkspaceRestore_').indexOf('.catch(function(){') >= 0, '복원이 실패해도 복원 중 표시를 끈다');
+assert(grab('thumbDraftNeedsSaveBeforeAction_').indexOf('if(hasSavedJpeg) return false;') >= 0, '완성 JPEG는 검토 완료·저장이 자동으로 다시 쓰지 않는다');
+var wheelAt = src.indexOf('window.onThumbMakerWheel_');
+var wheelFn = wheelAt >= 0 ? src.slice(wheelAt, src.indexOf('window.nudgeThumbZoom_') > wheelAt ? src.indexOf('window.nudgeThumbZoom_') : wheelAt + 400) : '';
+assert(src.slice(wheelAt, wheelAt + 280).indexOf('thumbHasFinishedSavedJpeg_') >= 0, '완성 썸네일이 있으면 휠은 화면 스크롤로 둔다');
+var pointerAt = src.indexOf('window.onThumbMakerPointerDown_');
+assert(src.slice(pointerAt, pointerAt + 900).indexOf('scrollOnly: true') >= 0, '완성 썸네일이 있으면 미리보기 드래그는 사진을 옮기지 않는다');
+assert(grab('syncThumbPreviewGestureMode_').indexOf("pan-y") >= 0, '완성 썸네일 미리보기는 세로 스크롤을 허용한다');
 var pickChoiceAt = src.indexOf('window.pickSheetDirectorChoice_');
 var saveChoiceAt = src.indexOf('window.saveSheetDirectorChoiceText_');
 var pickChoiceFn = pickChoiceAt >= 0 ? src.slice(pickChoiceAt, saveChoiceAt) : '';

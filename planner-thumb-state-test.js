@@ -198,8 +198,17 @@ ctx.settleThumbDirtyOnSheetSave_('d-news');
 assert(ctx.thumbSaves === 0 && ctx.st._thumbUserEdited === false, '저장은 고치지 않은 썸네일 경고만 지우고 다시 쓰지 않는다');
 ctx.st._thumbUserEdited = true;
 ctx.st.fileName = '자동 복원.jpg';
+ctx.thumbHasFinishedSavedJpeg_ = function(){ return false; };
 ctx.settleThumbDirtyOnSheetSave_('d-news');
-assert(ctx.thumbSaves === 1, '저장은 실제로 고친 썸네일을 카드에 남긴다');
+assert(ctx.thumbSaves === 1, '완성 JPEG가 없으면 저장은 실제로 고친 썸네일을 카드에 남긴다');
+ctx.thumbSaves = 0;
+ctx.st._thumbUserEdited = true;
+ctx.thumbHasFinishedSavedJpeg_ = function(){ return true; };
+ctx.toasts = [];
+ctx.setAppToast = function(msg){ ctx.toasts.push(String(msg || '')); };
+ctx.settleThumbDirtyOnSheetSave_('d-news');
+assert(ctx.thumbSaves === 0 && ctx.st._thumbUserEdited === true, '완성 JPEG가 있으면 일반 저장은 썸네일을 덮어쓰지 않는다');
+assert(ctx.toasts.length === 1 && ctx.toasts[0].indexOf('초안에 저장') >= 0, '완성 JPEG를 고친 채 저장하면 초안에 저장을 안내한다');
 
 if(fail){
   console.log(fail + ' failed');

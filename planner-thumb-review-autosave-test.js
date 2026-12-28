@@ -42,6 +42,7 @@ var names = [
   'thumbMakerEditsUnsaved_',
   'thumbMakerPreviewComposed_',
   'thumbDraftNeedsSaveBeforeAction_',
+  'thumbFinishedEditUnsaved_',
   'saveOpenThumbToDraftIfNeeded_',
   'onSheetMarkReviewed_',
   'onSheetDirectPublish_'
@@ -104,7 +105,8 @@ var moved = editorBase();
 moved.focusY = 0.85;
 moved._thumbUserEdited = true;
 moved._thumbGeneratedFp = ctx.thumbMakerEditFingerprint_(editorBase());
-assert(ctx.thumbDraftNeedsSaveBeforeAction_(moved, matchedCard, moved._thumbGeneratedFp, 1, true) === true, '위치를 바꾸면 초안에 저장한다');
+assert(ctx.thumbDraftNeedsSaveBeforeAction_(moved, matchedCard, moved._thumbGeneratedFp, 1, true) === false, '완성 JPEG가 있으면 위치를 바꿔도 검토 완료가 다시 쓰지 않는다');
+assert(ctx.thumbFinishedEditUnsaved_(moved, matchedCard, moved._thumbGeneratedFp, 1, true) === true, '완성 JPEG를 고친 뒤에는 저장되지 않은 편집으로 알린다');
 var drifted = editorBase();
 drifted.fields.hero = '기본 문구';
 drifted._thumbUserEdited = false;
@@ -155,11 +157,11 @@ boot();
 ctx.st = moved;
 ctx.card = matchedCard;
 ctx.content = { images: { thumbMakerSaved: { dataUrl: 'data:image/jpeg;base64,OLD' }, thumbMakerState: matchedCard } };
+ctx.confirmThumbUnsaved_ = function(){ ctx.calls.push('warn'); return true; };
 ctx.onSheetMarkReviewed_(ev()).then(function(){
   assert(ctx.calls.indexOf('text') === 0, '검토 완료는 열린 탭 글을 먼저 저장한다');
-  assert(ctx.calls.indexOf('thumb:true') > 0, '바뀐 썸네일은 초안에 저장하고, 다른 탭이어도 화면 밖 캔버스를 허용한다');
-  assert(ctx.calls.indexOf('review:d1:reviewed') > ctx.calls.indexOf('thumb:true'), '저장이 끝난 뒤에 검토 완료로 바꾼다');
-  assert(ctx.toasts.length === 0, '저장이 되면 실패 알림은 없다');
+  assert(ctx.calls.indexOf('thumb:true') < 0, '완성 JPEG가 있으면 검토 완료가 썸네일을 다시 쓰지 않는다');
+  assert(ctx.calls.indexOf('review:d1:reviewed') >= 0, '알린 뒤에도 검토 완료는 진행할 수 있다');
 
   boot();
   ctx.st = editorBase();
@@ -248,7 +250,7 @@ ctx.onSheetMarkReviewed_(ev()).then(function(){
   assert(reviewFn.indexOf('setDraftReviewStatus_') > reviewFn.indexOf('await saveOpenThumbToDraftIfNeeded_'), '검토 완료 표시는 썸네일 저장 뒤다');
   assert(src.indexOf('persistThumbMakerToDraft_(copy, { allowOffscreen: true })') >= 0, '다른 탭에서도 초안에 저장과 같은 기록 함수를 쓴다');
   var sw = fs.readFileSync(path.join(dir, 'planner-sw.js'), 'utf8');
-  assert(sw.indexOf("var PLANNER_CACHE = 'planner-static-v487'") >= 0, '정적 캐시 키를 올렸다');
+  assert(sw.indexOf("var PLANNER_CACHE = 'planner-static-v488'") >= 0, '정적 캐시 키를 올렸다');
 
   if(fail){
     console.log(fail + ' failed');

@@ -68,10 +68,11 @@ assert(supa.indexOf('검수 완료') < 0 && supa.indexOf('검수 요청') < 0, '
 var inspectFn = grab('inspectDoneButtonHTML_');
 assert(inspectFn.indexOf('검수 마침됨') >= 0 && inspectFn.indexOf('검수 마침') >= 0 && inspectFn.indexOf('검수 마침 해제') >= 0, '검수이 버튼은 검수 마침·검수 마침됨·해제를 나눈다');
 assert(inspectFn.indexOf('최종 검토 완료') < 0, '검수이 버튼 이름에 최종 검토 완료가 없음');
-assert(grab('setDraftInspectDone_').indexOf('draft.inspectDone = next') >= 0, '검수이 버튼은 inspectDone만 토글');
-assert(grab('setDraftInspectDone_').indexOf('reviewStatus') < 0, '검수이 버튼은 reviewStatus를 쓰지 않음');
-assert(grab('setDraftInspectDone_').indexOf('mountSheetInspectPanel_') >= 0, '검수 마침 뒤 체크리스트 버튼을 다시 그린다');
+assert(grab('commitDraftInspectDone_').indexOf('draft.inspectDone = next') >= 0, '검수이 버튼은 inspectDone만 토글');
+assert(grab('setDraftInspectDone_').indexOf('reviewStatus') < 0 && grab('commitDraftInspectDone_').indexOf('reviewStatus') < 0, '검수이 버튼은 reviewStatus를 쓰지 않음');
+assert(grab('commitDraftInspectDone_').indexOf('mountSheetInspectPanel_') >= 0, '검수 마침 뒤 체크리스트 버튼을 다시 그린다');
 assert(grab('setDraftInspectDone_').indexOf('검수 마침을 해제할까요?') >= 0, '검수 마침 해제는 확인을 받는다');
+assert(grab('commitDraftInspectDone_').indexOf('saveFocusedReviewStatus_') >= 0 && grab('commitDraftInspectDone_').indexOf('saveFocusedDraftChange_') < 0, '검수 마침은 본문 키를 올리지 않는다');
 
 var strip = grab('renderOpsPlanStripHTML_');
 assert(strip.indexOf('준비 중은 팀원이 글을 준비하는 글') >= 0, '준비 중 설명');

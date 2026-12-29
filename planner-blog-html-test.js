@@ -228,7 +228,8 @@ var editCtx = {
   findDraftByIdAnywhere_: function(){ return editCtx.draft; },
   stampDraftActivity_: function(){},
   stampDraftBrandOverride_: function(id, patch){ editCtx.ov = { id: id, patch: patch }; },
-  saveFocusedDraftChange_: function(id){ savedId = id; },
+  saveFocusedReviewStatus_: function(id){ savedId = id; },
+  saveFocusedDraftChange_: function(id){ savedId = 'full:' + id; },
   paintSheetReviewBar_: function(){},
   renderMain: function(){},
   setAppToast: function(msg){ editCtx.toast = msg; },
@@ -239,8 +240,9 @@ vm.createContext(editCtx);
 vm.runInContext(grab('setDraftEditorFormatChecked_') + '\nthis.setDraftEditorFormatChecked_ = setDraftEditorFormatChecked_;', editCtx);
 editCtx.setDraftEditorFormatChecked_('d9', true, { preventDefault: function(){}, stopPropagation: function(){} });
 assert(editCtx.draft.editorFormatChecked === true && editCtx.draft.reviewStatus === 'reviewed' && editCtx.draft.topic === '그대로', '체크는 검수 완료와 제목을 바꾸지 않는다');
-assert(savedId === 'd9' && editCtx.ov.patch.editorFormatChecked === true && !editCtx.ov.patch.reviewStatus, '체크는 카드 저장만 하고 검수 상태는 안 보낸다');
+assert(savedId === 'd9' && editCtx.ov.patch.editorFormatChecked === true && !editCtx.ov.patch.reviewStatus, '체크는 상태 저장만 하고 검수 상태는 안 보낸다');
 assert(grab('setDraftEditorFormatChecked_').indexOf('reviewStatus') < 0, '서식 확인 함수는 검수 상태를 쓰지 않는다');
+assert(grab('setDraftEditorFormatChecked_').indexOf('saveFocusedReviewStatus_') >= 0 && grab('setDraftEditorFormatChecked_').indexOf('saveFocusedDraftChange_') < 0, '서식 확인은 본문 키를 올리지 않는다');
 var reviewHead = grab('sheetBlogReviewHead_');
 var copyBar = grab('sheetFullCopyBar_');
 var editField = grab('sheetEditField_');

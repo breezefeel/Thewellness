@@ -426,7 +426,17 @@ var PlannerSyncSupabase = (function(){
           if(localHas) need.push(key);
           return;
         }
-        if(!localHas) need.push(key);
+        var localRev = 0;
+        try {
+          localRev = (typeof state !== 'undefined' && state && state.syncEntityRevisions)
+            ? (parseInt(state.syncEntityRevisions[key], 10) || 0) : 0;
+        } catch(eRev){ localRev = 0; }
+        var serverRev = parseInt(row.revision, 10) || 0;
+        // 팀원이 revision만 올리고 change_seq가 그대로면 증분 읽기가 본문을 건너뛴다.
+        // 목록 리비전이 이 기기보다 높으면 값이 있어도 다시 읽는다.
+        if(!localHas || (serverRev > localRev && (key.indexOf('generated:') === 0 || key.indexOf('published:') === 0 || key.indexOf('draft:') === 0 || key.indexOf('override:') === 0))){
+          need.push(key);
+        }
       });
       return loadDraftRows(need).then(function(extra){
         rows = rows.concat(extra || []);
@@ -651,6 +661,29 @@ var PlannerSyncSupabase = (function(){
     });
   }
 
+  function loadKeys(keys){
+    keys = (keys || []).filter(function(key){ return !!key; });
+    if(!keys.length) return Promise.resolve([]);
+    return sessionClient().then(function(client){
+      var extra = [];
+      var i = 0;
+      function nextKeys(){
+        if(i >= keys.length) return extra;
+        var batch = keys.slice(i, i + 8);
+        i += 8;
+        return client.from('planner_entities')
+          .select('key,value,revision,deleted,updated_at,change_seq')
+          .in('key', batch)
+          .then(function(res){
+            raiseIfSupabaseError(res.error, '카드 항목을 읽지 못했습니다.');
+            extra = extra.concat(res.data || []);
+            return nextKeys();
+          });
+      }
+      return nextKeys();
+    });
+  }
+
   function handle(request){
     if(!configured()){
       return Promise.resolve({
@@ -699,6 +732,7 @@ var PlannerSyncSupabase = (function(){
     client: sessionClient,
     cachedEmail: function(){ return cachedEmail; },
     handle: handle,
+    loadKeys: loadKeys,
     abort: abortActive,
     signIn: signIn,
     importRows: importRows,

@@ -32,8 +32,10 @@ var PlannerDraftPolish = (function(){
   function isExpert(id){ return id === 3 || id === 4 || id === 5; }
   function isGeneral(id){ return id === 0 || id === 1 || id === 2; }
   function isMovementFace(id){ return id === 1 || id === 2; }
-  /** 안전 문구·온라인 문진은 리얼무브먼트 셀프케어에만. 도수·날씨·그 밖에는 넣지 않는다. */
+  /** 온라인 문진은 리얼무브먼트 셀프케어에만. 도수·날씨·그 밖에는 넣지 않는다. */
   function usesMovementSafety(id){ return id === 1; }
+  /** 안전 문구는 일반인 대상 도수·리얼무브먼트·리얼페이스에서만 한도 안에 허용한다. */
+  function usesGeneralSafety(id){ return id === 0 || id === 1 || id === 2; }
 
   function branchLine(catId){
     return catId === 2 ? BRANCH_INCHEON : BRANCH_BOTH;
@@ -89,12 +91,35 @@ var PlannerDraftPolish = (function(){
     return !newsHasFollowAlongAction(t);
   }
   function newsNeedsSafety(catId, text){
-    if(!usesMovementSafety(catId)) return false;
+    if(!usesGeneralSafety(catId)) return false;
     if(newsLooksObserveOnly(text)) return false;
     return newsHasFollowAlongAction(text);
   }
+  function textHasSafetyPhrase(text){
+    var t = String(text == null ? '' : text);
+    if(/하다가\s*불편하면\s*바로\s*멈추세요/.test(t)) return true;
+    if(/하다가\s*불편하면\s*바로\s*멈춰/.test(t)) return true;
+    return t.replace(/\r\n/g, '\n').split('\n').some(function(line){
+      return /^멈춰\.?$/.test(String(line || '').trim());
+    });
+  }
   function stripSafetyLines(text){
-    return dropMatchingSentences(text, /하다가\s*불편하면\s*바로\s*멈추세요/);
+    var t = dropMatchingSentences(text, /하다가\s*불편하면\s*바로\s*멈추세요|하다가\s*불편하면\s*바로\s*멈춰/);
+    return String(t || '').replace(/\r\n/g, '\n').split('\n').filter(function(line){
+      return !/^멈춰\.?$/.test(String(line || '').trim());
+    }).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  }
+  /** 기본은 넣지 않는다. 따라 하는 동작이 분명하고 2주 한도 안일 때만, 이미 있는 문구를 남긴다. */
+  function mayKeepSafetyPhrase(opts, catId, text){
+    if(!newsNeedsSafety(catId, text)) return false;
+    if(opts && opts.allowSafetyPhrase === false) return false;
+    return true;
+  }
+  function applySafetyPhrasePolicy(text, opts, catId, extraText){
+    var blob = String(text || '') + '\n' + String(extraText || '') + '\n' + String((opts && opts.cardBlob) || '');
+    if(mayKeepSafetyPhrase(opts, catId, blob) && textHasSafetyPhrase(text)) return text;
+    if(textHasSafetyPhrase(text)) return stripSafetyLines(text);
+    return text;
   }
   /** 소식 본문이 문장만 이어져 있으면 문장마다 문단을 나눈다. 지점 줄·안전 문구는 그대로 둔다. */
   function ensureNewsParagraphs(text){
@@ -451,6 +476,12 @@ var PlannerDraftPolish = (function(){
     }
     if(opts.forceTitle && opts.draftTopic) blog.title = fixBrandSpacing(String(opts.draftTopic).trim());
     if(Array.isArray(blog.hashtags)) blog.hashtags = cleanTags(blog.hashtags, id);
+    var blogBlob = ['title', 'problem', 'selfCare', 'explanation', 'hook', 'draft', 'cta'].map(function(k){
+      return typeof blog[k] === 'string' ? blog[k] : '';
+    }).join('\n');
+    ['problem', 'selfCare', 'explanation', 'hook', 'draft', 'cta'].forEach(function(k){
+      if(typeof blog[k] === 'string') blog[k] = applySafetyPhrasePolicy(blog[k], opts, id, blogBlob);
+    });
     return blog;
   }
   function polishInsta(ig, opts){
@@ -466,13 +497,16 @@ var PlannerDraftPolish = (function(){
       ig.caption = stripUrls(ig.caption);
       ig.caption = stripCtaLines(ig.caption);
       if(isGeneral(id)) ig.caption = enforceBranchLine(ig.caption, id);
+      ig.caption = applySafetyPhrasePolicy(ig.caption, opts, id, ig.caption);
       if(usesMovementSafety(id)){
-        ig.caption = insertBeforeBranch(ig.caption, SAFETY);
         ig.caption = insertBeforeBranch(ig.caption, CTA_INTAKE);
       }
       ig.caption = ensureInstaBulletGroups(ig.caption);
     }
-    if(typeof ig.reelCaption === 'string') ig.reelCaption = rewriteRedFlag(applyCommonText(ig.reelCaption, opts), 'drop');
+    if(typeof ig.reelCaption === 'string'){
+      ig.reelCaption = rewriteRedFlag(applyCommonText(ig.reelCaption, opts), 'drop');
+      ig.reelCaption = applySafetyPhrasePolicy(ig.reelCaption, opts, id, (ig.caption || '') + '\n' + (ig.reelCaption || ''));
+    }
     if(Array.isArray(ig.hashtags)) ig.hashtags = cleanTags(ig.hashtags, id);
     return ig;
   }
@@ -480,12 +514,10 @@ var PlannerDraftPolish = (function(){
     var id = catIdOf(opts);
     if(typeof th.body === 'string') th.body = rewriteRedFlag(stripUrls(applyCommonText(th.body, opts)), 'drop');
     if(typeof th.comment === 'string') th.comment = rewriteRedFlag(stripUrls(applyCommonText(th.comment, opts)), 'drop');
-    if(usesMovementSafety(id)){
-      var blob = (th.body || '') + '\n' + (th.comment || '');
-      if(blob.indexOf(THREAD_STOP) < 0){
-        th.comment = ensureEndingLine(th.comment || '', THREAD_STOP);
-      }
-    }
+    var threadBlob = (th.body || '') + '\n' + (th.comment || '') + '\n' + (th.text || '');
+    if(typeof th.text === 'string') th.text = applySafetyPhrasePolicy(th.text, opts, id, threadBlob);
+    if(typeof th.body === 'string') th.body = applySafetyPhrasePolicy(th.body, opts, id, threadBlob);
+    if(typeof th.comment === 'string') th.comment = applySafetyPhrasePolicy(th.comment, opts, id, threadBlob);
     return th;
   }
   function polishNews(news, opts){
@@ -510,20 +542,8 @@ var PlannerDraftPolish = (function(){
         item.body = enforceBranchLine(item.body, id);
       }
       var newsBlob = (item.title || '') + '\n' + (item.body || '');
-      if(newsNeedsSafety(id, newsBlob)){
-        if(ch === 'apartner'){
-          var endAt = item.body.lastIndexOf(APARTNER_END);
-          if(endAt >= 0){
-            item.body = (item.body.slice(0, endAt).trim() + '\n\n' + SAFETY + '\n\n' + item.body.slice(endAt).trim()).replace(/\n{3,}/g, '\n\n');
-          } else {
-            item.body = insertBeforeBranch(item.body, SAFETY);
-          }
-        } else {
-          item.body = insertBeforeBranch(item.body, SAFETY);
-        }
-      } else {
-        item.body = stripSafetyLines(item.body);
-      }
+      item.body = applySafetyPhrasePolicy(item.body, opts, id, newsBlob);
+      if(ch === 'apartner' && id === 1) item.body = enforceApartnerEndLine(item.body);
       if(ch === 'apartner'){
         if(id === 1) item.body = enforceApartnerEndLine(item.body);
         item.cta = stripUrls(item.cta || '');
@@ -541,9 +561,41 @@ var PlannerDraftPolish = (function(){
     });
     return block;
   }
+  function contentFollowBlob(content){
+    if(!content || typeof content !== 'object') return '';
+    var parts = [];
+    function push(v){ if(typeof v === 'string' && v) parts.push(v); }
+    var blog = content.blog;
+    if(blog && typeof blog === 'object'){
+      ['title', 'problem', 'selfCare', 'explanation', 'hook', 'draft', 'cta'].forEach(function(k){ push(blog[k]); });
+    }
+    var ig = content.insta;
+    if(ig && typeof ig === 'object'){
+      push(ig.hook); push(ig.caption); push(ig.reelCaption);
+    }
+    var th = content.threads;
+    if(th && typeof th === 'object'){
+      push(th.body); push(th.comment); push(th.text);
+    }
+    var news = content.news;
+    if(news && typeof news === 'object'){
+      ['naver', 'kakao', 'karrot', 'apartner'].forEach(function(ch){
+        var item = news[ch];
+        if(!item || typeof item !== 'object') return;
+        push(item.title); push(item.body);
+      });
+    }
+    return parts.join('\n');
+  }
+  function polishSafetyPhraseText(text, opts){
+    opts = opts || {};
+    return applySafetyPhrasePolicy(text, opts, catIdOf(opts), text);
+  }
   function polishContent(content, opts){
     opts = opts || {};
     if(!content || typeof content !== 'object') return content;
+    if(!opts.cardBlob) opts.cardBlob = contentFollowBlob(content);
+    else opts.cardBlob = String(opts.cardBlob) + '\n' + contentFollowBlob(content);
     if(content.blog) polishBlog(content.blog, opts);
     if(content.insta) polishInsta(content.insta, opts);
     if(content.threads) polishThreads(content.threads, opts);
@@ -597,6 +649,7 @@ var PlannerDraftPolish = (function(){
     CTA_KAKAO: CTA_KAKAO,
     CTA_CHAT: CTA_CHAT,
     polishContent: polishContent,
+    polishSafetyPhraseText: polishSafetyPhraseText,
     isPlaceholderFlow: isPlaceholderFlow,
     resolveDraftTitle: resolveDraftTitle,
     ensureBulletBlankLines: ensureBulletBlankLines,
@@ -607,6 +660,8 @@ var PlannerDraftPolish = (function(){
     newsHasFollowAlongAction: newsHasFollowAlongAction,
     newsLooksObserveOnly: newsLooksObserveOnly,
     newsNeedsSafety: newsNeedsSafety,
+    textHasSafetyPhrase: textHasSafetyPhrase,
+    mayKeepSafetyPhrase: mayKeepSafetyPhrase,
     newsCtaLine: newsCtaLine,
     fixBrandSpacing: fixBrandSpacing,
     applyCommonText: applyCommonText

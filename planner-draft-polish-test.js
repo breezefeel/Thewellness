@@ -94,7 +94,13 @@ assert(insta.caption.indexOf(P.SAFETY) < 0 && insta.caption.indexOf('DM으로') 
 
 var pub = { hook: '목이 무거울 때', caption: '• 하나\n• 둘\n프로필 링크에서 온라인 문진으로 확인해 보세요.', hashtags: [] };
 P.polishContent({ insta: pub }, { catId: 1 });
-assert(pub.caption.indexOf(P.SAFETY) >= 0, 'public instagram gets the safety line');
+assert(pub.caption.indexOf(P.SAFETY) < 0, 'public instagram does not get the safety line by default');
+var pubKeep = { hook: '목이 무거울 때', caption: '숨을 6초 길게 내쉬면서 허리 근육 긴장을 이완해 보세요.\n\n하다가 불편하면 바로 멈추세요', hashtags: [] };
+P.polishContent({ insta: pubKeep }, { catId: 1 });
+assert(pubKeep.caption.indexOf(P.SAFETY) >= 0, 'follow-along instagram keeps an existing safety line when the quota allows');
+var pubOver = { hook: '목이 무거울 때', caption: '숨을 6초 길게 내쉬면서 허리 근육 긴장을 이완해 보세요.\n\n하다가 불편하면 바로 멈추세요', hashtags: [] };
+P.polishContent({ insta: pubOver }, { catId: 1, allowSafetyPhrase: false });
+assert(pubOver.caption.indexOf(P.SAFETY) < 0, 'instagram drops the safety line when the two-week quota is full');
 assert(pub.caption.indexOf(P.CTA_INTAKE) >= 0 && pub.caption.indexOf('DM으로') < 0, 'general instagram CTA is the online intake line');
 assert(pub.caption.indexOf(P.BRANCH_BOTH) >= 0, 'instagram branch line is exact');
 assert(pub.caption.indexOf('약수역 3분 · 약수역 3분') < 0, 'instagram branch line is not doubled');
@@ -109,7 +115,13 @@ assert(emptyCta.cta === '', 'an emptied blog CTA stays empty');
 
 var threads = { body: '좌골이 닿아?', comment: '앞으로 빠진 거야.\n\n밑에서부터야.' };
 P.polishContent({ threads: threads }, { catId: 1 });
-assert(threads.comment.indexOf('멈춰') >= 0, 'threads safety word is 멈춰');
+assert(threads.comment.indexOf('멈춰') < 0 && threads.body.indexOf('멈춰') < 0, 'threads does not get 멈춰 by default');
+var threadsKeep = { body: '숨을 내쉬면서 허리를 풀어 봐', comment: '앞으로 빠진 거야.\n\n하다가 불편하면 바로 멈춰.' };
+P.polishContent({ threads: threadsKeep }, { catId: 1 });
+assert(threadsKeep.comment.indexOf('멈춰') >= 0, 'follow-along threads keeps an existing 멈춰 line when the quota allows');
+var threadsOver = { body: '숨을 내쉬면서 허리를 풀어 봐', comment: '앞으로 빠진 거야.\n\n하다가 불편하면 바로 멈춰.' };
+P.polishContent({ threads: threadsOver }, { catId: 1, allowSafetyPhrase: false });
+assert(threadsOver.comment.indexOf('멈춰') < 0, 'threads drops 멈춰 when the two-week quota is full');
 P.polishContent({ threads: { body: '강사 긴장', comment: '방법 하나.' } }, { catId: 3 });
 var edu = { body: '강사 긴장', comment: '방법 하나.' };
 P.polishContent({ threads: edu }, { catId: 3 });
@@ -129,7 +141,13 @@ assert(expertNews.naver.cta === '과정 신청으로 이어가 주세요.' && ex
 assert(news.naver.body.indexOf(P.SAFETY) < 0, 'news without a follow-along action does not get the safety line');
 var followNews = { naver: { title: '앉기', body: '숨을 6초 길게 내쉬면서 허리 근육 긴장을 이완해 보세요.', cta: '' }, kakao: { title: '', body: '', cta: '' }, karrot: { title: '', body: '', cta: '' } };
 P.polishContent({ news: followNews }, { catId: 1 });
-assert(followNews.naver.body.indexOf(P.SAFETY) >= 0, 'follow-along news includes the safety line');
+assert(followNews.naver.body.indexOf(P.SAFETY) < 0, 'follow-along news does not get the safety line by default');
+var followKeep = { naver: { title: '앉기', body: '숨을 6초 길게 내쉬면서 허리 근육 긴장을 이완해 보세요.\n\n하다가 불편하면 바로 멈추세요.', cta: '' }, kakao: { title: '', body: '', cta: '' }, karrot: { title: '', body: '', cta: '' } };
+P.polishContent({ news: followKeep }, { catId: 1 });
+assert(followKeep.naver.body.indexOf(P.SAFETY) >= 0, 'follow-along news keeps an existing safety line when the quota allows');
+var followOver = { naver: { title: '앉기', body: '숨을 6초 길게 내쉬면서 허리 근육 긴장을 이완해 보세요.\n\n하다가 불편하면 바로 멈추세요.', cta: '' }, kakao: { title: '', body: '', cta: '' }, karrot: { title: '', body: '', cta: '' } };
+P.polishContent({ news: followOver }, { catId: 1, allowSafetyPhrase: false });
+assert(followOver.naver.body.indexOf(P.SAFETY) < 0, 'follow-along news drops the safety line when the two-week quota is full');
 var observeNews = { naver: { title: '서 있을 때 내 자세', body: '편한 자세로 서서 발 위치, 무릎 방향, 어깨 높이, 머리 기울기를 차례로 살펴봅니다.\n하다가 불편하면 바로 멈추세요.\n프로필 링크에서 온라인 문진으로 확인해 보세요.', cta: '프로필 링크에서 온라인 문진으로 확인해 보세요.' }, kakao: { title: '', body: '', cta: '' }, karrot: { title: '', body: '', cta: '' } };
 P.polishContent({ news: observeNews }, { catId: 1 });
 assert(observeNews.naver.body.indexOf(P.SAFETY) < 0, 'observe-only news drops the safety line');
@@ -160,7 +178,11 @@ assert(aptNews.apartner.body.trim().split('\n').pop() === P.APARTNER_END, 'apart
 assert(aptNews.apartner.body.indexOf('약수역 3분') < 0, 'apartner does not keep the yaksu branch line');
 var aptFollow = { apartner: { title: '앉기', body: '숨을 6초 길게 내쉬면서 허리 근육 긴장을 이완해 보세요.', cta: '' } };
 P.polishContent({ news: aptFollow }, { catId: 1 });
-assert(aptFollow.apartner.body.indexOf(P.SAFETY) >= 0, 'apartner follow-along includes the safety line');
+assert(aptFollow.apartner.body.indexOf(P.SAFETY) < 0, 'apartner follow-along does not get the safety line by default');
+var aptKeep = { apartner: { title: '앉기', body: '숨을 6초 길게 내쉬면서 허리 근육 긴장을 이완해 보세요.\n\n하다가 불편하면 바로 멈추세요.', cta: '' } };
+P.polishContent({ news: aptKeep }, { catId: 1 });
+assert(aptKeep.apartner.body.indexOf(P.SAFETY) >= 0, 'apartner follow-along keeps an existing safety line when the quota allows');
+assert(aptKeep.apartner.body.trim().split('\n').pop() === P.APARTNER_END, 'apartner follow-along still ends with the heiljagyae line');
 assert(aptFollow.apartner.body.trim().split('\n').pop() === P.APARTNER_END, 'apartner follow-along still ends with the heiljagyae line');
 
 assert(P.isPlaceholderFlow({ title: '제목', angle: '카테고리·참고 자료 기반 흐름', steps: ['입력에 적힌 순서', '빠진 칸은 만들지 않음'] }), 'placeholder flow is detected');

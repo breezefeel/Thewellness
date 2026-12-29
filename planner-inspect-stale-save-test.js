@@ -151,7 +151,10 @@ function makeInspectCtx(opts){
       return remote;
     },
     alignSyncFieldBaseBinaries_: function(){ return false; },
-    OMITTED_BINARY_MARK_: '__OMITTED_BINARY__:'
+    OMITTED_BINARY_MARK_: '__OMITTED_BINARY__:',
+    omittedMarkerMatchesData_: function(marker, dataUrl){
+      return typeof marker === 'string' && marker.indexOf('__OMITTED_BINARY__:') === 0 && typeof dataUrl === 'string' && dataUrl.indexOf('data:') === 0;
+    }
   };
   ctx.state.published[CARD] = { content: clone(opts.unsaved ? opts.localBody || staleBody : staleBody) };
   ctx.state.generatedOnly[CARD] = clone(staleBody);
@@ -170,8 +173,11 @@ function makeInspectCtx(opts){
   vm.createContext(ctx);
   [
     'draftCardSyncKeys_', 'draftHasUnsavedLocalEdits_', 'shownDraftContentFingerprint_', 'serverContentFromDraftRows_',
-    'draftCardContentRevision_', 'serverDraftContentRevision_', 'draftCardHasPendingOutbox_',
-    'snapshotDraftCardBinaries_', 'restoreDraftCardBinaries_', 'omittedBinaryKeysFromRows_',
+    'draftCardContentRevision_', 'serverDraftContentRevision_', 'draftCardServerContentNewer_',
+    'draftCardHasPendingOutbox_', 'draftCardHasPendingContentOutbox_',
+    'snapshotDraftCardBinaries_', 'restoreMatchingOmittedBinary_', 'restoreDraftCardBinaries_',
+    'rememberFetchedDraftFieldBases_', 'localCardHasMatchingBlob_', 'blobKeysNeedingFetch_',
+    'omittedBinaryKeysFromRows_',
     'applyServerDraftCardRows_', 'paintRefreshedDraftCard_', 'commitDraftInspectDone_',
     'inspectAfterServerRefresh_', 'setDraftInspectDone_'
   ].forEach(function(name){ vm.runInContext(grab(name), ctx); });

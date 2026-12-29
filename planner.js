@@ -13153,9 +13153,11 @@ function applySupabaseEntityRows_(rows){
       // 본문이 같으면 서버 값으로 다시 쓰지 않음. activityAt만 다른 항목이 매번 덮여 날짜가 하루씩 돌고, 화면이 새로 그려지며 같은 건이 다시 쌓였음
       if(sameBody){
         payload.syncEntityRevisions[key] = serverRev;
-        // 내용이 같아도 서버 기준은 남겨야 이후 선택 칸 패치가 카드 전체 저장으로 떨어지지 않는다.
-        if(!row.deleted && typeof rememberSyncFieldBase_ === 'function'){
-          try { rememberSyncFieldBase_(key, serverVal); } catch(eSameBase){}
+        if(state._refreshDraftCardId && !row.deleted && typeof rememberSyncFieldBase_ === 'function'){
+          var refreshId = String(state._refreshDraftCardId);
+          if(key === 'published:' + refreshId || key === 'generated:' + refreshId || key === 'draft:' + refreshId || key === 'override:' + refreshId){
+            try { rememberSyncFieldBase_(key, serverVal); } catch(eSameBase){}
+          }
         }
         return;
       }
@@ -20097,9 +20099,19 @@ function enqueueSyncOutboxChanges_(changedKeys, payload){
         return Object.keys(allow).some(function(prefix){ return p === prefix || p.indexOf(prefix + '.') === 0 || prefix.indexOf(p + '.') === 0; });
       });
       if(!keptPaths.length){
-        shaped = { value: shaped.value, fieldPatch: null, unchanged: true };
-      } else {
-        shaped.fieldPatch.paths = keptPaths;
+        // 고른 칸이 서버와 같아도, 이미 대기 중인 다른 본문 저장은 지우지 않는다.
+        return;
+      }
+      shaped.fieldPatch.paths = keptPaths;
+      if(shaped.fieldPatch.set){
+        Object.keys(shaped.fieldPatch.set).forEach(function(p){
+          if(keptPaths.indexOf(p) < 0) delete shaped.fieldPatch.set[p];
+        });
+      }
+      if(shaped.fieldPatch.base){
+        Object.keys(shaped.fieldPatch.base).forEach(function(p){
+          if(keptPaths.indexOf(p) < 0) delete shaped.fieldPatch.base[p];
+        });
       }
     }
     var existing = state.syncOutbox.find(function(op){ return op && op.key === key; });
@@ -28313,7 +28325,7 @@ function setupPlannerServiceWorker_(){
   } catch(eOff){}
   // 첫 화면 이후에만 등록 — URL 이동 자체가 SW에 막히지 않게
   var registerLater_ = function(){
-    navigator.serviceWorker.register('planner-sw.js?v=492').then(function(reg){
+    navigator.serviceWorker.register('planner-sw.js?v=493').then(function(reg){
       try { reg.update(); } catch(eUp){}
       if(reg.waiting) suggestPlannerSwRefresh_('waiting');
       reg.addEventListener('updatefound', function(){
@@ -32377,13 +32389,27 @@ function restoreMatchingOmittedBinary_(remote, local){
   }
   if(Array.isArray(remote)){
     var locArr = Array.isArray(local) ? local : [];
-    return remote.map(function(item, i){ return restoreMatchingOmittedBinary_(item, locArr[i]); });
+    var arrChanged = false;
+    var nextArr = remote.map(function(item, i){
+      var nextItem = restoreMatchingOmittedBinary_(item, locArr[i]);
+      if(nextItem !== item) arrChanged = true;
+      return nextItem;
+    });
+    return arrChanged ? nextArr : remote;
   }
   if(remote && typeof remote === 'object'){
     var locObj = (local && typeof local === 'object' && !Array.isArray(local)) ? local : {};
-    var out = {};
+    var objChanged = false;
+    var out = remote;
     Object.keys(remote).forEach(function(k){
-      out[k] = restoreMatchingOmittedBinary_(remote[k], locObj[k]);
+      var nextVal = restoreMatchingOmittedBinary_(remote[k], locObj[k]);
+      if(nextVal !== remote[k]){
+        if(!objChanged){
+          out = Array.isArray(remote) ? remote.slice() : Object.assign({}, remote);
+          objChanged = true;
+        }
+        out[k] = nextVal;
+      }
     });
     return out;
   }
@@ -32391,23 +32417,31 @@ function restoreMatchingOmittedBinary_(remote, local){
 }
 function restoreDraftCardBinaries_(draftId, snap){
   if(!draftId || !snap) return;
+  var shared = !!(state.published && state.generatedOnly && state.published[draftId] && state.generatedOnly[draftId] === state.published[draftId].content);
   try {
     if(snap.published && state.published && state.published[draftId]){
-      state.published[draftId] = restoreMatchingOmittedBinary_(state.published[draftId], snap.published);
+      var nextPub = restoreMatchingOmittedBinary_(state.published[draftId], snap.published);
+      if(nextPub !== state.published[draftId]) state.published[draftId] = nextPub;
     }
   } catch(ePub){}
   try {
-    if(snap.generated && state.generatedOnly && state.generatedOnly[draftId]){
-      state.generatedOnly[draftId] = restoreMatchingOmittedBinary_(state.generatedOnly[draftId], snap.generated);
+    if(shared && state.published && state.published[draftId]){
+      state.generatedOnly[draftId] = state.published[draftId].content;
+    } else if(snap.generated && state.generatedOnly && state.generatedOnly[draftId]){
+      var nextGen = restoreMatchingOmittedBinary_(state.generatedOnly[draftId], snap.generated);
+      if(nextGen !== state.generatedOnly[draftId]) state.generatedOnly[draftId] = nextGen;
     }
   } catch(eGen){}
   try { if(typeof alignSyncFieldBaseBinaries_ === 'function') alignSyncFieldBaseBinaries_(); } catch(eAlign){}
 }
-function rememberFetchedDraftFieldBases_(rows){
+function rememberFetchedDraftFieldBases_(rows, opts){
+  opts = opts || {};
+  var keptLocal = !!opts.keepLocalContent;
   (rows || []).forEach(function(row){
     if(!row || row.deleted || !row.key || typeof rememberSyncFieldBase_ !== 'function') return;
     var key = String(row.key);
     if(key.indexOf('published:') !== 0 && key.indexOf('generated:') !== 0 && key.indexOf('draft:') !== 0 && key.indexOf('override:') !== 0) return;
+    if(keptLocal && (key.indexOf('published:') === 0 || key.indexOf('generated:') === 0)) return;
     try { rememberSyncFieldBase_(key, row.value); } catch(eBase){}
   });
 }
@@ -32467,6 +32501,8 @@ function applyServerDraftCardRows_(draftId, rows, opts){
   opts = opts || {};
   var keepLocalContent = !!opts.keepLocalContent || draftCardHasPendingContentOutbox_(draftId);
   var newerRevision = draftCardServerContentNewer_(draftId, rows);
+  var prevRefreshId = state._refreshDraftCardId;
+  state._refreshDraftCardId = draftId;
   var snap = snapshotDraftCardBinaries_(draftId);
   var applyRows = (rows || []).filter(function(row){
     if(!row || !row.key) return false;
@@ -32503,8 +32539,9 @@ function applyServerDraftCardRows_(draftId, rows, opts){
     if(Object.keys(blobs).length && typeof rehydrateSyncBlobs_ === 'function') rehydrateSyncBlobs_(blobs);
   } catch(eBlob){}
   restoreDraftCardBinaries_(draftId, snap);
-  rememberFetchedDraftFieldBases_(rows);
+  rememberFetchedDraftFieldBases_(rows, { keepLocalContent: keepLocalContent });
   try { if(typeof alignSyncFieldBaseBinaries_ === 'function') alignSyncFieldBaseBinaries_(); } catch(eAlign){}
+  state._refreshDraftCardId = prevRefreshId;
   return {
     changedContent: newerRevision,
     newerRevision: newerRevision,
@@ -33042,7 +33079,7 @@ function applyDirectorChoiceItemOnce_(draft, item){
   if(item.kind === 'photo' && !item.selectedUrl) return false;
   if(item.kind !== 'photo' && !item.selectedText) return false;
   var key = directorChoiceApplyKey_(item);
-  if(item.appliedKey && item.appliedKey === key) return false;
+  if(item.appliedKey && item.appliedKey === key) return true;
   var unsaved = false;
   try {
     if(typeof draftHasUnsavedLocalEdits_ === 'function') unsaved = draftHasUnsavedLocalEdits_(draft.id);
@@ -33055,7 +33092,7 @@ function applyDirectorChoiceItemOnce_(draft, item){
     } catch(eRebaseChoice){}
   }
   var content = loadedDraftContent_(draft.id);
-  if(!content) return false;
+  if(!content) return true;
   var before = null;
   try { before = JSON.parse(JSON.stringify(content)); } catch(eBefore){ before = null; }
   try {
@@ -33065,13 +33102,18 @@ function applyDirectorChoiceItemOnce_(draft, item){
   } catch(eApply){ return false; }
   var saved = false;
   try {
-    saved = persistDraftContent_(draft.id, content, { userEdited: true, choiceApply: true, choiceItem: item }) !== false;
+    saved = persistDraftContent_(draft.id, content, { userEdited: true, choiceApply: true, choiceItem: item, choiceBefore: before }) !== false;
   } catch(eSave){ saved = false; }
   var queued = true;
   try {
     if(typeof choiceContentWriteQueued_ === 'function') queued = choiceContentWriteQueued_(draft.id);
   } catch(eQueued){ queued = true; }
-  if(!saved || !queued){
+  if(saved && !queued){
+    // 고른 값이 서버와 같아 올릴 칸이 없으면 저장 실패가 아니다.
+    item.appliedKey = key;
+    return true;
+  }
+  if(!saved){
     if(before){
       try { persistDraftContent_(draft.id, before, { userEdited: true, choiceApply: true, viewOnly: true }); } catch(eRestore){}
       try {
@@ -33084,24 +33126,33 @@ function applyDirectorChoiceItemOnce_(draft, item){
   item.appliedKey = key;
   return true;
 }
-function directorChoiceTargetPaths_(item){
-  var paths = ['directorChoiceResults'];
-  if(!item) return paths;
-  if(item.id) paths.push('directorChoiceResults.' + item.id);
-  var target = String(item.target || '');
-  if(item.kind === 'photo'){
-    var slot = '';
-    try { slot = PlannerSyncRules.plannerChoicePhotoSlot ? PlannerSyncRules.plannerChoicePhotoSlot(item) : ''; } catch(eSlot){ slot = ''; }
-    if(slot === 'body' || target === 'body' || target === 'images.selectedBody') paths.push('images.selectedBody');
-    else if(slot === 'thumb' || target === 'thumb' || target === 'images.selectedThumb') paths.push('images.selectedThumb');
-  } else if(target === 'blog.observeSentence' || (!target && /observe|관찰/.test(String(item.id || '') + String(item.label || '')))){
-    paths.push('blog.observeSentence');
-  } else if(target === 'thumb-copy' || target === 'images.thumbMakerState.fields.hero' || target === 'images.thumbMakerSaved.fields.hero'){
-    paths.push('images.selectedThumbCopy');
-    paths.push('images.thumbMakerState.fields.hero');
-  } else if(target){
-    paths.push(target);
+function directorChoiceChangedPaths_(before, after){
+  var paths = [];
+  function walk(a, b, prefix){
+    if(a === b) return;
+    var aObj = a && typeof a === 'object';
+    var bObj = b && typeof b === 'object';
+    if(!aObj || !bObj || Array.isArray(a) || Array.isArray(b)){
+      if(prefix) paths.push(prefix);
+      return;
+    }
+    var names = {};
+    Object.keys(a || {}).forEach(function(k){ names[k] = true; });
+    Object.keys(b || {}).forEach(function(k){ names[k] = true; });
+    Object.keys(names).forEach(function(k){
+      walk(a ? a[k] : undefined, b ? b[k] : undefined, prefix ? (prefix + '.' + k) : k);
+    });
   }
+  walk(before || {}, after || {}, '');
+  return paths;
+}
+function directorChoiceTargetPaths_(item, before, after){
+  if(before && after){
+    var changed = directorChoiceChangedPaths_(before, after);
+    if(changed.length) return changed;
+  }
+  var paths = ['directorChoiceResults'];
+  if(item && item.id) paths.push('directorChoiceResults.' + item.id);
   return paths;
 }
 function choiceContentWriteQueued_(draftId){
@@ -33120,7 +33171,8 @@ function applyPendingDirectorChoicesOnce_(draftId){
   if(!loadedDraftContent_(draftId)) return false;
   var changed = false;
   (bag.items || []).forEach(function(item){
-    if(applyDirectorChoiceItemOnce_(draft, item)) changed = true;
+    var beforeKey = item && item.appliedKey;
+    if(applyDirectorChoiceItemOnce_(draft, item) && item.appliedKey && item.appliedKey !== beforeKey) changed = true;
   });
   if(changed){
     draft.directorChoices = bag;
@@ -34119,7 +34171,14 @@ function restoreDirectorChoiceSave_(draft, prevBag, prevContentSnap, failedItem)
     var live = loadedDraftContent_(draft.id);
     var restored = restoreDirectorChoiceContentFields_(prevContentSnap, live, failedItem);
     if(restored){
-      try { persistDraftContent_(draft.id, restored, { userEdited: true, choiceApply: true }); } catch(eRestore){}
+      try {
+        persistDraftContent_(draft.id, restored, {
+          userEdited: true,
+          choiceApply: true,
+          choiceItem: failedItem,
+          choiceBefore: live
+        });
+      } catch(eRestore){}
     }
   }
 }
@@ -50516,7 +50575,7 @@ function persistDraftContent_(draftId, content, opts){
   if(clearedReview) state._reviewLockSync = true;
   var prevChoicePaths = state._choicePatchPaths;
   if(opts.choiceApply){
-    try { state._choicePatchPaths = directorChoiceTargetPaths_(opts.choiceItem); } catch(ePaths){ state._choicePatchPaths = ['directorChoiceResults']; }
+    try { state._choicePatchPaths = directorChoiceTargetPaths_(opts.choiceItem, opts.choiceBefore, content); } catch(ePaths){ state._choicePatchPaths = ['directorChoiceResults']; }
   }
   try {
     if(opts.choiceApply) saveFocusedChoiceContent_(draftId);
@@ -50526,7 +50585,14 @@ function persistDraftContent_(draftId, content, opts){
     if(opts.choiceApply) state._choicePatchPaths = prevChoicePaths;
     if(clearedReview) state._reviewLockSync = false;
   }
-  if(opts.choiceApply && typeof choiceContentWriteQueued_ === 'function' && !choiceContentWriteQueued_(draftId)) return false;
+  if(opts.choiceApply && typeof choiceContentWriteQueued_ === 'function' && !choiceContentWriteQueued_(draftId)){
+    var hasBase = false;
+    try {
+      hasBase = (typeof syncFieldBaseFromServer_ === 'function' && (syncFieldBaseFromServer_('published:' + draftId) || syncFieldBaseFromServer_('generated:' + draftId)));
+    } catch(eBase){ hasBase = false; }
+    if(!hasBase) return false;
+    return true;
+  }
   rememberPublishBodyBaseline_(draftId, content);
   try { paintDraftListDate_(draftId); } catch(eDate){}
   try { refreshContentLint_(); } catch(eLint){}

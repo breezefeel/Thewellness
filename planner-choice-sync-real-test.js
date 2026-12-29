@@ -142,7 +142,14 @@ ctx.applySupabaseEntityRows_([
   { key: 'published:' + CARD, revision: 21, deleted: false, value: JSON.parse(JSON.stringify(published)) },
   { key: 'generated:' + CARD, revision: 23, deleted: false, value: JSON.parse(JSON.stringify(body)) }
 ]);
-assert(ctx.syncFieldBaseFromServer_('published:' + CARD) === true, '내용이 같아도 실제 동기화는 서버 기준을 남긴다');
+assert(ctx.syncFieldBaseFromServer_('published:' + CARD) === false, '보통 동기화의 같은 본문은 서버 기준을 새로 쓰지 않는다');
+ctx.state._refreshDraftCardId = CARD;
+ctx.applySupabaseEntityRows_([
+  { key: 'published:' + CARD, revision: 21, deleted: false, value: JSON.parse(JSON.stringify(published)) },
+  { key: 'generated:' + CARD, revision: 23, deleted: false, value: JSON.parse(JSON.stringify(body)) }
+]);
+ctx.state._refreshDraftCardId = '';
+assert(ctx.syncFieldBaseFromServer_('published:' + CARD) === true, '카드 새로고침은 내용이 같아도 서버 기준을 남긴다');
 assert(ctx.syncFieldBaseFromServer_('generated:' + CARD) === true, 'generated 내용이 같아도 서버 기준을 남긴다');
 
 var item = { id: 'thumb-copy', kind: 'text', target: 'thumb-copy', selectedText: '고른 썸네일 문구' };

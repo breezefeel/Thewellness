@@ -20056,13 +20056,6 @@ function enqueueSyncOutboxChanges_(changedKeys, payload){
     if(reviewHoldSkipsSyncKey_(key)) return;
     var hasValue = Object.prototype.hasOwnProperty.call(entities, key);
     if(isEmptyDefaultSyncEntity_(key, hasValue ? entities[key] : null)) return;
-    if(state._choicePatchOnly && (String(key).indexOf('published:') === 0 || String(key).indexOf('generated:') === 0)){
-      var choiceId = String(key).slice(String(key).indexOf(':') + 1);
-      if(choiceId === state._choicePatchOnly && typeof syncFieldBaseFromServer_ === 'function' && !syncFieldBaseFromServer_(key)){
-        try { console.warn('[선택 저장] 서버 본문 기준이 없어 카드 전체 올리기를 건너뜀', key); } catch(eWarnChoice){}
-        return;
-      }
-    }
     if(hasValue && publishedWouldBlankServer_(key, entities[key])){
       state.syncOutbox = state.syncOutbox.filter(function(op){ return !(op && op.key === key && !op.deleted); });
       try { console.warn('[동기화] 본문 없는 카드로 서버를 덮어쓰지 않도록 올리기를 막음', key); } catch(eWarnBlank){}
@@ -20086,34 +20079,6 @@ function enqueueSyncOutboxChanges_(changedKeys, payload){
       }
     }
     var shaped = hasValue ? shapeSyncedContentValue_(key, entities[key]) : { value: null, fieldPatch: null };
-    if(state._choicePatchOnly && state._choicePatchPaths && shaped && shaped.fieldPatch && Array.isArray(shaped.fieldPatch.paths)){
-      var allow = {};
-      state._choicePatchPaths.forEach(function(p){
-        if(!p) return;
-        allow[p] = true;
-        if(String(key).indexOf('published:') === 0) allow['content.' + p] = true;
-      });
-      var keptPaths = shaped.fieldPatch.paths.filter(function(p){
-        p = String(p || '');
-        if(allow[p]) return true;
-        return Object.keys(allow).some(function(prefix){ return p === prefix || p.indexOf(prefix + '.') === 0 || prefix.indexOf(p + '.') === 0; });
-      });
-      if(!keptPaths.length){
-        // 고른 칸이 서버와 같아도, 이미 대기 중인 다른 본문 저장은 지우지 않는다.
-        return;
-      }
-      shaped.fieldPatch.paths = keptPaths;
-      if(shaped.fieldPatch.set){
-        Object.keys(shaped.fieldPatch.set).forEach(function(p){
-          if(keptPaths.indexOf(p) < 0) delete shaped.fieldPatch.set[p];
-        });
-      }
-      if(shaped.fieldPatch.base){
-        Object.keys(shaped.fieldPatch.base).forEach(function(p){
-          if(keptPaths.indexOf(p) < 0) delete shaped.fieldPatch.base[p];
-        });
-      }
-    }
     var existing = state.syncOutbox.find(function(op){ return op && op.key === key; });
     if(shaped.unchanged && syncFieldBaseFromServer_(key)){
       if(existing){
@@ -28325,7 +28290,7 @@ function setupPlannerServiceWorker_(){
   } catch(eOff){}
   // 첫 화면 이후에만 등록 — URL 이동 자체가 SW에 막히지 않게
   var registerLater_ = function(){
-    navigator.serviceWorker.register('planner-sw.js?v=493').then(function(reg){
+    navigator.serviceWorker.register('planner-sw.js?v=494').then(function(reg){
       try { reg.update(); } catch(eUp){}
       if(reg.waiting) suggestPlannerSwRefresh_('waiting');
       reg.addEventListener('updatefound', function(){
@@ -33079,7 +33044,7 @@ function applyDirectorChoiceItemOnce_(draft, item){
   if(item.kind === 'photo' && !item.selectedUrl) return false;
   if(item.kind !== 'photo' && !item.selectedText) return false;
   var key = directorChoiceApplyKey_(item);
-  if(item.appliedKey && item.appliedKey === key) return true;
+  if(item.appliedKey && item.appliedKey === key) return false;
   var unsaved = false;
   try {
     if(typeof draftHasUnsavedLocalEdits_ === 'function') unsaved = draftHasUnsavedLocalEdits_(draft.id);
@@ -33092,77 +33057,15 @@ function applyDirectorChoiceItemOnce_(draft, item){
     } catch(eRebaseChoice){}
   }
   var content = loadedDraftContent_(draft.id);
-  if(!content) return true;
-  var before = null;
-  try { before = JSON.parse(JSON.stringify(content)); } catch(eBefore){ before = null; }
+  if(!content) return false;
   try {
     if(typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerApplyDirectorChoiceToContent){
       PlannerSyncRules.plannerApplyDirectorChoiceToContent(content, item);
     }
   } catch(eApply){ return false; }
-  var saved = false;
-  try {
-    saved = persistDraftContent_(draft.id, content, { userEdited: true, choiceApply: true, choiceItem: item, choiceBefore: before }) !== false;
-  } catch(eSave){ saved = false; }
-  var queued = true;
-  try {
-    if(typeof choiceContentWriteQueued_ === 'function') queued = choiceContentWriteQueued_(draft.id);
-  } catch(eQueued){ queued = true; }
-  if(saved && !queued){
-    // 고른 값이 서버와 같아 올릴 칸이 없으면 저장 실패가 아니다.
-    item.appliedKey = key;
-    return true;
-  }
-  if(!saved){
-    if(before){
-      try { persistDraftContent_(draft.id, before, { userEdited: true, choiceApply: true, viewOnly: true }); } catch(eRestore){}
-      try {
-        if(state.published && state.published[draft.id]) state.published[draft.id].content = before;
-        if(state.generatedOnly) state.generatedOnly[draft.id] = before;
-      } catch(eLive){}
-    }
-    return false;
-  }
   item.appliedKey = key;
+  try { persistDraftContent_(draft.id, content, { userEdited: true, choiceApply: true }); } catch(eSave){}
   return true;
-}
-function directorChoiceChangedPaths_(before, after){
-  var paths = [];
-  function walk(a, b, prefix){
-    if(a === b) return;
-    var aObj = a && typeof a === 'object';
-    var bObj = b && typeof b === 'object';
-    if(!aObj || !bObj || Array.isArray(a) || Array.isArray(b)){
-      if(prefix) paths.push(prefix);
-      return;
-    }
-    var names = {};
-    Object.keys(a || {}).forEach(function(k){ names[k] = true; });
-    Object.keys(b || {}).forEach(function(k){ names[k] = true; });
-    Object.keys(names).forEach(function(k){
-      walk(a ? a[k] : undefined, b ? b[k] : undefined, prefix ? (prefix + '.' + k) : k);
-    });
-  }
-  walk(before || {}, after || {}, '');
-  return paths;
-}
-function directorChoiceTargetPaths_(item, before, after){
-  if(before && after){
-    var changed = directorChoiceChangedPaths_(before, after);
-    if(changed.length) return changed;
-  }
-  var paths = ['directorChoiceResults'];
-  if(item && item.id) paths.push('directorChoiceResults.' + item.id);
-  return paths;
-}
-function choiceContentWriteQueued_(draftId){
-  var keys = { ['generated:' + draftId]: true, ['published:' + draftId]: true };
-  return (state.syncOutbox || []).some(function(op){
-    if(!op || !op.key || !keys[op.key] || op.deleted) return false;
-    var paths = op.fieldPatch && op.fieldPatch.paths;
-    if(paths && paths.length) return true;
-    return !op.fieldPatch;
-  });
 }
 function applyPendingDirectorChoicesOnce_(draftId){
   var draft = typeof findDraftByIdAnywhere_ === 'function' ? findDraftByIdAnywhere_(draftId) : null;
@@ -33171,8 +33074,7 @@ function applyPendingDirectorChoicesOnce_(draftId){
   if(!loadedDraftContent_(draftId)) return false;
   var changed = false;
   (bag.items || []).forEach(function(item){
-    var beforeKey = item && item.appliedKey;
-    if(applyDirectorChoiceItemOnce_(draft, item) && item.appliedKey && item.appliedKey !== beforeKey) changed = true;
+    if(applyDirectorChoiceItemOnce_(draft, item)) changed = true;
   });
   if(changed){
     draft.directorChoices = bag;
@@ -34172,12 +34074,7 @@ function restoreDirectorChoiceSave_(draft, prevBag, prevContentSnap, failedItem)
     var restored = restoreDirectorChoiceContentFields_(prevContentSnap, live, failedItem);
     if(restored){
       try {
-        persistDraftContent_(draft.id, restored, {
-          userEdited: true,
-          choiceApply: true,
-          choiceItem: failedItem,
-          choiceBefore: live
-        });
+        persistDraftContent_(draft.id, restored, { userEdited: true, choiceApply: true });
       } catch(eRestore){}
     }
   }
@@ -34252,10 +34149,7 @@ window.pickSheetDirectorChoice_ = function(draftId, itemId, candidateId){
     bag.status = 'pending';
     if(state) state._directorChoiceSavingItem = item.id;
     try { paintSheetDirectorChoiceBadges_(); } catch(eSaving){}
-    if(applyDirectorChoiceSelection_(draft, item) === false){
-      failDirectorChoiceSave_(draft, prevBag, prevContentSnap, item);
-      return false;
-    }
+    applyDirectorChoiceSelection_(draft, item);
     writeDirectorChoices_(draft, bag);
     var failedItem = cloneDirectorChoicesBag_({ items: [item] });
     failedItem = failedItem && failedItem.items ? failedItem.items[0] : item;
@@ -34308,10 +34202,7 @@ window.saveSheetDirectorChoiceText_ = function(draftId, itemId, text, opts){
     bag.status = 'pending';
     if(state) state._directorChoiceSavingItem = item.id;
     try { paintSheetDirectorChoiceBadges_(); } catch(eSavingText){}
-    if(applyDirectorChoiceSelection_(draft, item) === false){
-      failDirectorChoiceSave_(draft, prevBag, prevContentSnap, { kind: 'text', selectedText: next });
-      return false;
-    }
+    applyDirectorChoiceSelection_(draft, item);
     writeDirectorChoices_(draft, bag);
     var failedItem = { kind: 'text', selectedText: next };
     return persistDirectorChoicesToServer_(draftId).then(function(ok){
@@ -34427,14 +34318,7 @@ window.confirmSheetDirectorChoices_ = function(draftId){
     if(typeof setAppToast === 'function') setAppToast('아직 고르지 않은 항목이 있습니다.', { duration: 2800, variant: 'err' });
     return false;
   }
-  var applyFailed = false;
-  (bag.items || []).forEach(function(item){
-    if(applyDirectorChoiceSelection_(draft, item) === false) applyFailed = true;
-  });
-  if(applyFailed){
-    if(typeof setAppToast === 'function') setAppToast('선택을 저장하지 못했습니다. 다시 골라 주세요.', { duration: 3200, variant: 'err' });
-    return false;
-  }
+  (bag.items || []).forEach(function(item){ applyDirectorChoiceSelection_(draft, item); });
   bag.status = 'done';
   bag.completedAt = new Date().toISOString();
   draft.inspectDone = false;
@@ -50223,8 +50107,6 @@ function saveFocusedDraftChange_(draftId){
 function saveFocusedChoiceContent_(draftId){
   if(!draftId) return;
   focusSyncOutboxOnDraft_(draftId);
-  var prevChoicePatch = state._choicePatchOnly;
-  state._choicePatchOnly = draftId;
   try {
     save({ driveImmediate: true, gasImmediate: true, skipGasPush: true });
   }
@@ -50245,7 +50127,6 @@ function saveFocusedChoiceContent_(draftId){
         }
       }
     } catch(eQueue){}
-    state._choicePatchOnly = prevChoicePatch;
     state._syncFocusDraftIds = null;
   }
 }
@@ -50573,26 +50454,11 @@ function persistDraftContent_(draftId, content, opts){
   state.published[draftId].content = content;
   state.generatedOnly[draftId] = content;
   if(clearedReview) state._reviewLockSync = true;
-  var prevChoicePaths = state._choicePatchPaths;
-  if(opts.choiceApply){
-    try { state._choicePatchPaths = directorChoiceTargetPaths_(opts.choiceItem, opts.choiceBefore, content); } catch(ePaths){ state._choicePatchPaths = ['directorChoiceResults']; }
-  }
   try {
     if(opts.choiceApply) saveFocusedChoiceContent_(draftId);
     else saveFocusedDraftChange_(draftId);
   }
-  finally {
-    if(opts.choiceApply) state._choicePatchPaths = prevChoicePaths;
-    if(clearedReview) state._reviewLockSync = false;
-  }
-  if(opts.choiceApply && typeof choiceContentWriteQueued_ === 'function' && !choiceContentWriteQueued_(draftId)){
-    var hasBase = false;
-    try {
-      hasBase = (typeof syncFieldBaseFromServer_ === 'function' && (syncFieldBaseFromServer_('published:' + draftId) || syncFieldBaseFromServer_('generated:' + draftId)));
-    } catch(eBase){ hasBase = false; }
-    if(!hasBase) return false;
-    return true;
-  }
+  finally { if(clearedReview) state._reviewLockSync = false; }
   rememberPublishBodyBaseline_(draftId, content);
   try { paintDraftListDate_(draftId); } catch(eDate){}
   try { refreshContentLint_(); } catch(eLint){}

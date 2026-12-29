@@ -56,9 +56,7 @@ var ctx = {
     syncEntityTombstones: {},
     syncFieldBase: {},
     syncFieldBaseFromServer: {},
-    syncDirtyEntityKeys: {},
-    _choicePatchOnly: '',
-    _choicePatchPaths: null
+    syncDirtyEntityKeys: {}
   },
   localStorage: { getItem: function(){ return null; }, setItem: function(){} },
   Date: Date,
@@ -133,9 +131,15 @@ ctx.collectSyncEntities_ = function(payload){
 vm.createContext(ctx);
 [
   'rememberSyncFieldBase_', 'syncFieldBaseFromServer_', 'setSyncEntity_',
-  'shapeSyncedContentValue_', 'enqueueSyncOutboxChanges_', 'applySupabaseEntityRows_',
-  'directorChoiceTargetPaths_', 'choiceContentWriteQueued_'
+  'shapeSyncedContentValue_', 'enqueueSyncOutboxChanges_', 'applySupabaseEntityRows_'
 ].forEach(function(name){ vm.runInContext(grab(name), ctx); });
+
+function pubOp(){
+  return (ctx.state.syncOutbox || []).filter(function(op){ return op && op.key === 'published:' + CARD; })[0];
+}
+function pathsOf(op){
+  return ((op && op.fieldPatch && op.fieldPatch.paths) || []).map(String);
+}
 
 assert(ctx.syncFieldBaseFromServer_('published:' + CARD) === false, '새로고침 전에는 서버 기준이 없다');
 ctx.applySupabaseEntityRows_([
@@ -152,32 +156,40 @@ ctx.state._refreshDraftCardId = '';
 assert(ctx.syncFieldBaseFromServer_('published:' + CARD) === true, '카드 새로고침은 내용이 같아도 서버 기준을 남긴다');
 assert(ctx.syncFieldBaseFromServer_('generated:' + CARD) === true, 'generated 내용이 같아도 서버 기준을 남긴다');
 
-var item = { id: 'thumb-copy', kind: 'text', target: 'thumb-copy', selectedText: '고른 썸네일 문구' };
-ctx.state._choicePatchOnly = CARD;
-ctx.state._choicePatchPaths = ctx.directorChoiceTargetPaths_(item);
 ctx.state.published[CARD].content.images.selectedThumbCopy = '고른 썸네일 문구';
 ctx.state.published[CARD].content.images.thumbMakerState.fields.hero = '고른 썸네일 문구';
 ctx.state.published[CARD].content.directorChoiceResults = { 'thumb-copy': { value: '고른 썸네일 문구' } };
 ctx.state.generatedOnly[CARD] = ctx.state.published[CARD].content;
 ctx.enqueueSyncOutboxChanges_(['published:' + CARD, 'generated:' + CARD], ctx.getPersistPayload());
-var pubOp = (ctx.state.syncOutbox || []).filter(function(op){ return op && op.key === 'published:' + CARD; })[0];
-assert(!!pubOp, '선택 내용이 대기열에 올라간다');
-assert(pubOp && pubOp.fieldPatch && pubOp.fieldPatch.paths && pubOp.fieldPatch.paths.length, '선택 저장은 칸 패치다');
-assert(pubOp.fieldPatch.paths.every(function(p){
-  p = String(p);
+var firstOp = pubOp();
+assert(!!firstOp, '선택 내용이 대기열에 올라간다');
+assert(firstOp && firstOp.fieldPatch && firstOp.fieldPatch.paths && firstOp.fieldPatch.paths.length, '선택 저장은 칸 패치다');
+assert(pathsOf(firstOp).every(function(p){
   return p.indexOf('blog.problem') < 0 && p.indexOf('blog.selfCare') < 0 && p.indexOf('insta.caption') < 0;
 }), '선택 패치에 다른 본문 칸이 없다');
-assert(pubOp.fieldPatch.paths.some(function(p){ return String(p).indexOf('selectedThumbCopy') >= 0 || String(p).indexOf('thumbMakerState') >= 0 || String(p).indexOf('directorChoiceResults') >= 0; }),
+assert(pathsOf(firstOp).some(function(p){ return p.indexOf('selectedThumbCopy') >= 0 || p.indexOf('thumbMakerState') >= 0 || p.indexOf('directorChoiceResults') >= 0; }),
   '선택 패치는 고른 칸을 담는다');
-assert(ctx.choiceContentWriteQueued_(CARD) === true, '고른 칸이 저장 대기열에 남는다');
+
+ctx.state.published[CARD].content.blog.observeSentence = '직접 적은 관찰 문장';
+ctx.state.published[CARD].content.directorChoiceResults.observe = { value: '직접 적은 관찰 문장' };
+ctx.state.generatedOnly[CARD] = ctx.state.published[CARD].content;
+ctx.enqueueSyncOutboxChanges_(['published:' + CARD, 'generated:' + CARD], ctx.getPersistPayload());
+var secondOp = pubOp();
+assert(!!secondOp, '두 번째 선택도 대기열에 남는다');
+assert(pathsOf(secondOp).some(function(p){ return p.indexOf('selectedThumbCopy') >= 0 || p.indexOf('thumbMakerState') >= 0; }),
+  '두 번째 선택 뒤에도 먼저 고른 칸이 대기열에 남는다');
+assert(pathsOf(secondOp).some(function(p){ return p.indexOf('observeSentence') >= 0; }),
+  '두 번째 선택 칸도 대기열에 들어간다');
+assert(pathsOf(secondOp).every(function(p){
+  return p.indexOf('blog.problem') < 0 && p.indexOf('blog.selfCare') < 0 && p.indexOf('insta.caption') < 0;
+}), '두 선택을 합친 패치에도 다른 본문 칸이 없다');
 
 ctx.state.syncFieldBaseFromServer = {};
 ctx.state.syncFieldBase = {};
 ctx.state.syncOutbox = [];
-ctx.state._choicePatchOnly = CARD;
 ctx.enqueueSyncOutboxChanges_(['published:' + CARD], ctx.getPersistPayload());
-assert(!(ctx.state.syncOutbox || []).some(function(op){ return op && op.key === 'published:' + CARD; }),
-  '서버 기준이 없으면 선택 내용 전체 저장을 건너뛴다');
+assert(!!pubOp(), '서버 기준이 없어도 선택 내용은 원래 저장처럼 대기열에 올라간다');
+assert(pubOp() && !pubOp().fieldPatch, '서버 기준이 없으면 칸 패치 대신 원래 전체 저장으로 돌아간다');
 
 ctx.state.syncOutbox = [{ key: 'draft:' + CARD, value: { editorFormatChecked: true } }, { key: 'override:' + CARD, value: { editorFormatChecked: true } }];
 vm.runInContext(grab('draftCardSyncKeys_'), ctx);
@@ -224,7 +236,9 @@ assert(src.indexOf('draftCardHasPendingContentOutbox_') >= 0, '검수 새로고�
 assert(src.indexOf('draftCardServerContentNewer_') >= 0, 'published와 generated 리비전을 따로 비교한다');
 assert(grab('restoreMatchingOmittedBinary_').indexOf('omittedMarkerMatchesData_') >= 0, '썸네일 복원은 해시가 같을 때만 한다');
 assert(grab('blobKeysNeedingFetch_').indexOf('localCardHasMatchingBlob_') >= 0, '이미 맞는 사진은 다시 받지 않는다');
-assert(grab('applyDirectorChoiceItemOnce_').indexOf('choiceContentWriteQueued_') >= 0, '선택 칸이 저장되지 않으면 반영 표시를 남기지 않는다');
+assert(src.indexOf('_choicePatchOnly') < 0 && src.indexOf('_choicePatchPaths') < 0, '선택 저장은 별도 칸 필터를 쓰지 않는다');
+assert(grab('applyDirectorChoiceItemOnce_').indexOf("if(item.appliedKey && item.appliedKey === key) return false;") >= 0, '같은 선택은 원래처럼 다시 반영하지 않는다');
+assert(grab('enqueueSyncOutboxChanges_').indexOf('shapeSyncedContentValue_') >= 0, '선택 저장도 기존 칸 패치 계산을 탄다');
 
 console.log(fail ? ('FAILED ' + fail) : 'ALL PASS');
 process.exit(fail ? 1 : 0);

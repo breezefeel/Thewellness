@@ -126,7 +126,32 @@ function makeInspectCtx(opts){
       ctx.state.published = payload.published;
       ctx.state.generatedOnly = payload.generatedOnly;
     },
-    cloneSyncValue_: clone
+    cloneSyncValue_: clone,
+    collectSyncEntities_: function(payload){
+      var out = {};
+      if(payload && payload.published && payload.published[CARD]) out['published:' + CARD] = payload.published[CARD];
+      if(payload && payload.generatedOnly && payload.generatedOnly[CARD]) out['generated:' + CARD] = payload.generatedOnly[CARD];
+      return out;
+    },
+    restoreOmittedBinaries_: function(remote, local){
+      if(typeof remote === 'string' && remote.indexOf('__OMITTED_BINARY__:') === 0){
+        if(typeof local === 'string' && local && local.indexOf('__OMITTED_BINARY__:') !== 0) return local;
+        return remote;
+      }
+      if(Array.isArray(remote)){
+        var locArr = Array.isArray(local) ? local : [];
+        return remote.map(function(item, i){ return ctx.restoreOmittedBinaries_(item, locArr[i]); });
+      }
+      if(remote && typeof remote === 'object'){
+        var locObj = (local && typeof local === 'object' && !Array.isArray(local)) ? local : {};
+        var out = {};
+        Object.keys(remote).forEach(function(k){ out[k] = ctx.restoreOmittedBinaries_(remote[k], locObj[k]); });
+        return out;
+      }
+      return remote;
+    },
+    alignSyncFieldBaseBinaries_: function(){ return false; },
+    OMITTED_BINARY_MARK_: '__OMITTED_BINARY__:'
   };
   ctx.state.published[CARD] = { content: clone(opts.unsaved ? opts.localBody || staleBody : staleBody) };
   ctx.state.generatedOnly[CARD] = clone(staleBody);
@@ -144,7 +169,9 @@ function makeInspectCtx(opts){
   };
   vm.createContext(ctx);
   [
-    'draftHasUnsavedLocalEdits_', 'shownDraftContentFingerprint_', 'serverContentFromDraftRows_',
+    'draftCardSyncKeys_', 'draftHasUnsavedLocalEdits_', 'shownDraftContentFingerprint_', 'serverContentFromDraftRows_',
+    'draftCardContentRevision_', 'serverDraftContentRevision_', 'draftCardHasPendingOutbox_',
+    'snapshotDraftCardBinaries_', 'restoreDraftCardBinaries_', 'omittedBinaryKeysFromRows_',
     'applyServerDraftCardRows_', 'paintRefreshedDraftCard_', 'commitDraftInspectDone_',
     'inspectAfterServerRefresh_', 'setDraftInspectDone_'
   ].forEach(function(name){ vm.runInContext(grab(name), ctx); });
@@ -252,8 +279,119 @@ Promise.resolve(staleInspect.setDraftInspectDone_(CARD, true, { preventDefault: 
   );
   assert(healed.healed.length === 0 && healed.outbox[0].baseEntityRevision === 4, '오래된 published 저장은 서버 리비전에 다시 얹히지 않는다');
 
-  console.log(fail ? ('FAILED ' + fail) : 'ALL PASS');
-  process.exit(fail ? 1 : 0);
+  var sameRev = makeInspectCtx();
+  sameRev.state.syncEntityRevisions['published:' + CARD] = 7;
+  sameRev.state.syncEntityRevisions['generated:' + CARD] = 7;
+  sameRev.state._sheetBaselineContent = {
+    blog: { problem: '서버 최신 문제', selfCare: '서버 최신 셀프', explanation: '서버 최신 설명', title: '' },
+    insta: { caption: '서버 최신 인스타' },
+    threads: { body: '서버 최신 쓰레드' },
+    news: { naver: { body: '서버 최신 소식' } }
+  };
+  sameRev.state.published[CARD] = { content: clone(sameRev.state._sheetBaselineContent) };
+  sameRev.fetchDraftCardFromServer_ = function(){
+    return Promise.resolve({
+      ok: true,
+      rows: [
+        { key: 'published:' + CARD, revision: 7, value: { content: { blog: { problem: '서버 최신 문제', selfCare: '서버 최신 셀프', explanation: '서버 최신 설명' }, insta: { caption: '서버 최신 인스타' }, threads: { body: '서버 최신 쓰레드' }, news: { naver: { body: '서버 최신 소식' } } } } },
+        { key: 'generated:' + CARD, revision: 7, value: { blog: { problem: '서버 최신 문제', selfCare: '서버 최신 셀프', explanation: '서버 최신 설명' } } }
+      ]
+    });
+  };
+  return Promise.resolve(sameRev.setDraftInspectDone_(CARD, true, { preventDefault: function(){}, stopPropagation: function(){} })).then(function(){
+    assert(sameRev.draft.inspectDone === true, '리비전이 같으면 정규화 차이가 있어도 검수 마침이 된다');
+    assert(sameRev.savedStatus.join(',') === CARD, '리비전이 같은 검수 마침은 상태만 저장한다');
+  }).then(function(){
+    var thumb = 'data:image/jpeg;base64,THUMBKEEP';
+    var omitted = makeInspectCtx();
+    omitted.state.published[CARD] = { content: { blog: clone(staleBody.blog), images: { thumbMakerSaved: { dataUrl: thumb, fileName: 'done.jpg' } } } };
+    omitted.state.generatedOnly[CARD] = clone(omitted.state.published[CARD].content);
+    omitted.state._sheetBaselineContent = clone(omitted.state.published[CARD].content);
+    omitted.fetchDraftCardFromServer_ = function(){
+      return Promise.resolve({
+        ok: true,
+        rows: [
+          { key: 'published:' + CARD, revision: 8, value: { content: { blog: clone(freshBody.blog), images: { thumbMakerSaved: { dataUrl: '__OMITTED_BINARY__:abc123', fileName: 'done.jpg' } } } } },
+          { key: 'generated:' + CARD, revision: 8, value: { blog: clone(freshBody.blog), images: { thumbMakerSaved: { dataUrl: '__OMITTED_BINARY__:abc123', fileName: 'done.jpg' } } } }
+        ]
+      });
+    };
+    return Promise.resolve(omitted.setDraftInspectDone_(CARD, true, { preventDefault: function(){}, stopPropagation: function(){} })).then(function(){
+      assert(omitted.state.published[CARD].content.images.thumbMakerSaved.dataUrl === thumb, '검수 마침 새로고침은 기존 썸네일을 마커로 바꾸지 않는다');
+      assert(omitted.draft.inspectDone !== true, '썸네일 카드도 서버 리비전이 높으면 먼저 새 내용을 보여 준다');
+      omitted.state.syncEntityRevisions['published:' + CARD] = 8;
+      omitted.state.syncEntityRevisions['generated:' + CARD] = 8;
+      omitted.state._sheetBaselineContent = clone(omitted.state.published[CARD].content);
+      return Promise.resolve(omitted.setDraftInspectDone_(CARD, true, { preventDefault: function(){}, stopPropagation: function(){} }));
+    }).then(function(){
+      assert(omitted.draft.inspectDone === true, '새로고침 뒤 두 번째 검수 마침은 성공한다');
+      assert(omitted.state.published[CARD].content.images.thumbMakerSaved.dataUrl === thumb, '두 번째 검수 뒤에도 썸네일 data URL이 남는다');
+    });
+  }).then(function(){
+    var queued = makeInspectCtx();
+    queued.state.syncOutbox = [{ key: 'published:' + CARD, value: { content: { blog: { problem: '아직 안 올린 수정' } } } }];
+    queued.state.published[CARD] = { content: { blog: { problem: '아직 안 올린 수정', selfCare: '이전 셀프', explanation: '이전 설명' } } };
+    return Promise.resolve(queued.setDraftInspectDone_(CARD, true, { preventDefault: function(){}, stopPropagation: function(){} })).then(function(){
+      assert(queued.state.published[CARD].content.blog.problem === '아직 안 올린 수정', '대기열에 남은 로컬 저장은 검수 새로고침이 덮지 않는다');
+      assert(queued.draft.inspectDone !== true, '서버 리비전이 높고 대기 저장이 있으면 검수 마침을 보류한다');
+    });
+  }).then(function(){
+    var safe = makeInspectCtx();
+    safe.state._plannerSafeMode = true;
+    safe.fetchDraftCardFromServer_ = function(){ throw new Error('safe mode should not fetch'); };
+    safe.setDraftInspectDone_(CARD, true, { preventDefault: function(){}, stopPropagation: function(){} });
+    assert(safe.draft.inspectDone === true && safe.savedStatus.join(',') === CARD, '안전 모드는 서버 오류 없이 상태만 저장한다');
+
+    var noSession = makeInspectCtx();
+    noSession.fetchDraftCardFromServer_ = function(){ return Promise.resolve({ ok: true, skipped: true, rows: [] }); };
+    return Promise.resolve(noSession.setDraftInspectDone_(CARD, true, { preventDefault: function(){}, stopPropagation: function(){} })).then(function(){
+      assert(noSession.draft.inspectDone === true && noSession.savedStatus.join(',') === CARD, '로그인 없는 기기는 상태 저장으로 검수 마침을 마친다');
+    });
+  }).then(function(){
+    var dbl = makeInspectCtx();
+    var fetches = 0;
+    var release;
+    dbl.fetchDraftCardFromServer_ = function(){
+      fetches++;
+      return new Promise(function(resolve){ release = resolve; });
+    };
+    var first = dbl.setDraftInspectDone_(CARD, true, { preventDefault: function(){}, stopPropagation: function(){} });
+    var second = dbl.setDraftInspectDone_(CARD, true, { preventDefault: function(){}, stopPropagation: function(){} });
+    assert(fetches === 1 && second === undefined, '서버를 읽는 동안 두 번째 검수 마침은 무시한다');
+    release({ ok: true, rows: [
+      { key: 'published:' + CARD, revision: 7, value: { content: clone(freshBody) } },
+      { key: 'generated:' + CARD, revision: 7, value: clone(freshBody) }
+    ] });
+    return Promise.resolve(first);
+  }).then(function(){
+    var base = { content: clone(staleBody) };
+    var local = { content: clone(staleBody) };
+    local.content.images = local.content.images || {};
+    local.content.images.selectedThumbCopy = '고른 썸네일 문구';
+    local.content.images.thumbMakerState = { v: 1, fields: { hero: '고른 썸네일 문구' } };
+    var plan = F.planOutboxSend(base, local, 'published:' + CARD, []);
+    assert(plan.mode === 'patch', '선택 저장은 카드 전체가 아니라 칸 패치로 보낸다');
+    var paths = (plan.fieldPatch && plan.fieldPatch.paths) || [];
+    assert(paths.length > 0 && paths.every(function(p){ return String(p).indexOf('blog.') !== 0 && p !== 'content.blog.problem'; }),
+      '선택 패치에 오래된 블로그 본문 칸이 없다');
+    assert(paths.some(function(p){ return String(p).indexOf('selectedThumbCopy') >= 0 || String(p).indexOf('thumbMakerState') >= 0; }),
+      '선택 패치는 고른 칸만 담는다');
+
+    var pullSrc = fs.readFileSync(path.join(dir, 'planner-sync-supabase.js'), 'utf8');
+    assert(pullSrc.indexOf('localRev > 0 && serverRev > knownRev') >= 0, '리비전 재조회는 기록된 리비전이 있을 때만 한다');
+    assert(pullSrc.indexOf('_syncSeenServerRev') >= 0, '이미 본 서버 리비전은 다시 받지 않는다');
+    assert(src.indexOf('contentOutboxUneditedAgainstBase_') >= 0 && src.indexOf('dropUneditedStaleContentOutbox_') >= 0,
+      '본문을 고치지 않은 published 대기열은 충돌 창 없이 서버 내용을 받는다');
+    assert(grab('fetchDraftCardFromServer_').indexOf('inspectRefreshBlocked_') >= 0 && grab('inspectRefreshBlocked_').indexOf('plannerSafeModeBlocksSync_') >= 0,
+      '안전 모드에서는 검수 새로고침이 서버를 읽지 않는다');
+    var draftHeal = R.plannerHealStaleConflictRows(
+      [{ mutationId: 'm-draft', version: 1, key: 'draft:d9', value: 'phone edit', baseEntityRevision: 2 }],
+      { 'draft:d9': 8 }
+    );
+    assert(draftHeal.healed.join(',') === 'draft:d9', '카드 상태 행의 기존 리비전 맞춤은 그대로다');
+    console.log(fail ? ('FAILED ' + fail) : 'ALL PASS');
+    process.exit(fail ? 1 : 0);
+  });
 }).catch(function(err){
   console.error(err);
   process.exit(1);

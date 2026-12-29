@@ -427,19 +427,36 @@ var PlannerSyncSupabase = (function(){
           return;
         }
         var localRev = 0;
+        var seenRev = 0;
         try {
           localRev = (typeof state !== 'undefined' && state && state.syncEntityRevisions)
             ? (parseInt(state.syncEntityRevisions[key], 10) || 0) : 0;
         } catch(eRev){ localRev = 0; }
+        try {
+          seenRev = (typeof state !== 'undefined' && state && state._syncSeenServerRev)
+            ? (parseInt(state._syncSeenServerRev[key], 10) || 0) : 0;
+        } catch(eSeen){ seenRev = 0; }
+        var knownRev = Math.max(localRev, seenRev);
         var serverRev = parseInt(row.revision, 10) || 0;
+        var cardKey = key.indexOf('generated:') === 0 || key.indexOf('published:') === 0 || key.indexOf('draft:') === 0 || key.indexOf('override:') === 0;
         // 팀원이 revision만 올리고 change_seq가 그대로면 증분 읽기가 본문을 건너뛴다.
-        // 목록 리비전이 이 기기보다 높으면 값이 있어도 다시 읽는다.
-        if(!localHas || (serverRev > localRev && (key.indexOf('generated:') === 0 || key.indexOf('published:') === 0 || key.indexOf('draft:') === 0 || key.indexOf('override:') === 0))){
+        // 기록된 리비전이 있을 때만, 이미 본 서버 리비전보다 높으면 다시 읽는다.
+        if(!localHas || (cardKey && localRev > 0 && serverRev > knownRev)){
           need.push(key);
         }
       });
       return loadDraftRows(need).then(function(extra){
         rows = rows.concat(extra || []);
+        try {
+          if(typeof state !== 'undefined' && state){
+            if(!state._syncSeenServerRev) state._syncSeenServerRev = {};
+            (extra || []).forEach(function(row){
+              if(!row || !row.key) return;
+              var rev = parseInt(row.revision, 10) || 0;
+              if(rev) state._syncSeenServerRev[String(row.key)] = rev;
+            });
+          }
+        } catch(eMark){}
         return index;
       });
     }).then(function(index){

@@ -12223,6 +12223,7 @@ function applyTopicGapDecision_(detail, index){
     if(row && row.key) serverRev[String(row.key)] = parseInt(row.revision, 10) || 0;
   });
   detail.serverRev = serverRev;
+  try { dropUneditedStaleContentOutbox_(serverRev); } catch(eDropUnedited){}
   healStaleConflictOutbox_(serverRev);
   var decision = classifyTopicGap_({
     outbox: (state.syncOutbox || []).map(function(op){
@@ -12697,6 +12698,32 @@ function topicGapPendingChoiceKeys_(){
   });
   return keys;
 }
+function contentOutboxUneditedAgainstBase_(key, localVal){
+  if(!key || typeof syncFieldBaseFromServer_ !== 'function' || !syncFieldBaseFromServer_(key)) return false;
+  var base = state.syncFieldBase[key];
+  try { return !!syncEntitiesEquivalent_(key, localVal, base); } catch(eSame){ return false; }
+}
+function dropUneditedStaleContentOutbox_(serverRev){
+  var drop = {};
+  (state.syncOutbox || []).forEach(function(op){
+    if(!op || !op.key || op.deleted) return;
+    var key = String(op.key);
+    if(key.indexOf('published:') !== 0 && key.indexOf('generated:') !== 0) return;
+    var rev = parseInt((serverRev || {})[key], 10) || 0;
+    var base = parseInt(op.baseEntityRevision, 10) || 0;
+    if(!(rev > base)) return;
+    if(!contentOutboxUneditedAgainstBase_(key, op.value)) return;
+    drop[key] = true;
+  });
+  var keys = Object.keys(drop);
+  if(!keys.length) return 0;
+  state.syncOutbox = (state.syncOutbox || []).filter(function(op){ return !(op && drop[op.key]); });
+  keys.forEach(function(key){
+    if(state.syncDirtyEntityKeys) delete state.syncDirtyEntityKeys[key];
+  });
+  try { rebuildDirtyStateFromOutbox_(); } catch(eDrop){}
+  return keys.length;
+}
 function healStaleConflictOutbox_(serverRev){
   if(typeof PlannerSyncRules === 'undefined' || !PlannerSyncRules.plannerHealStaleConflictRows) return [];
   var healed = PlannerSyncRules.plannerHealStaleConflictRows(state.syncOutbox || [], serverRev || {}, topicGapPendingChoiceKeys_());
@@ -13049,6 +13076,8 @@ function applySupabaseEntityRows_(rows){
       restoredGeneralDrafts[key.slice('draft:'.length)] = true;
     }
     var serverRev = parseInt(row.revision, 10) || 0;
+    if(!state._syncSeenServerRev) state._syncSeenServerRev = {};
+    if(serverRev) state._syncSeenServerRev[key] = serverRev;
     var serverVal = row.deleted ? undefined : row.value;
     if(state._topicGapForceServer || state._topicGapForceKeys){
       if(!row.deleted && key.indexOf('draft:') === 0) serverVal = mergeIncomingDraftEntity_(localEntities[key], serverVal);
@@ -13083,6 +13112,13 @@ function applySupabaseEntityRows_(rows){
           changed = true;
           return;
         }
+        if((key.indexOf('published:') === 0 || key.indexOf('generated:') === 0) && contentOutboxUneditedAgainstBase_(key, localVal)){
+          setSyncEntity_(payload, key, row.deleted ? undefined : serverVal);
+          payload.syncEntityRevisions[key] = serverRev;
+          op._dropSameAsServer = true;
+          changed = true;
+          return;
+        }
         if(shouldAdoptServerConflict_(key, localVal, serverVal)){
           setSyncEntity_(payload, key, row.deleted ? undefined : serverVal);
           payload.syncEntityRevisions[key] = serverRev;
@@ -13107,6 +13143,8 @@ function applySupabaseEntityRows_(rows){
     if(!row.deleted && syncServerValueBlank_(key, serverVal) && !syncServerValueBlank_(key, localEntities[key])){
       keepLocal.push(key);
       // 서버가 비어 보여도 리비전만 올리면 다음 저장이 옛 본문으로 서버를 덮을 수 있다.
+      if(!state._syncSeenServerRev) state._syncSeenServerRev = {};
+      if(serverRev) state._syncSeenServerRev[key] = serverRev;
       return;
     }
     if(!row.deleted && !state._topicGapForceServer && !state._topicGapForceKeys && !syncServerValueBlank_(key, serverVal) && !syncServerValueBlank_(key, localEntities[key])){
@@ -20012,6 +20050,13 @@ function enqueueSyncOutboxChanges_(changedKeys, payload){
     if(reviewHoldSkipsSyncKey_(key)) return;
     var hasValue = Object.prototype.hasOwnProperty.call(entities, key);
     if(isEmptyDefaultSyncEntity_(key, hasValue ? entities[key] : null)) return;
+    if(state._choicePatchOnly && (String(key).indexOf('published:') === 0 || String(key).indexOf('generated:') === 0)){
+      var choiceId = String(key).slice(String(key).indexOf(':') + 1);
+      if(choiceId === state._choicePatchOnly && typeof syncFieldBaseFromServer_ === 'function' && !syncFieldBaseFromServer_(key)){
+        try { console.warn('[선택 저장] 서버 본문 기준이 없어 카드 전체 올리기를 건너뜀', key); } catch(eWarnChoice){}
+        return;
+      }
+    }
     if(hasValue && publishedWouldBlankServer_(key, entities[key])){
       state.syncOutbox = state.syncOutbox.filter(function(op){ return !(op && op.key === key && !op.deleted); });
       try { console.warn('[동기화] 본문 없는 카드로 서버를 덮어쓰지 않도록 올리기를 막음', key); } catch(eWarnBlank){}
@@ -28246,7 +28291,7 @@ function setupPlannerServiceWorker_(){
   } catch(eOff){}
   // 첫 화면 이후에만 등록 — URL 이동 자체가 SW에 막히지 않게
   var registerLater_ = function(){
-    navigator.serviceWorker.register('planner-sw.js?v=490').then(function(reg){
+    navigator.serviceWorker.register('planner-sw.js?v=491').then(function(reg){
       try { reg.update(); } catch(eUp){}
       if(reg.waiting) suggestPlannerSwRefresh_('waiting');
       reg.addEventListener('updatefound', function(){
@@ -32263,47 +32308,129 @@ function serverContentFromDraftRows_(draftId, rows){
   });
   return published || generated || null;
 }
+function draftCardContentRevision_(draftId){
+  var published = parseInt((state.syncEntityRevisions || {})['published:' + draftId], 10) || 0;
+  var generated = parseInt((state.syncEntityRevisions || {})['generated:' + draftId], 10) || 0;
+  return Math.max(published, generated);
+}
+function serverDraftContentRevision_(draftId, rows){
+  var best = 0;
+  (rows || []).forEach(function(row){
+    if(!row || row.deleted || !row.key) return;
+    var key = String(row.key);
+    if(key !== 'published:' + draftId && key !== 'generated:' + draftId) return;
+    var rev = parseInt(row.revision, 10) || 0;
+    if(rev > best) best = rev;
+  });
+  return best;
+}
+function draftCardHasPendingOutbox_(draftId){
+  var keys = {};
+  draftCardSyncKeys_(draftId).forEach(function(key){ keys[key] = true; });
+  return (state.syncOutbox || []).some(function(op){
+    return !!(op && op.key && keys[op.key] && !op.deleted);
+  });
+}
+function snapshotDraftCardBinaries_(draftId){
+  var snap = { published: null, generated: null };
+  try { if(state.published && state.published[draftId]) snap.published = cloneSyncValue_(state.published[draftId]); } catch(ePub){}
+  try { if(state.generatedOnly && state.generatedOnly[draftId]) snap.generated = cloneSyncValue_(state.generatedOnly[draftId]); } catch(eGen){}
+  return snap;
+}
+function restoreDraftCardBinaries_(draftId, snap){
+  if(!draftId || !snap) return;
+  try {
+    if(snap.published && state.published && state.published[draftId] && typeof restoreOmittedBinaries_ === 'function'){
+      state.published[draftId] = restoreOmittedBinaries_(state.published[draftId], snap.published);
+    }
+  } catch(ePub){}
+  try {
+    if(snap.generated && state.generatedOnly && state.generatedOnly[draftId] && typeof restoreOmittedBinaries_ === 'function'){
+      state.generatedOnly[draftId] = restoreOmittedBinaries_(state.generatedOnly[draftId], snap.generated);
+    }
+  } catch(eGen){}
+  try { if(typeof alignSyncFieldBaseBinaries_ === 'function') alignSyncFieldBaseBinaries_(); } catch(eAlign){}
+}
+function omittedBinaryKeysFromRows_(rows){
+  var found = {};
+  function walk(v){
+    if(typeof v === 'string'){
+      if(typeof OMITTED_BINARY_MARK_ === 'string' && v.indexOf(OMITTED_BINARY_MARK_) === 0){
+        var hash = v.slice(OMITTED_BINARY_MARK_.length);
+        if(hash) found['blob:' + hash] = true;
+      }
+      return;
+    }
+    if(Array.isArray(v)){
+      for(var i = 0; i < v.length; i++) walk(v[i]);
+      return;
+    }
+    if(v && typeof v === 'object'){
+      Object.keys(v).forEach(function(k){ walk(v[k]); });
+    }
+  }
+  (rows || []).forEach(function(row){ if(row && !row.deleted) walk(row.value); });
+  return Object.keys(found);
+}
 function applyServerDraftCardRows_(draftId, rows, opts){
   opts = opts || {};
-  var keepLocalContent = !!opts.keepLocalContent;
-  var beforeFp = shownDraftContentFingerprint_(draftId);
-  var payload = typeof getPersistPayload === 'function' ? getPersistPayload() : null;
-  if(!payload) return { changedContent: false, keptLocal: keepLocalContent };
-  (rows || []).forEach(function(row){
-    if(!row || !row.key) return;
+  var keepLocalContent = !!opts.keepLocalContent || draftCardHasPendingOutbox_(draftId);
+  var shownRev = draftCardContentRevision_(draftId);
+  var serverRev = serverDraftContentRevision_(draftId, rows);
+  var newerRevision = serverRev > shownRev;
+  var snap = snapshotDraftCardBinaries_(draftId);
+  var applyRows = (rows || []).filter(function(row){
+    if(!row || !row.key) return false;
     var key = String(row.key);
     var contentKey = key.indexOf('published:') === 0 || key.indexOf('generated:') === 0;
-    if(keepLocalContent && contentKey) return;
-    try { setSyncEntity_(payload, key, row.deleted ? undefined : row.value); } catch(eSet){}
-    var serverRev = parseInt(row.revision, 10) || 0;
-    if(!state.syncEntityRevisions) state.syncEntityRevisions = {};
-    if(serverRev) state.syncEntityRevisions[key] = serverRev;
-    if(!row.deleted && typeof rememberSyncFieldBase_ === 'function'){
-      try { rememberSyncFieldBase_(key, row.value); } catch(eBase){}
+    if(keepLocalContent && contentKey) return false;
+    return true;
+  });
+  if(typeof applySupabaseEntityRows_ === 'function'){
+    try { applySupabaseEntityRows_(applyRows); } catch(eApplyRows){}
+  } else {
+    var payload = typeof getPersistPayload === 'function' ? getPersistPayload() : null;
+    if(payload){
+      applyRows.forEach(function(row){
+        var key = String(row.key);
+        var value = row.deleted ? undefined : row.value;
+        if(key.indexOf('draft:') === 0 && typeof mergeIncomingDraftEntity_ === 'function'){
+          try { value = mergeIncomingDraftEntity_(collectSyncEntities_(payload, { skipEnsureIds: true })[key], value); } catch(eMerge){}
+        }
+        try { setSyncEntity_(payload, key, value); } catch(eSet){}
+        var rev = parseInt(row.revision, 10) || 0;
+        if(!state.syncEntityRevisions) state.syncEntityRevisions = {};
+        if(rev) state.syncEntityRevisions[key] = rev;
+      });
+      try { applyPersistPayload(payload, { skipRestorePending: true }); } catch(eApply){}
     }
-  });
-  try { applyPersistPayload(payload, { skipRestorePending: true }); } catch(eApply){}
-  if(!state.syncEntityRevisions) state.syncEntityRevisions = {};
-  (rows || []).forEach(function(row){
-    if(!row || !row.key) return;
-    var key = String(row.key);
-    if(keepLocalContent && (key.indexOf('published:') === 0 || key.indexOf('generated:') === 0)) return;
-    var serverRev = parseInt(row.revision, 10) || 0;
-    if(serverRev) state.syncEntityRevisions[key] = serverRev;
-  });
-  var after = null;
-  try { after = typeof getDraftContent_ === 'function' ? getDraftContent_(draftId) : null; } catch(eAfter){ after = null; }
-  var afterFp = '';
-  try { afterFp = typeof draftContentFp_ === 'function' ? draftContentFp_(after) : ''; } catch(eAfterFp){ afterFp = ''; }
-  var serverContent = serverContentFromDraftRows_(draftId, rows);
-  var serverFp = '';
-  try { serverFp = typeof draftContentFp_ === 'function' ? draftContentFp_(serverContent) : ''; } catch(eServerFp){ serverFp = ''; }
-  var changedContent = !!(beforeFp && serverFp && beforeFp !== serverFp);
-  if(!changedContent && beforeFp && afterFp && beforeFp !== afterFp && !keepLocalContent) changedContent = true;
-  return { changedContent: changedContent, keptLocal: keepLocalContent, beforeFp: beforeFp, afterFp: afterFp, serverFp: serverFp };
+  }
+  restoreDraftCardBinaries_(draftId, snap);
+  try {
+    var blobs = {};
+    (rows || []).forEach(function(row){
+      if(!row || row.deleted || String(row.key || '').indexOf('blob:') !== 0) return;
+      if(typeof row.value === 'string' && row.value.indexOf('data:') === 0) blobs[String(row.key).slice(5)] = row.value;
+    });
+    if(Object.keys(blobs).length && typeof rehydrateSyncBlobs_ === 'function') rehydrateSyncBlobs_(blobs);
+  } catch(eBlob){}
+  try { if(typeof alignSyncFieldBaseBinaries_ === 'function') alignSyncFieldBaseBinaries_(); } catch(eAlign){}
+  return {
+    changedContent: newerRevision,
+    newerRevision: newerRevision,
+    keptLocal: keepLocalContent,
+    shownRev: shownRev,
+    serverRev: serverRev
+  };
+}
+function inspectRefreshBlocked_(){
+  try { if(typeof plannerSafeModeBlocksSync_ === 'function' && plannerSafeModeBlocksSync_()) return true; } catch(eSafe){}
+  try { if(state && state._plannerSafeMode) return true; } catch(eSafe2){}
+  return false;
 }
 function fetchDraftCardFromServer_(draftId){
   if(!draftId) return null;
+  if(inspectRefreshBlocked_()) return null;
   try {
     if(typeof PlannerSyncSupabase === 'undefined' || !PlannerSyncSupabase || typeof PlannerSyncSupabase.loadKeys !== 'function') return null;
     if(typeof PlannerSyncSupabase.configured === 'function' && !PlannerSyncSupabase.configured()) return null;
@@ -32311,8 +32438,17 @@ function fetchDraftCardFromServer_(draftId){
   return Promise.resolve().then(function(){
     return PlannerSyncSupabase.loadKeys(draftCardSyncKeys_(draftId));
   }).then(function(rows){
-    return { ok: true, rows: rows || [] };
-  }).catch(function(){
+    rows = rows || [];
+    var blobKeys = omittedBinaryKeysFromRows_(rows);
+    if(!blobKeys.length) return { ok: true, rows: rows };
+    return PlannerSyncSupabase.loadKeys(blobKeys).then(function(blobRows){
+      return { ok: true, rows: rows.concat(blobRows || []) };
+    }, function(){
+      return { ok: true, rows: rows };
+    });
+  }).catch(function(err){
+    var auth = !!(err && (err.authRequired || /로그인|jwt|session/i.test(String(err && err.message || err))));
+    if(auth) return { ok: true, skipped: true, rows: [] };
     return { ok: false, rows: [] };
   });
 }
@@ -32791,6 +32927,28 @@ function loadedDraftContent_(draftId){
   if(!content || typeof content !== 'object') return null;
   return content;
 }
+function refreshDraftCardForChoice_(draftId){
+  if(!draftId) return Promise.resolve(false);
+  var unsaved = false;
+  try { unsaved = typeof draftHasUnsavedLocalEdits_ === 'function' && draftHasUnsavedLocalEdits_(draftId); } catch(eUnsaved){ unsaved = false; }
+  var pending = false;
+  try { pending = typeof draftCardHasPendingOutbox_ === 'function' && draftCardHasPendingOutbox_(draftId); } catch(ePending){ pending = false; }
+  if(unsaved || pending) return Promise.resolve(false);
+  var fetched = null;
+  try { fetched = typeof fetchDraftCardFromServer_ === 'function' ? fetchDraftCardFromServer_(draftId) : null; } catch(eFetch){ fetched = null; }
+  if(!fetched || typeof fetched.then !== 'function'){
+    try { rebaseDraftContentFromServer_(draftId); } catch(eRebase){}
+    return Promise.resolve(false);
+  }
+  return fetched.then(function(got){
+    if(got && got.ok && got.rows && got.rows.length){
+      try { applyServerDraftCardRows_(draftId, got.rows, { keepLocalContent: false }); } catch(eApply){}
+      return true;
+    }
+    try { rebaseDraftContentFromServer_(draftId); } catch(eRebase2){}
+    return false;
+  });
+}
 function applyDirectorChoiceItemOnce_(draft, item){
   if(!draft || !item) return false;
   if(item.kind === 'photo' && !item.selectedUrl) return false;
@@ -32801,7 +32959,9 @@ function applyDirectorChoiceItemOnce_(draft, item){
   try {
     if(typeof draftHasUnsavedLocalEdits_ === 'function') unsaved = draftHasUnsavedLocalEdits_(draft.id);
   } catch(eUnsavedChoice){ unsaved = false; }
-  if(!unsaved){
+  var pending = false;
+  try { pending = typeof draftCardHasPendingOutbox_ === 'function' && draftCardHasPendingOutbox_(draft.id); } catch(ePendingChoice){ pending = false; }
+  if(!unsaved && !pending){
     try {
       if(typeof rebaseDraftContentFromServer_ === 'function') rebaseDraftContentFromServer_(draft.id);
     } catch(eRebaseChoice){}
@@ -33311,11 +33471,13 @@ function inspectAfterServerRefresh_(draftId, next, unsaved, fetched){
     return false;
   }
   if(next && fetched && fetched.ok && fetched.rows && fetched.rows.length){
-    var applied = applyServerDraftCardRows_(draftId, fetched.rows, { keepLocalContent: unsaved });
-    if(applied && applied.changedContent){
-      if(!unsaved) paintRefreshedDraftCard_(draftId);
+    var pendingOutbox = false;
+    try { pendingOutbox = draftCardHasPendingOutbox_(draftId); } catch(ePending){ pendingOutbox = false; }
+    var applied = applyServerDraftCardRows_(draftId, fetched.rows, { keepLocalContent: unsaved || pendingOutbox });
+    if(applied && applied.newerRevision){
+      if(!unsaved && !pendingOutbox) paintRefreshedDraftCard_(draftId);
       if(typeof setAppToast === 'function'){
-        setAppToast(unsaved
+        setAppToast((unsaved || pendingOutbox)
           ? '서버에 더 새로운 내용이 있습니다. 저장하지 않은 수정은 그대로 두었으니, 내용을 확인한 뒤 다시 검수 마침을 눌러 주세요.'
           : '서버에 더 새로운 내용이 있어 먼저 불러왔습니다. 내용을 확인한 뒤 다시 검수 마침을 눌러 주세요.',
           { duration: 4200, variant: 'ok' });
@@ -33358,6 +33520,7 @@ function setDraftInspectDone_(draftId, done, ev, opts){
     if(!okUndo) return;
   }
   if(next && !opts.skipRefresh){
+    if(state && state._inspectRefreshInFlight && state._inspectRefreshInFlight[draftId]) return;
     var unsaved = false;
     try {
       if(typeof draftHasUnsavedLocalEdits_ === 'function') unsaved = draftHasUnsavedLocalEdits_(draftId);
@@ -33367,8 +33530,16 @@ function setDraftInspectDone_(draftId, done, ev, opts){
       if(typeof fetchDraftCardFromServer_ === 'function') pending = fetchDraftCardFromServer_(draftId);
     } catch(eFetchInspect){ pending = null; }
     if(pending && typeof pending.then === 'function'){
+      if(!state._inspectRefreshInFlight) state._inspectRefreshInFlight = {};
+      state._inspectRefreshInFlight[draftId] = true;
       return pending.then(function(fetched){
         return inspectAfterServerRefresh_(draftId, next, unsaved, fetched);
+      }).then(function(result){
+        if(state._inspectRefreshInFlight) delete state._inspectRefreshInFlight[draftId];
+        return result;
+      }, function(err){
+        if(state._inspectRefreshInFlight) delete state._inspectRefreshInFlight[draftId];
+        throw err;
       });
     }
     return inspectAfterServerRefresh_(draftId, next, unsaved, { ok: true, skipped: true, rows: [] });
@@ -33861,6 +34032,8 @@ function failDirectorChoiceSave_(draft, prevBag, prevContentSnap, failedItem){
 }
 window.pickSheetDirectorChoice_ = function(draftId, itemId, candidateId){
   return enqueueDirectorChoiceSave_(function(){
+    var ready = typeof refreshDraftCardForChoice_ === 'function' ? refreshDraftCardForChoice_(draftId) : Promise.resolve(false);
+    return Promise.resolve(ready).then(function(){
     var draft = typeof findDraftByIdAnywhere_ === 'function' ? findDraftByIdAnywhere_(draftId) : null;
     var bag = readDirectorChoices_(draft);
     if(!draft || !bag) return false;
@@ -33896,6 +34069,7 @@ window.pickSheetDirectorChoice_ = function(draftId, itemId, candidateId){
       afterDirectorChoiceSaved_(draft, item);
       return true;
     });
+    });
   });
 };
 window.previewSheetDirectorChoiceText_ = function(el){
@@ -33906,6 +34080,8 @@ window.previewSheetDirectorChoiceText_ = function(el){
 window.saveSheetDirectorChoiceText_ = function(draftId, itemId, text, opts){
   opts = opts || {};
   return enqueueDirectorChoiceSave_(function(){
+    var ready = typeof refreshDraftCardForChoice_ === 'function' ? refreshDraftCardForChoice_(draftId) : Promise.resolve(false);
+    return Promise.resolve(ready).then(function(){
     var draft = typeof findDraftByIdAnywhere_ === 'function' ? findDraftByIdAnywhere_(draftId) : null;
     var bag = readDirectorChoices_(draft);
     if(!draft || !bag) return false;
@@ -33945,6 +34121,7 @@ window.saveSheetDirectorChoiceText_ = function(draftId, itemId, text, opts){
       clearSheetChoiceCustomDirty_(itemId, draftId);
       afterDirectorChoiceSaved_(draft, item, { keepDom: !!opts.keepDom });
       return true;
+    });
     });
   });
 };
@@ -34078,12 +34255,15 @@ function settleDirectorChoicesBeforeClose_(draftId){
     var allOn = false;
     try { allOn = PlannerSyncRules.plannerDirectorChoicesAllSelected(bag); } catch(eAll){ allOn = false; }
     if(!allOn) return false;
-    var ok = false;
-    try { ok = confirmSheetDirectorChoices_(draftId) === true; } catch(eConfirm){ ok = false; }
-    if(ok){
-      try { settleSheetDirtyAfterDirectorChoices_(draftId); } catch(eSettleChoice){}
-    }
-    return ok;
+    var ready = typeof refreshDraftCardForChoice_ === 'function' ? refreshDraftCardForChoice_(draftId) : Promise.resolve(false);
+    return Promise.resolve(ready).then(function(){
+      var ok = false;
+      try { ok = confirmSheetDirectorChoices_(draftId) === true; } catch(eConfirm){ ok = false; }
+      if(ok){
+        try { settleSheetDirtyAfterDirectorChoices_(draftId); } catch(eSettleChoice){}
+      }
+      return ok;
+    });
   });
 }
 window.onSheetChoiceComplete_ = function(ev){
@@ -34093,6 +34273,8 @@ window.onSheetChoiceComplete_ = function(ev){
   var draftId = state && state.selectedId;
   if(!draftId) return;
   Promise.resolve(flushSheetDirectorChoiceCustomTexts_(draftId)).then(function(){
+    return typeof refreshDraftCardForChoice_ === 'function' ? refreshDraftCardForChoice_(draftId) : false;
+  }).then(function(){
     var ok = false;
     try { ok = confirmSheetDirectorChoices_(draftId) === true; } catch(eConfirm){ ok = false; }
     if(!ok) return;
@@ -49833,6 +50015,8 @@ function saveFocusedDraftChange_(draftId){
 function saveFocusedChoiceContent_(draftId){
   if(!draftId) return;
   focusSyncOutboxOnDraft_(draftId);
+  var prevChoicePatch = state._choicePatchOnly;
+  state._choicePatchOnly = draftId;
   try {
     save({ driveImmediate: true, gasImmediate: true, skipGasPush: true });
   }
@@ -49853,6 +50037,7 @@ function saveFocusedChoiceContent_(draftId){
         }
       }
     } catch(eQueue){}
+    state._choicePatchOnly = prevChoicePatch;
     state._syncFocusDraftIds = null;
   }
 }

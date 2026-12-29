@@ -561,7 +561,10 @@ window.setDraftBranchLabel_ = function(draftId, label){
   if(!draft) return;
   if(label === '약수' || label === '인천') draft.branchLabel = label;
   else delete draft.branchLabel;
-  try { saveFocusedDraftChange_(draftId); } catch(eSave){}
+  try {
+    if(typeof saveFocusedReviewStatus_ === 'function') saveFocusedReviewStatus_(draftId);
+    else saveFocusedDraftChange_(draftId);
+  } catch(eSave){}
   try {
     if(state.selectedId === draftId && state.activeTab === 'blog'){
       var content = getDraftContent_(draftId);

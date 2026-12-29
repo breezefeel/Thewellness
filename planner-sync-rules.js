@@ -308,6 +308,7 @@ var PlannerSyncRules = (function(){
   }
 
   // v400이 옛 base로 붙잡아 둔 줄. 값은 지우지 않고 서버 리비전에 다시 얹어 배지가 다시 뜨지 않게 한다.
+  // generated·published 본문은 서버 리비전만 맞춰 다시 올리면 다른 기기의 새 글을 덮으므로 여기서 고치지 않는다.
   function plannerHealStaleConflictRows(outbox, serverRevByKey, excludeKeys){
     var skip = {};
     (excludeKeys || []).forEach(function(key){ if(key) skip[String(key)] = true; });
@@ -321,6 +322,10 @@ var PlannerSyncRules = (function(){
         return;
       }
       if(op.conflictResolved === 'server') return;
+      if(key.indexOf('generated:') === 0 || key.indexOf('published:') === 0){
+        next.push(plannerCopyOutboxOp(op));
+        return;
+      }
       var rev = parseInt((serverRevByKey || {})[key], 10) || 0;
       var base = plannerOutboxBase(op);
       if(!(rev > base)){

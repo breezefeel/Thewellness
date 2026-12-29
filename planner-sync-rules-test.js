@@ -272,6 +272,14 @@ assert(healedTwice.healed.length === 0 && healedTwice.outbox[0].baseEntityRevisi
 assert(healedTwice.outbox[0].value === 'phone edit' && healedTwice.outbox[0].mutationId === 'm-phone', 'a second heal keeps the unsynced value and mutation id');
 assert(R.plannerQueuedTopicStable(healedOnce.outbox[0], 8), 'a row already based on the server revision is not requeued');
 assert(!R.plannerQueuedTopicStable(healedOnce.outbox[0], 9), 'a newer server revision is not treated as already based');
+var stalePublished = R.plannerHealStaleConflictRows(
+  [{ mutationId: 'm-pub', version: 1, key: 'published:d9', value: { content: { blog: { problem: '옛 본문' } } }, baseEntityRevision: 2 }],
+  { 'published:d9': 8 }
+);
+assert(stalePublished.healed.length === 0 && stalePublished.outbox[0].baseEntityRevision === 2,
+  'a stale published body is not rebased onto the newer server revision');
+assert(R.plannerTopicGapAsks(stalePublished.outbox, { 'published:d9': 8 }).length === 1,
+  'a stale published body still asks instead of uploading over the server');
 var afterHealUpload = R.plannerTopicGapUploadKeys({
   uploadKeys: ['draft:d9'],
   outbox: healedOnce.outbox,

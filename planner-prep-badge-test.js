@@ -117,18 +117,24 @@ var inspectCtx = {
   draftInspectDone_: function(d){ return d.inspectDone === true; },
   stampDraftActivity_: function(){},
   stampDraftBrandOverride_: function(id, patch){ inspectCtx.ov = { id: id, patch: patch }; },
-  saveFocusedDraftChange_: function(id){ savedId = id; },
+  saveFocusedReviewStatus_: function(id){ savedId = id; },
+  saveFocusedDraftChange_: function(id){ savedId = 'full:' + id; },
   paintSheetReviewBar_: function(){},
   renderMain: function(){},
   setAppToast: function(msg){ inspectCtx.toast = msg; },
   draft: { id: 'd9', reviewStatus: 'reviewed', topic: '그대로', dateOverride: '2026-12-16' }
 };
 vm.createContext(inspectCtx);
-vm.runInContext(grab('setDraftInspectDone_') + '\nthis.setDraftInspectDone_ = setDraftInspectDone_;', inspectCtx);
+vm.runInContext([
+  grab('commitDraftInspectDone_'),
+  grab('inspectAfterServerRefresh_'),
+  grab('setDraftInspectDone_'),
+  'this.setDraftInspectDone_ = setDraftInspectDone_;'
+].join('\n'), inspectCtx);
 inspectCtx.setDraftInspectDone_('d9', true, { preventDefault: function(){}, stopPropagation: function(){} });
 assert(inspectCtx.draft.inspectDone === true, '검수 완료 버튼을 누르면 inspectDone');
 assert(inspectCtx.draft.reviewStatus === 'reviewed' && inspectCtx.draft.topic === '그대로' && inspectCtx.draft.dateOverride === '2026-12-16', '검수 완료는 기존 카드 값을 바꾸지 않음');
-assert(savedId === 'd9' && inspectCtx.ov.patch.inspectDone === true, '검수 완료는 기존 카드 저장으로 시트에 감');
+assert(savedId === 'd9' && inspectCtx.ov.patch.inspectDone === true, '검수 완료는 상태 전용 저장으로 시트에 감');
 assert(inspectCtx.toast === '검수를 마쳤습니다. 최종 검토로 넘겼습니다.', '검수 마침 안내');
 inspectCtx.setDraftInspectDone_('d9', false, null);
 assert(inspectCtx.draft.inspectDone === false && inspectCtx.draft.reviewStatus === 'reviewed', '해제도 검토 상태는 그대로');
@@ -195,16 +201,16 @@ assert(back5 && back5.inspectDone === true && back5.reviewStatus === 'review' &&
 
 assert(/준비 중은 팀원이 글을 준비하는 글/.test(grab('renderOpsPlanStripHTML_')), '날짜 줄 아래에 준비 중 설명');
 assert(/hasVisual: draftHasReviewVisual_\(draft\)/.test(grab('collectOpsPlanByDay_')) && /inspectDone: draftInspectDone_\(draft\)/.test(grab('collectOpsPlanByDay_')), '날짜 줄이 썸네일과 검수 완료를 본다');
-assert(grab('setDraftInspectDone_').indexOf('reviewStatus') < 0 && grab('setDraftInspectDone_').indexOf('saveFocusedDraftChange_') >= 0, '검수 버튼은 검토 상태를 쓰지 않고 카드 저장을 탄다');
+assert(grab('setDraftInspectDone_').indexOf('reviewStatus') < 0 && grab('commitDraftInspectDone_').indexOf('saveFocusedReviewStatus_') >= 0 && grab('commitDraftInspectDone_').indexOf('saveFocusedDraftChange_') < 0, '검수 버튼은 검토 상태를 쓰지 않고 상태 전용 저장을 탄다');
 assert(/data-inspect-action/.test(grab('inspectDoneButtonHTML_')), '검수 완료는 카드 창 버튼');
 assert(/'inspectDone'/.test(grab('normalizeDraftRowForSync_')), '검수 완료는 카드 행 필드');
 assert(css.indexOf('.ops-review-badge.is-prep') >= 0, '준비 중 배지는 회색');
-assert(index.indexOf('planner.js?v=527') >= 0, 'planner.js 버전');
+assert(index.indexOf('planner.js?v=545') >= 0, 'planner.js 버전');
 assert(index.indexOf('planner-blog-html.js?v=3') >= 0, '블로그 서식 스크립트 버전');
-assert(index.indexOf('planner-sync-rules.js?v=453') >= 0, '상태 규칙 스크립트 버전');
+assert(index.indexOf('planner-sync-rules.js?v=462') >= 0, '상태 규칙 스크립트 버전');
 assert(index.indexOf('planner.css?v=464') >= 0, '스타일 버전');
-assert(sw.indexOf("var PLANNER_CACHE = 'planner-static-v496'") >= 0, '정적 캐시 버전');
-assert(src.indexOf("planner-sw.js?v=475") >= 0, '서비스워커 스크립트 버전');
+assert(sw.indexOf("var PLANNER_CACHE = 'planner-static-v515'") >= 0, '정적 캐시 버전');
+assert(src.indexOf("planner-sw.js?v=495") >= 0, '서비스워커 스크립트 버전');
 assert(grab('paintSheetReviewBar_').indexOf('inspectDoneButtonHTML_') < 0 && grab('paintSheetReviewBar_').indexOf('editorFormatCheckHTML_') < 0, '상단 바는 검수 요청 버튼과 서식 체크를 그리지 않는다');
 assert(!/한 번에|끝내기|페이스리프트|펴는|완치|진료|더웰니스|경락/.test(grab('paintSheetReviewBar_') + grab('renderOpsPlanStripHTML_') + grab('inspectDoneButtonHTML_')), '새 문구에 금지어 없음');
 

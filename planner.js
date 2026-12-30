@@ -29201,6 +29201,7 @@ function updateAddButtonVisibility_(){
   var btn = document.getElementById('add-toggle-btn');
   if(!btn) return;
   btn.style.display = isOpsManualCategory(state.currentCat) ? 'none' : '';
+  btn.textContent = state.showAdd ? '닫기' : '추가';
 }
 window.updateAddButtonVisibility_ = updateAddButtonVisibility_;
 

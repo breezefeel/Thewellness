@@ -2569,16 +2569,32 @@ function renderOpsBannedModalHTML_(scope){
     '<div class="ops-audit-actions"><button type="button" class="ops-tool-btn is-on" onclick="runOpsBannedWordCheck_()">검사</button></div>' +
     '<div id="ops-banned-result" class="ops-banned-result" aria-live="polite"></div></div>';
 }
+function renderDirectorGuideHTML_(){
+  var data = sharePublic_();
+  var guide = data && data.directorGuide;
+  if(!guide) return '';
+  var items = (guide.items || []).map(function(row){
+    return '<li><strong>' + escapeHtml(row.label || '') + '</strong> · ' + escapeHtml(row.text || '') + '</li>';
+  }).join('');
+  if(!items) return '';
+  return '<section class="ops-share-card ops-director-guide" id="ops-director-guide" data-share-source="share-data.js">' +
+    '<h2>' + escapeHtml(guide.title || '지점 원장님께 · 우리 운영 방식') + '</h2>' +
+    '<p class="ops-share-note">' + escapeHtml(guide.lead || '') + '</p>' +
+    '<ul class="ops-inspect-list">' + items + '</ul>' +
+    '<a class="ops-share-link" href="share.html" target="_blank" rel="noopener">지점 원장용 공유 페이지</a></section>';
+}
 function renderOpsCommonTabHTML_(){
   var board = renderOpsScopeBoard_(OPS_STATUS_CHANNELS_.common, 'common');
   var plan = '';
   try { plan = '<section class="ops-share-card ops-share-plan">' + renderOpsPlanStripHTML_() + '</section>'; } catch(ePlan){ plan = ''; }
   try { setTimeout(loadBlogRssForStatus_, 0); } catch(eRssLoad){}
+  var directorGuide = '';
+  try { directorGuide = renderDirectorGuideHTML_(); } catch(eDirectorGuide){ directorGuide = ''; }
   var inspectGuide = '';
   try { inspectGuide = (typeof renderOpsInspectGuideHTML_ === 'function') ? renderOpsInspectGuideHTML_() : ''; } catch(eInspectGuide){ inspectGuide = ''; }
   var writingGuide = '';
   try { writingGuide = (typeof renderOpsWritingGuideHTML_ === 'function') ? renderOpsWritingGuideHTML_() : ''; } catch(eWritingGuide){ writingGuide = ''; }
-  return plan + writingGuide + inspectGuide +
+  return plan + directorGuide + writingGuide + inspectGuide +
     '<section class="ops-share-card"><h2>대표 채널</h2><p class="ops-share-note">네이버 블로그, 인스타 @dr.park_dc.pt, 쓰레드 @dr.park_dc.pt, 프로필 링크 허브. 신호등은 최근 게시일과 최근 7일 발행 수입니다. 최근 점검일과 확인 방식은 따로 보입니다. 줄을 누르면 점검과 자세히가 열립니다.</p>' +
     renderOpsChannelToolsHTML_('common') +
     (board || '<p class="ops-share-note">채널을 불러오지 못했습니다.</p>') + '</section>';

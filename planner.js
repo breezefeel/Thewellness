@@ -18503,10 +18503,22 @@ function normalizeDraftRowForSync_(draft){
 }
 // 비교에서만 무시하는 수정 시각 필드. 예약·발행 날짜(scheduledDate, publishedAt 등)는 내용이라 비교에 넣는다.
   var SYNC_COMPARE_IGNORED_KEYS_ = { updatedAt: 1, savedAt: 1, order: 1, index: 1, modifiedAt: 1, editedAt: 1, lastEditedAt: 1, lastSavedAt: 1, localSavedAt: 1, syncedAt: 1, threadsPending: 1, threadsPendingStartedAt: 1, threadsPendingEndMs: 1, threadsPendingTopic: 1, threadsPendingCatId: 1, instaPending: 1, instaPendingStartedAt: 1, instaPendingEndMs: 1, instaPendingTopic: 1, instaPendingCatId: 1 };
+function normalizeSyncBinaryForCompare_(value){
+  if(typeof value !== 'string') return value;
+  var mark = (typeof OMITTED_BINARY_MARK_ === 'string' ? OMITTED_BINARY_MARK_ : '__OMITTED_BINARY__:');
+  if(value.indexOf(mark) === 0) return value;
+  if((value.indexOf('data:image') === 0 || value.indexOf('data:video') === 0) && value.length > 800){
+    try { return mark + syncStringHash_(value); } catch(eHash){ return value; }
+  }
+  return value;
+}
 function omitEmptyForSyncCompare_(value){
   if(value == null) return undefined;
   // 비교할 때만 앞뒤 줄바꿈·공백을 뺀다. 가운데 줄바꿈은 그대로 둔다.
-  if(typeof value === 'string') return value.replace(/\r\n/g, '\n').replace(/\r/g, '\n').replace(/^[ \t\n]+|[ \t\n]+$/g, '');
+  if(typeof value === 'string'){
+    var trimmed = value.replace(/\r\n/g, '\n').replace(/\r/g, '\n').replace(/^[ \t\n]+|[ \t\n]+$/g, '');
+    return normalizeSyncBinaryForCompare_(trimmed);
+  }
   if(typeof value !== 'object') return value;
   if(Array.isArray(value)){
     return value.map(omitEmptyForSyncCompare_).filter(function(v){ return v !== undefined; });
@@ -20339,6 +20351,17 @@ function splitSyncBinaries_(value){
   }
   return { value: walk(value), blobs: blobs };
 }
+function splitFieldPatchBinaries_(patch){
+  if(!patch || typeof patch !== 'object') return { fieldPatch: patch, blobs: [] };
+  var setSplit = splitSyncBinaries_(patch.set || {});
+  var baseSplit = splitSyncBinaries_(patch.base || {});
+  var blobs = (setSplit.blobs || []).concat(baseSplit.blobs || []);
+  var next = {};
+  Object.keys(patch).forEach(function(k){ next[k] = patch[k]; });
+  next.set = setSplit.value;
+  next.base = baseSplit.value;
+  return { fieldPatch: next, blobs: blobs };
+}
 var _syncBlobCompressing_ = {};
 var _syncBlobRejectNotified_ = {};
 function syncBlobMaxChars_(){
@@ -20604,6 +20627,13 @@ function buildPendingSyncMutations_(payload, preferKeys){
         mut.value = splitBin.value;
         queueSyncBlobMutations_(splitBin.blobs);
       } catch(eSplit){}
+    }
+    if(!mut.deleted && mut.fieldPatch){
+      try {
+        var splitPatch = splitFieldPatchBinaries_(mut.fieldPatch);
+        mut.fieldPatch = splitPatch.fieldPatch;
+        queueSyncBlobMutations_(splitPatch.blobs);
+      } catch(ePatchSplit){}
     }
     out.push(mut);
   }
@@ -24366,7 +24396,7 @@ function conflictDiffFields_(localVal, remoteVal){
         Object.keys(x).forEach(function(k){ walk(x[k], path ? path + '.' + k : k); });
         return;
       }
-      out[path] = String(x);
+      out[path] = String(typeof normalizeSyncBinaryForCompare_ === 'function' ? normalizeSyncBinaryForCompare_(x) : x);
     })(stripSyncVolatileForCompare_(unwrapSyncEntityValue_(v)), '');
     return out;
   }
@@ -25032,6 +25062,11 @@ function applyMixedConflictChoices_(choices, snap){
   state._topicListGap = false;
   state.syncDirty = hasPendingLocalSyncChanges_();
   save({ skipDriveUpload: true, skipGasPush: true, skipMarkDirty: true, skipEntityStamp: true, forceWrite: true });
+  if(state.selectedId){
+    try { paintRefreshedDraftCard_(state.selectedId); } catch(eSheetKeep){}
+  } else {
+    try { renderPlannerListIfIdle_(); } catch(eListKeep){}
+  }
 }
 /** @deprecated dropSkippableOutboxConflicts_ 사용 */
 function bumpOutboxBaseForSkippedConflicts_(serverConflicts){
@@ -28349,22 +28384,34 @@ function bootPlannerLocalState_(){
   });
   return state._bootLocalPromise;
 }
+function plannerIdleOnHomeView_(){
+  if(plannerDetailSheetOpen_()) return false;
+  if(plannerSyncConflictPending_) return false;
+  try { if(typeof directorChoiceSaveBusy_ === 'function' && directorChoiceSaveBusy_()) return false; } catch(eChoice){}
+  try { if(typeof hasPendingLocalSyncChanges_ === 'function' && hasPendingLocalSyncChanges_()) return false; } catch(eDirty){}
+  try { if(typeof isEditableTextFieldFocused_ === 'function' && isEditableTextFieldFocused_()) return false; } catch(eEdit){}
+  return true;
+}
+function flushDeferredPlannerSwReload_(){
+  if(!state || !state._plannerSwReloadPending) return;
+  if(!plannerIdleOnHomeView_()) return;
+  state._plannerSwReloadPending = false;
+  try { location.reload(); } catch(eReload){}
+}
 function suggestPlannerSwRefresh_(reason, opts){
   opts = opts || {};
   try {
-    if(sessionStorage.getItem('ht_planner_sw_refresh_prompted') === '1') return;
+    if(sessionStorage.getItem('ht_planner_sw_refresh_prompted') === '1' && !(state && state._plannerSwReloadPending)) return;
   } catch(e0){}
-  var dirty = typeof hasPendingLocalSyncChanges_ === 'function' && hasPendingLocalSyncChanges_();
-  var editing = typeof isEditableTextFieldFocused_ === 'function' && isEditableTextFieldFocused_();
-  if(opts.preferReload && !dirty && !editing && !plannerSyncConflictPending_){
-    try { sessionStorage.setItem('ht_planner_sw_refresh_prompted', '1'); } catch(e1){}
+  try { sessionStorage.setItem('ht_planner_sw_refresh_prompted', '1'); } catch(e2){}
+  if(opts.preferReload && plannerIdleOnHomeView_()){
     try { location.reload(); } catch(eReload){}
     return;
   }
-  try { sessionStorage.setItem('ht_planner_sw_refresh_prompted', '1'); } catch(e2){}
+  if(opts.preferReload && state) state._plannerSwReloadPending = true;
   if(typeof setAppToast === 'function'){
     setAppToast(
-      '앱 새 버전이 준비됐어요. 저장 후 새로고침(Ctrl+Shift+R)하면 최신이 적용됩니다.',
+      '앱 새 버전이 준비됐어요. 카드 작업을 마치면 새 버전으로 바뀝니다.',
       { duration: 7200, variant: 'ok' }
     );
   }
@@ -28408,7 +28455,7 @@ function setupPlannerServiceWorker_(){
   } catch(eOff){}
   // 첫 화면 이후에만 등록 — URL 이동 자체가 SW에 막히지 않게
   var registerLater_ = function(){
-    navigator.serviceWorker.register('planner-sw.js?v=495').then(function(reg){
+    navigator.serviceWorker.register('planner-sw.js?v=497').then(function(reg){
       try { reg.update(); } catch(eUp){}
       if(reg.waiting) suggestPlannerSwRefresh_('waiting');
       reg.addEventListener('updatefound', function(){
@@ -35783,14 +35830,43 @@ function collectTopicSearchHits_(q){
   return hits;
 }
 
+function plannerDetailSheetOpen_(){
+  try {
+    var ov = document.getElementById('detail-overlay');
+    return !!(ov && ov.classList.contains('open'));
+  } catch(eSheet){ return false; }
+}
+function plannerListScrollY_(){
+  if(_bodyScrollLockCount > 0) return _bodyScrollLockY || 0;
+  return window.scrollY || document.documentElement.scrollTop || 0;
+}
+function renderPlannerListIfIdle_(opts){
+  if(plannerDetailSheetOpen_()){
+    plannerMainRenderDeferred_ = true;
+    return;
+  }
+  try { renderTabs(); } catch(eTabs){}
+  try { renderMain(opts); } catch(eMain){}
+}
+function flushDeferredPlannerListRender_(){
+  if(!plannerMainRenderDeferred_ || plannerDetailSheetOpen_()) return;
+  plannerMainRenderDeferred_ = false;
+  try { renderTabs(); } catch(eTabs){}
+  try { renderMain({ force: true }); } catch(eMain){}
+}
 function renderMain(opts) {
   opts = opts || {};
   if(!opts.force && isImeComposing_()){
     plannerMainRenderDeferred_ = true;
     return;
   }
+  if(!opts.force && !opts.allowWhileSheet && plannerDetailSheetOpen_()){
+    plannerMainRenderDeferred_ = true;
+    return;
+  }
   try { flushNewItemFieldsFromDom_(); } catch(eFlush){}
   var focusSnap = captureTextFieldFocus_();
+  var keepScrollY = plannerListScrollY_();
   plannerMainRenderDeferred_ = false;
   syncPendingPlansOnRender_();
   const cat = CATEGORIES[state.currentCat];
@@ -35802,6 +35878,7 @@ function renderMain(opts) {
     mc.innerHTML = renderOpsManualMainHTML_();
     scheduleOpsReviewTextareaGrow_(mc);
     if(focusSnap) restoreTextFieldFocus_(focusSnap);
+    if(_bodyScrollLockCount <= 0 && keepScrollY) window.scrollTo(0, keepScrollY);
     return;
   }
 
@@ -35813,6 +35890,7 @@ function renderMain(opts) {
     scheduleThumbMakerInit_();
     scheduleAddMediaStudioScroll_();
     if(focusSnap) restoreTextFieldFocus_(focusSnap);
+    if(_bodyScrollLockCount <= 0 && keepScrollY) window.scrollTo(0, keepScrollY);
     return;
   }
 
@@ -35850,6 +35928,7 @@ function renderMain(opts) {
   scheduleWorkshopTextareaGrow_(document.getElementById('main-content'));
   try { ensureTopicDragDropBound_(); } catch(eDnD){}
   if(focusSnap) restoreTextFieldFocus_(focusSnap);
+  if(_bodyScrollLockCount <= 0 && keepScrollY) window.scrollTo(0, keepScrollY);
   if(isAutoTopicReplenishEnabled_()){
     scheduleMinimumPendingDraftsForCat_(state.currentCat, 'render');
   }
@@ -39845,6 +39924,8 @@ function closeSheetUiOnly_(){
     if(ov) ov.classList.remove('open');
     unlockBodyScroll_();
     scheduleAppToastLift_();
+    try { flushDeferredPlannerListRender_(); } catch(eFlushList){}
+    try { flushDeferredPlannerSwReload_(); } catch(eFlushSw){}
   }, 280);
 }
 function onPlannerHashChange_(){

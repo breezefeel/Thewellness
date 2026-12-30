@@ -25062,6 +25062,11 @@ function applyMixedConflictChoices_(choices, snap){
   state._topicListGap = false;
   state.syncDirty = hasPendingLocalSyncChanges_();
   save({ skipDriveUpload: true, skipGasPush: true, skipMarkDirty: true, skipEntityStamp: true, forceWrite: true });
+  if(state.selectedId){
+    try { paintRefreshedDraftCard_(state.selectedId); } catch(eSheetKeep){}
+  } else {
+    try { renderPlannerListIfIdle_(); } catch(eListKeep){}
+  }
 }
 /** @deprecated dropSkippableOutboxConflicts_ 사용 */
 function bumpOutboxBaseForSkippedConflicts_(serverConflicts){
@@ -28379,16 +28384,34 @@ function bootPlannerLocalState_(){
   });
   return state._bootLocalPromise;
 }
+function plannerIdleOnHomeView_(){
+  if(plannerDetailSheetOpen_()) return false;
+  if(plannerSyncConflictPending_) return false;
+  try { if(typeof directorChoiceSaveBusy_ === 'function' && directorChoiceSaveBusy_()) return false; } catch(eChoice){}
+  try { if(typeof hasPendingLocalSyncChanges_ === 'function' && hasPendingLocalSyncChanges_()) return false; } catch(eDirty){}
+  try { if(typeof isEditableTextFieldFocused_ === 'function' && isEditableTextFieldFocused_()) return false; } catch(eEdit){}
+  return true;
+}
+function flushDeferredPlannerSwReload_(){
+  if(!state || !state._plannerSwReloadPending) return;
+  if(!plannerIdleOnHomeView_()) return;
+  state._plannerSwReloadPending = false;
+  try { location.reload(); } catch(eReload){}
+}
 function suggestPlannerSwRefresh_(reason, opts){
   opts = opts || {};
   try {
-    if(sessionStorage.getItem('ht_planner_sw_refresh_prompted') === '1') return;
+    if(sessionStorage.getItem('ht_planner_sw_refresh_prompted') === '1' && !(state && state._plannerSwReloadPending)) return;
   } catch(e0){}
-  // 선택·카드 작업을 끊지 않도록 서비스워커 교체만으로 페이지를 다시 열지 않는다.
   try { sessionStorage.setItem('ht_planner_sw_refresh_prompted', '1'); } catch(e2){}
+  if(opts.preferReload && plannerIdleOnHomeView_()){
+    try { location.reload(); } catch(eReload){}
+    return;
+  }
+  if(opts.preferReload && state) state._plannerSwReloadPending = true;
   if(typeof setAppToast === 'function'){
     setAppToast(
-      '앱 새 버전이 준비됐어요. 저장 후 새로고침(Ctrl+Shift+R)하면 최신이 적용됩니다.',
+      '앱 새 버전이 준비됐어요. 카드 작업을 마치면 새 버전으로 바뀝니다.',
       { duration: 7200, variant: 'ok' }
     );
   }
@@ -28432,7 +28455,7 @@ function setupPlannerServiceWorker_(){
   } catch(eOff){}
   // 첫 화면 이후에만 등록 — URL 이동 자체가 SW에 막히지 않게
   var registerLater_ = function(){
-    navigator.serviceWorker.register('planner-sw.js?v=496').then(function(reg){
+    navigator.serviceWorker.register('planner-sw.js?v=497').then(function(reg){
       try { reg.update(); } catch(eUp){}
       if(reg.waiting) suggestPlannerSwRefresh_('waiting');
       reg.addEventListener('updatefound', function(){
@@ -35807,14 +35830,43 @@ function collectTopicSearchHits_(q){
   return hits;
 }
 
+function plannerDetailSheetOpen_(){
+  try {
+    var ov = document.getElementById('detail-overlay');
+    return !!(ov && ov.classList.contains('open'));
+  } catch(eSheet){ return false; }
+}
+function plannerListScrollY_(){
+  if(_bodyScrollLockCount > 0) return _bodyScrollLockY || 0;
+  return window.scrollY || document.documentElement.scrollTop || 0;
+}
+function renderPlannerListIfIdle_(opts){
+  if(plannerDetailSheetOpen_()){
+    plannerMainRenderDeferred_ = true;
+    return;
+  }
+  try { renderTabs(); } catch(eTabs){}
+  try { renderMain(opts); } catch(eMain){}
+}
+function flushDeferredPlannerListRender_(){
+  if(!plannerMainRenderDeferred_ || plannerDetailSheetOpen_()) return;
+  plannerMainRenderDeferred_ = false;
+  try { renderTabs(); } catch(eTabs){}
+  try { renderMain({ force: true }); } catch(eMain){}
+}
 function renderMain(opts) {
   opts = opts || {};
   if(!opts.force && isImeComposing_()){
     plannerMainRenderDeferred_ = true;
     return;
   }
+  if(!opts.force && !opts.allowWhileSheet && plannerDetailSheetOpen_()){
+    plannerMainRenderDeferred_ = true;
+    return;
+  }
   try { flushNewItemFieldsFromDom_(); } catch(eFlush){}
   var focusSnap = captureTextFieldFocus_();
+  var keepScrollY = plannerListScrollY_();
   plannerMainRenderDeferred_ = false;
   syncPendingPlansOnRender_();
   const cat = CATEGORIES[state.currentCat];
@@ -35826,6 +35878,7 @@ function renderMain(opts) {
     mc.innerHTML = renderOpsManualMainHTML_();
     scheduleOpsReviewTextareaGrow_(mc);
     if(focusSnap) restoreTextFieldFocus_(focusSnap);
+    if(_bodyScrollLockCount <= 0 && keepScrollY) window.scrollTo(0, keepScrollY);
     return;
   }
 
@@ -35837,6 +35890,7 @@ function renderMain(opts) {
     scheduleThumbMakerInit_();
     scheduleAddMediaStudioScroll_();
     if(focusSnap) restoreTextFieldFocus_(focusSnap);
+    if(_bodyScrollLockCount <= 0 && keepScrollY) window.scrollTo(0, keepScrollY);
     return;
   }
 
@@ -35874,6 +35928,7 @@ function renderMain(opts) {
   scheduleWorkshopTextareaGrow_(document.getElementById('main-content'));
   try { ensureTopicDragDropBound_(); } catch(eDnD){}
   if(focusSnap) restoreTextFieldFocus_(focusSnap);
+  if(_bodyScrollLockCount <= 0 && keepScrollY) window.scrollTo(0, keepScrollY);
   if(isAutoTopicReplenishEnabled_()){
     scheduleMinimumPendingDraftsForCat_(state.currentCat, 'render');
   }
@@ -39869,6 +39924,8 @@ function closeSheetUiOnly_(){
     if(ov) ov.classList.remove('open');
     unlockBodyScroll_();
     scheduleAppToastLift_();
+    try { flushDeferredPlannerListRender_(); } catch(eFlushList){}
+    try { flushDeferredPlannerSwReload_(); } catch(eFlushSw){}
   }, 280);
 }
 function onPlannerHashChange_(){

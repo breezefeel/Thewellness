@@ -51,6 +51,8 @@ assert(planner.indexOf('일상·소개 글 포함 블로그는 500자 내외로 
 assert(planner.indexOf('「그렇게 하루들이 이어졌습니다」') >= 0 && planner.indexOf('기계적인 질문형 소제목 반복이 없다') >= 0, '검수 체크리스트에 사람 말투');
 assert(planner.indexOf("label: '일상·소개'") >= 0 && planner.indexOf('DAILY_INTRO_BLOG_RULE') >= 0, '일상·소개 생성 틀');
 assert(planner.indexOf('1월 카드부터 [2027 연말 사전 신청 혜택] 문구가 없다') >= 0 && planner.indexOf('인스타 @dr.park_dc.pt는 2주에 한 번만') >= 0, '검수 체크리스트에 2027-01 교육 홍보 기준');
+assert(planner.indexOf('잘되고 있음을 보여 주는 글이면 실제로 있었던 일이고') >= 0 && planner.indexOf('고객이 할 수 있는 행동이 없으면 반려') >= 0, '검수 체크리스트에 잘되고 있음을 보여 주는 글');
+assert(planner.indexOf('잘되고 있음을 보여 주는 글') >= 0 && planner.indexOf('다음 주 화요일 오후는 자리가 있어요') >= 0, '작성 가이드에 잘되고 있음을 보여 주는 글');
 assert(fnBody(ui, 'renderOpsEduTabHTML_').indexOf('2027-01부터') >= 0 && fnBody(ui, 'renderOpsEduTabHTML_').indexOf('매주 1회') >= 0 && fnBody(ui, 'renderOpsEduTabHTML_').indexOf('2주에 한 번만') >= 0, '교육 탭에 1월 홍보 빈도');
 assert(planner.indexOf('최종 결정은 원장님만 합니다') >= 0, '최종 결정은 원장만');
 assert(fnBody(ui, 'renderOpsCommonTabHTML_').indexOf('renderOpsStatusExtrasHTML_') < 0, '공통 본문에서 운영 참고를 뺌');

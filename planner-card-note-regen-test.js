@@ -76,6 +76,10 @@ assert(guideSrc.indexOf('「~이 아닙니다」「~가 아닙니다」「~없�
 assert(plannerSrc.indexOf('해당 논문의 실제 핵심 결과') >= 0, 'shared generation rules require study results with citations');
 assert(guideSrc.indexOf('해당 논문의 실제 핵심 결과') >= 0, 'content guide requires study results with citations');
 assert(plannerSrc.indexOf('20. 논문·연구 인용') >= 0, 'content rules v2 include the citation-results rule');
+assert(plannerSrc.indexOf('21. 잘되고 있음을 보여 주는 글') >= 0, 'content rules v2 include the popularity-post rule');
+assert(guideSrc.indexOf('잘되고 있음을 보여 주는 글') >= 0 && guideSrc.indexOf('지어낸 인기·마감 이야기는 쓰지 않는다') >= 0, 'content guide records the popularity-post rule');
+assert(guideSrc.indexOf('다음 주 화요일 오후는 자리가 있어요') >= 0, 'content guide asks customer posts to leave one action');
+assert(guideSrc.slice(guideSrc.indexOf('잘되고 있음을 보여 주는 글:'), guideSrc.indexOf('도수: 지금은')).indexOf('자동으로 고치지 않는다') >= 0, 'popularity-post rule does not auto-edit saved cards');
 assert(plannerSrc.indexOf('19. 말투:') >= 0 && plannerSrc.indexOf('어떤 하루들이 있었을까요?') >= 0, 'content rules v2 include the natural voice rule');
 assert(plannerSrc.indexOf('[연구 결과]') >= 0 && plannerSrc.indexOf('통계 약어') >= 0, 'generation prompts separate study results and ask for plain language');
 assert(plannerSrc.indexOf('타래 댓글은 2~4개') >= 0 && guideSrc.indexOf('타래 댓글은 2~4개') >= 0, 'threads comments are 2-4 and study results stay in a separate comment');

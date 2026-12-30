@@ -512,8 +512,8 @@ var PlannerDraftPolish = (function(){
   }
   function polishThreads(th, opts){
     var id = catIdOf(opts);
-    if(typeof th.body === 'string') th.body = rewriteRedFlag(stripUrls(applyCommonText(th.body, opts)), 'drop');
-    if(typeof th.comment === 'string') th.comment = rewriteRedFlag(stripUrls(applyCommonText(th.comment, opts)), 'drop');
+    if(typeof th.body === 'string') th.body = rewriteRedFlag(applyCommonText(th.body, opts), 'drop');
+    if(typeof th.comment === 'string') th.comment = rewriteRedFlag(applyCommonText(th.comment, opts), 'drop');
     var threadBlob = (th.body || '') + '\n' + (th.comment || '') + '\n' + (th.text || '');
     if(typeof th.text === 'string') th.text = applySafetyPhrasePolicy(th.text, opts, id, threadBlob);
     if(typeof th.body === 'string') th.body = applySafetyPhrasePolicy(th.body, opts, id, threadBlob);

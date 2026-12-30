@@ -4,7 +4,7 @@
  */
 var PlannerFieldSync = (function(){
   var TAB_PATHS = {
-    blog: ['blog.title', 'blog.problem', 'blog.selfCare', 'blog.explanation', 'blog.hook', 'blog.draft', 'blog.cta', 'blog.outline', 'blog.hashtags', 'blog.sectionOrder'],
+    blog: ['blog.title', 'blog.problem', 'blog.selfCare', 'blog.explanation', 'blog.hook', 'blog.draft', 'blog.cta', 'blog.outline', 'blog.hashtags', 'blog.sectionOrder', 'blog.observeSentence'],
     insta: ['insta.hook', 'insta.caption', 'insta.hashtags'],
     threads: ['threads.body', 'threads.comment'],
     images: ['images.gptVisuals'],
@@ -50,8 +50,27 @@ var PlannerFieldSync = (function(){
     if(typeof v === 'object') return Object.keys(v).some(function(k){ return filled(v[k]); });
     return true;
   }
+  var OMITTED_BINARY_MARK = '__OMITTED_BINARY__:';
+  function syncBinaryHash(str){
+    str = String(str || '');
+    var h = 2166136261;
+    for(var i = 0; i < str.length; i++){
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return (h >>> 0).toString(36) + ':' + str.length;
+  }
+  function canonicalBinaryString(v){
+    if(typeof v !== 'string') return v;
+    if(v.indexOf(OMITTED_BINARY_MARK) === 0) return v;
+    if((v.indexOf('data:image') === 0 || v.indexOf('data:video') === 0) && v.length > 800){
+      return OMITTED_BINARY_MARK + syncBinaryHash(v);
+    }
+    return v;
+  }
   function canonical(v){
     if(v == null || v === '') return null;
+    if(typeof v === 'string') return canonicalBinaryString(v);
     if(Array.isArray(v)) return v.map(canonical);
     if(typeof v === 'object'){
       var out = {};
@@ -519,7 +538,10 @@ var PlannerFieldSync = (function(){
     function strip(node){
       var copy = withoutTabPaths(node, key);
       if(!copy || typeof copy !== 'object' || Array.isArray(copy)) return copy;
-      Object.keys(WRAPPER_IGNORE).forEach(function(k){ delete copy[k]; });
+      Object.keys(WRAPPER_IGNORE).forEach(function(k){
+        if(k === 'content') return;
+        delete copy[k];
+      });
       if(copy.content && typeof copy.content === 'object'){
         Object.keys(WRAPPER_IGNORE).forEach(function(k){ delete copy.content[k]; });
       }

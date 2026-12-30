@@ -336,6 +336,49 @@ assert(S.publishedWriteWouldBlankServer('published:d1-x', stub, 24), 'stub over 
 assert(!S.publishedWriteWouldBlankServer('published:d1-x', stub, 0), 'brand-new card (revision 0) may be created');
 assert(!S.publishedWriteWouldBlankServer('published:d1-x', { content: { threads: { body: 'a' } }, channelPlan: {} }, 24), 'card with content may be saved');
 assert(!S.publishedWriteWouldBlankServer('generated:d1-x', stub, 24), 'only published keys are guarded');
+
+var thumbData = 'data:image/jpeg;base64,' + 'B'.repeat(900);
+var thumbHash = (function(str){
+  var h = 2166136261;
+  for(var i = 0; i < str.length; i++){
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0).toString(36) + ':' + str.length;
+})(thumbData);
+var omittedThumb = { blog: { observeSentence: '' }, images: { thumbMakerSaved: { dataUrl: '__OMITTED_BINARY__:' + thumbHash, fileName: 'done.jpg' } } };
+var localThumb = { blog: { observeSentence: '' }, images: { thumbMakerSaved: { dataUrl: thumbData, fileName: 'done.jpg' } } };
+assert(S.planOutboxSend(omittedThumb, localThumb, 'generated:d5-thumb', []).mode === 'unchanged', '같은 썸네일의 마커와 data URL은 다시 올리지 않는다');
+var chose = JSON.parse(JSON.stringify(localThumb));
+chose.blog.observeSentence = '앉을 때 골반을 먼저 봅니다.';
+var choicePlan = S.planOutboxSend(omittedThumb, chose, 'generated:d5-thumb', []);
+assert(choicePlan.mode === 'patch', '관찰 문장 선택은 칸 패치다');
+assert((choicePlan.fieldPatch.paths || []).indexOf('images.thumbMakerSaved.dataUrl') < 0, '같은 썸네일은 선택 패치에 넣지 않는다');
+assert((choicePlan.fieldPatch.paths || []).indexOf('blog.observeSentence') >= 0, '고른 관찰 문장은 선택 패치에 넣는다');
+var otherThumb = JSON.parse(JSON.stringify(localThumb));
+otherThumb.images.thumbMakerSaved.dataUrl = 'data:image/jpeg;base64,' + 'C'.repeat(900);
+assert(S.planOutboxSend(omittedThumb, otherThumb, 'generated:d5-thumb', []).mode === 'patch', '다른 썸네일은 저장 대상이다');
+assert(S.nonTabContentChanged(
+  { content: omittedThumb },
+  { content: otherThumb },
+  'published:d5-thumb'
+) === true, '발행 카드의 다른 썸네일은 본문 밖 변경으로 본다');
+assert(S.nonTabContentChanged(
+  { content: omittedThumb },
+  { content: localThumb },
+  'published:d5-thumb'
+) === false, '발행 카드의 같은 썸네일 표현 차이는 변경이 아니다');
+var sentenceConflict = S.planConflictAction({
+  base: omittedThumb,
+  local: chose,
+  server: { blog: { observeSentence: '서버가 고친 문장' }, images: omittedThumb.images },
+  key: 'generated:d5-thumb',
+  devicePaths: ['blog.observeSentence'],
+  sheetPaths: [],
+  clearedPaths: []
+});
+assert(sentenceConflict.action === 'ask' && sentenceConflict.keepOutbox, '다른 관찰 문장은 충돌로 남긴다');
+
 if(failed){
   console.error(failed + ' failed');
   process.exit(1);

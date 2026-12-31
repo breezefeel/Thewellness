@@ -948,6 +948,38 @@ assert(!hasCode(lintCodes({ catId: 1, threads: { body: '한 줄?', comment: 'a\n
 assert(plannerSrc.indexOf('댓글 2~4개') >= 0 && plannerSrc.indexOf('utm_content=reply_link') >= 0, 'generation prompts carry the split format and reply UTM');
 assert(plannerSrc.indexOf('migrateThreadsFormatSplitPrompts_') >= 0, 'saved threads prompts pick up the split format');
 
+// 질문형 소제목 반복·반복 어휘·인스타 홍보 브리지·쓰레드 링크 댓글
+assert(R.plannerLintQuestionSubheads('가동 범위는 왜 사람마다 다를까요?\n\n첫 문단입니다.\n\n손이 닿는 범위는 어디까지일까요?\n\n둘째 문단입니다.').length === 2, 'two standalone question subheads are counted');
+assert(R.plannerLintQuestionSubheads('추워질수록 강도보다 리듬이 먼저입니다\n\n혼자 당길 때와 옆에서 맞춰 갈 때의 차이').length === 0, 'narrative subheads are not counted as questions');
+assert(R.plannerLintQuestionSubheads('손을 엉덩이 아래에 넣어 보세요. 뼈 끝이 닿나요?').length === 0, 'a self-check question is not a question subhead');
+assert(hasCode(lintCodes({ catId: 1, blog: { draft: '가동 범위는 왜 사람마다 다를까요?\n\n첫 문단입니다.\n\n손이 닿는 범위는 어디까지일까요?\n\n둘째 문단입니다.' }, visible: { blog: ['draft'] } }), 'subhead-question'), 'two question subheads in a blog draft are flagged');
+assert(!hasCode(lintCodes({ catId: 1, blog: { draft: '가동 범위는 왜 사람마다 다를까요?\n\n첫 문단입니다.' }, visible: { blog: ['draft'] } }), 'subhead-question'), 'one question subhead is not flagged');
+assert(R.plannerLintRepeatWords('사례 하나. 사례 둘. 사례 셋. 사례 넷.').some(function(h){ return h.key === 'case' && h.count === 4; }), '사례 repeated 4 times is counted');
+assert(!R.plannerLintRepeatWords('사례 하나. 사례 둘. 사례 셋.').length, '사례 repeated 3 times is not flagged');
+assert(R.plannerLintRepeatWords('살펴보다 살펴보기 살펴보는 살펴보며 살펴보면').some(function(h){ return h.key === 'look' && h.count === 5; }), '살펴보다 repeated 5 times is counted');
+assert(!R.plannerLintRepeatWords('살펴보다 살펴보기 살펴보는 살펴보며').length, '살펴보다 repeated 4 times is not flagged');
+assert(R.plannerLintRepeatWords('흐름 흐름 흐름 흐름').some(function(h){ return h.key === 'flow'; }), '흐름 repeated 4 times is counted');
+assert(!R.plannerLintRepeatWords('흐름 흐름 흐름').length, '흐름 repeated 3 times is not flagged');
+assert(R.plannerLintRepeatWords('하는 편이 좋습니다. 가는 편이 낫습니다. 보는 편이 좋아요.').some(function(h){ return h.key === 'pyeon' && h.count === 3; }), '~편이 repeated 3 times is counted');
+assert(!R.plannerLintRepeatWords('하는 편이 좋습니다. 가는 편이 낫습니다.').length, '~편이 repeated 2 times is not flagged');
+assert(hasCode(lintCodes({ catId: 1, blog: { draft: '사례 하나. 사례 둘. 사례 셋. 사례 넷.' }, visible: { blog: ['draft'] } }), 'info', /사례/), 'repeated 사례 gives an info note, not a hard error');
+assert(!hasCode(lintCodes({ catId: 1, blog: { draft: '사례 하나. 사례 둘. 사례 셋. 사례 넷.' }, visible: { blog: ['draft'] } }), 'warn', /사례/), 'repeated 사례 is not a warn');
+var bridgeGap = '거창한 기술보다 이미 모아 둔 자료에서 반복되는 선별 시간을 줄여 본 작업 방식이에요.\n\n• 긴 원본 영상에서 AI가 릴스로 쓸 만한 구간을 먼저 추려 초안으로 묶기\n\n찍어 두고 못 올린 자료가 많다면, 고르는 단계부터 가볍게 줄여 보세요.\n\n과정 안내는 프로필 링크에서 확인해 보세요.';
+var bridgeOk = '실전 기술뿐 아니라 이런 운영 고민까지 함께 나누는 게 IFC 연구 모임이에요. 교육을 마치면 끝이 아니라, 함께 성장하는 시작이거든요.\n\n과정 안내는 프로필 링크에서 확인해 보세요.';
+assert(R.plannerLintInstaBridgeProblem(bridgeGap) !== '', 'a tip paragraph right before the course CTA is reported');
+assert(R.plannerLintInstaBridgeProblem(bridgeOk) === '', 'a bridge paragraph before the course CTA passes');
+assert(R.plannerLintInstaBridgeProblem('불릿만\n\n과정 안내 없음') === '', 'a caption without the course CTA is not checked');
+assert(hasCode(lintCodes({ catId: 4, insta: { hook: '훅', caption: bridgeGap, hashtags: ['1','2','3','4','5','6'] }, visible: { insta: ['caption'] } }), 'ig-bridge'), 'IFC instagram caption without a bridge is flagged');
+assert(!hasCode(lintCodes({ catId: 4, insta: { hook: '훅', caption: bridgeOk, hashtags: ['1','2','3','4','5','6'] }, visible: { insta: ['caption'] } }), 'ig-bridge'), 'IFC instagram caption with a bridge passes');
+assert(!hasCode(lintCodes({ catId: 1, insta: { hook: '훅', caption: bridgeGap, hashtags: ['1','2','3','4','5','6'] }, visible: { insta: ['caption'] } }), 'ig-bridge'), 'non-education captions are not asked for the course bridge');
+assert(R.plannerLintThreadsLinkOnlyPart('과정 안내: https://example.com/x?utm_source=threads&utm_medium=social&utm_content=reply_link') !== '', 'a comment with only a link and a short label is reported');
+assert(R.plannerLintThreadsLinkOnlyPart('IFC 과정 안내입니다. 궁금한 점은 링크에서 확인해 주세요. https://example.com/x') === '', 'a comment with a full sentence and a link passes');
+assert(R.plannerLintThreadsLinkOnlyPart('링크 없음') === '', 'a comment without a link is not checked');
+assert(hasCode(lintCodes({ catId: 5, draftDate: '2026-12-27', threads: { body: '한 줄?', comment: '과정 안내: https://example.com/x?utm_source=threads&utm_medium=social&utm_content=reply_link\n\n둘째' }, visible: { threads: ['body', 'comment'] } }), 'threads-link'), 'a link-only threads comment is flagged');
+assert(!hasCode(lintCodes({ catId: 5, draftDate: '2026-12-27', threads: { body: '한 줄?', comment: 'IFC 과정 안내입니다. 궁금한 점은 링크에서 확인해 주세요. https://example.com/x?utm_source=threads&utm_medium=social&utm_content=reply_link\n\n둘째' }, visible: { threads: ['body', 'comment'] } }), 'threads-link'), 'a threads comment with an explanation passes');
+assert(R.plannerThreadsUrlHasUtm('https://example.com/x?utm_source=threads&utm_medium=social&utm_content=reply_link#real', 'reply_link'), 'a reply_link UTM followed by a hash anchor is recognized');
+assert(!hasCode(lintCodes({ catId: 1, draftDate: '2026-12-27', threads: { body: '한 줄?', comment: 'IFC 과정 안내입니다. 궁금한 점은 링크에서 확인해 주세요. https://example.com/r?utm_source=threads&utm_medium=social&utm_content=reply_link#real\n\n둘째' }, visible: { threads: ['body', 'comment'] } }), 'utm'), 'a reply_link UTM with a hash anchor does not raise a UTM warning');
+
 if(failed){
   console.error(failed + ' assertion(s) failed');
   process.exit(1);

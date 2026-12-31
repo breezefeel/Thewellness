@@ -980,6 +980,74 @@ assert(!hasCode(lintCodes({ catId: 5, draftDate: '2026-12-27', threads: { body: 
 assert(R.plannerThreadsUrlHasUtm('https://example.com/x?utm_source=threads&utm_medium=social&utm_content=reply_link#real', 'reply_link'), 'a reply_link UTM followed by a hash anchor is recognized');
 assert(!hasCode(lintCodes({ catId: 1, draftDate: '2026-12-27', threads: { body: '한 줄?', comment: 'IFC 과정 안내입니다. 궁금한 점은 링크에서 확인해 주세요. https://example.com/r?utm_source=threads&utm_medium=social&utm_content=reply_link#real\n\n둘째' }, visible: { threads: ['body', 'comment'] } }), 'utm'), 'a reply_link UTM with a hash anchor does not raise a UTM warning');
 
+
+// P1-8: ~편이 반복 오탐 — 단어 안에 붙은 편이(불편이·간편이·남편이·한편이)는 세지 않는다
+['불편이 생깁니다. 불편이 이어집니다. 불편이 커집니다.',
+ '간편이 좋습니다. 간편이 빠릅니다. 간편이 편합니다.',
+ '남편이 먼저 갑니다. 남편이 웃습니다. 남편이 쉽니다.',
+ '한편이 끝났습니다. 한편이 시작됩니다. 한편이 남았습니다.'].forEach(function(t){
+  assert(!R.plannerLintRepeatWords(t).some(function(h){ return h.key === 'pyeon'; }), 'attached 편이 word is not counted as ~편이: ' + t.split(' ')[0]);
+});
+assert(R.plannerLintRepeatWords('하는 편이 좋습니다. 가는 편이 낫습니다. 보는 편이 좋아요.').some(function(h){ return h.key === 'pyeon' && h.count === 3; }), 'spaced ~편이 repeated 3 times is still counted');
+assert(R.plannerLintRepeatWords('하는편이 좋습니다. 나을편이 낫습니다. 먹은편이 좋아요.').some(function(h){ return h.key === 'pyeon' && h.count === 3; }), 'verb-ending attached 편이 repeated 3 times is counted');
+assert(R.plannerLintRepeatWords('하는 편이 좋습니다. 불편이 옵니다. 가는 편이 낫습니다. 남편이 쉽니다. 보는 편이 좋아요.').some(function(h){ return h.key === 'pyeon' && h.count === 3; }), 'mixed words: only real ~편이 patterns are counted');
+assert(!hasCode(lintCodes({ catId: 1, blog: { draft: '불편이 생깁니다. 불편이 이어집니다. 불편이 커집니다.' }, visible: { blog: ['draft'] } }), 'info', /~편이/), 'blog lint does not report 불편이 as ~편이 repetition');
+
+// P1-11: 소식 CTA 표준 문구 오탐 — 「톡톡으로」와 「문의해 주세요」 사이 짧은 수식어 허용
+assert(R.plannerNewsCtaMatchesStandard('naver', '톡톡으로 문의해 주세요.'), 'plain naver CTA matches');
+assert(R.plannerNewsCtaMatchesStandard('naver', '네이버 톡톡으로 편하게 문의해 주세요.'), 'naver CTA with 편하게 matches');
+assert(R.plannerNewsCtaMatchesStandard('naver', '톡톡으로 가볍게 문의해 주세요'), 'naver CTA with a modifier and no period matches');
+assert(R.plannerNewsCtaMatchesStandard('naver', '톡톡으로 언제든 편하게 문의해 주세요.'), 'naver CTA with two modifiers matches');
+assert(!R.plannerNewsCtaMatchesStandard('naver', '톡톡으로 아주 길게 여러 말을 덧붙여서 문의해 주세요.'), 'overlong filler does not match');
+assert(R.plannerNewsCtaMatchesStandard('kakao', '카카오 채널로 편하게 문의해 주세요.'), 'kakao CTA with a modifier matches');
+assert(R.plannerNewsCtaMatchesStandard('karrot', '채팅으로 가볍게 문의해 주세요.'), 'karrot CTA with a modifier matches');
+assert(!hasCode(lintCodes({ catId: 1, news: { naver: { body: followBody, cta: '네이버 톡톡으로 편하게 문의해 주세요.' } }, visible: { news: ['naver.body', 'naver.cta'] } }), 'news-cta'), 'naver CTA with 편하게 is not flagged');
+assert(hasCode(lintCodes({ catId: 1, news: { naver: { body: followBody, cta: '톡톡으로 아주 길게 여러 말을 덧붙여서 문의해 주세요.' } }, visible: { news: ['naver.body', 'naver.cta'] } }), 'news-cta'), 'non-standard filler CTA is still flagged');
+assert(hasCode(lintCodes({ catId: 1, news: { naver: { body: followBody, cta: '카카오 채널로 문의해 주세요.' } }, visible: { news: ['naver.body', 'naver.cta'] } }), 'news-cta'), 'wrong channel CTA is still flagged');
+
+// P0-2: 새 브라우저 세션(rev 0) 빈 기본값 자동 push 가드
+assert(R.plannerOpsEmptyDefault('ops:newBranchMeta:name', '') === true, 'empty newBranchMeta field is an empty default');
+assert(R.plannerOpsEmptyDefault('ops:newBranchMeta:name', '약수점') === false, 'filled newBranchMeta field is real content');
+assert(R.plannerOpsEmptyDefault('ops:keywordAds:ops-m-26', { manual: {}, report: null }) === true, 'marketing shell {manual:{},report:null} is an empty default');
+assert(R.plannerOpsEmptyDefault('ops:keywordAds:ops-y-26', { keywords: ['약수역 도수'], manual: {}, report: null }) === false, 'keywordAds with keywords is real content');
+assert(R.plannerOpsEmptyDefault('ops:keywordAds:ops-y-26', { manual: { naver: { status: 'on' } }, report: null }) === false, 'keywordAds with a manual entry is real content');
+assert(R.plannerOpsEmptyDefault('ops:keywordAds:ops-m-26', { manual: {}, report: { generatedAt: '2026-12-31' } }) === false, 'keywordAds with a report is real content');
+assert(R.plannerOpsEmptyDefault('ops:checked:ops-y-26', '') === false, 'other ops keys are not treated as ops defaults');
+assert(R.plannerSyncAwaitingFirstPull({ pullDone: false, rev: 0 }) === true, 'rev 0 with no pull yet is awaiting the first pull');
+assert(R.plannerSyncAwaitingFirstPull({ pullDone: true, rev: 0 }) === false, 'a completed pull releases the guard');
+assert(R.plannerSyncAwaitingFirstPull({ pullDone: false, rev: 16920 }) === false, 'an existing local revision is not held');
+var emptyCtx = { PlannerSyncRules: R, periodHasYearGoalText_: function(){ return false; } };
+vm.createContext(emptyCtx);
+vm.runInContext(extractFn(plannerSrc, 'plannerEmptyOpsDefaultValue_'), emptyCtx);
+vm.runInContext(extractFn(plannerSrc, 'isEmptyDefaultSyncEntity_'), emptyCtx);
+assert(emptyCtx.isEmptyDefaultSyncEntity_('ops:newBranchMeta:name', '') === true, 'planner isEmptyDefaultSyncEntity_ treats blank newBranchMeta as empty default');
+assert(emptyCtx.isEmptyDefaultSyncEntity_('ops:keywordAds:ops-m-26', { report: null, manual: {} }) === true, 'planner isEmptyDefaultSyncEntity_ treats the keywordAds shell as empty default');
+assert(emptyCtx.isEmptyDefaultSyncEntity_('ops:keywordAds:ops-m-26', { report: null, manual: { naver: { status: 'on' } } }) === false, 'planner isEmptyDefaultSyncEntity_ keeps a real keywordAds edit');
+var omitCtx = { PlannerSyncRules: R };
+vm.createContext(omitCtx);
+vm.runInContext(extractFn(plannerSrc, 'plannerEmptyOpsDefaultValue_'), omitCtx);
+vm.runInContext(extractFn(plannerSrc, 'omitEmptyOpsDefaultsForDiff_'), omitCtx);
+var dirtyPayload = { opsManual: { activeBranch: 'promo', newBranchMeta: { name: '', area: '', note: '' }, keywordAds: { 'ops-m-26': { report: null, manual: {} }, 'ops-y-26': { keywords: ['약수'], manual: {}, report: null }, 'ops-j-26': { report: null, manual: {} } } } };
+var cleanPayload = omitCtx.omitEmptyOpsDefaultsForDiff_(dirtyPayload);
+assert(!cleanPayload.opsManual.newBranchMeta, 'empty newBranchMeta is dropped before diffing');
+assert(!cleanPayload.opsManual.keywordAds['ops-m-26'] && !cleanPayload.opsManual.keywordAds['ops-j-26'], 'empty keywordAds shells are dropped before diffing');
+assert(cleanPayload.opsManual.keywordAds['ops-y-26'] && cleanPayload.opsManual.keywordAds['ops-y-26'].keywords[0] === '약수', 'real keywordAds content stays for diffing');
+assert(dirtyPayload.opsManual.newBranchMeta, 'the input payload is not mutated');
+var opsCtx = { PlannerSyncRules: R, state: {}, OPS_BRANCH_DEFAULT: 'promo', OPS_BRANCH_IDS: ['promo', 'yaksu', 'jakjeon'] };
+vm.createContext(opsCtx);
+vm.runInContext(extractFn(plannerSrc, 'getOpsManualState_'), opsCtx);
+vm.runInContext(extractFn(plannerSrc, 'getOpsMarketingState_'), opsCtx);
+var roSt = opsCtx.getOpsMarketingState_('ops-m-26', { readOnly: true });
+assert(roSt && roSt.report === null && roSt.manual && typeof roSt.manual === 'object', 'readOnly returns an empty marketing shell');
+assert(!opsCtx.state.opsManual.keywordAds || !Object.keys(opsCtx.state.opsManual.keywordAds).length, 'readOnly does not create a keywordAds entry');
+assert(!opsCtx.state.opsManual.newBranchMeta, 'getOpsManualState_ does not seed newBranchMeta');
+var rwSt = opsCtx.getOpsMarketingState_('ops-m-26');
+assert(rwSt && opsCtx.state.opsManual.keywordAds['ops-m-26'] === rwSt, 'write mode still creates the keywordAds entry for user edits');
+assert(plannerSrc.indexOf('var awaitingFirstPull = plannerSyncAwaitingFirstPull_();') >= 0 && plannerSrc.indexOf('omitEmptyOpsDefaultsForDiff_') >= 0, 'save() holds render-made ops defaults before the first pull');
+assert(plannerSrc.indexOf('plannerSyncAwaitingFirstPull_() && !hasSendableOutboxOps_()') >= 0, 'bootstrap failure does not push empty defaults before the first pull');
+assert(plannerSrc.indexOf('if(!item.deleted && isEmptyDefaultSyncEntity_(key, item.value)) return;') >= 0, 'stale empty ops defaults are dropped from the queue');
+assert(plannerSrc.indexOf('plannerSyncInitialPullDone_ = true') >= 0, 'a successful pull releases the rev 0 guard');
+
 if(failed){
   console.error(failed + ' assertion(s) failed');
   process.exit(1);

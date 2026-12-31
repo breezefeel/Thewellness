@@ -830,6 +830,275 @@ var PlannerSyncRules = (function(){
   function plannerReviewReady(card){
     return !!(plannerHasReviewVisual(card) && plannerNormalizeInspectDone(card && card.inspectDone));
   }
+
+  var PLANNER_THUMB_PROGRAM_COLORS = {
+    0: '#3574D7',
+    1: '#129F74',
+    2: '#E1671F',
+    3: '#1D3E99',
+    4: '#C81F47',
+    5: '#0F6D67',
+    6: '#3D8B6A',
+    7: '#34D399'
+  };
+  function plannerThumbNormHex(hex){
+    var s = String(hex || '').trim();
+    if(/^#[0-9a-fA-F]{3}$/.test(s)){
+      s = '#' + s.charAt(1) + s.charAt(1) + s.charAt(2) + s.charAt(2) + s.charAt(3) + s.charAt(3);
+    }
+    if(/^#[0-9a-fA-F]{6}$/.test(s)) return s.toUpperCase();
+    return '';
+  }
+  var PLANNER_THUMB_PANEL_TOLERANCE = 22;
+  function plannerThumbHexToRgb(hex){
+    var h = plannerThumbNormHex(hex);
+    if(!h) return null;
+    return {
+      r: parseInt(h.slice(1, 3), 16),
+      g: parseInt(h.slice(3, 5), 16),
+      b: parseInt(h.slice(5, 7), 16)
+    };
+  }
+  function plannerThumbRgbDist(a, b){
+    if(!a || !b) return 999;
+    var dr = a.r - b.r, dg = a.g - b.g, db = a.b - b.b;
+    return Math.sqrt(dr * dr + dg * dg + db * db);
+  }
+  function plannerThumbColorsClose(a, b, tolerance){
+    var ra = typeof a === 'string' ? plannerThumbHexToRgb(a) : a;
+    var rb = typeof b === 'string' ? plannerThumbHexToRgb(b) : b;
+    var tol = tolerance == null ? PLANNER_THUMB_PANEL_TOLERANCE : Number(tolerance);
+    return plannerThumbRgbDist(ra, rb) <= tol;
+  }
+  function plannerThumbRgbHue(rgb){
+    if(!rgb) return 0;
+    var r = rgb.r / 255, g = rgb.g / 255, b = rgb.b / 255;
+    var max = Math.max(r, g, b), min = Math.min(r, g, b);
+    var d = max - min;
+    if(d < 0.0001) return 0;
+    var h = 0;
+    if(max === r) h = ((g - b) / d) % 6;
+    else if(max === g) h = (b - r) / d + 2;
+    else h = (r - g) / d + 4;
+    h *= 60;
+    if(h < 0) h += 360;
+    return h;
+  }
+  function plannerThumbSameFamilyDark(sampleRgb, wantHex){
+    var want = plannerThumbHexToRgb(wantHex);
+    if(!sampleRgb || !want) return false;
+    var hueDelta = Math.abs(plannerThumbRgbHue(sampleRgb) - plannerThumbRgbHue(want));
+    if(hueDelta > 180) hueDelta = 360 - hueDelta;
+    var sampleL = (sampleRgb.r + sampleRgb.g + sampleRgb.b) / 3;
+    var wantL = (want.r + want.g + want.b) / 3;
+    return hueDelta <= 28 && sampleL + 18 < wantL;
+  }
+  function plannerThumbAnalyzePanelBand(pixels, width, height, wantHex){
+    width = Number(width) || 0;
+    height = Number(height) || 0;
+    if(!pixels || width < 8 || height < 8) return { known: false };
+    var want = plannerThumbHexToRgb(wantHex);
+    var y0 = Math.floor(height * 0.72);
+    var solidRows = 0;
+    var gradRows = 0;
+    var darkFamilyRows = 0;
+    var sampleCount = 0;
+    var closeCount = 0;
+    var sumR = 0, sumG = 0, sumB = 0;
+    for(var y = y0; y < height; y += Math.max(1, Math.floor(height / 90))){
+      var rowClose = 0;
+      var rowN = 0;
+      var rowR = 0, rowG = 0, rowB = 0;
+      var minL = 999, maxL = 0;
+      for(var x = Math.floor(width * 0.08); x < Math.floor(width * 0.92); x += Math.max(1, Math.floor(width / 36))){
+        var i = (y * width + x) * 4;
+        var rgb = { r: pixels[i], g: pixels[i + 1], b: pixels[i + 2] };
+        var lum = (rgb.r + rgb.g + rgb.b) / 3;
+        if(lum < minL) minL = lum;
+        if(lum > maxL) maxL = lum;
+        rowR += rgb.r; rowG += rgb.g; rowB += rgb.b; rowN++;
+        sampleCount++;
+        sumR += rgb.r; sumG += rgb.g; sumB += rgb.b;
+        if(want && plannerThumbColorsClose(rgb, want)){
+          rowClose++;
+          closeCount++;
+        }
+      }
+      if(!rowN) continue;
+      var rowRgb = { r: rowR / rowN, g: rowG / rowN, b: rowB / rowN };
+      var uniform = (maxL - minL) <= 28;
+      if(uniform && want && plannerThumbColorsClose(rowRgb, want)) solidRows++;
+      else if((maxL - minL) > 28) gradRows++;
+      if(want && plannerThumbSameFamilyDark(rowRgb, wantHex)) darkFamilyRows++;
+    }
+    var avg = sampleCount ? { r: sumR / sampleCount, g: sumG / sampleCount, b: sumB / sampleCount } : null;
+    var closeRatio = sampleCount ? closeCount / sampleCount : 0;
+    var solid = solidRows >= 4 && closeRatio >= 0.42;
+    var gradientOnly = !solid && (gradRows >= 3 || darkFamilyRows >= 3 || (avg && want && plannerThumbSameFamilyDark(avg, wantHex)));
+    return {
+      known: true,
+      solid: solid,
+      gradientOnly: gradientOnly,
+      closeRatio: closeRatio,
+      color: avg ? ('#' + [avg.r, avg.g, avg.b].map(function(n){
+        var h = Math.max(0, Math.min(255, Math.round(n))).toString(16);
+        return h.length < 2 ? '0' + h : h;
+      }).join('')).toUpperCase() : ''
+    };
+  }
+  function plannerThumbProgramCat(card){
+    card = card || {};
+    var program = parseInt(card.programCatId, 10);
+    if(program >= 0 && program <= 5) return program;
+    var cat = parseInt(card.catId, 10);
+    if(!isNaN(cat) && Object.prototype.hasOwnProperty.call(PLANNER_THUMB_PROGRAM_COLORS, cat)) return cat;
+    return null;
+  }
+  function plannerThumbProgramColor(card){
+    var cat = plannerThumbProgramCat(card);
+    return cat == null ? '' : PLANNER_THUMB_PROGRAM_COLORS[cat];
+  }
+  function plannerThumbHolidayGreetingExempt(card){
+    card = card || {};
+    var cat = parseInt(card.catId, 10);
+    var program = parseInt(card.programCatId, 10);
+    var personal = cat === 6 || program === 6 || /미카닥/.test(String(card.program || card.programName || ''));
+    if(!personal) return false;
+    var blob = [card.topic, card.angle, card.sourceNote, card.writingBrief, card.rationale, card.cardTitle].join(' ');
+    return /기념일\s*인사/.test(blob);
+  }
+  function plannerThumbImagesOf(content){
+    if(content && content.images && typeof content.images === 'object') return content.images;
+    if(content && content.content && content.content.images) return content.content.images;
+    return {};
+  }
+  function plannerThumbSavedRecord(content){
+    var images = plannerThumbImagesOf(content);
+    var saved = images.thumbMakerSaved;
+    if(saved && typeof saved === 'object' && (saved.dataUrl || saved.fileName)) return saved;
+    var daily = images.dailyPhotos;
+    if(Array.isArray(daily)){
+      for(var i = 0; i < daily.length; i++){
+        if(daily[i] && (daily[i].dataUrl || daily[i].fileName)) return daily[i];
+      }
+    }
+    return null;
+  }
+  function plannerThumbHasReelCover(content){
+    var ig = (content && content.insta) || (content && content.content && content.content.insta) || {};
+    return !!(String(ig.reelCoverFilename || '').trim() || String(ig.coverFilename || '').trim());
+  }
+  function plannerThumbMainText(content){
+    var images = plannerThumbImagesOf(content);
+    var saved = images.thumbMakerSaved;
+    if(saved && String(saved.mainText || '').trim()) return String(saved.mainText).trim();
+    if(saved && saved.fields && String(saved.fields.hero || '').trim()) return String(saved.fields.hero).trim();
+    var st = images.thumbMakerState;
+    if(st && String(st.mainText || '').trim()) return String(st.mainText).trim();
+    if(st && st.fields && String(st.fields.hero || '').trim()) return String(st.fields.hero).trim();
+    if(String(images.selectedThumbCopy || '').trim()) return String(images.selectedThumbCopy).trim();
+    return '';
+  }
+  function plannerThumbPanelColorInfo(content){
+    var images = plannerThumbImagesOf(content);
+    var saved = images.thumbMakerSaved || {};
+    var st = images.thumbMakerState || {};
+    var color = plannerThumbNormHex(saved.panelColor || st.panelColor);
+    var override = saved.panelColorOverride === true || st.panelColorOverride === true;
+    var style = String(saved.panelStyle || st.panelStyle || '').trim();
+    var solid = saved.panelSolid === true || st.panelSolid === true || style === 'solid';
+    var gradient = saved.panelSolid === false || st.panelSolid === false || style === 'gradient';
+    if(color || solid || gradient){
+      return { known: true, color: color, override: override, solid: solid, gradient: gradient, style: style };
+    }
+    var catHint = saved.programCatId != null ? saved.programCatId : (st.programCatId != null ? st.programCatId : (st.catId != null ? st.catId : saved.catId));
+    if(catHint != null && catHint !== ''){
+      var inferred = plannerThumbProgramColor({ catId: catHint, programCatId: catHint });
+      if(inferred) return { known: true, color: plannerThumbNormHex(inferred), override: false, inferred: true, solid: false, gradient: false };
+    }
+    return { known: false, color: '', override: false, solid: false, gradient: false };
+  }
+  function plannerInspectThumbPrecheck(input){
+    input = input || {};
+    var draft = input.draft || input;
+    var content = input.content || draft.content || {};
+    var card = {
+      catId: input.catId != null ? input.catId : draft.catId,
+      programCatId: draft.programCatId,
+      program: draft.program || draft.programName || '',
+      topic: draft.topic || draft.cardTitle || '',
+      angle: draft.angle || '',
+      sourceNote: draft.sourceNote || '',
+      writingBrief: draft.writingBrief || '',
+      rationale: draft.rationale || '',
+      cardTitle: draft.cardTitle || ''
+    };
+    var reasons = [];
+    var exempt = plannerThumbHolidayGreetingExempt(card);
+    var saved = plannerThumbSavedRecord(content);
+    var hasCover = plannerThumbHasReelCover(content);
+    if(!saved && !hasCover){
+      reasons.push({
+        code: 'thumb-missing',
+        short: '썸네일 없음',
+        msg: '저장된 썸네일이 없습니다. 썸네일 만들기에서 저장한 뒤 검수 마침을 눌러 주세요.'
+      });
+    }
+    if(saved && !exempt){
+      if(!plannerThumbMainText(content)){
+        reasons.push({
+          code: 'thumb-main',
+          short: '메인 문구 없음',
+          msg: '썸네일에 메인 문구가 없습니다. 일상·회원 변화 글도 메인 문구가 필요합니다.'
+        });
+      }
+      var panel = plannerThumbPanelColorInfo(content);
+      var want = plannerThumbNormHex(plannerThumbProgramColor(card));
+      var sample = input.panelSample || (content && content.images && content.images.thumbMakerSaved && content.images.thumbMakerSaved.panelSample) || null;
+      var colorFail = false;
+      var colorMsg = '썸네일에 프로그램 색 단색 패널이 없습니다. 같은 계열의 어두운 그라데이션은 통과하지 않습니다. 썸네일 만들기에서 프로그램 색 패널로 다시 저장해 주세요.';
+      if(sample && sample.known){
+        if(sample.gradientOnly || !sample.solid || (want && sample.color && !plannerThumbColorsClose(sample.color, want) && !panel.override)){
+          colorFail = true;
+        }
+      } else if(panel.gradient || (panel.known && panel.solid === false && panel.color && want && !plannerThumbColorsClose(panel.color, want) && !panel.override)){
+        colorFail = true;
+      } else if(panel.known && want && panel.color && !plannerThumbColorsClose(panel.color, want) && !panel.override){
+        colorFail = true;
+        colorMsg = '썸네일 패널 색이 프로그램 색(' + want + ')과 다릅니다. 썸네일 만들기에서 프로그램 색 단색 패널로 다시 저장해 주세요.';
+      } else if(panel.known && panel.inferred && !panel.solid){
+        colorFail = true;
+      } else if(!panel.solid && !(sample && sample.solid)){
+        colorFail = true;
+      }
+      if(colorFail){
+        reasons.push({
+          code: 'thumb-color',
+          short: '패널 색 다름',
+          msg: colorMsg
+        });
+      }
+    }
+    return { ok: reasons.length === 0, reasons: reasons, exempt: exempt };
+  }
+  function plannerInspectThumbPrecheckMessage(result){
+    result = result || {};
+    var reasons = Array.isArray(result.reasons) ? result.reasons : [];
+    if(!reasons.length) return '';
+    return reasons.map(function(row){ return row.msg; }).join(' ');
+  }
+  function plannerBodyEditedAfterInspect(draft){
+    if(!draft || !plannerNormalizeInspectDone(draft.inspectDone)) return false;
+    return !!String(draft.bodyEditedAfterInspectAt || '').trim();
+  }
+  function plannerBodyEditedAfterInspectLabel(iso){
+    var ms = Date.parse(iso || '');
+    if(isNaN(ms)) return '';
+    var d = new Date(ms);
+    var hh = d.getHours();
+    var mm = d.getMinutes();
+    return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + (hh < 10 ? '0' : '') + hh + ':' + (mm < 10 ? '0' : '') + mm;
+  }
   // 검토 완료로 처음 바뀐 한 번만 발행 알림을 보낸다. 예약 완료·같은 상태 재클릭은 보내지 않는다.
   function plannerReviewNotifyPlan(prevStatus, nextStatus){
     var prev = plannerNormalizeReviewStatus(prevStatus);
@@ -1169,6 +1438,14 @@ var PlannerSyncRules = (function(){
     }
     if(Object.prototype.hasOwnProperty.call(incoming, 'inspectDone')){
       target.inspectDone = plannerNormalizeInspectDone(incoming.inspectDone);
+    }
+    if(Object.prototype.hasOwnProperty.call(incoming, 'inspectDoneAt')){
+      if(incoming.inspectDoneAt) target.inspectDoneAt = String(incoming.inspectDoneAt);
+      else delete target.inspectDoneAt;
+    }
+    if(Object.prototype.hasOwnProperty.call(incoming, 'bodyEditedAfterInspectAt')){
+      if(incoming.bodyEditedAfterInspectAt) target.bodyEditedAfterInspectAt = String(incoming.bodyEditedAfterInspectAt);
+      else delete target.bodyEditedAfterInspectAt;
     }
     // 에디터 서식 확인은 검수 상태(review/reviewed/scheduled)와 따로 둔다.
     if(Object.prototype.hasOwnProperty.call(incoming, 'editorFormatChecked')){
@@ -3173,6 +3450,22 @@ var PlannerSyncRules = (function(){
     plannerMergeInspectDone: plannerMergeInspectDone,
     plannerHasReviewVisual: plannerHasReviewVisual,
     plannerReviewReady: plannerReviewReady,
+    PLANNER_THUMB_PROGRAM_COLORS: PLANNER_THUMB_PROGRAM_COLORS,
+    plannerThumbNormHex: plannerThumbNormHex,
+    plannerThumbColorsClose: plannerThumbColorsClose,
+    plannerThumbSameFamilyDark: plannerThumbSameFamilyDark,
+    plannerThumbAnalyzePanelBand: plannerThumbAnalyzePanelBand,
+    PLANNER_THUMB_PANEL_TOLERANCE: PLANNER_THUMB_PANEL_TOLERANCE,
+    plannerThumbProgramCat: plannerThumbProgramCat,
+    plannerThumbProgramColor: plannerThumbProgramColor,
+    plannerThumbHolidayGreetingExempt: plannerThumbHolidayGreetingExempt,
+    plannerThumbSavedRecord: plannerThumbSavedRecord,
+    plannerThumbMainText: plannerThumbMainText,
+    plannerThumbPanelColorInfo: plannerThumbPanelColorInfo,
+    plannerInspectThumbPrecheck: plannerInspectThumbPrecheck,
+    plannerInspectThumbPrecheckMessage: plannerInspectThumbPrecheckMessage,
+    plannerBodyEditedAfterInspect: plannerBodyEditedAfterInspect,
+    plannerBodyEditedAfterInspectLabel: plannerBodyEditedAfterInspectLabel,
     plannerPreferReviewStatus: plannerPreferReviewStatus,
     plannerMergeReviewStatus: plannerMergeReviewStatus,
     plannerNeedsRereview: plannerNeedsRereview,

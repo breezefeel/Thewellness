@@ -95,12 +95,12 @@ Object.keys(expect).forEach(function(id){
 ['0', '1', '2', '3', '4', '5'].forEach(function(id){
   var hex = expect[id];
   var same = new RegExp(id + ':\\s*\\{[^}]*tint:\\s*\'' + hex + '\'[^}]*tint2:\\s*\'' + hex + '\'[^}]*glow:\\s*\'' + hex + '\'');
-  assert(same.test(colorBlock), 'program ' + id + ' thumbnail gradient uses ' + hex);
-  var ratio = ctx.thumbScrimContrastOnWhite_(black, hex, 0.38);
-  assert(ratio >= 4.5, hex + ' white text on brand wash ' + ratio.toFixed(2) + ' >= 4.5');
+  assert(same.test(colorBlock), 'program ' + id + ' thumbnail panel uses ' + hex);
 });
-assert(src.indexOf('function paintThumbBottomScrim_') >= 0, 'both layouts share the darker scrim');
-assert((src.match(/paintThumbBottomScrim_\(/g) || []).length >= 3, 'template and sian A both paint the shared scrim');
+assert(src.indexOf('function paintThumbBottomScrim_') >= 0, 'both layouts share the solid panel painter');
+assert((src.match(/paintThumbBottomScrim_\(/g) || []).length >= 3, 'template and sian A both paint the shared panel');
+var scrimFn = src.slice(src.indexOf('function paintThumbBottomScrim_'), src.indexOf('function thumbPanelTextColor_'));
+assert(scrimFn.indexOf('ctx.fillStyle = panel') >= 0 && scrimFn.indexOf('thumbScrimBlackStops_') < 0, 'default thumbnail panel is a solid program color, not a dark gradient');
 
 if(fail){
   console.log(fail + ' failed');

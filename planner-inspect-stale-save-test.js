@@ -40,14 +40,20 @@ var staleBody = {
   insta: { caption: '이전 인스타' },
   threads: { body: '이전 쓰레드' },
   news: { naver: { body: '이전 소식' } },
-  images: { selectedThumbCopy: '이전 문구' }
+  images: {
+    selectedThumbCopy: '이전 문구',
+    thumbMakerSaved: { fileName: 'thumb.jpg', mainText: '이전 문구', panelColor: '#3574D7', panelSolid: true, panelStyle: 'solid', fields: { hero: '이전 문구' } }
+  }
 };
 var freshBody = {
   blog: { problem: '서버 최신 문제', selfCare: '서버 최신 셀프', explanation: '서버 최신 설명' },
   insta: { caption: '서버 최신 인스타' },
   threads: { body: '서버 최신 쓰레드' },
   news: { naver: { body: '서버 최신 소식' } },
-  images: { selectedThumbCopy: '이전 문구' }
+  images: {
+    selectedThumbCopy: '이전 문구',
+    thumbMakerSaved: { fileName: 'thumb.jpg', mainText: '이전 문구', panelColor: '#3574D7', panelSolid: true, panelStyle: 'solid', fields: { hero: '이전 문구' } }
+  }
 };
 
 assert(grab('commitDraftInspectDone_').indexOf('saveFocusedReviewStatus_') >= 0, '검수 마침은 상태 전용 저장을 탄다');
@@ -179,6 +185,9 @@ function makeInspectCtx(opts){
     'rememberFetchedDraftFieldBases_', 'localCardHasMatchingBlob_', 'blobKeysNeedingFetch_',
     'omittedBinaryKeysFromRows_',
     'applyServerDraftCardRows_', 'paintRefreshedDraftCard_', 'commitDraftInspectDone_',
+    'thumbPanelSampleCacheKey_', 'readThumbPanelSampleCache_', 'writeThumbPanelSampleCache_',
+    'thumbSavedImageUrl_', 'sampleThumbPanelFromContent_', 'ensureThumbPanelSample_',
+    'inspectThumbPrecheckForDraft_', 'inspectThumbPrecheckBlocks_',
     'inspectAfterServerRefresh_', 'setDraftInspectDone_'
   ].forEach(function(name){ vm.runInContext(grab(name), ctx); });
   ctx.setDraftInspectDone_ = ctx.setDraftInspectDone_ || vm.runInContext('setDraftInspectDone_', ctx);
@@ -292,15 +301,16 @@ Promise.resolve(staleInspect.setDraftInspectDone_(CARD, true, { preventDefault: 
     blog: { problem: '서버 최신 문제', selfCare: '서버 최신 셀프', explanation: '서버 최신 설명', title: '' },
     insta: { caption: '서버 최신 인스타' },
     threads: { body: '서버 최신 쓰레드' },
-    news: { naver: { body: '서버 최신 소식' } }
+    news: { naver: { body: '서버 최신 소식' } },
+    images: clone(staleBody.images)
   };
   sameRev.state.published[CARD] = { content: clone(sameRev.state._sheetBaselineContent) };
   sameRev.fetchDraftCardFromServer_ = function(){
     return Promise.resolve({
       ok: true,
       rows: [
-        { key: 'published:' + CARD, revision: 7, value: { content: { blog: { problem: '서버 최신 문제', selfCare: '서버 최신 셀프', explanation: '서버 최신 설명' }, insta: { caption: '서버 최신 인스타' }, threads: { body: '서버 최신 쓰레드' }, news: { naver: { body: '서버 최신 소식' } } } } },
-        { key: 'generated:' + CARD, revision: 7, value: { blog: { problem: '서버 최신 문제', selfCare: '서버 최신 셀프', explanation: '서버 최신 설명' } } }
+        { key: 'published:' + CARD, revision: 7, value: { content: { blog: { problem: '서버 최신 문제', selfCare: '서버 최신 셀프', explanation: '서버 최신 설명' }, insta: { caption: '서버 최신 인스타' }, threads: { body: '서버 최신 쓰레드' }, news: { naver: { body: '서버 최신 소식' } }, images: clone(staleBody.images) } } },
+        { key: 'generated:' + CARD, revision: 7, value: { blog: { problem: '서버 최신 문제', selfCare: '서버 최신 셀프', explanation: '서버 최신 설명' }, images: clone(staleBody.images) } }
       ]
     });
   };
@@ -310,15 +320,15 @@ Promise.resolve(staleInspect.setDraftInspectDone_(CARD, true, { preventDefault: 
   }).then(function(){
     var thumb = 'data:image/jpeg;base64,THUMBKEEP';
     var omitted = makeInspectCtx();
-    omitted.state.published[CARD] = { content: { blog: clone(staleBody.blog), images: { thumbMakerSaved: { dataUrl: thumb, fileName: 'done.jpg' } } } };
+    omitted.state.published[CARD] = { content: { blog: clone(staleBody.blog), images: { thumbMakerSaved: { dataUrl: thumb, fileName: 'done.jpg', mainText: '메인', panelColor: '#3574D7', panelSolid: true, panelStyle: 'solid', fields: { hero: '메인' } } } } };
     omitted.state.generatedOnly[CARD] = clone(omitted.state.published[CARD].content);
     omitted.state._sheetBaselineContent = clone(omitted.state.published[CARD].content);
     omitted.fetchDraftCardFromServer_ = function(){
       return Promise.resolve({
         ok: true,
         rows: [
-          { key: 'published:' + CARD, revision: 8, value: { content: { blog: clone(freshBody.blog), images: { thumbMakerSaved: { dataUrl: '__OMITTED_BINARY__:abc123', fileName: 'done.jpg' } } } } },
-          { key: 'generated:' + CARD, revision: 8, value: { blog: clone(freshBody.blog), images: { thumbMakerSaved: { dataUrl: '__OMITTED_BINARY__:abc123', fileName: 'done.jpg' } } } }
+          { key: 'published:' + CARD, revision: 8, value: { content: { blog: clone(freshBody.blog), images: { thumbMakerSaved: { dataUrl: '__OMITTED_BINARY__:abc123', fileName: 'done.jpg', mainText: '메인', panelColor: '#3574D7', panelSolid: true, panelStyle: 'solid', fields: { hero: '메인' } } } } } },
+          { key: 'generated:' + CARD, revision: 8, value: { blog: clone(freshBody.blog), images: { thumbMakerSaved: { dataUrl: '__OMITTED_BINARY__:abc123', fileName: 'done.jpg', mainText: '메인', panelColor: '#3574D7', panelSolid: true, panelStyle: 'solid', fields: { hero: '메인' } } } } }
         ]
       });
     };

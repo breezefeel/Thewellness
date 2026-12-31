@@ -46,6 +46,7 @@ var names = [
 ];
 var ctx = { console: console, Date: Date, JSON: JSON, Object: Object, Array: Array, String: String, parseInt: parseInt, isFinite: isFinite, Math: Math };
 ctx.THUMB_CARD_STATE_MAX_CHARS = 8000;
+ctx.isThumbHolidayGreetingExempt_ = function(){ return false; };
 vm.createContext(ctx);
 vm.runInContext(names.map(grab).join('\n'), ctx);
 
@@ -119,8 +120,8 @@ var dailyCard = ctx.thumbMakerCardStateFromEditor_({
   typeScale: 1,
   fileName: '일상 2.jpg'
 }, savedAt);
-assert(ctx.pickThumbRestoreSource_(dailyLocal, dailyCard, 6) === 'card', 'daily share ignores a non-photo workspace');
-assert(dailyCard.programMode === 'photo' && dailyCard.sizeKey === '4x5' && dailyCard.outFocus === false, 'daily share state stays photo-only');
+assert(ctx.pickThumbRestoreSource_(dailyLocal, dailyCard, 6) === 'local', 'daily share can restore a text workspace');
+assert(dailyCard.sizeKey === '4x5', 'daily share stays 4:5');
 assert(ctx.thumbMakerEditsUnsaved_(dailyCard, dailyCard, 'generated', 6) === false, 'restored daily state is saved');
 
 var dirty = JSON.parse(JSON.stringify(editor));

@@ -179,10 +179,10 @@ assert(F.wrapperFieldsChanged(pubBase, pubTopic, 'published:' + CARD) === true,
 
 var indexSrc = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
 var swSrc = fs.readFileSync(path.join(dir, 'planner-sw.js'), 'utf8');
-assert(indexSrc.indexOf('planner.js?v=550') >= 0, 'planner.js 캐시 버전');
+assert(indexSrc.indexOf('planner.js?v=552') >= 0, 'planner.js 캐시 버전');
 assert(indexSrc.indexOf('planner-field-sync.js?v=16') >= 0, '칸 저장 스크립트 버전');
-assert(swSrc.indexOf("planner-static-v520") >= 0, '서비스워커 캐시 버전');
-assert(src.indexOf("planner-sw.js?v=500") >= 0, '서비스워커 스크립트 버전');
+assert(swSrc.indexOf("planner-static-v522") >= 0, '서비스워커 캐시 버전');
+assert(src.indexOf("planner-sw.js?v=502") >= 0, '서비스워커 스크립트 버전');
 
 console.log(fail ? ('FAILED ' + fail) : 'ALL PASS');
 process.exit(fail ? 1 : 0);

@@ -2160,6 +2160,25 @@ font-size: 10px; padding: 2px 7px; border-radius: 4px; font-weight: 700;
 .badge-ch-image { background: #DBEAFE; color: #1D4ED8; }
 .badge-gen { background: #DBEAFE; color: #2563EB; }
 .badge-lint { background: #FFFBEB; color: #B45309; border: 1px solid #FDE68A; }
+.badge-thumb-warn, .badge-body-after-inspect {
+  appearance: none; border: 1px solid #FECACA; background: #FEF2F2; color: #991B1B;
+  border-radius: 999px; padding: 2px 6px; font: inherit; font-size: 10px; font-weight: 800;
+  line-height: 1.35; cursor: pointer; white-space: nowrap;
+}
+.thumb-warn-detail {
+  display: block; flex: 1 1 100%; margin-top: 4px; font-size: 11px; font-weight: 600;
+  color: #7F1D1D; line-height: 1.4; white-space: normal;
+}
+.thumb-warn-detail[hidden] { display: none; }
+.sheet-inspect-autocheck { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+.sheet-inspect-autocheck.is-ok { display: block; margin: 0 0 10px; font-size: 12px; font-weight: 700; color: #047857; }
+.thumb-panel-color-row { margin: 0 0 10px; }
+.thumb-panel-swatch {
+  display: inline-block; width: 18px; height: 18px; border-radius: 4px;
+  border: 1px solid rgba(15,23,42,.2); vertical-align: middle;
+}
+.thumb-panel-color-label { font-size: 12px; font-weight: 700; color: #374151; }
+.thumb-panel-color-input { width: 44px; height: 32px; padding: 0; border: 0; background: transparent; }
 .badge-plan { background: #FEF3C7; color: #B45309; }
 .badge-plan-stale { background: #F3F4F6; color: #6B7280; }
 .badge-thought { background: #F5F3FF; color: #6D28D9; }
@@ -6609,8 +6628,9 @@ a.ops-kw-btn {
 .draft-card.topic-line .topic-line-meta {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
-  flex: 0 0 auto;
+  flex: 0 1 auto;
   font-size: 11px;
   font-weight: 700;
 }

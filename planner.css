@@ -3111,10 +3111,10 @@ white-space: nowrap; min-height: 26px;
 /* 상단 전체 복사 바 */
 .sheet-fullcopy-bar { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; flex-wrap: wrap; }
 .sheet-blog-count { flex: 1 1 140px; min-width: 0; font-size: 12px; line-height: 1.35; color: #374151; }
-.sheet-blog-help { margin: 0 0 8px; border: 1px solid #E5E7EB; border-radius: 8px; background: #F9FAFB; }
-.sheet-blog-help > summary { cursor: pointer; padding: 6px 10px; font-size: 12px; font-weight: 700; color: #4B5563; }
-.sheet-blog-help-body { padding: 0 10px 8px; }
-.sheet-blog-help-body p, .sheet-blog-help .blog-menu-hint { margin: 4px 0; font-size: 12px; line-height: 1.45; color: #4B5563; }
+.sheet-blog-help, .sheet-writing-rules { margin: 0 0 8px; border: 1px solid #E5E7EB; border-radius: 8px; background: #F9FAFB; }
+.sheet-blog-help > summary, .sheet-writing-rules > summary { cursor: pointer; padding: 6px 10px; font-size: 12px; font-weight: 700; color: #4B5563; }
+.sheet-blog-help-body, .sheet-writing-rules-body { padding: 0 10px 8px; }
+.sheet-blog-help-body p, .sheet-blog-help .blog-menu-hint, .sheet-writing-rules-body p { margin: 4px 0; font-size: 12px; line-height: 1.45; color: #4B5563; }
 .sheet-manual-publish { flex-shrink: 0; padding: 0 14px 4px; background: #fff; border-bottom: 1px solid #F3F4F6; }
 .sheet-manual-publish:empty, .sheet-manual-publish[hidden] { display: none !important; }
 .ops-manual-pub-fold { margin: 0; }

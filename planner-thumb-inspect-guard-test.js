@@ -57,14 +57,14 @@ var navy = R.plannerInspectThumbPrecheck({
   catId: 0,
   content: { images: { thumbMakerSaved: { fileName: 'thumb.jpg', mainText: '목이 뻐근할 때', panelColor: '#1D3E99', panelSolid: true, panelStyle: 'solid' } } }
 });
-assert(navy.ok === false && navy.reasons.some(function(r){ return r.code === 'thumb-color'; }), '프로그램 색이 아니면 막는다');
+assert(navy.ok === true, '포인트 색이 달라도 자동으로 막지 않는다');
 
 var unknownColor = R.plannerInspectThumbPrecheck({
   draft: { catId: 1, topic: '리얼 글' },
   catId: 1,
   content: { images: { thumbMakerSaved: { fileName: 'thumb.jpg', mainText: '아침 첫걸음' } } }
 });
-assert(unknownColor.ok === false && unknownColor.reasons.some(function(r){ return r.code === 'thumb-color'; }), '단색 패널을 확인할 수 없으면 막는다');
+assert(unknownColor.ok === true, '색 자동 판정 없이 메인 문구만 있으면 통과한다');
 
 function bandPixels_(hex, gradientTo){
   var w = 40, h = 50;
@@ -107,7 +107,7 @@ var gradMeta = R.plannerInspectThumbPrecheck({
   catId: 5,
   content: { images: { thumbMakerSaved: { fileName: 'real.jpg', mainText: '움직임', panelColor: '#0F6D67', panelStyle: 'gradient', panelSolid: false } } }
 });
-assert(gradMeta.ok === false && gradMeta.reasons.some(function(r){ return r.code === 'thumb-color'; }), '그라데이션 메타데이터는 막는다');
+assert(gradMeta.ok === true, '그라데이션 오버레이는 검수 마침을 막지 않는다');
 
 var sampledGrad = R.plannerInspectThumbPrecheck({
   draft: { catId: 5, topic: 'Re:Al 글' },
@@ -115,21 +115,21 @@ var sampledGrad = R.plannerInspectThumbPrecheck({
   content: { images: { thumbMakerSaved: { fileName: 'real.jpg', mainText: '움직임', panelColor: '#0F6D67', panelSolid: true } } },
   panelSample: R.plannerThumbAnalyzePanelBand(realGrad.pixels, realGrad.w, realGrad.h, '#0F6D67')
 });
-assert(sampledGrad.ok === false && sampledGrad.reasons.some(function(r){ return r.code === 'thumb-color'; }), '저장된 그림이 어두운 그라데이션이면 메타데이터가 있어도 막는다');
+assert(sampledGrad.ok === true, '어두운 남색 그라데이션은 검수 마침을 막지 않는다');
 
 var inferredNavy = R.plannerInspectThumbPrecheck({
   draft: { catId: 1, topic: '리얼 글' },
   catId: 1,
   content: { images: { thumbMakerSaved: { fileName: 'thumb.jpg', mainText: '아침 첫걸음' }, thumbMakerState: { catId: 3 } } }
 });
-assert(inferredNavy.ok === false && inferredNavy.reasons.some(function(r){ return r.code === 'thumb-color'; }), '저장된 카테고리로 패널 색을 알 수 있으면 검사한다');
+assert(inferredNavy.ok === true, '포인트 색은 자동으로 검수 마침을 막지 않는다');
 
 var okCard = R.plannerInspectThumbPrecheck({
   draft: { catId: 1, topic: '리얼 글' },
   catId: 1,
   content: { images: { thumbMakerSaved: { fileName: 'thumb.jpg', mainText: '아침 첫걸음', panelColor: '#129F74', panelSolid: true, panelStyle: 'solid' } } }
 });
-assert(okCard.ok === true, '메인 문구와 프로그램 색 단색 패널이 맞으면 통과');
+assert(okCard.ok === true, '메인 문구가 있으면 통과');
 
 var holiday = R.plannerInspectThumbPrecheck({
   draft: { catId: 6, topic: '설날 기념일 인사' },
@@ -147,16 +147,17 @@ assert(src.indexOf('글자 썸네일 없음') < 0 && src.indexOf('글자 썸네�
 assert(guide.indexOf('글자 썸네일을 올리지 않는다') < 0 && guide.indexOf('글자를 올리지 않는다') < 0, '콘텐츠 기준에서 글자 없는 썸네일 규칙을 거둔다');
 assert(guide.indexOf('모든 카드의 썸네일에는 메인 문구가 있어야 한다') >= 0, '콘텐츠 기준에 메인 문구 규칙');
 assert(guide.indexOf('기념일 인사') >= 0 && guide.indexOf('#3574D7') >= 0 && guide.indexOf('#129F74') >= 0, '콘텐츠 기준에 예외와 프로그램 색');
-assert(src.indexOf('저장된 썸네일에 메인 문구가 있다') >= 0 && src.indexOf('프로그램 색 단색 패널이 있다') >= 0, '검수 체크리스트에 썸네일 규칙');
-assert(src.indexOf('thumbPanelColorControlsHTML_') >= 0 && src.indexOf('프로그램 색') >= 0 && src.indexOf('색 바꾸기') >= 0, '썸네일 만들기에서 패널 색을 잠근다');
-assert(src.indexOf('lockThumbPanelColorToProgram_') >= 0 && src.indexOf('panelColor:') >= 0, '저장할 때 패널 색 메타데이터를 남긴다');
+assert(src.indexOf('저장된 썸네일에 메인 문구가 있다') >= 0 && src.indexOf('프로그램 색 포인트(바·밑줄·태그)가 카드 프로그램과 맞다') >= 0, '검수 체크리스트에 썸네일 규칙');
+assert(src.indexOf('D 사진 오버레이') >= 0 && src.indexOf('바·밑줄·태그') >= 0, '썸네일 만들기 기본은 D 오버레이다');
+assert(src.indexOf('overlayStyle:') >= 0 && src.indexOf('accentColor:') >= 0, '저장할 때 D 포인트 색을 남긴다');
 assert(grab('setDraftInspectDone_').indexOf('inspectThumbPrecheckBlocks_') >= 0, '검수 마침은 자동 점검을 탄다');
 assert(grab('onSheetMarkReviewed_').indexOf('inspectThumbPrecheckBlocks_') < 0, '원장 최종 검토 완료는 이 점검으로 막지 않는다');
 assert(src.indexOf('검수 후 본문 수정됨') >= 0 && src.indexOf('badge-thumb-warn') >= 0, '카드와 체크리스트에 짧은 경고 배지');
 assert(css.indexOf('.badge-thumb-warn') >= 0 && css.indexOf('.thumb-panel-swatch') >= 0, '경고 배지와 패널 색 스타일');
-assert(index.indexOf('planner.js?v=552') >= 0 && index.indexOf('planner-sync-rules.js?v=467') >= 0 && index.indexOf('planner.css?v=465') >= 0, '캐시 버전을 올렸다');
-assert(src.indexOf('function paintThumbBottomScrim_') >= 0 && grab('paintThumbBottomScrim_').indexOf('createLinearGradient') >= 0 && grab('paintThumbBottomScrim_').indexOf('ctx.fillStyle = panel') >= 0, '썸네일 메이커는 단색 패널을 기본으로 칠한다');
-assert(grab('paintThumbBottomScrim_').indexOf('thumbScrimBlackStops_') < 0, '기본 패널은 검은 그라데이션만 깔지 않는다');
+assert(index.indexOf('planner.js?v=553') >= 0 && index.indexOf('planner-sync-rules.js?v=468') >= 0 && index.indexOf('planner.css?v=466') >= 0, '캐시 버전을 올렸다');
+assert(src.indexOf('function paintThumbBottomScrim_') >= 0 && grab('paintThumbBottomScrim_').indexOf('rgba(11,20,36') >= 0, '썸네일 메이커는 어두운 남색 오버레이를 기본으로 칠한다');
+assert(src.indexOf('function paintThumbOverlayDAccents_') >= 0 && src.indexOf('thumbOverlayAccentHex_') >= 0, '프로그램 색은 바·밑줄·태그에 쓴다');
+assert(guide.indexOf('D 사진 오버레이') >= 0 && guide.indexOf('단색 패널 잠금') >= 0, '콘텐츠 기준이 D 기준이다');
 
 var inspectCtx = {
   PlannerSyncRules: R,

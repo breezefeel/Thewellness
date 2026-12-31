@@ -1052,32 +1052,6 @@ var PlannerSyncRules = (function(){
           msg: '썸네일에 메인 문구가 없습니다. 일상·회원 변화 글도 메인 문구가 필요합니다.'
         });
       }
-      var panel = plannerThumbPanelColorInfo(content);
-      var want = plannerThumbNormHex(plannerThumbProgramColor(card));
-      var sample = input.panelSample || (content && content.images && content.images.thumbMakerSaved && content.images.thumbMakerSaved.panelSample) || null;
-      var colorFail = false;
-      var colorMsg = '썸네일에 프로그램 색 단색 패널이 없습니다. 같은 계열의 어두운 그라데이션은 통과하지 않습니다. 썸네일 만들기에서 프로그램 색 패널로 다시 저장해 주세요.';
-      if(sample && sample.known){
-        if(sample.gradientOnly || !sample.solid || (want && sample.color && !plannerThumbColorsClose(sample.color, want) && !panel.override)){
-          colorFail = true;
-        }
-      } else if(panel.gradient || (panel.known && panel.solid === false && panel.color && want && !plannerThumbColorsClose(panel.color, want) && !panel.override)){
-        colorFail = true;
-      } else if(panel.known && want && panel.color && !plannerThumbColorsClose(panel.color, want) && !panel.override){
-        colorFail = true;
-        colorMsg = '썸네일 패널 색이 프로그램 색(' + want + ')과 다릅니다. 썸네일 만들기에서 프로그램 색 단색 패널로 다시 저장해 주세요.';
-      } else if(panel.known && panel.inferred && !panel.solid){
-        colorFail = true;
-      } else if(!panel.solid && !(sample && sample.solid)){
-        colorFail = true;
-      }
-      if(colorFail){
-        reasons.push({
-          code: 'thumb-color',
-          short: '패널 색 다름',
-          msg: colorMsg
-        });
-      }
     }
     return { ok: reasons.length === 0, reasons: reasons, exempt: exempt };
   }

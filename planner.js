@@ -28534,7 +28534,7 @@ function setupPlannerServiceWorker_(){
   } catch(eOff){}
   // 첫 화면 이후에만 등록 — URL 이동 자체가 SW에 막히지 않게
   var registerLater_ = function(){
-    navigator.serviceWorker.register('planner-sw.js?v=502').then(function(reg){
+    navigator.serviceWorker.register('planner-sw.js?v=503').then(function(reg){
       try { reg.update(); } catch(eUp){}
       if(reg.waiting) suggestPlannerSwRefresh_('waiting');
       reg.addEventListener('updatefound', function(){
@@ -33881,15 +33881,7 @@ function inspectThumbPrecheckForDraft_(draft){
   var catId = null;
   try { catId = typeof getCatIdFromDraftId_ === 'function' ? getCatIdFromDraftId_(draft.id) : draft.catId; } catch(eCat){ catId = draft.catId; }
   var sample = readThumbPanelSampleCache_(draft.id, content);
-  if(!sample && content && thumbSavedImageUrl_(content)){
-    try {
-      ensureThumbPanelSample_(draft).then(function(){
-        try { renderMain(); } catch(eRender){}
-        try { mountSheetInspectPanel_(); } catch(ePanel){}
-      });
-    } catch(eKick){}
-  }
-  return PlannerSyncRules.plannerInspectThumbPrecheck({ draft: draft, content: content || {}, catId: catId, panelSample: sample });
+  return PlannerSyncRules.plannerInspectThumbPrecheck({ draft: draft, content: content || {}, catId: catId });
 }
 function inspectThumbPrecheckBlocks_(draft){
   var result = inspectThumbPrecheckForDraft_(draft);
@@ -34085,8 +34077,8 @@ function inspectChecklistCatalog_(){
     { id: 'popular-proof', group: '공통', text: '잘되고 있음을 보여 주는 글이면 실제로 있었던 일이고, 고객 대상 글에는 끝에 고객이 할 수 있는 행동이 있으며, 지어낸 인기·마감 이야기가 아니다' },
     { id: 'visual', group: '썸네일·릴스', text: '4:5/9:16 비율, 금지어·오타 없음, 얼굴 블러, 브랜드 색상·문구가 맞다' },
     { id: 'thumb-main', group: '썸네일·릴스', text: '저장된 썸네일에 메인 문구가 있다. 일상·회원 변화 글도 같다. 예외는 미카닥 기념일 인사뿐이다' },
-    { id: 'thumb-color', group: '썸네일·릴스', text: '썸네일 하단에 프로그램 색 단색 패널이 있다. 도수 #3574D7, 리얼무브먼트 #129F74, 리얼페이스 #E1671F, CMT #1D3E99, IFC #C81F47, Re:Al #0F6D67. 같은 계열의 어두운 그라데이션은 해당하지 않는다' },
-    { id: 'thumb-ready', group: '썸네일·릴스', text: '썸네일이 저장된 뒤에만 검수 마침을 누른다. 메인 문구가 없거나 패널 색이 다르면 검수 마침이 막힌다' },
+    { id: 'thumb-color', group: '썸네일·릴스', text: '프로그램 색 포인트(바·밑줄·태그)가 카드 프로그램과 맞다. 도수 #3574D7, 리얼무브먼트 #129F74, 리얼페이스 #E1671F, CMT #1D3E99, IFC #C81F47, Re:Al #0F6D67' },
+    { id: 'thumb-ready', group: '썸네일·릴스', text: '썸네일이 저장된 뒤에만 검수 마침을 누른다. 메인 문구가 없으면 검수 마침이 막힌다' },
     { id: 'reel-cut', group: '썸네일·릴스', text: '3초 이후 배경 설명은 컷아웃하고 핵심으로 바로 진입한다' }
   ];
 }
@@ -34107,7 +34099,7 @@ function inspectRejectCatalog_(){
     '잘되고 있음을 보여 주는 글이 지어낸 인기·마감 이야기이거나, 고객 대상인데 끝에 고객이 할 수 있는 행동이 없으면 반려',
     '릴스에서 3초 이후에도 배경 설명이 이어지고 핵심으로 바로 들어가지 않으면 반려',
     '저장된 썸네일이 없거나 메인 문구가 없으면 반려. 일상·회원 변화 글도 같다. 미카닥 기념일 인사만 예외',
-    '썸네일 패널 색이 프로그램 색과 다르면 반려'
+    '프로그램 색 포인트(바·밑줄·태그)가 카드 프로그램과 다르면 반려'
   ];
 }
 function readInspectCardStore_(){
@@ -34153,7 +34145,7 @@ function renderOpsInspectGuideHTML_(){
       '<li>검수이는 글·이미지를 직접 수정하거나 게시하지 않습니다.</li>' +
       '<li>기준에 못 미치면 구체적 사유와 함께 반려합니다.</li>' +
       '<li>통과하면 <strong>검수 마침</strong>까지만 누릅니다. 카드는 <strong>최종 검토</strong>로 넘어가고, 최종 결정은 원장님만 합니다.</li>' +
-      '<li>썸네일이 없거나 메인 문구가 없거나 프로그램 색 단색 패널이 없으면 <strong>검수 마침</strong>이 막힙니다. 같은 계열의 어두운 그라데이션도 통과하지 않습니다. 일상·회원 변화 글도 메인 문구가 필요합니다. 예외는 미카닥 기념일 인사뿐입니다.</li>' +
+      '<li>썸네일이 없거나 메인 문구가 없으면 <strong>검수 마침</strong>이 막힙니다. 일상·회원 변화 글도 메인 문구가 필요합니다. 예외는 미카닥 기념일 인사뿐입니다. 프로그램 색 포인트(바·밑줄·태그)가 카드 프로그램과 맞는지는 직접 확인합니다.</li>' +
       '<li>검수 마침 뒤 본문이 바뀌면 카드에 <strong>검수 후 본문 수정됨</strong>이 보입니다. 다시 확인합니다. 원장님의 최종 검토 완료는 막지 않습니다.</li>' +
       '<li>원장님이 고를 사진·문구가 있으면 카드는 <strong>검토 요청</strong>으로 보이고, 선택이 끝나면 다시 <strong>준비 중</strong>으로 돌아가 검수를 받습니다.</li>' +
     '</ul>' +
@@ -34180,7 +34172,7 @@ function renderOpsWritingGuideHTML_(){
       '<li>「하다가 불편하면 바로 멈추세요」는 따라 하는 동작이 분명한 일반인 글에만 둡니다. 카드 날짜가 들어가는 연속 14일 구간에서 다른 카드가 0건이면 넣고, 1건이면 필요할 때만, 2건이면 넣지 않습니다. 관찰·일상 글과 강사 대상 글에는 넣지 않습니다.</li>' +
       '<li><strong>잘되고 있음을 보여 주는 글</strong> · 예약이 모두 차서 네이버 예약 창이 자동으로 닫힌 이야기처럼, 실제로 있었던 일일 때만 가끔 씁니다. 지어낸 인기·마감 이야기는 쓰지 않습니다. 자랑처럼 보이지 않게 겪은 일을 이야기하듯 씁니다. 고객 대상 글은 「예약하기 어렵다」는 인상만 남기지 않도록, 끝에 고객이 할 수 있는 행동 하나를 붙입니다. 예: 「다음 주 화요일 오후는 자리가 있어요」. 업계 사장님에게 묻는 말투는 강사·교육 채널(CMT·IFC·Re:Al)에 더 맞고, 일반 고객 대상 글에서는 피합니다. 자주 쓰면 은근한 자랑으로 보여 반감이 생길 수 있으므로 남발하지 않습니다.</li>' +
       '<li>리얼무브먼트 소식·인스타 지점 줄은 「약수역 3분 · 작전역 2분 · 1:1 예약제」입니다.</li>' +
-      '<li><strong>썸네일</strong> · 모든 카드의 썸네일에 메인 문구를 올립니다. 일상·회원 변화 글도 같습니다. 예외는 미카닥 기념일 인사뿐입니다. 하단은 프로그램 색 단색 패널입니다. 도수 #3574D7, 리얼무브먼트 #129F74, 리얼페이스 #E1671F, CMT #1D3E99, IFC #C81F47, Re:Al #0F6D67. 어두운 그라데이션만 깔지 않습니다.</li>' +
+      '<li><strong>썸네일</strong> · 모든 카드의 썸네일에 메인 문구를 올립니다. 일상·회원 변화 글도 같습니다. 예외는 미카닥 기념일 인사뿐입니다. 기본 스타일은 D 사진 오버레이입니다. 사진 아래가 어두운 남색으로 넘어가고 글자는 흰색입니다. 프로그램 색은 왼쪽 바, 밑줄, 작은 태그에만 씁니다. 도수 #3574D7, 리얼무브먼트 #129F74, 리얼페이스 #E1671F, CMT #1D3E99, IFC #C81F47, Re:Al #0F6D67.</li>' +
     '</ul>' +
     '<h3 class="ops-inspect-h">팀원별 실무 가이드 · 2026-12-26</h3>' +
     '<ul class="ops-inspect-list">' +
@@ -41873,22 +41865,17 @@ function onThumbPanelColorPick_(value){
 }
 function thumbPanelColorControlsHTML_(st){
   st = st || ensureThumbMakerState_();
-  var locked = !st.panelColorOverride;
-  var hex = locked ? thumbProgramPanelColor_(st.catId) : sanitizeCssHexColor_(st.panelColor, thumbProgramPanelColor_(st.catId));
+  var hex = thumbProgramPanelColor_(st.catId);
   var name = '';
   try {
     var programCat = thumbProgramCatIdForMaker_(st.catId);
     name = (THUMB_PROGRAM_COLORS.byCat[programCat] && THUMB_PROGRAM_COLORS.byCat[programCat].name) || '';
   } catch(eName){ name = ''; }
   return '<div class="thumb-panel-color-row" id="thumb-panel-color-row">' +
-    '<label>패널 색</label>' +
+    '<label>D 사진 오버레이</label>' +
     '<div class="thumb-maker-mode-row">' +
       '<span class="thumb-panel-swatch" style="background:' + escapeHtml(hex) + '" aria-hidden="true"></span>' +
-      '<span class="thumb-panel-color-label">' + (locked ? ('프로그램 색' + (name ? ' · ' + escapeHtml(name) : '') + ' · 잠김') : '직접 고른 색') + '</span>' +
-      (locked
-        ? '<button type="button" class="thumb-maker-mode-btn" onclick="setThumbPanelColorOverride_(true)">색 바꾸기</button>'
-        : ('<input type="color" class="thumb-panel-color-input" value="' + escapeHtml(expandCssHexToRgb6_(hex, '#129F74')) + '" onchange="onThumbPanelColorPick_(this.value)" aria-label="패널 색 직접 선택">' +
-           '<button type="button" class="thumb-maker-mode-btn" onclick="setThumbPanelColorOverride_(false)">프로그램 색으로</button>')) +
+      '<span class="thumb-panel-color-label">포인트 색' + (name ? ' · ' + escapeHtml(name) : '') + ' · 바·밑줄·태그</span>' +
     '</div></div>';
 }
 window.setThumbPanelColorOverride_ = setThumbPanelColorOverride_;
@@ -41905,10 +41892,10 @@ function isThumbExpertAudience_(catId){
   if(isNaN(id) || !CATEGORIES[id]) return false;
   return String(CATEGORIES[id].audience || '').indexOf('전문가') >= 0;
 }
-/** auto → 전문가 템플릿, 그 외 시안 A. override 는 template | sianA */
+/** 기본은 D 사진 오버레이. override 는 template | sianA | overlayD */
 function resolveThumbPosterLayout_(catId, override){
-  if(override === 'template' || override === 'sianA') return override;
-  return isThumbExpertAudience_(catId) ? 'template' : 'sianA';
+  if(override === 'template' || override === 'sianA' || override === 'overlayD') return override;
+  return 'overlayD';
 }
 
 function clampThumbLine_(text, maxLen){
@@ -42063,7 +42050,7 @@ function ensureThumbMakerState_(){
   if(st.zoom == null) st.zoom = 1;
   if(st.typeScale == null) st.typeScale = 1;
   if(st.heroOneLine == null) st.heroOneLine = false;
-  if(st.layoutOverride !== 'template' && st.layoutOverride !== 'sianA') st.layoutOverride = 'auto';
+  if(st.layoutOverride !== 'template' && st.layoutOverride !== 'sianA' && st.layoutOverride !== 'overlayD') st.layoutOverride = 'auto';
   if(st.outFocus == null) st.outFocus = false;
   if(st.enhance == null) st.enhance = false;
   if(st.aiUpscaleOn == null) st.aiUpscaleOn = false;
@@ -42124,7 +42111,7 @@ function serializeThumbWorkspace_(st){
       brandProgram: fields.brandProgram || '',
       accent: fields.accent || ''
     } : null,
-    layoutOverride: (st.layoutOverride === 'template' || st.layoutOverride === 'sianA') ? st.layoutOverride : 'auto',
+    layoutOverride: (st.layoutOverride === 'template' || st.layoutOverride === 'sianA' || st.layoutOverride === 'overlayD') ? st.layoutOverride : 'auto',
     panelColor: st.panelColor || '',
     panelColorOverride: !!st.panelColorOverride,
     programMode: st.programMode || 'topic',
@@ -42187,7 +42174,7 @@ function thumbEditCore_(src){
   var mode = src.programMode;
   if(mode !== 'brand' && mode !== 'photo' && mode !== 'topic') mode = 'topic';
   var layout = src.layoutOverride;
-  if(layout !== 'template' && layout !== 'sianA') layout = 'auto';
+  if(layout !== 'template' && layout !== 'sianA' && layout !== 'overlayD') layout = 'auto';
   return {
     fields: fields,
     layoutOverride: layout,
@@ -42402,7 +42389,7 @@ async function applyThumbWorkspaceRow_(st, row){
   st.zoom = row.zoom != null ? row.zoom : 1;
   st.typeScale = row.typeScale != null ? clampThumbTypeScale_(row.typeScale) : 1;
   st.heroOneLine = !!row.heroOneLine;
-  st.layoutOverride = (row.layoutOverride === 'template' || row.layoutOverride === 'sianA') ? row.layoutOverride : 'auto';
+  st.layoutOverride = (row.layoutOverride === 'template' || row.layoutOverride === 'sianA' || row.layoutOverride === 'overlayD') ? row.layoutOverride : 'auto';
   st.enhance = !!row.enhance;
   st.panelColorOverride = !!row.panelColorOverride;
   st.panelColor = row.panelColor || '';
@@ -43069,22 +43056,62 @@ function thumbScrimContrastOnWhite_(blackAlpha, tintHex, tintAlpha){
   b = over(b, tint.b, ta);
   return thumbContrastRatio_(1, thumbRelativeLuminance_(r, g, b));
 }
+var THUMB_OVERLAY_NAVY = '#0B1424';
 function paintThumbBottomScrim_(ctx, W, H, scrimStart, tint, tint2){
-  var panel = tint2 || tint || '#129F74';
-  var panelTop = Math.max(0, Math.min(H - 8, scrimStart));
-  var fadeH = Math.max(10, Math.round((H - panelTop) * 0.10));
-  var fade = ctx.createLinearGradient(0, panelTop, 0, panelTop + fadeH);
-  fade.addColorStop(0, hexToRgba_(panel, 0));
-  fade.addColorStop(1, panel);
+  var top = Math.max(0, Math.min(H - 8, scrimStart));
+  var fade = ctx.createLinearGradient(0, top, 0, H);
+  fade.addColorStop(0, 'rgba(11,20,36,0)');
+  fade.addColorStop(0.38, 'rgba(11,20,36,0.42)');
+  fade.addColorStop(0.72, 'rgba(11,20,36,0.78)');
+  fade.addColorStop(1, 'rgba(11,20,36,0.94)');
   ctx.fillStyle = fade;
-  ctx.fillRect(0, panelTop, W, fadeH);
-  ctx.fillStyle = panel;
-  ctx.fillRect(0, panelTop + fadeH, W, H - panelTop - fadeH);
+  ctx.fillRect(0, top, W, H - top);
 }
 function thumbPanelTextColor_(hex){
-  var rgb = thumbHexRgb_(hex || '#129F74');
-  var white = thumbContrastRatio_(1, thumbRelativeLuminance_(rgb.r, rgb.g, rgb.b));
-  return white >= 3.2 ? '#ffffff' : '#111111';
+  return '#ffffff';
+}
+function thumbOverlayAccentHex_(catId){
+  return thumbProgramPanelColor_(catId);
+}
+function paintThumbOverlayDAccents_(ctx, W, H, layout, accentHex, tagText){
+  var hex = accentHex || '#129F74';
+  var barX = layout.barX != null ? layout.barX : (layout.padX || Math.round(W * 0.055));
+  var barW = Math.max(4, Math.round(W * 0.008));
+  var barTop = layout.y;
+  var barH = Math.max(0, (layout.bottom || layout.y) - layout.y);
+  if(barH > 0){
+    ctx.fillStyle = hex;
+    ctx.fillRect(barX, barTop, barW, barH);
+  }
+  var textX = layout.textX != null ? layout.textX : (barX + barW + Math.round(W * 0.018));
+  var heroBottom = layout.y;
+  if(layout.lightLines && layout.lightLines.length) heroBottom += layout.lightLines.length * (layout.lightLH || 0) + (layout.gapLight || 0);
+  if(layout.heavyLines && layout.heavyLines.length) heroBottom += layout.heavyLines.length * (layout.heavyLH || 0);
+  else if(layout.heroLines && layout.heroLines.length) heroBottom += layout.heroLines.length * (layout.heroLineH || 0);
+  var underW = Math.max(Math.round(W * 0.16), Math.round((layout.textMax || W * 0.4) * 0.42));
+  var underH = Math.max(3, Math.round(W * 0.006));
+  ctx.fillStyle = hex;
+  ctx.fillRect(textX, heroBottom + Math.round(W * 0.008), underW, underH);
+  var label = String(tagText || '').trim();
+  if(label){
+    ctx.save();
+    ctx.font = '700 ' + Math.max(18, Math.round(W * 0.026)) + 'px "Noto Sans KR","Apple SD Gothic Neo",sans-serif';
+    var tw = ctx.measureText(label).width;
+    var padX = Math.round(W * 0.016);
+    var padY = Math.round(W * 0.008);
+    var tagH = Math.max(26, Math.round(W * 0.042));
+    var tagW = tw + padX * 2;
+    var tagX = textX;
+    var tagY = Math.max(Math.round(H * 0.06), layout.y - tagH - Math.round(W * 0.018));
+    ctx.fillStyle = hex;
+    ctx.fillRect(tagX, tagY, tagW, tagH);
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, tagX + padX, tagY + tagH / 2);
+    ctx.restore();
+  }
+  return textX;
 }
 function hexToRgba_(hex, alpha){
   var h = String(hex || '').replace('#', '').trim();
@@ -43590,14 +43617,14 @@ function drawThumbSianAOnCanvas_(ctx, W, H, copy, layout, opts){
   var scrimPad = Math.round(H * 0.11);
   var scrimStart = Math.max(0, textTop - scrimPad);
   paintThumbBottomScrim_(ctx, W, H, scrimStart, tint, tint2);
-  var panelText = thumbPanelTextColor_(tint);
+  var panelText = '#ffffff';
+  var accentHex = thumbOverlayAccentHex_(opts.catId);
+  var tagName = '';
+  try { tagName = (THUMB_PROGRAM_COLORS.byCat[thumbProgramCatIdForMaker_(opts.catId)] || {}).name || ''; } catch(eTag){ tagName = ''; }
+  var textXAccent = paintThumbOverlayDAccents_(ctx, W, H, layout, accentHex, tagName);
+  layout.textX = textXAccent;
 
-  var amber = thumbAmberForBackdrop_(true);
-  var barH = Math.max(0, layout.bottom - layout.y);
-  if(barH > 0){
-    ctx.fillStyle = amber;
-    ctx.fillRect(layout.barX, layout.y, layout.barW, barH);
-  }
+  var amber = '#ffffff';
 
   var hitRegions = [];
   var blockPad = Math.round(W * 0.012);
@@ -43849,23 +43876,27 @@ function drawThumbPosterOnCanvas_(ctx, W, H, copy, bgImg, opts){
   }
   try { syncThumbHeroTextareaFromLayout_(layout.heroLines); } catch(eSync){}
 
-  if(layout.variant === 'sianA'){
+  if(layout.variant === 'sianA' && st.layoutOverride === 'sianA'){
     return drawThumbSianAOnCanvas_(ctx, W, H, copy, layout, {
       activeField: activeField,
       catId: catIdForLayout
     });
   }
 
-  // 스크림을 텍스트 바로 위부터 시작해 위쪽 빈 여백을 줄임
+  // D 사진 오버레이: 아래쪽이 어두운 남색으로 넘어가고 글자는 흰색, 프로그램 색은 포인트만
   var thumbPalette = resolveThumbPanelPalette_(catIdForLayout);
   var tint = thumbPalette.tint;
   var tint2 = thumbPalette.tint2;
-  var glow = thumbPalette.glow || tint2;
   var textTop = layout.y;
-  var scrimPad = Math.round(H * 0.11);
+  var scrimPad = Math.round(H * 0.16);
   var scrimStart = Math.max(0, textTop - scrimPad);
   paintThumbBottomScrim_(ctx, W, H, scrimStart, tint, tint2);
-  var panelText = thumbPanelTextColor_(tint);
+  var panelText = '#ffffff';
+  var accentHex = thumbOverlayAccentHex_(catIdForLayout);
+  var tagName = '';
+  try { tagName = (THUMB_PROGRAM_COLORS.byCat[thumbProgramCatIdForMaker_(catIdForLayout)] || {}).name || ''; } catch(eTag2){ tagName = ''; }
+  layout.padX = layout.padX || Math.round(W * 0.055);
+  layout.textX = paintThumbOverlayDAccents_(ctx, W, H, layout, accentHex, tagName);
 
   var y = layout.y;
   var padX = layout.padX;
@@ -43914,7 +43945,7 @@ function drawThumbPosterOnCanvas_(ctx, W, H, copy, bgImg, opts){
   var heroW = 0;
   for(var hi = 0; hi < layout.heroLines.length; hi++){
     heroW = Math.max(heroW, ctx.measureText(layout.heroLines[hi]).width);
-    ctx.fillText(layout.heroLines[hi], padX, y);
+    ctx.fillText(layout.heroLines[hi], layout.textX || padX, y);
     y += layout.heroLineH;
   }
   if(ctx.letterSpacing !== undefined) ctx.letterSpacing = '0px';
@@ -43928,7 +43959,7 @@ function drawThumbPosterOnCanvas_(ctx, W, H, copy, bgImg, opts){
   var tagW = 0;
   for(var ti = 0; ti < layout.tagLines.length; ti++){
     tagW = Math.max(tagW, ctx.measureText(layout.tagLines[ti]).width);
-    ctx.fillText(layout.tagLines[ti], padX, y);
+    ctx.fillText(layout.tagLines[ti], layout.textX || padX, y);
     y += layout.tagLH;
   }
   pushHit('tagline', padX, tagY0, Math.max(tagW, layout.textMax * 0.5), y - tagY0);
@@ -43941,7 +43972,7 @@ function drawThumbPosterOnCanvas_(ctx, W, H, copy, bgImg, opts){
   var progW = 0;
   for(var pi = 0; pi < layout.progLines.length; pi++){
     progW = Math.max(progW, ctx.measureText(layout.progLines[pi]).width);
-    ctx.fillText(layout.progLines[pi], padX, y);
+    ctx.fillText(layout.progLines[pi], layout.textX || padX, y);
     y += layout.progLH;
   }
   pushHit('program', padX, progY0, Math.max(progW, layout.textMax * 0.55), y - progY0);
@@ -43954,7 +43985,7 @@ function drawThumbPosterOnCanvas_(ctx, W, H, copy, bgImg, opts){
   var bodyW = 0;
   for(var bi = 0; bi < layout.bodyLines.length; bi++){
     bodyW = Math.max(bodyW, ctx.measureText(layout.bodyLines[bi]).width);
-    ctx.fillText(layout.bodyLines[bi], padX, y);
+    ctx.fillText(layout.bodyLines[bi], layout.textX || padX, y);
     y += layout.bodyLH;
   }
   pushHit('body', padX, bodyY0, Math.max(bodyW, layout.textMax * 0.7), y - bodyY0);
@@ -44522,22 +44553,19 @@ function renderThumbMakerCard_(content){
   });
   html += '</select>';
   var layoutCat = st.catId != null ? st.catId : state.selectedCatId;
-  var layoutOverride = (st.layoutOverride === 'template' || st.layoutOverride === 'sianA') ? st.layoutOverride : 'auto';
-  var autoLayout = resolveThumbPosterLayout_(layoutCat, 'auto');
+  var layoutOverride = (st.layoutOverride === 'template' || st.layoutOverride === 'sianA' || st.layoutOverride === 'overlayD') ? st.layoutOverride : 'auto';
   html += '<label>레이아웃</label>';
   html += '<div class="thumb-maker-mode-row" id="thumb-layout-row">';
-  html += '<button type="button" class="thumb-maker-mode-btn' + (layoutOverride === 'auto' ? ' on' : '') + '" data-thumb-layout="auto" onclick="setThumbLayoutOverride_(\'auto\')">자동 · ' + (autoLayout === 'sianA' ? '시안 A' : '템플릿') + '</button>';
-  html += '<button type="button" class="thumb-maker-mode-btn' + (layoutOverride === 'template' ? ' on' : '') + '" data-thumb-layout="template" onclick="setThumbLayoutOverride_(\'template\')">템플릿</button>';
-  html += '<button type="button" class="thumb-maker-mode-btn' + (layoutOverride === 'sianA' ? ' on' : '') + '" data-thumb-layout="sianA" onclick="setThumbLayoutOverride_(\'sianA\')">시안 A</button>';
+  html += '<button type="button" class="thumb-maker-mode-btn' + (layoutOverride === 'auto' || layoutOverride === 'overlayD' ? ' on' : '') + '" data-thumb-layout="overlayD" onclick="setThumbLayoutOverride_(\'overlayD\')">D 사진 오버레이</button>';
   html += '</div>';
-  html += '<p class="thumb-maker-click-hint" style="margin-top:-4px;">자동은 청중을 따릅니다. 전문가는 템플릿, 그 외는 시안 A입니다. 시안 A는 1줄은 가볍게, 2줄은 굵게, 아래는 브랜드 · 슬로건 한 줄입니다.</p>';
+  html += '<p class="thumb-maker-click-hint" style="margin-top:-4px;">기본은 D입니다. 사진 아래가 어두운 남색으로 넘어가고, 글자는 흰색입니다. 프로그램 색은 왼쪽 바, 밑줄, 작은 태그에만 씁니다.</p>';
   html += thumbPanelColorControlsHTML_(st);
   }
   if(!photoOnly){
   html += '<label for="thumb-hero">후킹 타이틀 · 그리드에서 가장 크게</label>';
   var heroEdit = expandThumbHeroLinesForEdit_(copy.hero);
   html += '<textarea id="thumb-hero" rows="' + Math.min(3, Math.max(1, heroEdit.split('\n').filter(Boolean).length || 1)) + '" oninput="onThumbMakerFieldChange_()" onfocus="onThumbMakerFieldFocus_(\'hero\')" onblur="onThumbMakerFieldBlur_()">' + escapeHtml(heroEdit) + '</textarea>';
-  html += '<label for="thumb-accent">강조 단어 · 시안 A에서 앰버</label>';
+  html += '<label for="thumb-accent">강조 단어 · 흰색 글자</label>';
   html += '<input type="text" id="thumb-accent" value="' + escapeHtml((copy && copy.accent) || '') + '" placeholder="한 단어. 비우면 없음" oninput="onThumbMakerFieldChange_()" onfocus="onThumbMakerFieldFocus_(\'hero\')" onblur="onThumbMakerFieldBlur_()">';
   html += '<div class="thumb-maker-mode-row thumb-maker-zoom-row">';
   html += '<span class="thumb-maker-axis-label">후킹 글씨</span>';
@@ -45073,16 +45101,16 @@ window.onThumbMakerFieldChange_ = function(){
 
 function syncThumbLayoutButtons_(){
   var st = ensureThumbMakerState_();
-  var mode = (st.layoutOverride === 'template' || st.layoutOverride === 'sianA') ? st.layoutOverride : 'auto';
+  var mode = (st.layoutOverride === 'template' || st.layoutOverride === 'sianA' || st.layoutOverride === 'overlayD') ? st.layoutOverride : 'overlayD';
   var btns = document.querySelectorAll('.thumb-maker-mode-btn[data-thumb-layout]');
   for(var i = 0; i < btns.length; i++){
-    btns[i].classList.toggle('on', btns[i].getAttribute('data-thumb-layout') === mode);
+    btns[i].classList.toggle('on', btns[i].getAttribute('data-thumb-layout') === mode || (mode === 'overlayD' && btns[i].getAttribute('data-thumb-layout') === 'overlayD'));
   }
 }
 window.setThumbLayoutOverride_ = function(mode){
   var st = ensureThumbMakerState_();
   markThumbUserEdited_();
-  st.layoutOverride = (mode === 'template' || mode === 'sianA') ? mode : 'auto';
+  st.layoutOverride = (mode === 'template' || mode === 'sianA' || mode === 'overlayD') ? mode : 'overlayD';
   syncThumbLayoutButtons_();
   schedulePersistThumbWorkspace_(false);
   paintThumbMakerPreview_();
@@ -45714,18 +45742,16 @@ async function persistThumbMakerToDraft_(copy, opts){
     photoIndex: pIdx,
     mainText: String((fieldsSnap && fieldsSnap.hero) || '').trim(),
     panelColor: panelHex,
-    panelColorOverride: !!editor.panelColorOverride,
-    panelStyle: 'solid',
-    panelSolid: true,
+    accentColor: thumbOverlayAccentHex_(editor.catId),
+    overlayStyle: 'D',
     programCatId: thumbProgramCatIdForMaker_(editor.catId)
   };
   attachThumbMakerCardState_(content.images, editor, savedMs);
   if(content.images.thumbMakerState){
     content.images.thumbMakerState.mainText = content.images.thumbMakerSaved.mainText;
     content.images.thumbMakerState.panelColor = panelHex;
-    content.images.thumbMakerState.panelColorOverride = !!editor.panelColorOverride;
-    content.images.thumbMakerState.panelStyle = 'solid';
-    content.images.thumbMakerState.panelSolid = true;
+    content.images.thumbMakerState.accentColor = content.images.thumbMakerSaved.accentColor;
+    content.images.thumbMakerState.overlayStyle = 'D';
     content.images.thumbMakerState.programCatId = content.images.thumbMakerSaved.programCatId;
   }
   editor._thumbUserEdited = false;

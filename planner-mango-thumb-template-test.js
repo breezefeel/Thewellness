@@ -97,10 +97,10 @@ Object.keys(expect).forEach(function(id){
   var same = new RegExp(id + ':\\s*\\{[^}]*tint:\\s*\'' + hex + '\'[^}]*tint2:\\s*\'' + hex + '\'[^}]*glow:\\s*\'' + hex + '\'');
   assert(same.test(colorBlock), 'program ' + id + ' thumbnail panel uses ' + hex);
 });
-assert(src.indexOf('function paintThumbBottomScrim_') >= 0, 'both layouts share the solid panel painter');
-assert((src.match(/paintThumbBottomScrim_\(/g) || []).length >= 3, 'template and sian A both paint the shared panel');
+assert(src.indexOf('function paintThumbBottomScrim_') >= 0, 'both layouts share the D overlay painter');
+assert((src.match(/paintThumbBottomScrim_\(/g) || []).length >= 3, 'template and sian A both paint the shared overlay');
 var scrimFn = src.slice(src.indexOf('function paintThumbBottomScrim_'), src.indexOf('function thumbPanelTextColor_'));
-assert(scrimFn.indexOf('ctx.fillStyle = panel') >= 0 && scrimFn.indexOf('thumbScrimBlackStops_') < 0, 'default thumbnail panel is a solid program color, not a dark gradient');
+assert(scrimFn.indexOf('rgba(11,20,36') >= 0 && scrimFn.indexOf('createLinearGradient') >= 0, 'default thumbnail overlay fades to dark navy');
 
 if(fail){
   console.log(fail + ' failed');

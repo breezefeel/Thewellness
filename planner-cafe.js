@@ -1,3 +1,7 @@
+/* 카드 카페 탭 작성 규칙(기본 화면에서는 접힘):
+ * 서식 표시: **굵게**, [구분선], [인용구 시작], [인용구 끝], [이미지 1], [영상 1]. 12/7 기준 글과 같은 표시입니다. 틀 넣기는 빈 순서만 넣고 문장을 만들지 않습니다.
+ * 박준규 최종 OK 는 준규 님이 그 글을 보고 직접 표시합니다. 자동으로 체크되지 않습니다.
+ */
 /* 물작메·교육 카페 발행. 과정 정보는 branding.courseInfo, 글은 content.cafe.
  * 물작메 규칙(링크·기호·얼리버드·금지어·평문)은 교육 카페에 적용하지 않는다.
  * 박준규 OK 는 사람이 직접 표시할 때만 true. 여기서 자동으로 켜지 않는다.
@@ -684,7 +688,6 @@ var PlannerCafe = (function(){
       '<label class="cafe-field"><span>조사 메모</span><textarea id="sheet-cafe-research" rows="3" oninput="markSheetUserEdited_()">' + esc(cafe.researchNote) + '</textarea></label>' +
       '<div class="cafe-field"><div class="cafe-field-hd"><span>18번 본문</span>' +
         '<button type="button" onclick="fillCafeBody18Scaffold_()">18번 틀 넣기</button></div>' +
-        '<p class="cafe-help">서식 표시: **굵게**, [구분선], [인용구 시작], [인용구 끝], [이미지 1], [영상 1]. 12/7 기준 글과 같은 표시입니다. 틀 넣기는 빈 순서만 넣고 문장을 만들지 않습니다.</p>' +
         '<textarea id="sheet-cafe-body18" rows="14" oninput="markSheetUserEdited_();refreshCafeTabWarnings_()">' + esc(cafe.body18) + '</textarea></div>' +
       '<label class="cafe-field"><span>19번 본문</span><textarea id="sheet-cafe-body19" rows="6" oninput="markSheetUserEdited_();refreshCafeTabWarnings_()">' + esc(cafe.body19) + '</textarea></label>' +
       '<div class="cafe-media"><div class="cafe-field-hd"><span>미디어 목록</span>' +
@@ -695,7 +698,6 @@ var PlannerCafe = (function(){
         '<span class="cafe-check-owner">박준규</span>' +
         '<input type="text" id="cafe-owner-note" value="' + esc(cafe.ownerOk.note || '') + '" placeholder="준규 님이 직접 남기는 메모" oninput="markSheetUserEdited_()">' +
         '<time>' + esc(cafe.ownerOk.at ? String(cafe.ownerOk.at).slice(0, 16).replace('T', ' ') : '') + '</time></li></ol>' +
-      '<p class="cafe-help">박준규 최종 OK 는 준규 님이 그 글을 보고 직접 표시합니다. 자동으로 체크되지 않습니다.</p>' +
       '<div class="cafe-caps"><div class="course-cafe-h">임시등록 캡처</div>' + capField('pc', 'PC 화면') + capField('mobile', '모바일 화면') + '</div>' +
       '<div class="cafe-publish-meta">' +
         '<label>게시 링크 <input type="text" id="cafe-posted-url" value="' + esc(cafe.postedUrl || '') + '" placeholder="게시한 뒤 발행이가 적습니다" oninput="markSheetUserEdited_();refreshCafeTabWarnings_()"></label>' +

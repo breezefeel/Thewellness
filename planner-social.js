@@ -335,7 +335,6 @@ var PlannerSocial = (function(){
       var mine = (rows || []).filter(function(r){ return kind === 'images' || r.platform === (kind === 'insta' ? 'instagram' : 'threads'); });
       if(kind === 'images'){
         el.innerHTML = '<div class="img-section-title"><span>인스타·쓰레드에 올릴 사진</span></div>' +
-          '<p style="font-size:12px;color:#6B7280;margin:0 0 6px;line-height:1.55">릴스 원본(mp4)은 올리지 않습니다. 사진은 여기서 올리고, 순서는 <strong>위·아래</strong>로 바꿉니다. <strong>커버로 지정</strong>한 사진이 썸네일입니다. 지정하지 않으면 영상(mp4)이 아닌 첫 사진이 썸네일입니다. 여러 장이면 캐러셀(최대 10장).</p>' +
           reelFieldHTML() +
           '<label class="thumb-maker-photo-btn" style="display:inline-block;cursor:pointer">사진 올리기<input type="file" accept="image/jpeg,image/png,image/webp,image/*" multiple style="display:none" onchange="PlannerSocial.onPick(this)"></label>' +
           mediaGridHTML(list, true);
@@ -345,8 +344,7 @@ var PlannerSocial = (function(){
           (reelNote ? '<div style="font-size:12px;line-height:1.5;margin:6px 0">릴스 파일 · ' + esc(reelNote).replace(/\n/g, '<br>') + '</div>' : '') +
           mediaGridHTML(list, false) + postsHTML(mine);
       } else {
-        el.innerHTML = '<label style="display:inline-flex;gap:6px;align-items:center;font-size:12px;margin-top:4px"><input type="checkbox" id="social-threads-media"' + (list.length ? '' : ' disabled') + '> 이미지 탭 사진·영상도 같이 올리기 (' + list.length + '개)</label>' +
-          '<div style="font-size:11.5px;opacity:.7;margin-top:2px">댓글 박스의 빈 줄마다 본문 아래 이어지는 댓글로 하나씩 올립니다.</div>' + postsHTML(mine);
+        el.innerHTML = '<label style="display:inline-flex;gap:6px;align-items:center;font-size:12px;margin-top:4px"><input type="checkbox" id="social-threads-media"' + (list.length ? '' : ' disabled') + '> 이미지 탭 사진·영상도 같이 올리기 (' + list.length + '개)</label>' + postsHTML(mine);
       }
     });
     repaintReviewTop();

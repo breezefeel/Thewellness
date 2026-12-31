@@ -14425,7 +14425,7 @@ function renderExpertEvidencePanelHTML_(draft, opts){
     '<button type="button" class="img-tool-copy-btn" onclick="searchExpertEvidence_(this)">근거 찾기</button>' +
     '<button type="button" class="img-tool-copy-btn" onclick="clearExpertEvidenceSelection_()">선택 비우기</button>' +
     '</div></div>' +
-    '<p class="evidence-panel-help">주제·영상 맥락으로 PubMed/OpenAlex 공개 API에서 후보를 가져옵니다. 체크한 논문만 저장되며, 참고 문헌에는 API로 확인된 서지만 들어갑니다. 본문에 인용할 때는 연구 설계만 적지 말고, 해당 논문의 핵심 결과(주요 수치·결론)까지 함께 적습니다. 인스타·쓰레드에서는 설계와 결과를 [연구 결과] 블록으로 띄워 씁니다.</p>' +
+    '<p class="evidence-panel-help">주제·영상 맥락으로 PubMed/OpenAlex 공개 API에서 후보를 가져옵니다. 체크한 논문만 저장되며, 참고 문헌에는 API로 확인된 서지만 들어갑니다.</p>' +
     (rows ? ('<div class="evidence-candidate-list">' + rows + '</div>') : '<p class="evidence-empty">아직 후보가 없어요. 「근거 찾기」를 눌러 주세요.</p>') +
     '</div>';
 }
@@ -15135,7 +15135,7 @@ function withExpertCourseBlogFooter_(text, catId){
 function expertCourseBlogFooterSheetHtml_(catId){
   var t = getExpertCourseBlogFooterText_(catId);
   if(!t) return '';
-  return '<div class="cb"><div class="cb-label">말미 링크 (고정 · 복사·발행완료 시 글 끝에 붙음)</div>' +
+  return '<div class="cb"><div class="cb-label">말미 링크</div>' +
     '<div class="cb-box" style="white-space:pre-wrap;color:#6B7280;font-size:13px;line-height:1.65;">' +
     escapeHtml(t) + '</div></div>';
 }
@@ -15166,7 +15166,7 @@ function realMovementBlogFooterSheetHtml_(catId){
   }
   var t = catId == null ? getRealMovementBlogFooterText_() : getBranchBlogFooterText_(catId, label);
   if(!t) return '';
-  return '<div class="cb"><div class="cb-label">말미 링크 (고정 · 네이버에 붙여넣으면 카드로 변환)</div>' +
+  return '<div class="cb"><div class="cb-label">말미 링크</div>' +
     '<div class="cb-box" style="white-space:pre-wrap;color:#6B7280;font-size:13px;line-height:1.65;">' +
     escapeHtml(t) + '</div></div>';
 }
@@ -15335,7 +15335,7 @@ function instagramAccountSplitText_(catId){
   return '게시: @' + getInstagramUsernameForCat_(catId) + ' / 공동작업: ' + (mention || '없음');
 }
 function instagramCollabSheetHtml_(catId){
-  return '<div class="cb"><div class="cb-label">계정 (공동작업 계정은 발행·복사 시 캡션에 포함)</div>' +
+  return '<div class="cb"><div class="cb-label">계정</div>' +
     '<div class="cb-box" data-insta-accounts="1" style="white-space:pre-wrap;color:#6B7280;font-size:13px;line-height:1.65;">' +
     escapeHtml(instagramAccountSplitText_(catId)) + '</div></div>';
 }
@@ -34276,6 +34276,15 @@ function renderOpsWritingGuideHTML_(){
       '<li>리얼무브먼트 소식·인스타 지점 줄은 「약수역 3분 · 작전역 2분 · 1:1 예약제」입니다.</li>' +
       '<li><strong>썸네일</strong> · 모든 카드의 썸네일에 메인 문구를 올립니다. 일상·회원 변화 글도 같습니다. 예외는 미카닥 기념일 인사뿐입니다. 기본 스타일은 D 사진 오버레이입니다. 사진 아래가 어두운 남색으로 넘어가고 글자는 흰색입니다. 프로그램 색은 왼쪽 바, 밑줄, 작은 태그에만 씁니다. 도수 #3574D7, 리얼무브먼트 #129F74, 리얼페이스 #E1671F, CMT #1D3E99, IFC #C81F47, Re:Al #0F6D67.</li>' +
     '</ul>' +
+    '<h3 class="ops-inspect-h">카드 칸 작성 규칙</h3>' +
+    '<p class="ops-share-note">카드 상세의 채널 탭에서는 「작성 규칙」을 펼쳐 봅니다. 기본 화면에는 칸 이름과 글만 둡니다.</p>' +
+    '<ul class="ops-inspect-list">' +
+      '<li><strong>쓰레드 본문</strong> · 타래는 첫 훅 한 줄. 단일 글은 200자 안팎의 질문·공감형이고 댓글 칸을 비웁니다. 일반인 글은 자가 점검 질문으로 끝내세요. 외부 링크는 본문 utm_content=main_link.</li>' +
+      '<li><strong>쓰레드 댓글</strong> · 단일 글이면 비워 두세요. 타래는 빈 줄로 나뉜 단락이 댓글 하나(2~4개, 각 500자 이내, 주어를 살려 단독으로 읽히게). [댓글] 라벨은 넣지 마세요. 외부 링크는 댓글 utm_content=reply_link. 빈 줄이 있으면 그 경계를 유지하고, 빈 줄이 없을 때만 마침표로 나눕니다.</li>' +
+      '<li><strong>인스타 해시태그</strong> · 띄어쓰기로 구분 · 넣은 #은 그대로 둬요 · 6~8개. 캡션은 짧은 본문입니다. 공동작업 계정은 발행·복사 시 캡션에 포함합니다.</li>' +
+      '<li><strong>소식</strong> · 채널 톤에 맞게 다듬습니다. 아파트너 마지막 줄은 「힐자계 힐링센터 · 커뮤니티 도서관 옆 · 1:1 예약제」입니다.</li>' +
+      '<li><strong>이미지</strong> · 1순위는 보관함 실사입니다. 해부 일러스트는 GPT, 인물은 나노바나나입니다. 인물은 앞의 둘이 안 맞을 때만.</li>' +
+    '</ul>' +
     '<h3 class="ops-inspect-h">팀원별 실무 가이드 · 2026-12-26</h3>' +
     '<ul class="ops-inspect-list">' +
       '<li><strong>릴리</strong> · 1월 릴스 2~3편은 「아침에 일어나면 ○○ 뻐근한 분」처럼 상황 공감 훅으로 A/B 테스트합니다. 편집 검수에 「3초 이후 배경 설명 컷아웃(핵심 바로 진입)」을 넣습니다.</li>' +
@@ -46739,7 +46748,6 @@ function renderTopicPhotoCard_(content){
   var preview = topicPhotoPreviewUrl_();
   var html = '';
   html += '<div class="img-section-title">이미지 생성</div>';
-  html += '<p class="empty-note" style="padding:0 0 8px;line-height:1.5;">1순위는 보관함 실사입니다. 해부 일러스트는 GPT, 인물은 나노바나나입니다. 인물은 앞의 둘이 안 맞을 때만.</p>';
   html += '<div class="img-tool-card">';
   html += '<div class="topic-photo-bar">';
   html += '<div class="topic-photo-bar-side">';
@@ -48363,7 +48371,7 @@ function renderSheetEmpty(draft, cat) {
   var evidenceHtml = isExpertCourseCategory(cat.id) ? renderExpertEvidencePanelHTML_(draft, { catId: cat.id }) : '';
   var expertTabs = isExpertCourseCategory(cat.id) ? buildSheetTabsHTML(state.activeTab || 'images') : '';
   if(isExpertCourseCategory(cat.id) && state.activeTab === 'cafe'){
-    document.getElementById('sheet-body').innerHTML = expertTabs + renderCafeSheetHTML_(draft, cat, null);
+    document.getElementById('sheet-body').innerHTML = expertTabs + sheetWritingRulesHTML_('cafe') + renderCafeSheetHTML_(draft, cat, null);
     setSheetActionsHtml_(sheetActionsHTMLForTab_('cafe'));
     try { bindCafeTabLive_(); } catch(eCafeEmpty){}
     scrollSheetBodyToStart_();
@@ -48460,7 +48468,7 @@ function renderSheetContent(content, opts) {
   if(tab==='images'){
     var colorBar = isDailyShareCategory(sheetCatId) ? '' : buildProgramColorPreviewBarHtml_(sheetCatId);
     var socialSlot = isBlogInstaCategory(sheetCatId) ? '<div class="img-tool-card" data-social-slot="images" style="margin-bottom:12px"></div>' : '';
-    bodyHTML = tabsHTML + renderThumbMakerCard_(content) + socialSlot + colorBar + addSourceHtml + buildImageTabBody(content);
+    bodyHTML = tabsHTML + renderThumbMakerCard_(content) + socialSlot + sheetWritingRulesHTML_('images') + colorBar + addSourceHtml + buildImageTabBody(content);
     try { bindImageReviewChrome_(); } catch(eReviewBind){}
   } else if(tab==='thread'){
     const th = normalizeThreadBlock(content.thread);
@@ -48470,9 +48478,9 @@ function renderSheetContent(content, opts) {
     } else {
       bodyHTML = tabsHTML + addSourceHtml + renderDailyDiaryFactsSheetHtml_(sheetDraft) +
         sheetFullCopyBar_() +
+        sheetWritingRulesHTML_('thread') +
         sheetEditField_('오늘의 한 줄', 'sheet-thread-title', th.topicTitle || '', { rows: 2, title: true, regen: 'thread.topicTitle', copy: true }) +
-        sheetEditField_('본문 (일상 나눔)', 'sheet-thread-summary', th.summary || '', { rows: 10, regen: 'thread.summary', copy: true, paragraphs: true }) +
-        '<p class="empty-note" style="padding:8px 0 0;font-size:11px;color:#9CA3AF;line-height:1.55;">각 박스를 수정하거나 <strong>재생성</strong>으로 다시 만들 수 있어요. <strong>직접 올리기</strong>는 글을 복사하고 글쓰기 화면을 연 뒤 발행 기록을 남깁니다.</p>';
+        sheetEditField_('본문', 'sheet-thread-summary', th.summary || '', { rows: 10, regen: 'thread.summary', copy: true, paragraphs: true });
     }
   } else if(tab==='blog'){
     const blogCatId = state.selectedCatId != null ? state.selectedCatId : getCatIdFromDraftId_(state.selectedId);
@@ -48484,6 +48492,7 @@ function renderSheetContent(content, opts) {
     if(blogBodyKind === 'structured'){
       bodyHTML = composeSheetTabLayout_(tab,
         addSourceHtml + sheetBlogReviewHead_(blogCatId, content) +
+        sheetBlogHelpHtml_(blogCatId) +
         sheetEditField_('제목', 'sheet-blog-title', b.title, { rows: 1, title: true, regen: 'blog.title', copy: true }) +
         blogBodyFields +
         sheetEditField_('참고 문헌', 'sheet-blog-references', b.references || '', { rows: 3, copy: true }) +
@@ -48493,6 +48502,7 @@ function renderSheetContent(content, opts) {
     } else if(blogBodyKind === 'expert'){
       bodyHTML = composeSheetTabLayout_(tab,
         addSourceHtml + sheetBlogReviewHead_(blogCatId, content) +
+        sheetBlogHelpHtml_(blogCatId) +
         renderExpertEvidencePanelHTML_(sheetDraft, { catId: blogCatId }) +
         sheetEditField_('제목', 'sheet-blog-title', b.title, { rows: 1, title: true, regen: 'blog.title', copy: true }) +
         blogBodyFields +
@@ -48503,6 +48513,7 @@ function renderSheetContent(content, opts) {
     } else {
       bodyHTML = composeSheetTabLayout_(tab,
         addSourceHtml + sheetBlogReviewHead_(blogCatId, content) +
+        sheetBlogHelpHtml_(blogCatId) +
         sheetEditField_('제목', 'sheet-blog-title', b.title, { rows: 1, title: true, regen: 'blog.title', copy: true }) +
         blogBodyFields +
         sheetEditField_('참고 문헌', 'sheet-blog-references', b.references || '', { rows: 3, copy: true }) +
@@ -48522,16 +48533,16 @@ function renderSheetContent(content, opts) {
       var instaCaption = spaceInstaBulletGroups_(String(ig.caption || '').trim()) || getInstaCaptionBodyMerged_(ig);
       bodyHTML = composeSheetTabLayout_(tab,
         addSourceHtml + sheetFullCopyBar_() +
+        sheetWritingRulesHTML_('insta') +
         sheetEditField_('첫 줄 후킹', 'sheet-insta-hook', ig.hook, { rows: 2, title: true, regen: 'insta.hook', copy: true }) +
-        sheetEditField_('캡션 (짧은 본문)', 'sheet-insta-caption', instaCaption, { rows: 10, regen: 'insta.caption', copy: true, paragraphs: true }) +
-        sheetEditField_('해시태그', 'sheet-insta-hashtags', (ig.hashtags || []).join(' '), { rows: 2, help: '띄어쓰기로 구분 · 넣은 #은 그대로 둬요 · 6~8개', regen: 'insta.hashtags', copy: true, copyHashtags: true }) +
+        sheetEditField_('캡션', 'sheet-insta-caption', instaCaption, { rows: 10, regen: 'insta.caption', copy: true, paragraphs: true }) +
+        sheetEditField_('해시태그', 'sheet-insta-hashtags', (ig.hashtags || []).join(' '), { rows: 2, regen: 'insta.hashtags', copy: true, copyHashtags: true }) +
         instaExtraFoldHTML_(ig) +
         instagramCollabSheetHtml_(state.selectedCatId != null ? state.selectedCatId : getCatIdFromDraftId_(state.selectedId)) +
         '<div data-social-slot="insta"></div>' +
         socialScheduleBlockHTML_('insta') +
         externalReserveSheetBlock_('insta') +
-        staleChannelPlanNoteHTML_('insta') +
-        '<p class="empty-note" style="padding:8px 0 0;font-size:11px;color:#9CA3AF;line-height:1.55;">각 박스를 수정하거나 <strong>재생성</strong>으로 그 부분만 다시 만들 수 있어요. <strong>직접 올리기</strong>는 캡션을 복사하고 인스타로 이동한 뒤 발행 기록을 남깁니다. 그러면 수정된 인스타 최종본으로 쓰레드 초안이 만들어져요.</p>'
+        staleChannelPlanNoteHTML_('insta')
       );
     }
   } else if(tab==='threads'){
@@ -48549,13 +48560,13 @@ function renderSheetContent(content, opts) {
     } else {
       bodyHTML = tabsHTML + addSourceHtml +
         sheetFullCopyBar_() +
-        sheetEditField_('본문', 'sheet-threads-body', getThreadsBodyText_(ths), { rows: 5, regen: 'threads.body', copy: true, help: '타래는 첫 훅 한 줄. 단일 글은 200자 안팎의 질문·공감형이고 댓글 칸을 비웁니다. 일반인 글은 자가 점검 질문으로 끝내세요. 외부 링크는 본문 utm_content=main_link.', paragraphs: true }) +
-        sheetEditField_('댓글 (단일 글은 비움 · 타래 2~4개)', 'sheet-threads-comment', getThreadsCommentText_(ths), { rows: 12, regen: 'threads.comment', copy: true, help: '단일 글이면 비워 두세요. 타래는 빈 줄로 나뉜 단락이 댓글 하나(2~4개, 각 500자 이내, 주어를 살려 단독으로 읽히게). [댓글] 라벨은 넣지 마세요. 외부 링크는 댓글 utm_content=reply_link. 빈 줄이 있으면 그 경계를 유지하고, 빈 줄이 없을 때만 마침표로 나눕니다.', paragraphs: true }) +
+        sheetWritingRulesHTML_('threads') +
+        sheetEditField_('본문', 'sheet-threads-body', getThreadsBodyText_(ths), { rows: 5, regen: 'threads.body', copy: true, paragraphs: true }) +
+        sheetEditField_('댓글', 'sheet-threads-comment', getThreadsCommentText_(ths), { rows: 12, regen: 'threads.comment', copy: true, paragraphs: true }) +
         '<div data-social-slot="threads"></div>' +
         socialScheduleBlockHTML_('threads') +
         externalReserveSheetBlock_('threads') +
-        staleChannelPlanNoteHTML_('threads') +
-        '<p class="empty-note" style="padding:8px 0 0;font-size:11px;color:#9CA3AF;line-height:1.55;"><strong>직접 올리기</strong>는 본문을 복사하고 쓰레드로 이동한 뒤 발행 기록을 남깁니다. 댓글은 댓글 박스의 <strong>빈 줄마다</strong> 이어 붙입니다. 주간 예약에서는 텍스트 첨부(Attach text)를 쓰지 않습니다. 하단 안내·링크 블록 사이는 빈 줄 1줄입니다.</p>';
+        staleChannelPlanNoteHTML_('threads');
     }
   } else if(tab==='news'){
     ensureNewsBlock_(content);
@@ -48579,8 +48590,9 @@ function renderSheetContent(content, opts) {
         : (chLabel + ' 톤에 맞게 다듬으세요');
       bodyHTML = composeSheetTabLayout_(tab,
         addSourceHtml + newsChips + sheetNewsCopyBar_() +
+        sheetWritingRulesHTML_('news', '<p>' + escapeHtml(newsHelp) + '</p>') +
         sheetEditField_('제목 · 첫 줄', 'sheet-news-title', newsItem.title || '', { rows: 2, title: true, regen: 'news.title', copy: true }) +
-        sheetEditField_('본문', 'sheet-news-body', newsItem.body || '', { rows: 10, regen: 'news.body', copy: true, paragraphs: true, help: newsHelp }) +
+        sheetEditField_('본문', 'sheet-news-body', newsItem.body || '', { rows: 10, regen: 'news.body', copy: true, paragraphs: true }) +
         sheetEditField_('CTA', 'sheet-news-cta', newsItem.cta || '', { rows: 3, regen: 'news.cta', copy: true, paragraphs: true }) +
         renderNewsPostLinksBarHTML_() +
         externalReserveSheetBlock_(newsExternalReserveKey_(newsCh)) +
@@ -48591,7 +48603,7 @@ function renderSheetContent(content, opts) {
     if(!(typeof isExpertCourseCategory === 'function' && isExpertCourseCategory(sheetCatId))){
       bodyHTML = tabsHTML + '<p class="empty-note">이 프로그램에는 카페 탭이 없습니다.</p>';
     } else {
-      bodyHTML = tabsHTML + renderCafeSheetHTML_(sheetDraft, sheetCat, content);
+      bodyHTML = tabsHTML + sheetWritingRulesHTML_('cafe') + renderCafeSheetHTML_(sheetDraft, sheetCat, content);
     }
   } else if(tab==='community'){
     const co = content.community;
@@ -48603,15 +48615,15 @@ function renderSheetContent(content, opts) {
       const problemText = getCommunityProblemText_(coNorm);
       bodyHTML = composeSheetTabLayout_(tab,
         addSourceHtml + sheetFullCopyBar_() +
+        sheetWritingRulesHTML_('community') +
         sheetEditField_('제목', 'sheet-community-title', coNorm.title || '', { rows: 2, title: true, syncTopic: true, regen: 'community.title', copy: true }) +
-        `<div class="cb"><div class="cb-label">인사말 (고정)</div>
+        `<div class="cb"><div class="cb-label">인사말</div>
           <div class="cb-box" style="white-space:pre-wrap;color:#6B7280;font-size:13px;line-height:1.65;">${escapeHtml(COMMUNITY_FIXED_GREETING)}</div></div>
-        ${sheetEditField_('문제 제기', 'sheet-community-problem', problemText, { rows: 5, help: '공감 질문 → 일상에서 바로 풀 수 있다는 한 줄까지, 자연스러운 문장으로', regen: 'community.problem', copy: true, paragraphs: true })}
-        ${sheetEditField_('셀프 케어 (해결책)', 'sheet-community-selfcare', coNorm.selfCare || '', { rows: 8, help: '👉 로 시작 · 동작·초·회·분을 앞쪽에 · 단계 사이 빈 줄', regen: 'community.selfCare', copy: true, stepPreview: true })}
+        ${sheetEditField_('문제 제기', 'sheet-community-problem', problemText, { rows: 5, regen: 'community.problem', copy: true, paragraphs: true })}
+        ${sheetEditField_('셀프 케어', 'sheet-community-selfcare', coNorm.selfCare || '', { rows: 8, regen: 'community.selfCare', copy: true, stepPreview: true })}
         ${sheetEditField_('원리 설명', 'sheet-community-explanation', coNorm.explanation || '', { rows: 6, regen: 'community.explanation', copy: true, paragraphs: true })}
-        <div class="cb"><div class="cb-label">마무리 (고정)</div>
-          <div class="cb-box" style="white-space:pre-wrap;color:#6B7280;font-size:13px;line-height:1.65;">${escapeHtml(COMMUNITY_FIXED_CLOSING)}</div></div>
-        <p class="empty-note" style="padding:8px 0 0;font-size:11px;color:#9CA3AF;line-height:1.55;">각 박스를 눌러 바로 수정하거나 <strong>재생성</strong>으로 그 부분만 다시 만들 수 있어요. <strong>직접 올리기</strong>는 글을 복사하고 게시판으로 이동한 뒤 발행 기록을 남깁니다. 상단 <strong>전체 복사</strong>는 인사말·마무리까지 포함해 복사돼요.</p>`
+        <div class="cb"><div class="cb-label">마무리</div>
+          <div class="cb-box" style="white-space:pre-wrap;color:#6B7280;font-size:13px;line-height:1.65;">${escapeHtml(COMMUNITY_FIXED_CLOSING)}</div></div>`
       );
     }
   } else {
@@ -49893,9 +49905,13 @@ function sheetFullCopyBar_(){
   return '<div class="sheet-fullcopy-bar">' +
     '<button type="button" class="sheet-fullcopy-btn" onclick="copyWholeTab_(this)">전체 복사</button></div>';
 }
-function sheetBlogHelpHtml_(catId){
-  var menu = (typeof blogMenuHintSheetHtml_ === 'function') ? blogMenuHintSheetHtml_(catId) : '';
-  var lines = [
+/** 카드 칸 아래 항상 보이던 작성 규칙. 기본 화면에서는 접고, 문구는 그대로 둔다. */
+var SHEET_WRITING_RULES_ = {
+  images: [
+    '1순위는 보관함 실사입니다. 해부 일러스트는 GPT, 인물은 나노바나나입니다. 인물은 앞의 둘이 안 맞을 때만.',
+    '릴스 원본(mp4)은 올리지 않습니다. 사진은 여기서 올리고, 순서는 위·아래로 바꿉니다. 커버로 지정한 사진이 썸네일입니다. 지정하지 않으면 영상(mp4)이 아닌 첫 사진이 썸네일입니다. 여러 장이면 캐러셀(최대 10장).'
+  ],
+  blog: [
     '서식: **굵게** · > 인용 · --- 구분선. HTML 복사는 네이버에 붙여 넣을 때 씁니다.',
     '문제 제기: 공감 질문 다음에, 일상에서 바로 해볼 수 있다는 한 줄. 일상·소개 글은 계절·생활 리듬으로 엽니다.',
     '셀프 케어: 먼저 확인 한 줄, 3~4단계(초·회), 자주 하는 실수. 일상·소개 글은 4단계 대신 실전 포인트와 1:1에서 맞추는 방식을 씁니다.',
@@ -49903,12 +49919,55 @@ function sheetBlogHelpHtml_(catId){
     '말투: 서술형 소제목. 「그렇게 하루들이 이어졌습니다」「어떤 하루들이 있었을까요?」 같은 상투 어투는 쓰지 않습니다.',
     '참고 문헌: 저자·연도·제목·학술지. 링크는 넣지 않습니다. 본문에 논문을 인용하면 연구 설계만 적지 말고 핵심 결과(주요 수치·결론)까지 적습니다. 일반인 글은 통계 약어를 쉬운 말로 풀어 씁니다.',
     '해시태그: 띄어쓰기 · 6~8개.',
-    '직접 올리기는 글을 복사하고 글쓰기로 이동합니다. 예약은 발행이가 합니다.'
-  ];
-  return '<details class="sheet-blog-help"><summary>설정 · 도움말</summary><div class="sheet-blog-help-body">' +
-    (menu || '') +
+    '직접 올리기는 글을 복사하고 글쓰기로 이동합니다. 예약은 발행이가 합니다.',
+    '말미 링크는 고정입니다. 복사·발행완료 시 글 끝에 붙고, 네이버에 붙여넣으면 카드로 변환됩니다.',
+    '본문에 인용할 때는 연구 설계만 적지 말고, 해당 논문의 핵심 결과(주요 수치·결론)까지 함께 적습니다. 인스타·쓰레드에서는 설계와 결과를 [연구 결과] 블록으로 띄워 씁니다.'
+  ],
+  insta: [
+    '캡션은 짧은 본문입니다.',
+    '해시태그: 띄어쓰기로 구분 · 넣은 #은 그대로 둬요 · 6~8개',
+    '공동작업 계정은 발행·복사 시 캡션에 포함합니다.',
+    '각 박스를 수정하거나 재생성으로 그 부분만 다시 만들 수 있어요. 직접 올리기는 캡션을 복사하고 인스타로 이동한 뒤 발행 기록을 남깁니다. 그러면 수정된 인스타 최종본으로 쓰레드 초안이 만들어져요.'
+  ],
+  threads: [
+    '타래는 첫 훅 한 줄. 단일 글은 200자 안팎의 질문·공감형이고 댓글 칸을 비웁니다. 일반인 글은 자가 점검 질문으로 끝내세요. 외부 링크는 본문 utm_content=main_link.',
+    '단일 글이면 비워 두세요. 타래는 빈 줄로 나뉜 단락이 댓글 하나(2~4개, 각 500자 이내, 주어를 살려 단독으로 읽히게). [댓글] 라벨은 넣지 마세요. 외부 링크는 댓글 utm_content=reply_link. 빈 줄이 있으면 그 경계를 유지하고, 빈 줄이 없을 때만 마침표로 나눕니다.',
+    '댓글 칸은 단일 글이면 비우고, 타래는 2~4개입니다.',
+    '직접 올리기는 본문을 복사하고 쓰레드로 이동한 뒤 발행 기록을 남깁니다. 댓글은 댓글 박스의 빈 줄마다 이어 붙입니다. 주간 예약에서는 텍스트 첨부(Attach text)를 쓰지 않습니다. 하단 안내·링크 블록 사이는 빈 줄 1줄입니다.',
+    '댓글 박스의 빈 줄마다 본문 아래 이어지는 댓글로 하나씩 올립니다.'
+  ],
+  news: [
+    '소식 본문은 채널 톤에 맞게 다듬으세요.',
+    '아파트너 톤에 맞게 다듬으세요. 마지막 줄은 「힐자계 힐링센터 · 커뮤니티 도서관 옆 · 1:1 예약제」'
+  ],
+  thread: [
+    '본문은 일상 나눔입니다.',
+    '각 박스를 수정하거나 재생성으로 다시 만들 수 있어요. 직접 올리기는 글을 복사하고 글쓰기 화면을 연 뒤 발행 기록을 남깁니다.'
+  ],
+  community: [
+    '문제 제기: 공감 질문 → 일상에서 바로 풀 수 있다는 한 줄까지, 자연스러운 문장으로',
+    '셀프 케어: 👉 로 시작 · 동작·초·회·분을 앞쪽에 · 단계 사이 빈 줄',
+    '인사말과 마무리는 고정입니다.',
+    '각 박스를 눌러 바로 수정하거나 재생성으로 그 부분만 다시 만들 수 있어요. 직접 올리기는 글을 복사하고 게시판으로 이동한 뒤 발행 기록을 남깁니다. 상단 전체 복사는 인사말·마무리까지 포함해 복사돼요.'
+  ],
+  cafe: [
+    '서식 표시: **굵게**, [구분선], [인용구 시작], [인용구 끝], [이미지 1], [영상 1]. 12/7 기준 글과 같은 표시입니다. 틀 넣기는 빈 순서만 넣고 문장을 만들지 않습니다.',
+    '박준규 최종 OK 는 준규 님이 그 글을 보고 직접 표시합니다. 자동으로 체크되지 않습니다.'
+  ]
+};
+function sheetWritingRulesHTML_(tab, extraHtml){
+  var lines = SHEET_WRITING_RULES_[tab] || [];
+  if(!lines.length && !extraHtml) return '';
+  return '<details class="sheet-writing-rules sheet-blog-help">' +
+    '<summary>작성 규칙</summary>' +
+    '<div class="sheet-writing-rules-body sheet-blog-help-body">' +
+    (extraHtml || '') +
     lines.map(function(line){ return '<p>' + escapeHtml(line) + '</p>'; }).join('') +
     '</div></details>';
+}
+function sheetBlogHelpHtml_(catId){
+  var menu = (typeof blogMenuHintSheetHtml_ === 'function') ? blogMenuHintSheetHtml_(catId) : '';
+  return sheetWritingRulesHTML_('blog', menu || '');
 }
 function sheetBlogReviewHead_(catId, content){
   return sheetFullCopyBar_() + clinicBranchLabelSheetHtml_(catId);

@@ -13253,6 +13253,9 @@ async function plannerGasJsonRequest_(requestPayload, timeoutMs){
       if(supaData && supaData.result === 'error' && supaData.retry){
         throw new Error(supaData.message || '서버 응답이 조금 오래 걸려요. 자동으로 다시 시도합니다.');
       }
+      if(syncAction === 'plannerSyncPull' && supaData && (supaData.supabaseApplied || supaData.result === 'success' || supaData.result === 'empty')){
+        plannerSyncInitialPullDone_ = true;
+      }
       if(supaData && supaData.supabaseApplied){
         var supaSeqNow = parseInt(supaData.serverRevision, 10) || 0;
         if(supaSeqNow > (parseInt(state.syncRevision, 10) || 0)){
@@ -13318,6 +13321,9 @@ async function plannerGasJsonRequest_(requestPayload, timeoutMs){
       throw new Error(pack && pack.ok ? '서버 응답 형식 오류' : ('서버 연결 실패 (HTTP ' + ((pack && pack.status) || '?') + ')'));
     }
     if(!pack.ok) throw new Error(pack.data.message || ('서버 연결 실패 (HTTP ' + pack.status + ')'));
+    if(syncAction === 'plannerSyncPull' && pack.data && (pack.data.result === 'success' || pack.data.result === 'empty')){
+      plannerSyncInitialPullDone_ = true;
+    }
     return pack.data;
   } catch(err){
     if(err && err.name === 'AbortError'){
@@ -13359,6 +13365,8 @@ let plannerProtocolDowngraded_ = false;
 let plannerStorageWriteFailed_ = false;
 let plannerSyncBootstrapReady_ = false;
 let plannerSyncBootstrapRunning_ = false;
+/** 이번 세션에서 서버 pull을 한 번이라도 성공했는지 (rev 0 새 세션의 자동 push 가드) */
+let plannerSyncInitialPullDone_ = false;
 let plannerSyncConflictPending_ = null;
 let plannerBootstrapChoicePending_ = null;
 let _lastSyncFailToastAt_ = 0;
@@ -13974,7 +13982,7 @@ function getContentRulesV2Text_(catId){
         : ((id === 0 || id === 2)
           ? '6. 「하다가 불편하면 바로 멈추세요」는 따라 하는 동작이 분명한 일반인 셀프 케어에만 씁니다. 이 카드 날짜가 들어가는 연속 14일 구간에서 다른 카드가 0건이면 넣고, 1건이면 필요할 때만 넣고, 2건이면 넣지 않습니다. 한 카드의 여러 채널에 있어도 1건입니다. 쓰레드는 「하다가 불편하면 바로 멈춰」도 같은 문구입니다. 거울 보기·서서 자세 살펴보기처럼 관찰만 하는 글에는 넣지 않습니다. 「온라인 문진」은 넣지 않습니다. 블로그 적신호가 필요할 때만 「이럴 땐 병원에 가 보세요」 한 줄입니다.'
           : '6. 「하다가 불편하면 바로 멈추세요」와 「온라인 문진」은 넣지 않습니다. 블로그 적신호가 필요할 때만 「이럴 땐 병원에 가 보세요」 한 줄입니다.')),
-    '7. 블로그·인스타·소식 본문·캡션에 URL을 넣지 않습니다. 링크는 말미 링크 칸에만 있습니다. 쓰레드 외부 링크는 2026-12-26부터 위치 구분 UTM을 붙입니다. 본문은 utm_source=threads&utm_medium=social&utm_content=main_link, 댓글은 utm_content=reply_link.',
+    '7. 블로그·인스타·소식 본문·캡션과 blog.cta에 URL을 넣지 않습니다(블로그 본문 중간 주소·cta URL 모두 자동 점검에 걸립니다). 링크는 말미 링크 칸에만 있습니다. 쓰레드 외부 링크는 2026-12-26부터 위치 구분 UTM을 붙입니다. 본문은 utm_source=threads&utm_medium=social&utm_content=main_link, 댓글은 utm_content=reply_link.',
     '8. **, ---, > 금지. 이모지는 인스타 훅 끝 1개만 허용하고 그 밖에는 쓰지 않습니다.',
     '9. 덜어내기: 「현장에서 자주 봅니다」류 반복, 과정 홍보 문장 반복(본문 1회까지)을 쓰지 않습니다.',
     '10. 용어 통일: 한 글 안에서 같은 개념은 한 단어로 씁니다(기술/테크닉 혼용 금지 → 「테크닉」). 훅·쓰레드 본문은 상황(「스트레칭 시」)을 맨 앞에 둡니다.',
@@ -13992,15 +14000,15 @@ function getContentRulesV2Text_(catId){
         : (id === 1
           ? '18. 끝 행동은 채널당 하나. 리얼무브먼트 인스타는 「프로필 링크에서 온라인 문진으로 확인해 보세요.」 소식은 프로필 링크가 없으므로 네이버는 「톡톡으로 문의해 주세요.」, 카카오는 「카카오 채널로 문의해 주세요.」, 당근은 「채팅으로 문의해 주세요.」 아파트너 본문 마지막 줄은 「힐자계 힐링센터 · 커뮤니티 도서관 옆 · 1:1 예약제」이고, 매주 주기성 인사 문구와 URL은 넣지 않습니다. URL은 없습니다. 블로그는 예약.'
           : '18. 끝 행동은 채널당 하나. 「온라인 문진」은 넣지 마세요. 블로그는 예약. 소식에는 URL이 없습니다.')),
-    '19. 말투: 동네 센터에서 편하게 이야기하듯 담백하게 씁니다. 「실전」처럼 현장에서 쓰는 말을 우선합니다. 도입은 사전 정의나 날짜 설명문이 아니라 독자가 바로 공감할 현장 고민·질문·장면 1줄로 시작합니다. 소제목은 서술형입니다. 질문형 소제목을 여러 개 붙이지 않습니다. 「그렇게 하루들이 이어졌습니다」「어떤 하루들이 있었을까요?」「어떤 장면이 있었을까요?」「어떻게 마무리될까요?」 같은 상투 감성·기계적 질문형 소제목은 쓰지 않습니다. 같은 글에서 「사례」「살펴보다」「흐름」「~편이」 같은 말을 지나치게 반복하지 않습니다. 용어는 한글을 먼저 쓰고 영문·약어는 꼭 필요할 때만 괄호로 한 번 풀며, 한 문단에 영문 괄호 용어를 몰아넣지 않습니다. 일상 글에서 회원 호칭·동작 표현(예: 다운독)을 긴 번역투로 되풀이하지 않습니다. 메모에 없는 특정 회원 일화는 만들지 않습니다.',
+    '19. 말투: 동네 센터에서 편하게 이야기하듯 담백하게 씁니다. 「실전」처럼 현장에서 쓰는 말을 우선합니다. 도입은 사전 정의나 날짜 설명문이 아니라 독자가 바로 공감할 현장 고민·질문·장면 1줄로 시작합니다. 소제목은 서술형입니다. 질문형 소제목을 여러 개 붙이지 않습니다. 「그렇게 하루들이 이어졌습니다」「어떤 하루들이 있었을까요?」「어떤 장면이 있었을까요?」「어떻게 마무리될까요?」 같은 상투 감성·기계적 질문형 소제목은 쓰지 않습니다. 같은 글에서 「사례」「살펴보다」「흐름」「~편이」 같은 말을 지나치게 반복하지 않습니다. 용어는 한글을 먼저 쓰고 영문·약어는 꼭 필요할 때만 괄호로 한 번 풀며, 한 문단에 영문 괄호 용어를 몰아넣지 않습니다. 일상 글에서 회원 호칭·동작 표현(예: 다운독)을 긴 번역투로 되풀이하지 않습니다. 메모에 없는 특정 회원 일화는 만들지 않습니다. 문단 길이: 빈 줄로 나눈 문단 하나는 공백 포함 120자를 넘기지 않습니다(넘으면 자동 점검 「문단이 120자를 넘어요」). 길어지면 문장이 끝나는 곳에서 빈 줄로 나눕니다.',
     '20. 논문·연구 인용: 논문이나 연구를 인용할 때는 연구 설계(대상·비교군·지표 등)만 적고 끝내지 마세요. 해당 논문의 실제 핵심 결과(주요 수치·결론)까지 반드시 함께 적어 독자가 만족할 수 있게 마무리하세요. 입력·메모·검증된 근거에 없는 수치나 결론은 만들지 마세요. 인스타·쓰레드처럼 굵게 서식이 없는 채널에서는 연구 설계와 핵심 결과를 한 긴 문단에 이어 붙이지 말고, 빈 줄로 문단을 나눠 별도 결론 블록([연구 결과] 소제목 + 짧은 줄바꿈 또는 • 불릿 2줄 안팎)으로 핵심 결론과 수치가 한눈에 들어오게 구성하세요. 일반인 대상(도수·리얼무브먼트·리얼페이스) 인스타·쓰레드에서는 중앙값, HR 0.72 같은 통계 약어를 그대로 옮기지 말고, 쉬운 말과 핵심 수치로 풀어 쓰세요. 전문가 과정(CMT·Re:Al·IFC)은 필요하면 학술 지표를 함께 써도 되고, 결론 블록은 마찬가지로 띄워 쓰세요. 쓰레드 댓글은 빈 줄이 댓글 구분이므로, 설계와 결과는 서로 다른 댓글에 두세요. 타래 댓글은 2~4개이고, 단일 글은 댓글 칸을 비우세요.',
     '21. 잘되고 있음을 보여 주는 글: 예약이 모두 차서 네이버 예약 창이 자동으로 닫힌 이야기처럼, 센터가 잘되고 있음을 보여 주는 글은 실제로 있었던 일일 때만 가끔 쓰세요. 지어낸 인기·마감 이야기는 쓰지 마세요. 자랑처럼 보이지 않게 겪은 일을 이야기하듯 쓰세요. 고객 대상 글이라면 「예약하기 어렵다」는 인상만 남기지 않도록, 끝에 고객이 할 수 있는 행동 하나를 붙이세요. 예: 「다음 주 화요일 오후는 자리가 있어요」. 업계 사장님에게 묻는 말투는 강사·교육 채널(CMT·IFC·Re:Al)에 더 맞고, 일반 고객 대상 글에서는 피하세요. 자주 쓰면 은근한 자랑으로 보여 반감이 생길 수 있으므로 남발하지 마세요.'
   ];
   if(instructorPost){
-    lines.push('22. 2027-01부터 인스타 @dr.park_dc.pt 교육 글은 2주에 한 번만 집중 홍보(상세 모집·일정 블록)를 넣고, 나머지 한 번은 정보 위주로 짧게 언급하며 하단은 프로필 링크 한 줄만 두세요. 1월 카드부터 [2027 연말 사전 신청 혜택] 문구는 넣지 마세요. 인스타 캡션에서 「과정 안내는 프로필 링크에서 확인해 보세요.」처럼 과정 안내 CTA로 넘어갈 때는 바로 앞에 왜 이 모임·계정에서 이 이야기를 나누는지 중간 다리 1줄(예: 「실전 기술뿐 아니라 이런 운영 고민까지 함께 나누는 게 IFC 연구 모임이에요.」)을 두세요. 불릿·일반 팁 문단 뒤에 CTA를 바로 붙이지 마세요.');
+    lines.push('22. 2027-01부터 인스타 @dr.park_dc.pt 교육 글은 2주에 한 번만 집중 홍보(상세 모집·일정 블록)를 넣고, 나머지 한 번은 정보 위주로 짧게 언급하며 하단은 프로필 링크 한 줄만 두세요. 1월 카드부터 [2027 연말 사전 신청 혜택] 문구는 넣지 마세요. 인스타 캡션에서 「과정 안내는 프로필 링크에서 확인해 보세요.」처럼 과정 안내 CTA로 넘어갈 때는 바로 앞에 왜 이 모임·계정에서 이 이야기를 나누는지 중간 다리 1줄(예: 「실전 기술뿐 아니라 이런 운영 고민까지 함께 나누는 게 IFC 연구 모임이에요.」)을 두세요. 불릿·일반 팁 문단 뒤에 CTA를 바로 붙이지 마세요. 교육 인스타 캡션은 이 중간 다리가 필수입니다(없으면 자동 점검 ig-bridge에 걸립니다).');
   }
   if(id === 4){
-    lines.push('23. IFC 방향성: IFC는 교육을 마치면 끝이 아니라, 함께 성장하는 시작입니다. 이 방향을 IFC 글의 마무리와 인스타 홍보 브리지에 맥락에 맞게 자연스럽게 녹이세요. 같은 문장을 매 글에 기계적으로 복붙하지 말고, 그 글의 내용(연구 모임·수업·현장 적용)에 맞는 말로 표현하세요.');
+    lines.push('23. IFC 방향성: IFC는 교육을 마치면 끝이 아니라, 함께 성장하는 시작입니다. 이 방향을 IFC 글의 마무리와 인스타 홍보 브리지에 맥락에 맞게 자연스럽게 녹이세요. 같은 문장을 매 글에 기계적으로 복붙하지 말고, 그 글의 내용(연구 모임·수업·현장 적용)에 맞는 말로 표현하세요. IFC 블로그 마무리(cta)와 인스타 캡션(브리지 또는 마무리)에 이 방향이 한 번은 드러나야 합니다.');
   }
   return lines.join('\n');
 }
@@ -14013,6 +14021,7 @@ const DAILY_INTRO_BLOG_RULE = `[일상·소개·회원 변화 글 — 셀프 케
 - 같은 글에서 「사례」「살펴보다」「흐름」「~편이」 같은 말을 지나치게 반복하지 않습니다.
 - 일상 글에서 회원 호칭·동작 표현(예: 다운독 등)을 긴 번역투로 되풀이하지 않습니다. 「두 손과 두 발로 바닥을 짚고 엉덩이를 올린 자세」처럼 길게 풀어 쓰기보다 「다운독 자세」처럼 한 번만 짧게 씁니다.
 - 분량: 본문 공백 포함 900~1,200자 이상. 500자 근처에서 끊지 마세요. 문단마다 2~3문장의 구체 맥락.
+- 문단 길이: 빈 줄로 나눈 문단 하나는 공백 포함 120자를 넘기지 않습니다. 길어지면 문장 끝에서 빈 줄로 나눕니다.
 - 말투: 동네 운동 센터에서 편하게 이야기하듯. 「실전」처럼 현장에서 쓰는 말을 우선합니다.
 - 메모에 없는 특정 회원 일화·숫자·오늘 세션은 만들지 마세요.
 - 따라 하는 동작이 없으면 「하다가 불편하면 바로 멈추세요」와 「이럴 땐 병원에 가 보세요」를 넣지 마세요.
@@ -14046,7 +14055,7 @@ function getBlogStructureRulesText_(catId, draft){
   var lines = ['[블로그 구조 규칙 — 위 지침과 겹치면 이 블록이 우선]'];
   if(dailyIntro){
     lines.push(DAILY_INTRO_BLOG_RULE);
-    lines.push('- 모바일 가독성: 문단 사이 빈 줄. 긴 문단을 한 덩어리로 붙이지 않습니다.');
+    lines.push('- 모바일 가독성: 문단 사이 빈 줄. 긴 문단을 한 덩어리로 붙이지 않고, 문단 하나는 공백 포함 120자 이하로 씁니다.');
     lines.push(getBlogCallToActionRuleText_(id));
     return lines.join('\n') + '\n\n' + getContentRulesV2Text_(id);
   }
@@ -14058,7 +14067,7 @@ function getBlogStructureRulesText_(catId, draft){
     lines.push('- 소제목은 서술형입니다. 질문형 소제목을 여러 개 붙이지 않습니다. 「어떤 하루들이 있었을까요?」「그렇게 하루들이 이어졌습니다」 같은 기계적 질문·상투 감성은 쓰지 않습니다.');
     lines.push('- 같은 글에서 「사례」「살펴보다」「흐름」「~편이」 같은 말을 지나치게 반복하지 않습니다. 영문·약어는 꼭 필요한 것만 괄호로 풀고, 한 문단에 영문 괄호 용어를 몰아넣지 않습니다.');
     if(id === 0 || id === 1 || id === 2) lines.push('- 안전 문구 「하다가 불편하면 바로 멈추세요」는 따라 하는 동작이 분명할 때만 둡니다. 이 카드 날짜가 들어가는 연속 14일 구간에서 다른 카드가 0건이면 넣고, 1건이면 필요할 때만, 2건이면 넣지 않습니다. 관찰만 하는 글에는 넣지 않습니다. 쓰레드는 「멈춰」만 둡니다.');
-    lines.push('- 모바일 가독성: 번호 목록(1. ~ 4.)과 단계 항목 사이에는 빈 줄을 둡니다. 항목 제목은 짧게 두고, 긴 문단을 한 덩어리로 붙이지 않습니다. 붙여넣기 HTML에서 항목 제목은 굵게 나옵니다.');
+    lines.push('- 모바일 가독성: 번호 목록(1. ~ 4.)과 단계 항목 사이에는 빈 줄을 둡니다. 항목 제목은 짧게 두고, 긴 문단을 한 덩어리로 붙이지 않습니다. 문단(빈 줄로 나눈 블록)은 공백 포함 120자 이하로 씁니다. 붙여넣기 HTML에서 항목 제목은 굵게 나옵니다.');
     lines.push('- 블로그 셀프 케어 맨 끝은 「이럴 땐 병원에 가 보세요」 한 줄입니다. 「진료」는 쓰지 마세요. 셀프 케어가 아닌 글에는 안전 문구를 넣지 마세요. 도수·날씨 글에는 온라인 문진을 넣지 마세요.');
     if(id === 1 || id === 2){
       lines.push('- 셀프 케어는 4단계만 씁니다: ①자극 ②스트레칭 ③자세·생활습관 ④기능운동. 각 동작은 【부위 — 동작명】, 다음 줄 설명, 빈 줄, ⏱ 유지·횟수, 바로 다음 줄에 팁. 【동작】 블록 사이는 빈 줄. 👉 는 쓰지 마세요.');
@@ -14071,6 +14080,7 @@ function getBlogStructureRulesText_(catId, draft){
     lines.push('- 도입은 사전 정의나 날짜 설명문이 아니라 독자가 바로 공감할 현장 고민·질문·장면 1줄로 시작합니다.');
     lines.push('- 소제목은 서술형입니다. 질문형 소제목을 여러 개 붙이지 않습니다.');
     lines.push('- 같은 글에서 「사례」「살펴보다」「흐름」「~편이」 같은 말을 지나치게 반복하지 않습니다. 전문가 글도 한 문단에 영문 괄호 용어를 몰아넣지 말고, 한글 용어를 먼저 쓰고 꼭 필요한 용어만 괄호로 풉니다.');
+    lines.push('- 모바일 가독성: 빈 줄로 나눈 문단 하나는 공백 포함 120자를 넘기지 않습니다. 길어지면 문장 끝에서 빈 줄로 나눕니다.');
     lines.push('- 안전 문구(「하다가 불편하면 바로 멈추세요.」 같은 문장)는 넣지 않습니다.');
     lines.push('- 근거 없이 「현장에서 흔히 보인다」「많은 분들이」 같은 일반화 주장은 쓰지 마세요.');
   }
@@ -15472,7 +15482,8 @@ const BLOG_UNIVERSAL_QUALITY_RULE = `[블로그 공통 완성도 — 주제와 �
 - 도입은 사전 정의나 날짜 설명문이 아니라 독자가 바로 공감할 현장 고민·질문·장면 1줄로 시작하세요.
 - 같은 글에서 「사례」「살펴보다」「흐름」「~편이」 같은 말을 반복하지 말고, 한 문단에 영문 괄호 용어를 몰아넣지 마세요(한글 용어를 먼저 쓰고 꼭 필요한 용어만 괄호로 풉니다).
 - 「어떤 하루들이 있었을까요?」「어떤 장면이 있었을까요?」「어떻게 마무리될까요?」「그렇게 하루들이 이어졌습니다」처럼 기계적인 질문·상투 감성 문장은 쓰지 마세요.
-- 일상·소개 글이라도 본문을 500자 근처에서 끊지 말고, 문단마다 2~3문장의 구체 맥락을 두세요.`;
+- 일상·소개 글이라도 본문을 500자 근처에서 끊지 말고, 문단마다 2~3문장의 구체 맥락을 두세요.
+- 빈 줄로 나눈 문단 하나는 공백 포함 120자를 넘기지 마세요. 길어지면 문장 끝에서 빈 줄로 나눕니다. 블로그 본문과 cta에는 URL을 넣지 마세요(말미 링크는 앱이 붙입니다).`;
 
 const THREADS_UNIVERSAL_QUALITY_RULE = `[Threads 댓글 완성도 보강]
 목소리는 [목소리와 원칙]. 단일 글은 댓글 칸을 비운다. 타래 댓글은 빈 줄로 나눈 2~4개, 각 500자 이내, 단독으로 읽혀도 이해되게 주어를 살린다. 각 한 가지. 긴 글을 옮기지 않는다. [댓글] 라벨은 넣지 않는다. 일반인 글은 자가 점검 질문으로 마무리한다. 링크가 있는 댓글은 링크만 두지 말고 어떤 내용인지 한 문장 설명을 함께 적는다.`;
@@ -16657,7 +16668,7 @@ const VOICE_AND_PRINCIPLES = `${VOICE_CORE_MARKER}
 적신호: 블로그에만 「이럴 땐 병원에 가 보세요」. 「진료」는 쓰지 않는다. 인스타·쓰레드·릴스·소식에는 넣지 않는다.
 안전: 「하다가 불편하면 바로 멈추세요」는 따라 하는 동작이 분명한 일반인 셀프 케어에만 쓴다. 이 카드 날짜가 들어가는 연속 14일 구간에서 다른 카드가 0건이면 넣고, 1건이면 필요할 때만, 2건이면 넣지 않는다. 쓰레드는 「멈춰」. 한 카드의 여러 채널은 1건. 거울 보기·서서 자세 살펴보기처럼 관찰만 하는 글과 전문가·교육 글에는 넣지 않는다.
 문장: 「~이 아닙니다」「~가 아닙니다」「~없습니다」「~하면 안 됩니다」로 대상을 정의하지 않는다. 그것이 무엇이고 누가 무엇을 하는지를 긍정문으로 쓴다. 「대부분」 금지. 본문은 리얼무브먼트·리얼페이스(띄어쓰기 없음). 매뉴얼. 👉 금지. 세션은 침대. 흐름 지시(짚는다·정리한다)는 본문에 쓰지 않는다.
-말투: 동네 운동 센터에서 편하게 이야기하듯 담백하게. 「실전」처럼 현장에서 쓰는 말을 우선한다. 도입은 사전 정의나 날짜 설명문이 아니라 독자가 바로 공감할 현장 고민·질문·장면 1줄로 시작한다. 소제목은 서술형이고 질문형 소제목을 여러 개 붙이지 않는다. 「그렇게 하루들이 이어졌습니다」「어떤 하루들이 있었을까요?」「어떤 장면이 있었을까요?」「어떻게 마무리될까요?」 같은 상투 감성·기계적 질문형 소제목은 쓰지 않는다. 같은 글에서 「사례」「살펴보다」「흐름」「~편이」를 반복하지 않는다. 한 문단에 영문 괄호 용어를 몰아넣지 않고 한글 용어를 먼저 쓴다. 일상 글에서 회원 호칭·동작 표현(예: 다운독)을 긴 번역투로 되풀이하지 않는다.
+말투: 동네 운동 센터에서 편하게 이야기하듯 담백하게. 「실전」처럼 현장에서 쓰는 말을 우선한다. 도입은 사전 정의나 날짜 설명문이 아니라 독자가 바로 공감할 현장 고민·질문·장면 1줄로 시작한다. 소제목은 서술형이고 질문형 소제목을 여러 개 붙이지 않는다. 「그렇게 하루들이 이어졌습니다」「어떤 하루들이 있었을까요?」「어떤 장면이 있었을까요?」「어떻게 마무리될까요?」 같은 상투 감성·기계적 질문형 소제목은 쓰지 않는다. 같은 글에서 「사례」「살펴보다」「흐름」「~편이」를 반복하지 않는다. 한 문단에 영문 괄호 용어를 몰아넣지 않고 한글 용어를 먼저 쓴다. 일상 글에서 회원 호칭·동작 표현(예: 다운독)을 긴 번역투로 되풀이하지 않는다. 문단(빈 줄로 나눈 블록)은 공백 포함 120자 이하로 쓰고, 블로그 본문·cta에는 URL을 넣지 않는다.
 잘되고 있음을 보여 주는 글: 예약이 모두 차서 네이버 예약 창이 자동으로 닫힌 이야기처럼, 센터가 잘되고 있음을 보여 주는 글은 실제로 있었던 일일 때만 가끔 쓴다. 지어낸 인기·마감 이야기는 쓰지 않는다. 자랑처럼 보이지 않게 겪은 일을 이야기하듯 쓴다. 고객 대상 글이라면 「예약하기 어렵다」는 인상만 남기지 않도록, 끝에 고객이 할 수 있는 행동 하나를 붙인다. 예: 「다음 주 화요일 오후는 자리가 있어요」. 업계 사장님에게 묻는 말투는 강사·교육 채널(CMT·IFC·Re:Al)에 더 맞고, 일반 고객 대상 글에서는 피한다. 자주 쓰면 은근한 자랑으로 보여 반감이 생길 수 있으므로 남발하지 않는다.
 예외: 일상 공유와 힐자계는 홍보가 아니다. 예약·문진·센터 이름을 넣지 않는다.`;
 const BLOG_CONTENT_VOICE_RULE = VOICE_AND_PRINCIPLES;
@@ -16821,7 +16832,7 @@ function buildExpertCourseInstaPrompt_(opts){
     '- 공유한 **영상·사진에서 다룬 테크닉**과 **원리 한 줄**이 드러나게. 범위 밖 추가 금지\n\n' +
     '[형식]\n' +
     '- hook: 블로그 주제와 본문에서 이번 글만의 한 줄을 만듭니다. 「테크닉 문제가 아닐 수 있습니다」 같은 고정 틀은 쓰지 마세요. 끝에 이모지 1개. 「기술」 대신 「테크닉」\n' +
-    '- caption: hook 제외 500~750자, 빈 줄로 나눈 블록. 1) 질문형 상황 1문장 2) 원리 3문장(강사가 긴장한 채로 회원에게 접촉하면 그 긴장이 회원 근육에 전달) 3) 방법 두 가지: • 불릿 2개, 각 불릿 = 방법 이름 → 구체 동작 2문장 → 회원이 얻는 결과 1문장. 불릿 사이 빈 줄 4) 손을 대기 전 확인할 것 셋 5) 원리로 닫는 1문장. 슬로건·CTA·프로필 링크 문구 없음. 논문·연구를 인용하면 설계만 적지 말고 핵심 결과까지. 설계와 결과는 한 긴 문단에 이어 붙이지 말고 [연구 결과] 블록으로 띄워 쓴다. 교육·모임 정보 글에서 「과정 안내는 프로필 링크에서 확인해 보세요.」 같은 과정 안내 CTA를 붙일 때는 바로 앞에 왜 이 모임·계정에서 이 이야기를 나누는지 중간 다리 1줄을 둔다(예: 「실전 기술뿐 아니라 이런 운영 고민까지 함께 나누는 게 IFC 연구 모임이에요.」). 불릿·일반 팁 문단 뒤에 CTA를 바로 붙이지 않는다\n' +
+    '- caption: hook 제외 500~750자, 빈 줄로 나눈 블록. 1) 질문형 상황 1문장 2) 원리 3문장(강사가 긴장한 채로 회원에게 접촉하면 그 긴장이 회원 근육에 전달) 3) 방법 두 가지: • 불릿 2개, 각 불릿 = 방법 이름 → 구체 동작 2문장 → 회원이 얻는 결과 1문장. 불릿 사이 빈 줄 4) 손을 대기 전 확인할 것 셋 5) 원리로 닫는 1문장. 슬로건·CTA·프로필 링크 문구 없음. 논문·연구를 인용하면 설계만 적지 말고 핵심 결과까지. 설계와 결과는 한 긴 문단에 이어 붙이지 말고 [연구 결과] 블록으로 띄워 쓴다. 교육·모임 정보 글에서 「과정 안내는 프로필 링크에서 확인해 보세요.」 같은 과정 안내 CTA를 붙일 때는 **반드시** 바로 앞에 왜 이 모임·계정에서 이 이야기를 나누는지 중간 다리 1줄을 둔다(예: 「실전 기술뿐 아니라 이런 운영 고민까지 함께 나누는 게 IFC 연구 모임이에요.」. 없으면 자동 점검 ig-bridge에 걸린다). 불릿·일반 팁 문단 뒤에 CTA를 바로 붙이지 않는다. 빈 줄로 나눈 문단은 각각 공백 포함 120자 이하로 쓴다\n' +
     '- hashtags: # 붙여 6~8개. 브랜드 → 주제 → 대상·분야 → 원리 → 과정 순. 강사 교육 글은 지역 태그와 온라인 문진·지점 문구를 쓰지 않습니다\n' +
     '- postTime: 추천 게시 시각 1개(KST)' +
     (programBlock ? '\n\n' + programBlock : '');
@@ -18103,6 +18114,7 @@ function isEmptyDefaultSyncEntity_(key, val){
   if(key === 'setting:publishRecCurrentTabOnly') return !v;
   if(key === 'setting:syncRationalesOnBrandSave') return v == null || v === '' || v === true;
   if(key.indexOf('plan:year:period:') === 0) return !periodHasYearGoalText_(v);
+  if(key.indexOf('ops:newBranchMeta:') === 0 || key.indexOf('ops:keywordAds:') === 0) return plannerEmptyOpsDefaultValue_(key, v);
   return false;
 }
 /** 팀으로 오가는 작업. 화면 너비와 관계없이 이 함수만 보고 남긴다. */
@@ -18759,6 +18771,59 @@ function hasPendingLocalSyncChanges_(){
   // syncDirty 단독은 미반영로 치지 않음 — 키·outbox·snapshot 없이 dirty만 남은 고착 방지
   return false;
 }
+/** 첫 서버 pull이 아직 성공하지 않았다(로컬 rev 0). 이때 화면이 만든 빈 기본값은 올리지 않는다. */
+function plannerSyncAwaitingFirstPull_(){
+  try {
+    if(typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerSyncAwaitingFirstPull){
+      return PlannerSyncRules.plannerSyncAwaitingFirstPull({ pullDone: plannerSyncInitialPullDone_, rev: state.syncRevision });
+    }
+  } catch(eAwait){}
+  return !plannerSyncInitialPullDone_ && !((parseInt(state && state.syncRevision, 10) || 0) > 0);
+}
+function plannerEmptyOpsDefaultValue_(key, val){
+  try {
+    if(typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerOpsEmptyDefault){
+      return PlannerSyncRules.plannerOpsEmptyDefault(key, val);
+    }
+  } catch(eEmptyOps){}
+  return false;
+}
+/** 지문 비교용: 화면을 그리다 만든 운영 빈 기본값을 빼고 비교한다 */
+function omitEmptyOpsDefaultsForDiff_(payload){
+  if(!payload || typeof payload !== 'object') return payload || {};
+  var ops = payload.opsManual;
+  if(!ops || typeof ops !== 'object') return payload;
+  var copied = false;
+  var nextOps = ops;
+  function ensureOps(){ if(!copied){ nextOps = Object.assign({}, ops); copied = true; } return nextOps; }
+  if(ops.newBranchMeta && typeof ops.newBranchMeta === 'object'){
+    var nbm = null;
+    Object.keys(ops.newBranchMeta).forEach(function(k){
+      if(plannerEmptyOpsDefaultValue_('ops:newBranchMeta:' + k, ops.newBranchMeta[k])){
+        if(!nbm) nbm = Object.assign({}, ops.newBranchMeta);
+        delete nbm[k];
+      }
+    });
+    if(nbm){
+      if(!Object.keys(nbm).length) delete ensureOps().newBranchMeta;
+      else ensureOps().newBranchMeta = nbm;
+    }
+  }
+  if(ops.keywordAds && typeof ops.keywordAds === 'object'){
+    var ka = null;
+    Object.keys(ops.keywordAds).forEach(function(k){
+      if(plannerEmptyOpsDefaultValue_('ops:keywordAds:' + k, ops.keywordAds[k])){
+        if(!ka) ka = Object.assign({}, ops.keywordAds);
+        delete ka[k];
+      }
+    });
+    if(ka) ensureOps().keywordAds = ka;
+  }
+  if(!copied) return payload;
+  var out = Object.assign({}, payload);
+  out.opsManual = nextOps;
+  return out;
+}
 /** 실제 미전송 수정만. 기기 로컬 키·비교 잔재 수백 건은 제외 */
 var REAL_UNPUSHED_PUSH_MAX_ = 80;
 var _floodAdoptAt_ = 0;
@@ -18790,7 +18855,9 @@ function countSnoozedHeldOps_(){
 /** 지금 실제로 올릴 수 있는 대기 항목이 있는지. 보류한 충돌 키만 남았으면 false */
 function hasSendableOutboxOps_(){
   return (state.syncOutbox || []).some(function(op){
-    return op && op.key && !isDeviceLocalSyncEntityKey_(op.key) && !conflictKeyIsSnoozed_(op.key);
+    if(!op || !op.key || isDeviceLocalSyncEntityKey_(op.key) || conflictKeyIsSnoozed_(op.key)) return false;
+    if(!op.deleted && isEmptyDefaultSyncEntity_(op.key, op.value)) return false;
+    return true;
   });
 }
 /** 이전 세션 잔재(794건 루프)는 올리지 않음. 이 세션에서 고친 것만 푸시. */
@@ -20051,6 +20118,8 @@ function normalizeSyncOutbox_(raw, opts){
       return;
     }
     var key = String(item.key);
+    // 화면을 그리다 만든 운영 빈 기본값은 올릴 내용이 아니라서 대기열에서 뺀다.
+    if(!item.deleted && isEmptyDefaultSyncEntity_(key, item.value)) return;
     if(!item.deleted && publishedWouldBlankServer_(key, item.value)){
       try { console.warn('[동기화] 본문 없는 카드 올리기를 대기열에서 뺌', key); } catch(eWarnBlank2){}
       return;
@@ -23367,6 +23436,7 @@ async function runPlannerBootstrapInBackground_(){
     var bootstrapData = await verifyPlannerServerReachable_();
     await yieldPlannerBootstrapUi_(null);
     if(bootstrapData && bootstrapData.supabaseApplied){
+      plannerSyncInitialPullDone_ = true;
       state._teamLoginRequired = false;
       state._bootstrapChoiceDone = true;
       if(bootstrapData.serverRevision){
@@ -23405,6 +23475,7 @@ async function runPlannerBootstrapInBackground_(){
       return;
     }
     if(bootstrapData.result === 'success' && bootstrapData.payload){
+      plannerSyncInitialPullDone_ = true;
       var remotePayload = bootstrapData.payload;
       var remoteRevision = parseInt(bootstrapData.serverRevision, 10) || getPayloadRevision_(remotePayload);
       var sessionOps = (state.syncOutbox || []).filter(function(op){
@@ -23459,6 +23530,7 @@ async function runPlannerBootstrapInBackground_(){
       }
       return;
     } else if(bootstrapData.result === 'empty'){
+      plannerSyncInitialPullDone_ = true;
       state._bootstrapChoiceDone = true;
       state._emptyServerSeed = false;
       state.syncNeedsSnapshot = false;
@@ -23482,7 +23554,11 @@ async function runPlannerBootstrapInBackground_(){
     if(!authFail){
       state._teamLoginRequired = false;
       state._bootstrapChoiceDone = true;
-      if(hasPendingLocalSyncChanges_()){
+      // 첫 pull 전(로컬 rev 0)에 화면이 만든 빈 기본값만 남았으면 자동 push하지 않는다.
+      if(plannerSyncAwaitingFirstPull_() && !hasSendableOutboxOps_()){
+        state.syncNeedsSnapshot = false;
+        state.syncDirty = Object.keys(state.syncDirtyEntityKeys || {}).length > 0;
+      } else if(hasPendingLocalSyncChanges_()){
         state._sessionUserEdit = true;
         state.syncDirty = true;
         state.syncNeedsSnapshot = false;
@@ -27296,9 +27372,21 @@ function save(opts) {
   }
   var previous = readPreviousDiskPayloadSync_() || {};
   var beforeStamp = getPersistPayload();
-  var contentChanged = syncPayloadContentFingerprint_(previous || {}) !== syncPayloadContentFingerprint_(beforeStamp);
-  var untrackedChanged = syncUntrackedContentFingerprint_(previous || {}) !== syncUntrackedContentFingerprint_(beforeStamp);
+  // 첫 서버 pull 전(로컬 rev 0)에는 화면을 그리다 생긴 운영 빈 기본값을 변경으로 잡지 않는다.
+  var awaitingFirstPull = plannerSyncAwaitingFirstPull_();
+  var prevForDiff = awaitingFirstPull ? omitEmptyOpsDefaultsForDiff_(previous) : previous;
+  var curForDiff = awaitingFirstPull ? omitEmptyOpsDefaultsForDiff_(beforeStamp) : beforeStamp;
+  var contentChanged = syncPayloadContentFingerprint_(prevForDiff || {}) !== syncPayloadContentFingerprint_(curForDiff);
+  var untrackedChanged = syncUntrackedContentFingerprint_(prevForDiff || {}) !== syncUntrackedContentFingerprint_(curForDiff);
   var changedEntities = o.skipEntityStamp ? [] : listChangedSyncEntityKeys_(previous || {}, beforeStamp);
+  if(changedEntities.length && awaitingFirstPull){
+    var prePullEntities = {};
+    try { prePullEntities = collectSyncEntities_(beforeStamp || {}, { skipEnsureIds: true }) || {}; } catch(ePrepPull){ prePullEntities = {}; }
+    changedEntities = changedEntities.filter(function(key){
+      var nextVal = Object.prototype.hasOwnProperty.call(prePullEntities, key) ? prePullEntities[key] : undefined;
+      return !isEmptyDefaultSyncEntity_(key, nextVal);
+    });
+  }
   var realChange = !!(changedEntities.length || contentChanged || untrackedChanged);
   // 실제 내용 변경이 없으면 localSavedAt·dirty·업로드를 건드리지 않음 (가짜 "최신" 방지)
   // sync 메타(_syncDirty, outbox, revision 등)만 바뀐 경우는 조용히 디스크에만 반영
@@ -28507,7 +28595,7 @@ function setupPlannerServiceWorker_(){
   } catch(eOff){}
   // 첫 화면 이후에만 등록 — URL 이동 자체가 SW에 막히지 않게
   var registerLater_ = function(){
-    navigator.serviceWorker.register('planner-sw.js?v=501').then(function(reg){
+    navigator.serviceWorker.register('planner-sw.js?v=502').then(function(reg){
       try { reg.update(); } catch(eUp){}
       if(reg.waiting) suggestPlannerSwRefresh_('waiting');
       reg.addEventListener('updatefound', function(){
@@ -29699,7 +29787,8 @@ function getNextPublishRecommendation() {
 // ── Main render ──
 function getOpsManualState_(){
   if(!state.opsManual || typeof state.opsManual !== 'object'){
-    state.opsManual = { activeBranch: OPS_BRANCH_DEFAULT, checked: {}, checkedAt: {}, notes: {}, notesAt: {}, collapsed: {}, review: {}, keywordAds: {}, measure: {}, newBranchMeta: { name: '', area: '', note: '' } };
+    // newBranchMeta 는 사용자가 입력할 때만 만든다. 화면을 그릴 때 빈 기본값을 만들지 않는다.
+    state.opsManual = { activeBranch: OPS_BRANCH_DEFAULT, checked: {}, checkedAt: {}, notes: {}, notesAt: {}, collapsed: {}, review: {}, keywordAds: {}, measure: {} };
   }
   if(!state.opsManual.checked) state.opsManual.checked = {};
   if(!state.opsManual.checkedAt) state.opsManual.checkedAt = {};
@@ -29709,7 +29798,6 @@ function getOpsManualState_(){
   if(!state.opsManual.review) state.opsManual.review = {};
   if(!state.opsManual.keywordAds) state.opsManual.keywordAds = {};
   if(!state.opsManual.measure) state.opsManual.measure = {};
-  if(!state.opsManual.newBranchMeta) state.opsManual.newBranchMeta = { name: '', area: '', note: '' };
   if(!OPS_BRANCH_IDS.includes(state.opsManual.activeBranch)) state.opsManual.activeBranch = OPS_BRANCH_DEFAULT;
   return state.opsManual;
 }
@@ -30202,10 +30290,17 @@ function isOpsMarketingItemId_(itemId){
 function getOpsMarketingSeed_(){
   return (typeof OPS_MARKETING_SEED !== 'undefined' && OPS_MARKETING_SEED) ? OPS_MARKETING_SEED : {};
 }
-/** keywordAds[itemId]에 둔다 → 기존 동기화 필드를 그대로 탄다 */
-function getOpsMarketingState_(itemId){
+/** keywordAds[itemId]에 둔다 → 기존 동기화 필드를 그대로 탄다.
+ *  readOnly 를 주면 없을 때 만들어 저장하지 않고 빈 껍데기만 돌려준다(화면 그리기·집계용). */
+function getOpsMarketingState_(itemId, opts){
+  var readOnly = !!(opts && opts.readOnly);
   var om = getOpsManualState_();
   var cur = om.keywordAds[itemId];
+  if(readOnly){
+    if(!cur || typeof cur !== 'object') return { report: null, manual: {} };
+    if(!cur.manual || typeof cur.manual !== 'object') return Object.assign({}, cur, { manual: {} });
+    return cur;
+  }
   if(!cur || typeof cur !== 'object'){
     cur = { report: null, manual: {} };
     om.keywordAds[itemId] = cur;
@@ -30312,7 +30407,7 @@ window.setOpsMarketingManual_ = setOpsMarketingManual_;
 var OPS_MKT_POST_ITEM_ = 'ops-m-26';
 /** 직접 입력한 게시일 → 그 행의 ms 목록. manual.posts[행키][YYYY-MM-DD] = true|false (false는 지운 표시) */
 function opsMktManualPostDays_(rowKey){
-  var st = getOpsMarketingState_(OPS_MKT_POST_ITEM_);
+  var st = getOpsMarketingState_(OPS_MKT_POST_ITEM_, { readOnly: true });
   var map = st.manual && st.manual.posts && st.manual.posts[rowKey];
   if(!map || typeof map !== 'object') return [];
   return Object.keys(map).filter(function(day){ return map[day] === true && /^\d{4}-\d{2}-\d{2}$/.test(day); }).sort();
@@ -30616,7 +30711,7 @@ function buildOpsMarketingReport_(itemId){
   var branchKey = opsPlaceBranchKey_(itemId);
   var seed = getOpsMarketingSeed_();
   var th = seed.thresholds || {};
-  var st = getOpsMarketingState_(itemId);
+  var st = getOpsMarketingState_(itemId, { readOnly: true });
   var rep = st.report || null;
   var nv = rep && rep.naver;
   var vars = opsNaverAdAssetVars_(branchKey);
@@ -30821,12 +30916,13 @@ function getOpsChannelReviewSeed_(){
 }
 /** 완료 체크는 현황(브랜딩) 상태에 둔다 → 기기 간 동기화 */
 function getOpsChannelReviewDone_(){
-  var st = getOpsMarketingState_('ops-m-26');
-  if(!st.reviewDone || typeof st.reviewDone !== 'object') st.reviewDone = {};
-  return st.reviewDone;
+  var st = getOpsMarketingState_('ops-m-26', { readOnly: true });
+  return (st.reviewDone && typeof st.reviewDone === 'object') ? st.reviewDone : {};
 }
 function setOpsChannelReviewDone_(id, on){
-  var done = getOpsChannelReviewDone_();
+  var st = getOpsMarketingState_('ops-m-26');
+  if(!st.reviewDone || typeof st.reviewDone !== 'object') st.reviewDone = {};
+  var done = st.reviewDone;
   if(on) done[id] = new Date().toISOString().slice(0, 10);
   else delete done[id];
   getOpsManualState_().updatedAt = new Date().toISOString();
@@ -30838,9 +30934,8 @@ var OPS_REVIEW_BRANCH_LABEL = { all: '약수·인천', yaksu: '약수점', jakje
 var OPS_REVIEW_WHO_LABEL = { draft: '커서가 문구 초안', user: '직접 수정' };
 var opsReviewDraftOpen_ = {};
 function getOpsChannelReviewDrafts_(){
-  var st = getOpsMarketingState_('ops-m-26');
-  if(!st.reviewDraft || typeof st.reviewDraft !== 'object') st.reviewDraft = {};
-  return st.reviewDraft;
+  var st = getOpsMarketingState_('ops-m-26', { readOnly: true });
+  return (st.reviewDraft && typeof st.reviewDraft === 'object') ? st.reviewDraft : {};
 }
 function opsReviewItem_(id){
   return (getOpsChannelReviewSeed_().items || []).filter(function(x){ return x.id === id; })[0] || null;
@@ -30891,7 +30986,9 @@ function toggleOpsReviewDraft_(id){
 }
 function onOpsReviewDraftInput_(id, el){
   var it = opsReviewItem_(id);
-  var drafts = getOpsChannelReviewDrafts_();
+  var st = getOpsMarketingState_('ops-m-26');
+  if(!st.reviewDraft || typeof st.reviewDraft !== 'object') st.reviewDraft = {};
+  var drafts = st.reviewDraft;
   var text = String(el && el.value || '');
   if(it && text === String(it.fix || '')) delete drafts[id];
   else drafts[id] = text;
@@ -33879,12 +33976,13 @@ function inspectChecklistCatalog_(){
     { id: 'safety-quota', group: '공통', text: '「하다가 불편하면 바로 멈추세요」(쓰레드 「멈춰」 포함)는 카드 날짜가 들어가는 연속 14일 구간에서 많아야 2건이다' },
     { id: 'news-cta', group: '소식', text: '프로필 링크·온라인 문진 문구가 없고, 네이버 톡톡·카카오 채널·당근 채팅으로 안내하며 URL이 없다' },
     { id: 'news-apartner', group: '소식', text: '아파트너는 매주 주기성 인사 문구가 없고, 본문 마지막 줄이 「힐자계 힐링센터 · 커뮤니티 도서관 옆 · 1:1 예약제」이며 URL이 없다' },
-    { id: 'blog-space', group: '블로그', text: '번호 목록·단계 항목 사이 빈 줄, 항목 제목 굵게, 문단 뭉침 없이 모바일에서 읽힌다' },
+    { id: 'blog-space', group: '블로그', text: '번호 목록·단계 항목 사이 빈 줄, 항목 제목 굵게, 문단(빈 줄로 나눈 블록)은 공백 포함 120자 이하이고 문단 뭉침 없이 모바일에서 읽힌다' },
     { id: 'blog-structure', group: '블로그', text: '서술형 소제목, 도입 핵심 결론, 임상 관찰 문단, 실사진(얼굴 블러), 금지어 0건, 마크다운 기호가 본문에 보이지 않는다' },
     { id: 'blog-length', group: '블로그', text: '일상·소개 글 포함 블로그는 500자 내외로 짧게 끝내지 않고 충분한 맥락과 분량(권장 900자 이상)을 담는다' },
     { id: 'blog-voice', group: '블로그', text: '「그렇게 하루들이 이어졌습니다」「어떤 장면이 있었을까요?」「어떤 하루들이 있었을까요?」 같은 AI 특유의 상투적 감성 어투나 기계적인 질문형 소제목 반복이 없다' },
     { id: 'blog-open', group: '블로그', text: '도입은 사전 정의나 날짜 설명문이 아니라 독자가 바로 공감할 현장 고민·질문·장면 1줄로 시작한다' },
     { id: 'blog-repeat', group: '블로그', text: '질문형 소제목을 여러 개 붙이지 않고, 같은 글에서 사례·살펴보다·흐름·~편이를 지나치게 반복하지 않으며, 한 문단에 영문 괄호 용어를 몰아넣지 않는다' },
+    { id: 'blog-url', group: '블로그', text: '블로그 본문 중간과 cta에 URL이 없다(말미 링크는 시스템이 붙인다)' },
     { id: 'sns-space', group: '인스타·쓰레드', text: '문단 나눔·줄바꿈이 있고, 하단 과정 안내·이벤트·링크·해시태그 사이에 빈 줄이 있다' },
     { id: 'threads-close', group: '인스타·쓰레드', text: '일반인 쓰레드 글은 자가 점검 질문으로 마무리하고, 링크가 있는 댓글은 링크만 두지 않고 어떤 내용인지 한 문장 설명을 함께 적는다' },
     { id: 'sns-cite', group: '인스타·쓰레드', text: '연구를 인용했다면 핵심 결과 블록과 쉬운 말 풀이가 있다' },
@@ -33907,6 +34005,9 @@ function inspectRejectCatalog_(){
     '소식에 URL이 있으면 반려',
     '아파트너에 「매주 한 번 나눠드려요」 같은 주기성 인사가 있거나 본문 마지막 줄이 「힐자계 힐링센터 · 커뮤니티 도서관 옆 · 1:1 예약제」가 아니면 반려',
     '블로그 번호 항목이 빈 줄 없이 뭉쳐 있거나 항목 제목이 강조되지 않으면 반려',
+    '블로그 문단이 공백 포함 120자를 넘거나 본문·cta에 URL이 있으면 반려',
+    '교육 인스타 캡션에 중간 다리 없이 과정 안내 CTA를 바로 붙이면 반려',
+    'IFC 글 마무리와 인스타 캡션에 IFC 방향성이 없으면 반려',
     '블로그가 일상·소개 글인데 500자 내외로 짧고 맥락이 부족하면 반려',
     '「그렇게 하루들이 이어졌습니다」「어떤 장면이 있었을까요?」「어떤 하루들이 있었을까요?」 같은 상투 감성 어투나 기계적 질문형 소제목이 있으면 반려',
     '금지어·마크다운 기호가 본문에 보이면 반려',
@@ -33976,8 +34077,9 @@ function renderOpsWritingGuideHTML_(){
       '<li><strong>블로그 분량 확보</strong> · 일상·소개 글 포함 블로그는 500자 내외로 짧게 끝내지 않고, 충분한 맥락과 분량(권장 900자 이상)을 담습니다. 문단마다 2~3문장의 구체 장면을 둡니다.</li>' +
       '<li><strong>자연스러운 사람 말투</strong> · 「그렇게 하루들이 이어졌습니다」「어떤 장면이 있었을까요?」「어떤 하루들이 있었을까요?」 같은 AI 특유의 상투적 감성 어투나 기계적인 질문형 소제목 반복을 쓰지 않습니다. 소제목은 「추워질수록 강도보다 리듬이 먼저입니다」처럼 서술형이고, 질문형 소제목을 여러 개 붙이지 않습니다.</li>' +
       '<li><strong>도입·반복 어휘</strong> · 도입은 사전 정의나 날짜 설명문이 아니라 독자가 바로 공감할 현장 고민·질문·장면 1줄로 시작합니다. 같은 글에서 「사례」「살펴보다」「흐름」「~편이」 같은 말을 지나치게 반복하지 않고, 전문가 글도 한 문단에 영문 괄호 용어를 몰아넣지 않습니다(한글 우선, 꼭 필요한 용어만). 일상 글에서 회원 호칭·동작 표현(예: 다운독)을 긴 번역투로 되풀이하지 않습니다.</li>' +
-      '<li><strong>인스타 홍보 브리지</strong> · 정보·모임 글에서 「과정 안내는 프로필 링크에서 확인해 보세요.」로 바로 넘어가지 않고, CTA 직전에 왜 이 계정·모임에서 이 이야기를 나누는지 중간 다리 1줄을 둡니다. 예: 「실전 기술뿐 아니라 이런 운영 고민까지 함께 나누는 게 IFC 연구 모임이에요.」</li>' +
-      '<li><strong>IFC 방향성</strong> · IFC는 교육을 마치면 끝이 아니라, 함께 성장하는 시작입니다. IFC 글의 마무리와 인스타 홍보 브리지에 이 방향을 맥락에 맞게 자연스럽게 녹입니다. 같은 문장을 매번 기계적으로 복붙하지 않습니다.</li>' +
+      '<li><strong>문단 길이·URL</strong> · 빈 줄로 나눈 문단 하나는 공백 포함 120자 이하로 씁니다(길어지면 문장 끝에서 빈 줄로 나눕니다). 블로그 본문과 cta에는 URL을 넣지 않습니다(말미 링크는 앱이 붙입니다).</li>' +
+      '<li><strong>인스타 홍보 브리지</strong> · 정보·모임 글에서 「과정 안내는 프로필 링크에서 확인해 보세요.」로 바로 넘어가지 않고, CTA 직전에 왜 이 계정·모임에서 이 이야기를 나누는지 중간 다리 1줄을 둡니다. 교육 인스타 캡션에서는 필수입니다. 예: 「실전 기술뿐 아니라 이런 운영 고민까지 함께 나누는 게 IFC 연구 모임이에요.」</li>' +
+      '<li><strong>IFC 방향성</strong> · IFC는 교육을 마치면 끝이 아니라, 함께 성장하는 시작입니다. IFC 글의 마무리와 인스타 홍보 브리지에 이 방향을 맥락에 맞게 자연스럽게 녹입니다. 같은 문장을 매번 기계적으로 복붙하지 않습니다. IFC 블로그 마무리(cta)와 인스타 캡션에 이 방향이 한 번은 드러나야 합니다.</li>' +
       '<li><strong>쓰레드 글 마무리·링크 댓글</strong> · 일반인 쓰레드 글은 자가 점검 질문으로 마무리합니다. 링크가 있는 댓글은 링크만 두지 말고 어떤 내용인지 한 문장 설명을 함께 적습니다.</li>' +
       '<li>일상·소개 글 흐름은 계절·생활 리듬 → 실전 포인트와 동작의 실제 의미 → 1:1 세션에서 함께 맞추는 방식 → 담백한 마무리입니다.</li>' +
       '<li>메모에 없는 특정 회원 일화는 만들지 않습니다. 「실전」처럼 현장에서 쓰는 말을 우선합니다.</li>' +
@@ -48059,7 +48161,7 @@ function renderSheetContent(content, opts) {
     const ig = content.insta;
     if(shouldShowInstaPending_(content, state.selectedId)){
       bodyHTML = tabsHTML + buildInstaPendingBox_(content, state.selectedId);
-    } else if(!ig || (!ig.hook && !ig.caption && !(ig.hashtags && ig.hashtags.length))){
+    } else if(!ig || (!ig.hook && !ig.caption && !(ig.hashtags && ig.hashtags.length) && !String(ig.reelCaption || '').trim() && !String(ig.reelCoverFilename || '').trim())){
       bodyHTML = tabsHTML +
         '<div class="sheet-insta-pending"><strong>인스타 캡션은 아직 없어요.</strong><br>블로그 탭에서 <strong>직접 올리기</strong>를 누르거나, 블로그 초안이 있으면 아래에서 만들 수 있어요.</div>' +
         '<button type="button" class="btn-gen-big" onclick="genContent(event)" style="width:100%;margin-top:12px;">인스타 캡션 만들기</button>';
@@ -48071,6 +48173,7 @@ function renderSheetContent(content, opts) {
         sheetEditField_('첫 줄 후킹', 'sheet-insta-hook', ig.hook, { rows: 2, title: true, regen: 'insta.hook', copy: true }) +
         sheetEditField_('캡션', 'sheet-insta-caption', instaCaption, { rows: 10, regen: 'insta.caption', copy: true, paragraphs: true }) +
         sheetEditField_('해시태그', 'sheet-insta-hashtags', (ig.hashtags || []).join(' '), { rows: 2, regen: 'insta.hashtags', copy: true, copyHashtags: true }) +
+        instaExtraFoldHTML_(ig) +
         instagramCollabSheetHtml_(state.selectedCatId != null ? state.selectedCatId : getCatIdFromDraftId_(state.selectedId)) +
         '<div data-social-slot="insta"></div>' +
         socialScheduleBlockHTML_('insta') +
@@ -49639,14 +49742,14 @@ window.copyWholeTab_ = function(btn, opts){
 
 var SHEET_FIELD_META_ = {
   'blog.title':       { block: 'blog', label: '제목', instr: '증상명과 지역/브랜드 키워드가 자연스럽게 들어간, 검색·AI 인용에 강한 제목 한 줄. 존댓말·질문형 권장.' },
-  'blog.problem':     { block: 'blog', label: '문제 제기', instr: '맨 앞 두 문장은 짧게, 문장 사이 빈 줄. 도입은 사전 정의·날짜 설명문이 아니라 독자가 바로 공감할 현장 고민·질문·장면 1줄로 시작. 이어서 구체 장면 하나만. 번호·불릿 금지. 원리 설명과 같은 결론을 반복하지 말 것. 일상·소개 글은 계절·생활 리듬으로 열고 서술형 소제목을 씁니다. 「어떤 하루들이 있었을까요?」 같은 질문형 소제목·질문형 소제목 반복 금지. 존댓말(해요체). 강조는 **이렇게**, 인용은 줄 앞 "> ", 구분선은 한 줄에 --- 만.' },
+  'blog.problem':     { block: 'blog', label: '문제 제기', instr: '맨 앞 두 문장은 짧게, 문장 사이 빈 줄. 도입은 사전 정의·날짜 설명문이 아니라 독자가 바로 공감할 현장 고민·질문·장면 1줄로 시작. 이어서 구체 장면 하나만. 번호·불릿 금지. 원리 설명과 같은 결론을 반복하지 말 것. 일상·소개 글은 계절·생활 리듬으로 열고 서술형 소제목을 씁니다. 「어떤 하루들이 있었을까요?」 같은 질문형 소제목·질문형 소제목 반복 금지. 문단은 공백 포함 120자 이하. 존댓말(해요체). 강조는 **이렇게**, 인용은 줄 앞 "> ", 구분선은 한 줄에 --- 만.' },
   'blog.selfCare':    { block: 'blog', label: '셀프 케어', step: true, instr: '먼저 확인 한 문장. 1.~4. 3~4단계. 순서는 자극(도수·셀프 자극)→스트레칭→자세·생활습관→기능운동. 각 단계는 동작과 이유를 한 절에, 초·회 포함. 번호 항목·단계 사이에는 빈 줄. 항목 제목은 짧게. 긴 문단을 한 덩어리로 붙이지 말 것. 시원하다에서 멈추기. 실수 2~3개. 맨 끝 한 줄만 적신호면 병원. 일상·소개 글은 4단계 대신 실전 포인트와 동작의 실제 의미를 씁니다. 따라 하는 동작이 없으면 안전 문구·병원 안내를 넣지 마세요. 방향 추측 금지. 존댓말.' },
-  'blog.explanation': { block: 'blog', label: '원리 설명', instr: '충분히 길게 쓰고 왜 아픈지·연결된 구조·이 순서로 하는 이유·생활 속 원인을 모두 담기. 일상·소개 글은 1:1에서 함께 맞추는 방식을 여러 문단으로, 본문 합쳐 900자 이상. 문제 제기의 장면을 다시 쓰지 말 것. 맨 앞 1~2문장만 핵심, 그 뒤는 새 이유. 「그렇게 하루들이 이어졌습니다」 같은 상투 감성 금지. 논문·연구를 인용하면 설계만 적지 말고 핵심 결과(주요 수치·결론)까지 적기. 일반인 글은 통계 약어를 쉬운 말로 풀어 쓰기. 마침표마다 빈 줄. 아주 짧은 문장은 다음 문장과 한 단락 가능. 존댓말(해요체). 강조는 **이렇게**, 인용은 줄 앞 "> ", 구분선은 한 줄에 --- 만.' },
-  'blog.cta':         { block: 'blog', label: '마무리 CTA', instr: '끝 행동은 하나. 리얼무브먼트는 「네이버 예약에서 약수점·인천점 시간을 잡아 보세요.」 리얼페이스는 인천점만. 도수는 건강 정보로 끝내고 치료·예약·온라인 문진을 쓰지 마세요. 칸이 비어 있으면 비운 채로 두세요. 교육 글은 「과정 신청은 글 끝의 신청 링크에서 이어집니다.」 URL·저장·공유 금지. 존댓말.' },
+  'blog.explanation': { block: 'blog', label: '원리 설명', instr: '충분히 길게 쓰고 왜 아픈지·연결된 구조·이 순서로 하는 이유·생활 속 원인을 모두 담기. 일상·소개 글은 1:1에서 함께 맞추는 방식을 여러 문단으로, 본문 합쳐 900자 이상. 문제 제기의 장면을 다시 쓰지 말 것. 맨 앞 1~2문장만 핵심, 그 뒤는 새 이유. 「그렇게 하루들이 이어졌습니다」 같은 상투 감성 금지. 논문·연구를 인용하면 설계만 적지 말고 핵심 결과(주요 수치·결론)까지 적기. 일반인 글은 통계 약어를 쉬운 말로 풀어 쓰기. 마침표마다 빈 줄. 아주 짧은 문장은 다음 문장과 한 단락 가능. 문단은 공백 포함 120자 이하. 존댓말(해요체). 강조는 **이렇게**, 인용은 줄 앞 "> ", 구분선은 한 줄에 --- 만.' },
+  'blog.cta':         { block: 'blog', label: '마무리 CTA', instr: '끝 행동은 하나. 리얼무브먼트는 「네이버 예약에서 약수점·인천점 시간을 잡아 보세요.」 리얼페이스는 인천점만. 도수는 건강 정보로 끝내고 치료·예약·온라인 문진을 쓰지 마세요. 칸이 비어 있으면 비운 채로 두세요. 교육 글은 「과정 신청은 글 끝의 신청 링크에서 이어집니다.」 cta에 URL·저장·공유 금지(말미 링크는 앱이 붙임). 존댓말.' },
   'blog.hashtags':    { block: 'blog', label: '해시태그', array: true, instr: '증상·지역·브랜드와 관련된 해시태그 6~8개.' },
   'blog.hook':        { block: 'blog', label: '영상·사진 맥락', instr: '인용으로 쓸 두 문장. 문장 사이 빈 줄. 본문에서 같은 말을 길게 다시 풀지 말 것. 전문어는 처음 한 번 괄호로 풀기. 존댓말. 강조는 **이렇게**, 인용은 줄 앞 "> ", 구분선은 한 줄에 --- 만.' },
   'blog.outline':     { block: 'blog', label: '시연·핵심 포인트', arrayLines: true, instr: '본문 장면 다음에 둘 짧은 줄. 한 줄에 완전한 문장 하나. 본문과 같은 설명을 반복하지 말 것. 존댓말.' },
-  'blog.draft':       { block: 'blog', label: '원리 설명(본문)', instr: '구체 장면 하나가 본문. 포인트를 다시 풀어 쓰지 말 것. 같은 글에서 「사례」「살펴보다」「흐름」「~편이」를 반복하지 말고, 영문 괄호 용어는 꼭 필요한 것만 쓴다. 논문·연구를 인용하면 설계만 적지 말고 핵심 결과(주요 수치·결론)까지 적기. 마침표마다 빈 줄. 아주 짧은 문장은 다음 문장과 한 단락 가능. 존댓말(해요체). 강조는 **이렇게**, 인용은 줄 앞 "> ", 구분선은 한 줄에 --- 만.' },
+  'blog.draft':       { block: 'blog', label: '원리 설명(본문)', instr: '구체 장면 하나가 본문. 포인트를 다시 풀어 쓰지 말 것. 같은 글에서 「사례」「살펴보다」「흐름」「~편이」를 반복하지 말고, 영문 괄호 용어는 꼭 필요한 것만 쓴다. 논문·연구를 인용하면 설계만 적지 말고 핵심 결과(주요 수치·결론)까지 적기. 마침표마다 빈 줄. 아주 짧은 문장은 다음 문장과 한 단락 가능. 문단은 공백 포함 120자 이하. 존댓말(해요체). 강조는 **이렇게**, 인용은 줄 앞 "> ", 구분선은 한 줄에 --- 만.' },
   'community.title':       { block: 'community', label: '제목', instr: '입주민이 클릭하고 싶은, 증상·상황이 드러나는 제목 한 줄.' },
   'community.problem':     { block: 'community', label: '문제 제기', instr: '공감 질문 → 일상에서 바로 풀 수 있다는 한 줄까지, 자연스러운 문장으로.' },
   'community.selfCare':    { block: 'community', label: '셀프 케어', step: true, instr: '집에서 따라 할 수 있는 셀프 케어를 단계별로. 각 단계는 새 줄에서 "👉"로 시작하고 동작·초/회/세트를 앞쪽에 명시하세요. 단계 사이에는 빈 줄을 넣으세요.' },
@@ -51277,6 +51380,27 @@ function instaExtraFieldsHTML_(ig){
     '<label for="sheet-reel-cover" style="font-size:12px;">릴스 커버 파일명</label>' + inp('sheet-reel-cover', ig.reelCoverFilename, '예: 261107_리얼무브먼트_스트레칭_cover.png') +
     '</div>';
 }
+/** 인스타 탭의 접이식 「게시 정보 · 릴스」 블록. 릴스 캡션과 릴스 커버 파일명을 화면에서 보고 고칠 수 있다. */
+function instaExtraFoldHTML_(ig){
+  ig = ig || {};
+  var hasValue = false;
+  ['postTime', 'format', 'carouselOrder', 'coverFilename', 'reelCaption', 'reelCoverFilename'].forEach(function(k){
+    var v = String(ig[k] == null ? '' : ig[k]).trim();
+    if(!v) return;
+    if(k === 'format' && v === 'single') return;
+    hasValue = true;
+  });
+  var savedOpen = state && state._instaExtraFoldOpen && state.selectedId ? state._instaExtraFoldOpen[state.selectedId] : undefined;
+  var open = typeof savedOpen === 'boolean' ? savedOpen : hasValue;
+  return '<details class="sheet-intent-fold insta-extra-fold" id="sheet-insta-extra-fold"' + (open ? ' open' : '') + ' ontoggle="onInstaExtraFoldToggle_(this)">' +
+    '<summary>게시 정보 · 릴스 (게시 시간·형식·릴스 캡션·릴스 커버 파일명)</summary>' +
+    '<div class="sheet-intent-fold-body">' + instaExtraFieldsHTML_(ig) + '</div></details>';
+}
+window.onInstaExtraFoldToggle_ = function(el){
+  if(!el || typeof state === 'undefined' || !state) return;
+  if(!state._instaExtraFoldOpen) state._instaExtraFoldOpen = {};
+  if(state.selectedId) state._instaExtraFoldOpen[state.selectedId] = !!el.open;
+};
 /** 화면에 보이는(또는 현재 포맷의) 칸만 점검한다. 숨은 draft·말미 고정문 오탐 방지. */
 function contentLintVisibleFields_(content){
   var catId = state.selectedCatId != null ? state.selectedCatId : getCatIdFromDraftId_(state.selectedId);
@@ -51525,7 +51649,13 @@ function applySheetInstaEdits_(content){
   var edits = readSheetInstaEdits_();
   if(!edits) return content;
   if(!content.insta) content.insta = { hook: '', caption: '', carousel: [], hashtags: [] };
-  Object.assign(content.insta, edits);
+  // 비어 있는 기본값(또는 기본 형식 single)은 원래 칸이 없던 카드에 새로 만들지 않는다.
+  Object.keys(edits).forEach(function(k){
+    var v = edits[k];
+    var had = Object.prototype.hasOwnProperty.call(content.insta, k);
+    if(!had && (v === '' || (k === 'format' && v === 'single'))) return;
+    content.insta[k] = v;
+  });
   content.insta.carousel = [];
   return content;
 }
@@ -54545,10 +54675,10 @@ ${getSafetyPhraseQuotaPrompt_(draft, catId)}
 {
 "blog": {
 "title": "${flowJsonTitleHint_(draft, dailyIntroGen ? '생활 장면이나 실전 포인트가 드러나는 서술형 한 줄 (35자 내외, 질문형 소제목 금지)' : '호기심·질문형 한 줄. 증상형이면 증상+지역·프로그램 키워드를 자연스럽게 (35자 내외, 과장 금지)')}",
-"problem": "${dailyIntroGen ? '계절·생활 리듬을 여는 도입. 서술형 소제목 한 줄 뒤에 2~3문장씩 구체 맥락. 질문형 소제목·상투 감성 금지. 자가 점검·병원 안내 없음' : '문제 제기 2~4문장. 불릿·번호 없이. 문장(문단) 사이 빈 줄. 마지막에 짧은 시간·일상 공간으로 해결 가능하다는 뉘앙스. 자가 점검 문장은 넣지 말 것'}",
+"problem": "${dailyIntroGen ? '계절·생활 리듬을 여는 도입. 서술형 소제목 한 줄 뒤에 2~3문장씩 구체 맥락. 질문형 소제목·상투 감성 금지. 자가 점검·병원 안내 없음. 각 문단은 공백 포함 120자 이하' : '문제 제기 2~4문장. 불릿·번호 없이. 문장(문단) 사이 빈 줄. 각 문단은 공백 포함 120자 이하. 마지막에 짧은 시간·일상 공간으로 해결 가능하다는 뉘앙스. 자가 점검 문장은 넣지 말 것'}",
 "selfCare": "${dailyIntroGen ? '실전 포인트와 동작의 실제 의미. 따라 하는 4단계 틀에 끼워 넣지 말 것. 서술형 소제목. 동작이 있으면 무엇을 왜 맞추는지 2~3문장. 따라 하는 동작이 없으면 「하다가 불편하면 바로 멈추세요」와 「이럴 땐 병원에 가 보세요」 금지. 없는 회원 일화 금지' : '👉 금지. 리얼무브먼트·리얼페이스는 ①자극 ②스트레칭 ③자세·생활습관 ④기능운동. 각 동작은 【부위 — 동작명】, 설명, 빈 줄, ⏱ 유지·횟수, 바로 다음 줄 팁. 【동작】 사이 빈 줄. 도수 탭은 일반 건강 정보(도수치료에서는·치료 방향·교정 금지). 맨 끝 한 줄만 「이럴 땐 병원에 가 보세요」. 진료 금지'}",
-"explanation": "${dailyIntroGen ? '센터 1:1 세션에서 함께 맞추는 방식. 여러 문단, 문단마다 2~3문장. 혼자 할 때와 옆에서 맞춰 갈 때의 차이. 본문 합쳐 900~1,200자 이상. 「그렇게 하루들이 이어졌습니다」 금지' : '충분히 긴 원리 설명(여러 문단). 왜 불편한지 · 연결된 구조 · 이 순서로 하는 이유 · 생활 속 원인을 모두 담기. 맨 앞 1~2문장이 핵심. 논문·연구를 인용하면 설계만 적지 말고 핵심 결과(주요 수치·결론)까지. 일반인 글은 통계 약어를 쉬운 말로 풀어 쓸 것. 방향 단어를 추측하지 말 것. 문단 사이 빈 줄. 병원·자가 점검 반복 금지. 흐름 지시문(짚는다·정리한다)을 문단으로 쓰지 말 것'}",
-"cta": "${dailyIntroGen ? '담백하고 편안한 마무리. 끝 행동 하나. 리얼무브먼트는 네이버 예약(약수·인천)과 지점 줄 「약수역 3분 · 작전역 2분 · 1:1 예약제」. URL은 넣지 말 것. 상투 감성 마무리 금지' : '원리 설명 뒤 끝 행동 하나. 저장·공유·온라인 문진 금지. URL은 넣지 말 것(끝 링크는 앱이 붙임). 일반은 네이버 예약(약수·인천), 리얼페이스는 인천만, 도수는 리얼무브먼트 평가 예약'}",
+"explanation": "${dailyIntroGen ? '센터 1:1 세션에서 함께 맞추는 방식. 여러 문단, 문단마다 2~3문장. 혼자 할 때와 옆에서 맞춰 갈 때의 차이. 본문 합쳐 900~1,200자 이상. 각 문단은 공백 포함 120자 이하. 「그렇게 하루들이 이어졌습니다」 금지' : '충분히 긴 원리 설명(여러 문단). 왜 불편한지 · 연결된 구조 · 이 순서로 하는 이유 · 생활 속 원인을 모두 담기. 맨 앞 1~2문장이 핵심. 논문·연구를 인용하면 설계만 적지 말고 핵심 결과(주요 수치·결론)까지. 일반인 글은 통계 약어를 쉬운 말로 풀어 쓸 것. 방향 단어를 추측하지 말 것. 문단 사이 빈 줄. 각 문단은 공백 포함 120자 이하. 병원·자가 점검 반복 금지. 흐름 지시문(짚는다·정리한다)을 문단으로 쓰지 말 것'}",
+"cta": "${dailyIntroGen ? '담백하고 편안한 마무리. 끝 행동 하나. 리얼무브먼트는 네이버 예약(약수·인천)과 지점 줄 「약수역 3분 · 작전역 2분 · 1:1 예약제」. URL은 넣지 말 것(cta에 URL 금지·말미 링크는 앱이 붙임). 상투 감성 마무리 금지' : '원리 설명 뒤 끝 행동 하나. 저장·공유·온라인 문진 금지. cta에 URL을 넣지 말 것(말미 링크는 앱이 붙임·넣으면 자동 점검 url 경고). 일반은 네이버 예약(약수·인천), 리얼페이스는 인천만, 도수는 리얼무브먼트 평가 예약'}",
 "references": "참고한 논문이 입력 메모에 있을 때만. 한 줄에 하나: 저자, 연도, 논문 제목, 학술지. 링크 금지. 없으면 빈 문자열",
 "hashtags": ["태그1","태그2","태그3","태그4","태그5","태그6"]
 },
@@ -54595,8 +54725,8 @@ JSON만 응답:
 "title": "${flowJsonTitleHint_(draft, '무엇이 끝이 아닌지 한 줄 (35자 내외). 목적어가 안 열리는 표현 금지')}",
 "hook": "끝이 아니라는 점과, 누가 어디서 멈추는지 2~3문장. 자막 조각·제작 과정 금지",
 "outline": ["읽을 항목을 한 줄에 하나. 각 줄은 완전한 문장","위·아래·왼쪽·오른쪽·모양·방향을 묶지 말 것"],
-"draft": "원리 설명(본문 중심). 현장 장면 → 원리(근거, 완화 어미. 논문을 인용하면 설계만 적지 말고 핵심 결과까지) → 방법 1·방법 2(구체 장면) → 손대기 전 자가 확인 3가지 → 과정 단계 연결. 본문 전체 약 1,900자. 참고·영상·사진 범위 안만. outline을 다시 풀지 말 것",
-"cta": "마무리: 결론 1문장 + 「과정 신청은 글 끝의 신청 링크에서 이어집니다.」 URL·온라인 문진 금지. 흐름 지시문을 본문에 쓰지 말 것",
+"draft": "원리 설명(본문 중심). 현장 장면 → 원리(근거, 완화 어미. 논문을 인용하면 설계만 적지 말고 핵심 결과까지) → 방법 1·방법 2(구체 장면) → 손대기 전 자가 확인 3가지 → 과정 단계 연결. 본문 전체 약 1,900자. 빈 줄로 나눈 문단은 각각 공백 포함 120자 이하. 참고·영상·사진 범위 안만. outline을 다시 풀지 말 것",
+"cta": "마무리: 결론 1문장 + 「과정 신청은 글 끝의 신청 링크에서 이어집니다.」 cta에 URL·온라인 문진 금지(말미 링크는 앱이 붙임). 흐름 지시문을 본문에 쓰지 말 것",
 "references": "검증된 근거 목록에 있는 논문만. 본문에 실제 쓴 것만. 한 줄에 하나: 저자 (연도). 제목. 저널. 링크·DOI 금지. 목록이 비면 빈 문자열",
 "evidenceFlags": ["근거보다 강한 표현이 남은 문장(없으면 빈 배열)"],
 "hashtags": ["태그1","태그2","태그3","태그4","태그5"]

@@ -2379,6 +2379,11 @@ line-height: 1.25; word-break: keep-all;
 .sheet-intent-fold > summary::before { content: '▸'; color: #6B7280; margin-right: 6px; }
 .sheet-intent-fold[open] > summary::before { content: '▾'; }
 .sheet-intent-fold-body { padding: 0 10px 10px; }
+/* 인스타 탭 접이식 게시 정보·릴스 블록 */
+.insta-extra-fields label { display: block; margin: 10px 0 4px; color: #4B5563; font-weight: 600; }
+.insta-extra-fields label:first-of-type { margin-top: 4px; }
+.insta-extra-fields .publish-field-help { margin: 6px 0 2px; }
+.insta-extra-fold > summary { font-size: 12px; }
 .sheet-gen-note { font-size: 13px; color: #4B5563; line-height: 1.6; }
 .btn-sheet-close-action {
 background: #F3F4F6; color: #374151; border: none; border-radius: 12px;

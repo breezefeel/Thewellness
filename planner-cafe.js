@@ -671,8 +671,7 @@ var PlannerCafe = (function(){
     }
     var summary = courseQuote(info) || '과정 정보가 아직 비어 있습니다.';
     return '<div class="cafe-sheet" data-cat="' + esc(model.catId) + '">' +
-      '<div class="cafe-status-row"><span class="cafe-status" id="cafe-status-badge" data-cafe-status="' + esc(status.id) + '">' + esc(status.label) + '</span>' +
-      '<span class="cafe-status-note">카드 검수·예약 상태는 바꾸지 않습니다. 게시 버튼은 없습니다.</span></div>' +
+      '<div class="cafe-status-row"><span class="cafe-status" id="cafe-status-badge" data-cafe-status="' + esc(status.id) + '">' + esc(status.label) + '</span></div>' +
       (stale ? '<p class="cafe-stale">확정값 변경됨, 다시 대조</p>' : '') +
       '<div class="cafe-target-row">' +
         '<label>대상 <select id="cafe-target" onchange="markSheetUserEdited_();refreshCafeTabWarnings_()">' +

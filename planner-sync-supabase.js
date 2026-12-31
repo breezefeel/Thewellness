@@ -146,6 +146,7 @@ var PlannerSyncSupabase = (function(){
     return chunks;
   }
   var omittedBlobMiss_ = {};
+  var activePullProgress_ = null;
   function loadBlobRowsByKey_(client, hashes){
     var chunks = blobKeyChunks(hashes, syncBlobBatchSize_());
     var loaded = [];
@@ -170,6 +171,7 @@ var PlannerSyncSupabase = (function(){
             if(hash && !got[hash]) omittedBlobMiss_[hash] = true;
           });
           loaded = loaded.concat(rows);
+          if(activePullProgress_){ try { activePullProgress_(rows.length); } catch(eEach){} }
           return nextChunk();
         });
     }
@@ -199,7 +201,23 @@ var PlannerSyncSupabase = (function(){
     });
   }
 
-  function pull(client){
+  function pull(client, request){
+    // 진행률: 첫 pull(rev 0)이 오래 걸릴 때 상태 안내에 쓴다.
+    var progress = { rows: 0, requests: 0 };
+    var progressAt = 0;
+    function noteProgress(){
+      if(!request || typeof request.onProgress !== 'function') return;
+      var now = Date.now();
+      if(now - progressAt < 250) return;
+      progressAt = now;
+      try { request.onProgress({ rows: progress.rows, requests: progress.requests }); } catch(eProg){}
+    }
+    var prevBlobProgress_ = activePullProgress_;
+    activePullProgress_ = function(count){
+      progress.requests++;
+      progress.rows += parseInt(count, 10) || 0;
+      noteProgress();
+    };
     var replay = false;
     try { replay = localStorage.getItem(FULL_KEY) !== FULL_GEN; } catch(eFull){ replay = true; }
     if(replay){
@@ -224,6 +242,9 @@ var PlannerSyncSupabase = (function(){
             var chunk = res.data || [];
             rows = rows.concat(chunk);
             incrementalRows = incrementalRows.concat(chunk);
+            progress.requests++;
+            progress.rows += chunk.length;
+            noteProgress();
             if(chunk.length < page) return rows;
             var lastSeq = parseInt(chunk[chunk.length - 1] && chunk[chunk.length - 1].change_seq, 10) || 0;
             if(lastSeq <= cursor) return rows;
@@ -246,6 +267,9 @@ var PlannerSyncSupabase = (function(){
             raiseIfSupabaseError(res.error, '주제와 초안 목록을 읽지 못했습니다.');
             var chunk = res.data || [];
             index = index.concat(chunk);
+            progress.requests++;
+            progress.rows += chunk.length;
+            noteProgress();
             if(chunk.length < page) return index;
             var lastKey = chunk[chunk.length - 1] && chunk[chunk.length - 1].key;
             if(!lastKey || lastKey === cursorKey) return index;
@@ -268,6 +292,9 @@ var PlannerSyncSupabase = (function(){
             raiseIfSupabaseError(res.error, '서버 항목을 읽지 못했습니다.');
             var chunk = res.data || [];
             loaded = loaded.concat(chunk);
+            progress.requests++;
+            progress.rows += chunk.length;
+            noteProgress();
             if(chunk.length < page) return loaded;
             var lastKey = chunk[chunk.length - 1] && chunk[chunk.length - 1].key;
             if(!lastKey || lastKey === cursorKey) return loaded;
@@ -289,7 +316,11 @@ var PlannerSyncSupabase = (function(){
             .eq('key', 'setting:surfaceDigest')
             .then(function(res){
               raiseIfSupabaseError(res.error, '비교 기록을 읽지 못했습니다.');
-              return acc.concat(res.data || []);
+              var digest = res.data || [];
+              progress.requests++;
+              progress.rows += digest.length;
+              noteProgress();
+              return acc.concat(digest);
             });
         }
         var prefix = prefixes[pi++];
@@ -311,6 +342,9 @@ var PlannerSyncSupabase = (function(){
                 .then(function(res){
                   raiseIfSupabaseError(res && res.error, '비교 기록을 읽지 못했습니다.');
                   var digestRows = (res && res.data) || [];
+                  progress.requests++;
+                  progress.rows += digestRows.length;
+                  noteProgress();
                   return drafts.concat(generated).concat(published).concat(plans).concat(digestRows);
                 });
             });
@@ -330,7 +364,11 @@ var PlannerSyncSupabase = (function(){
           .in('key', batch)
           .then(function(res){
             raiseIfSupabaseError(res.error, '빠진 주제를 읽지 못했습니다.');
-            extra = extra.concat(res.data || []);
+            var rows = res.data || [];
+            extra = extra.concat(rows);
+            progress.requests++;
+            progress.rows += rows.length;
+            noteProgress();
             return nextKeys();
           });
       }
@@ -381,7 +419,7 @@ var PlannerSyncSupabase = (function(){
         conflicts: applied.conflicts || [],
         syncCapabilities: CAPS
       };
-      return hydrateOmittedSyncBlobs_(client).then(function(){ return pulled; }, function(){ return pulled; });
+      return hydrateOmittedSyncBlobs_(client).then(function(){ activePullProgress_ = prevBlobProgress_; return pulled; }, function(){ activePullProgress_ = prevBlobProgress_; return pulled; });
     }
     if(typeof state !== 'undefined' && state._topicGapForceKeys && state._topicGapReceiveKeys && state._topicGapReceiveKeys.length && !state._topicGapForceServer && !state._topicGapAdoptServer){
       var want = state._topicGapReceiveKeys.slice();
@@ -716,7 +754,7 @@ var PlannerSyncSupabase = (function(){
     abortActive();
     activeAbort = typeof AbortController !== 'undefined' ? new AbortController() : null;
     return sessionClient().then(function(client){
-      if(action === 'plannerSyncPull') return pull(client);
+      if(action === 'plannerSyncPull') return pull(client, request);
       if(action === 'plannerSyncPatch') return patch(client, (request && request.mutations) || []);
       return Promise.resolve({
         result: 'error',

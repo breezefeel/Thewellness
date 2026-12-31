@@ -3134,6 +3134,13 @@ white-space: nowrap; min-height: 26px;
 .sheet-blog-help > summary, .sheet-writing-rules > summary { cursor: pointer; padding: 6px 10px; font-size: 12px; font-weight: 700; color: #4B5563; }
 .sheet-blog-help-body, .sheet-writing-rules-body { padding: 0 10px 8px; }
 .sheet-blog-help-body p, .sheet-blog-help .blog-menu-hint, .sheet-writing-rules-body p { margin: 4px 0; font-size: 12px; line-height: 1.45; color: #4B5563; }
+/* 칸 옆 짧은 설명 접기 — 기본 닫힘, 요약만 보인다 */
+.sheet-fold-note { margin: 4px 0 8px; }
+.sheet-fold-note > summary { cursor: pointer; list-style: none; font-size: 11.5px; font-weight: 600; color: #6B7280; line-height: 1.5; padding: 2px 0; }
+.sheet-fold-note > summary::-webkit-details-marker { display: none; }
+.sheet-fold-note > summary::before { content: '▸ '; }
+.sheet-fold-note[open] > summary::before { content: '▾ '; }
+.sheet-fold-note-body p, .sheet-fold-note-body > div { margin: 4px 0 6px; font-size: 11.5px; color: #6B7280; line-height: 1.5; }
 .sheet-manual-publish { flex-shrink: 0; padding: 0 14px 4px; background: #fff; border-bottom: 1px solid #F3F4F6; }
 .sheet-manual-publish:empty, .sheet-manual-publish[hidden] { display: none !important; }
 .ops-manual-pub-fold { margin: 0; }

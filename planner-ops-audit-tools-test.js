@@ -169,6 +169,12 @@ var promo = ctx.opsBannedScan_('도수치료로 편해집니다', 'news');
 assert(promo.some(function(hit){ return hit.word === '도수치료' && hit.kind === 'caution'; }), '소식의 도수치료 홍보');
 var health = ctx.opsBannedScan_('도수치료 원리를 설명합니다', 'manual');
 assert(!health.some(function(hit){ return hit.word === '도수치료'; }), '도수 건강 글은 도수치료를 허용');
+var titleBio = ctx.opsBannedScan_('미국 카이로프랙틱 닥터 · 물리치료사', 'bio');
+assert(!titleBio.some(function(hit){ return hit.word === '치료'; }), '물리치료사 직업명은 치료 주의가 아니다');
+var jobAd = ctx.opsBannedScan_('도수치료사·물리치료사 대상 과정', 'ads');
+assert(!jobAd.some(function(hit){ return hit.word === '치료'; }), '도수치료사 직업명은 치료 주의가 아니다');
+var claimAd = ctx.opsBannedScan_('허리 불편을 치료해 드립니다', 'ads');
+assert(claimAd.some(function(hit){ return hit.word === '치료' && hit.kind === 'caution'; }), '실제 치료 표현은 광고에서 계속 주의');
 var preview = ctx.opsBannedPreviewHTML_('한 번에 끝내기', ctx.opsBannedScan_('한 번에 끝내기', 'bio'));
 assert(preview.indexOf('ops-banned-mark') >= 0 && preview.indexOf('한 번에') >= 0, '검사 결과 표시');
 

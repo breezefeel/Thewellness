@@ -2602,8 +2602,10 @@ var PlannerSyncRules = (function(){
         if(t.indexOf(w) >= 0) add(channel, field, 'forbidden', '금지어 「' + w + '」', findExcerpt_(t, w));
       });
       // 통증·치료는 금지어가 아니다. 프로그램이 있을 때만, 도수·CMT는 경고하지 않는다.
-      if(wordPolicy && wordPolicy.treat === 'warn' && t.indexOf('치료') >= 0){
-        add(channel, field, 'warn', '「치료」는 도수·CMT 글에서만 써요', findExcerpt_(t, '치료'));
+      // 직업·면허 명칭(물리치료사·도수치료사 등) 안의 「치료」는 오탐이므로 빼고 본다.
+      if(wordPolicy && wordPolicy.treat === 'warn'){
+        var hasTreatClaim = (BW && BW.hasTreatmentClaim) ? BW.hasTreatmentClaim(t) : (t.indexOf('치료') >= 0);
+        if(hasTreatClaim) add(channel, field, 'warn', '「치료」는 도수·CMT 글에서만 써요', findExcerpt_(t, '치료'));
       }
       if(wordPolicy && wordPolicy.pain === 'info' && t.indexOf('통증') >= 0){
         add(channel, field, 'info', '「통증」은 이 프로그램에서 조심해서 쓰세요', findExcerpt_(t, '통증'));

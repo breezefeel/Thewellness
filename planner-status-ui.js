@@ -1867,7 +1867,11 @@ function opsBannedScan_(text, context){
     PlannerBannedWords.cautionList().forEach(function(row){
       if(!PlannerBannedWords.channelAllowsCaution(cautionChannel, row)) return;
       if(t.indexOf(row.word) < 0) return;
-      if(row.word === '치료' && t.split('도수치료').join('').indexOf('치료') < 0) return;
+      if(row.word === '치료'){
+        var treatText = t.split('도수치료').join('');
+        if(typeof PlannerBannedWords !== 'undefined' && PlannerBannedWords.stripTreatmentJobTitles) treatText = PlannerBannedWords.stripTreatmentJobTitles(treatText);
+        if(treatText.indexOf('치료') < 0) return;
+      }
       push(row.word, 'caution', '소식·광고에서 주의하는 표현');
     });
   }

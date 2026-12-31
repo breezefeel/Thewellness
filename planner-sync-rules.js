@@ -2440,6 +2440,76 @@ var PlannerSyncRules = (function(){
   var PLANNER_THREADS_COMMENT_MAX = 500;
   var PLANNER_THREADS_SINGLE_MAX = 280;
 
+  var PLANNER_QUESTION_SUBHEAD_RE = /(?:을까요|ㄹ까요|일까요|까요)\s*[?？]\s*$/;
+  /** 블로그 본문에서 한 줄짜리 질문형 소제목(「~까요?」)을 찾는다. 자가 점검 질문(~나요?)은 보지 않는다. */
+  function plannerLintQuestionSubheads(text){
+    var lines = String(text == null ? '' : text).replace(/\r\n?/g, '\n').split('\n');
+    var hits = [];
+    var seen = {};
+    for(var i = 0; i < lines.length; i++){
+      var raw = String(lines[i] || '').trim();
+      if(!raw) continue;
+      if(/^(?:[-•*]|\d+[.)]|[①②③④⑤⑥⑦⑧⑨⑩])\s+/.test(raw)) continue;
+      var t = raw.replace(/^#{1,6}\s+/, '').replace(/^\*\*([^*]+)\*\*$/, '$1').trim();
+      if(t.length < 4 || t.length > 44) continue;
+      if(!PLANNER_QUESTION_SUBHEAD_RE.test(t)) continue;
+      var prev = i > 0 ? String(lines[i - 1] || '').trim() : '';
+      var next = i < lines.length - 1 ? String(lines[i + 1] || '').trim() : '';
+      if(prev && next) continue; // 문단 안의 질문 문장은 소제목으로 보지 않는다
+      if(seen[t]) continue;
+      seen[t] = true;
+      hits.push(t);
+    }
+    return hits;
+  }
+
+  var PLANNER_REPEAT_WORD_RULES = [
+    { key: 'case', label: '사례', needle: '사례', re: /사례/g, min: 4 },
+    { key: 'look', label: '살펴보다', needle: '살펴보', re: /살펴보(?:다|기|는|며|면)/g, min: 5 },
+    { key: 'flow', label: '흐름', needle: '흐름', re: /흐름/g, min: 4 },
+    { key: 'pyeon', label: '~편이', needle: '편이', re: /편이(?=[\s.,!?。]|$|에요|입니다|예요)/g, min: 3 }
+  ];
+  /** 같은 글 안에서 「사례·살펴보다·흐름·~편이」가 지나치게 반복되는지 센다. */
+  function plannerLintRepeatWords(text){
+    var t = String(text == null ? '' : text);
+    if(!t.trim()) return [];
+    var hits = [];
+    PLANNER_REPEAT_WORD_RULES.forEach(function(rule){
+      var m = t.match(rule.re);
+      if(m && m.length >= rule.min){
+        hits.push({ key: rule.key, label: rule.label, needle: rule.needle, count: m.length, min: rule.min });
+      }
+    });
+    return hits;
+  }
+
+  var PLANNER_IG_COURSE_CTA_RE = /(?:과정|모집|상세|신청|수업)\s*안내[^\n]{0,20}프로필\s*링크|프로필\s*링크(?:에서|의)\s*(?:확인|안내|신청)/;
+  var PLANNER_IG_BRIDGE_CUE_RE = /(모임|학회|함께\s*(?:나누|성장|배우|이어|공부|고민|만들|해\s*온)|나누|나눠|나눴|나눕|성장|커뮤니티|이\s*(?:계정|채널)|우리\s*(?:모임|계정|학회)|수업(?:에서|을|의)|강의(?:에서|를|의)|현장(?:에서|의)|배움|배우|배웁)/;
+  /** 교육 인스타 캡션에서 과정 안내 CTA 바로 앞 문단에 중간 다리(왜 이 모임·계정에서 나누는지)가 있는지. 없으면 그 문단을 돌려준다. */
+  function plannerLintInstaBridgeProblem(text){
+    var src = String(text == null ? '' : text).replace(/\r\n?/g, '\n').trim();
+    if(!src) return '';
+    var paras = src.split(/\n\s*\n/).map(function(p){ return p.trim(); }).filter(Boolean);
+    var idx = -1;
+    for(var i = 0; i < paras.length; i++){
+      if(PLANNER_IG_COURSE_CTA_RE.test(paras[i])){ idx = i; break; }
+    }
+    if(idx < 0) return '';
+    if(idx === 0) return '(바로 앞 문단 없음)';
+    var prev = paras[idx - 1];
+    if(PLANNER_IG_BRIDGE_CUE_RE.test(prev)) return '';
+    return prev;
+  }
+
+  /** 댓글 한 덩어리에 링크만 있고 설명이 너무 짧으면 그 덩어리를 돌려준다. */
+  function plannerLintThreadsLinkOnlyPart(part){
+    var src = String(part == null ? '' : part);
+    if(!plannerThreadsExtractUrls(src).length) return '';
+    var desc = src.replace(/https?:\/\/[^\s)）]+/gi, '').replace(/[\s:：·•\-–—,.!?~()[\]{}"'“”‘’\/]+/g, '');
+    if(desc.length >= 12) return '';
+    return src.replace(/\s+/g, ' ').trim();
+  }
+
   function plannerThreadsCommentParts(text){
     return String(text == null ? '' : text).split(/\n\s*\n/).map(function(x){ return x.trim(); }).filter(Boolean);
   }
@@ -2448,9 +2518,9 @@ var PlannerSyncRules = (function(){
   }
   function plannerThreadsUrlHasUtm(url, contentKey){
     var u = String(url || '');
-    return /(?:^|[?&])utm_source=threads(?:&|$)/i.test(u)
-      && /(?:^|[?&])utm_medium=social(?:&|$)/i.test(u)
-      && new RegExp('(?:^|[?&])utm_content=' + contentKey + '(?:&|$)', 'i').test(u);
+    return /(?:^|[?&])utm_source=threads(?:#|&|$)/i.test(u)
+      && /(?:^|[?&])utm_medium=social(?:#|&|$)/i.test(u)
+      && new RegExp('(?:^|[?&])utm_content=' + contentKey + '(?:#|&|$)', 'i').test(u);
   }
   function plannerThreadsUtmRequired(draftDate){
     var d = String(draftDate || '').trim();
@@ -2554,6 +2624,17 @@ var PlannerSyncRules = (function(){
           add(channel, field, 'warn', 'AI 특유의 상투적 감성 어투나 기계적인 질문형 소제목이 있어요', hit);
         });
       }
+      if(channel === 'blog' || channel === 'insta' || channel === 'threads' || channel === 'reel'){
+        plannerLintRepeatWords(t).forEach(function(hit){
+          add(channel, field, 'info', '「' + hit.label + '」가 ' + hit.count + '번 나와요. 같은 말은 줄이고 다른 표현으로 다듬어 주세요', findExcerpt_(t, hit.needle) || hit.label);
+        });
+      }
+      if(channel === 'insta' && field === 'caption' && (catId === 3 || catId === 4 || catId === 5)){
+        var bridgePrev = plannerLintInstaBridgeProblem(t);
+        if(bridgePrev){
+          add('insta', 'caption', 'ig-bridge', '「과정 안내는 프로필 링크」 CTA 앞에 왜 이 모임·계정에서 이 이야기를 나누는지 중간 다리 1줄을 넣어 보세요', bridgePrev);
+        }
+      }
       var snsPlain = (channel === 'insta' && field === 'caption')
         || (channel === 'threads' && (field === 'comment' || field === 'body'))
         || (channel === 'reel' && field === 'caption');
@@ -2578,6 +2659,19 @@ var PlannerSyncRules = (function(){
         if(numbered.missingBlank) add('blog', k, 'blog-space', '번호 목록·단계 항목 사이에 빈 줄이 없어요', numbered.excerpt);
         if(plannerLintLongMobileParas(b[k])) add('blog', k, 'blog-space', '긴 문단이 한 덩어리로 뭉쳐 모바일에서 읽기 어려워요', String(b[k]).replace(/\s+/g, ' ').trim().slice(0, 80));
       });
+      var subSrc = [];
+      ['problem', 'selfCare', 'explanation', 'hook', 'draft'].forEach(function(k){
+        if(fieldVisible('blog', k) && typeof b[k] === 'string') subSrc.push(b[k]);
+      });
+      if(fieldVisible('blog', 'outline')){
+        if(typeof b.outlineText === 'string' && b.outlineText) subSrc.push(b.outlineText);
+        else if(Array.isArray(b.outline)) subSrc.push(b.outline.join('\n'));
+      }
+      var qSubs = plannerLintQuestionSubheads(subSrc.join('\n\n'));
+      if(qSubs.length >= 2){
+        var qField = ['explanation', 'draft', 'problem', 'selfCare', 'hook', 'outline'].filter(function(k){ return fieldVisible('blog', k); })[0] || 'draft';
+        add('blog', qField, 'subhead-question', '질문형 소제목이 ' + qSubs.length + '개 있어요. 서술형 소제목으로 바꿔 보세요', qSubs[0]);
+      }
     }
     var ig = input.insta;
     if(ig){
@@ -2611,6 +2705,12 @@ var PlannerSyncRules = (function(){
       commentParts.forEach(function(part, idx){
         if(part.length > PLANNER_THREADS_COMMENT_MAX){
           add('threads', 'comment', 'comment-len', '댓글 ' + (idx + 1) + '이 500자를 넘어요(지금 ' + part.length + '자)', part.slice(0, 80));
+        }
+        if(fieldVisible('threads', 'comment')){
+          var linkOnly = plannerLintThreadsLinkOnlyPart(part);
+          if(linkOnly){
+            add('threads', 'comment', 'threads-link', '링크만 있는 댓글 ' + (idx + 1) + '에는 어떤 내용인지 한 문장 설명을 붙여 주세요', linkOnly);
+          }
         }
       });
       if(fieldVisible('threads', 'body') && plannerThreadsHasCommentLabel(th.body)){
@@ -3123,6 +3223,10 @@ var PlannerSyncRules = (function(){
     plannerBlogLengthState: plannerBlogLengthState,
     plannerLooksDailyIntroBlog: plannerLooksDailyIntroBlog,
     plannerLintAiVoiceHits: plannerLintAiVoiceHits,
+    plannerLintQuestionSubheads: plannerLintQuestionSubheads,
+    plannerLintRepeatWords: plannerLintRepeatWords,
+    plannerLintInstaBridgeProblem: plannerLintInstaBridgeProblem,
+    plannerLintThreadsLinkOnlyPart: plannerLintThreadsLinkOnlyPart,
     plannerStrongClaimWords: plannerStrongClaimWords,
     plannerLintStudyCiteMissingResult: plannerLintStudyCiteMissingResult,
     plannerLintStudyCiteBuriedResult: plannerLintStudyCiteBuriedResult,

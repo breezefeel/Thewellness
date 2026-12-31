@@ -84,6 +84,12 @@ assert(plannerSrc.indexOf('19. 말투:') >= 0 && plannerSrc.indexOf('어떤 하�
 assert(plannerSrc.indexOf('[연구 결과]') >= 0 && plannerSrc.indexOf('통계 약어') >= 0, 'generation prompts separate study results and ask for plain language');
 assert(plannerSrc.indexOf('타래 댓글은 2~4개') >= 0 && guideSrc.indexOf('타래 댓글은 2~4개') >= 0, 'threads comments are 2-4 and study results stay in a separate comment');
 assert(guideSrc.indexOf('Attach text') >= 0 && guideSrc.indexOf('utm_content=main_link') >= 0, 'content guide holds attach-text and requires link-position UTM');
+assert(plannerSrc.indexOf('23. IFC 방향성') >= 0 && plannerSrc.indexOf('함께 성장하는 시작') >= 0, 'IFC direction is in content rules');
+assert(guideSrc.indexOf('IFC는 교육을 마치면 끝이 아니라, 함께 성장하는 시작입니다') >= 0, 'content guide records the IFC direction');
+assert(plannerSrc.indexOf('중간 다리 1줄') >= 0 && guideSrc.indexOf('중간 다리 1줄') >= 0, 'instagram bridge rule is in prompts and guide');
+assert(plannerSrc.indexOf('질문형 소제목을 여러 개 붙이지 않습니다') >= 0 && guideSrc.indexOf('질문형 소제목을 여러 개 붙이지 않는다') >= 0, 'question subheading repetition rule is shared');
+assert(plannerSrc.indexOf('「사례」「살펴보다」「흐름」「~편이」') >= 0 && guideSrc.indexOf('「사례」「살펴보다」「흐름」「~편이」') >= 0, 'repeated word rule is shared');
+assert(plannerSrc.indexOf('링크가 있는 댓글은 링크만 두지 말고') >= 0 && guideSrc.indexOf('링크가 있는 댓글은 링크만 두지 말고') >= 0, 'threads link comment rule is shared');
 assert(guideSrc.indexOf('[연구 결과]') >= 0 && guideSrc.indexOf('중앙값') >= 0, 'content guide separates study results and asks for plain language');
 assert(plannerSrc.indexOf('입력·메모·검증된 근거에 없는 수치나 결론은 만들지 않는다') >= 0, 'citation rules still forbid invented numbers');
 assert(plannerSrc.indexOf('직군 제한 없음') < 0, 'audience lines no longer say there is no job limit');

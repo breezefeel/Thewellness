@@ -1867,7 +1867,11 @@ function opsBannedScan_(text, context){
     PlannerBannedWords.cautionList().forEach(function(row){
       if(!PlannerBannedWords.channelAllowsCaution(cautionChannel, row)) return;
       if(t.indexOf(row.word) < 0) return;
-      if(row.word === '치료' && t.split('도수치료').join('').indexOf('치료') < 0) return;
+      if(row.word === '치료'){
+        var treatText = t.split('도수치료').join('');
+        if(typeof PlannerBannedWords !== 'undefined' && PlannerBannedWords.stripTreatmentJobTitles) treatText = PlannerBannedWords.stripTreatmentJobTitles(treatText);
+        if(treatText.indexOf('치료') < 0) return;
+      }
       push(row.word, 'caution', '소식·광고에서 주의하는 표현');
     });
   }
@@ -1923,6 +1927,10 @@ function postsFromBlogRssResponse_(payload){
 }
 function mergeBlogRssPosts_(posts){
   if(!posts || !posts.length || typeof getOpsMarketingState_ !== 'function') return false;
+  // 첫 서버 pull 전(로컬 rev 0)이나 저장된 상태가 없을 때는 RSS만으로 keywordAds 껍데기를 만들지 않는다.
+  if(typeof plannerSyncAwaitingFirstPull_ === 'function' && plannerSyncAwaitingFirstPull_()) return false;
+  var om = typeof getOpsManualState_ === 'function' ? getOpsManualState_() : null;
+  if(!om || !om.keywordAds || !om.keywordAds['ops-m-26']) return false;
   var st = getOpsMarketingState_('ops-m-26');
   if(!st.report || typeof st.report !== 'object') st.report = {};
   st.report.blog = { posts: posts.slice(0, 40) };

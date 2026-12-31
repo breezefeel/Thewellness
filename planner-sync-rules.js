@@ -2334,6 +2334,20 @@ var PlannerSyncRules = (function(){
     kakao: '카카오 채널로 문의해 주세요.',
     karrot: '채팅으로 문의해 주세요.'
   };
+  /**
+   * 소식 CTA가 그 채널의 표준 안내 문구인지.
+   * 「네이버 톡톡으로 편하게 문의해 주세요.」처럼 「톡톡으로」와 「문의해 주세요」 사이에
+   * 짧은 수식어(편하게·가볍게·언제든 등)가 들어가도 표준 문구로 본다.
+   */
+  function plannerNewsCtaMatchesStandard(channel, text){
+    var src = String(text == null ? '' : text).replace(/\s+/g, ' ').trim();
+    if(!src) return false;
+    var expect = PLANNER_NEWS_CTA[channel] || PLANNER_NEWS_CTA.naver;
+    if(src.indexOf(plannerLintPhraseStem(expect)) >= 0) return true;
+    var head = channel === 'kakao' ? '카카오 ?채널로' : (channel === 'karrot' ? '채팅으로' : '톡톡으로');
+    var re = new RegExp(head + '(?:[ ,]+[가-힣A-Za-z0-9]{1,10}){0,3}\\s*문의해 ?주세요');
+    return re.test(src);
+  }
   function plannerNewsHasFollowAlongAction(text){
     var t = String(text == null ? '' : text);
     return /(스트레칭|자극|기능운동|늘려|늘리|돌려|돌리|당기|당겨|따라\s*해|이완해|풀어\s*보|운동해|폼롤러|마사지|숨을.{0,16}내쉬|초\s*동안|회\s*반복|동작을)/.test(t);
@@ -2644,7 +2658,7 @@ var PlannerSyncRules = (function(){
     }
     if(channel !== 'apartner' && fieldVisible('news', channel + '.cta') && cta.trim() && (parseInt(catId, 10) === 1 || parseInt(catId, 10) === 2)){
       var expect = PLANNER_NEWS_CTA[channel] || PLANNER_NEWS_CTA.naver;
-      if(cta.indexOf(plannerLintPhraseStem(expect)) < 0 && !/과정 신청/.test(cta)){
+      if(!plannerNewsCtaMatchesStandard(channel, cta) && !/과정 신청/.test(cta)){
         add('news', channel + '.cta', 'news-cta', '이 채널 CTA는 「' + expect + '」처럼 URL 없이 안내해요', cta.slice(0, 80));
       }
     }
@@ -2718,7 +2732,9 @@ var PlannerSyncRules = (function(){
     { key: 'case', label: '사례', needle: '사례', re: /사례/g, min: 4 },
     { key: 'look', label: '살펴보다', needle: '살펴보', re: /살펴보(?:다|기|는|며|면)/g, min: 5 },
     { key: 'flow', label: '흐름', needle: '흐름', re: /흐름/g, min: 4 },
-    { key: 'pyeon', label: '~편이', needle: '편이', re: /편이(?=[\s.,!?。]|$|에요|입니다|예요)/g, min: 3 }
+    // 「불편이·간편이·남편이·한편이」처럼 단어 안에 붙은 「편이」는 세지 않는다.
+    // 띄어 쓴 「편이」와 「하는편이·나을편이」 같은 활용형만 「~편이」 말투로 본다.
+    { key: 'pyeon', label: '~편이', needle: '편이', re: /(?:^|[\s([{"'“‘])편이(?=[\s.,!?。…)\]」』”’]|$|에요|입니다|예요)|[가-힣](?:는|은|을)편이(?=[\s.,!?。…)\]」』”’]|$|에요|입니다|예요)/g, min: 3 }
   ];
   /** 같은 글 안에서 「사례·살펴보다·흐름·~편이」가 지나치게 반복되는지 센다. */
   function plannerLintRepeatWords(text){
@@ -2837,8 +2853,10 @@ var PlannerSyncRules = (function(){
         if(t.indexOf(w) >= 0) add(channel, field, 'forbidden', '금지어 「' + w + '」', findExcerpt_(t, w));
       });
       // 통증·치료는 금지어가 아니다. 프로그램이 있을 때만, 도수·CMT는 경고하지 않는다.
-      if(wordPolicy && wordPolicy.treat === 'warn' && t.indexOf('치료') >= 0){
-        add(channel, field, 'warn', '「치료」는 도수·CMT 글에서만 써요', findExcerpt_(t, '치료'));
+      // 직업·면허 명칭(물리치료사·도수치료사 등) 안의 「치료」는 오탐이므로 빼고 본다.
+      if(wordPolicy && wordPolicy.treat === 'warn'){
+        var hasTreatClaim = (BW && BW.hasTreatmentClaim) ? BW.hasTreatmentClaim(t) : (t.indexOf('치료') >= 0);
+        if(hasTreatClaim) add(channel, field, 'warn', '「치료」는 도수·CMT 글에서만 써요', findExcerpt_(t, '치료'));
       }
       if(wordPolicy && wordPolicy.pain === 'info' && t.indexOf('통증') >= 0){
         add(channel, field, 'info', '「통증」은 이 프로그램에서 조심해서 쓰세요', findExcerpt_(t, '통증'));
@@ -3115,6 +3133,56 @@ var PlannerSyncRules = (function(){
       newBranchMeta: ops.newBranchMeta || {}
     };
   }
+  /**
+   * 화면을 그리다가 자동으로 만들어진 운영(ops) 빈 기본값인가.
+   * 새 브라우저 세션(로컬 rev 0)에서 이런 값이 바뀐 것으로 잡혀 서버로 올라가는 것을 막는다.
+   */
+  function plannerOpsEmptyDefault(key, val){
+    key = String(key || '');
+    var v = val;
+    if(v && typeof v === 'object' && Object.prototype.hasOwnProperty.call(v, 'value') && v.value !== undefined){
+      v = v.value;
+    }
+    if(key.indexOf('ops:newBranchMeta:') === 0){
+      return !String(v == null ? '' : v).trim();
+    }
+    if(key.indexOf('ops:keywordAds:') === 0){
+      if(v == null) return true;
+      if(typeof v !== 'object' || Array.isArray(v)) return false;
+      var ks = Object.keys(v);
+      for(var i = 0; i < ks.length; i++){
+        var k = ks[i];
+        if(k === 'report'){
+          if(v[k] == null) continue;
+          if(typeof v[k] === 'object' && !Object.keys(v[k]).length) continue;
+          return false;
+        }
+        if(k === 'manual'){
+          if(v[k] == null) continue;
+          if(typeof v[k] === 'object' && !Array.isArray(v[k]) && !Object.keys(v[k]).length) continue;
+          return false;
+        }
+        if(k === 'reviewDone' || k === 'reviewDraft'){
+          if(v[k] == null) continue;
+          if(typeof v[k] === 'object' && !Object.keys(v[k]).length) continue;
+          return false;
+        }
+        return false;
+      }
+      return true;
+    }
+    return false;
+  }
+  /**
+   * 첫 서버 pull이 아직 끝나지 않았는가. 로컬 rev가 0이고 pull 성공 기록도 없을 때 true.
+   * 이 상태에서는 화면이 만든 빈 기본값을 동기화 대기열에 넣거나 자동 push하지 않는다.
+   */
+  function plannerSyncAwaitingFirstPull(spec){
+    spec = spec || {};
+    if(spec.pullDone) return false;
+    if((parseInt(spec.rev, 10) || 0) > 0) return false;
+    return true;
+  }
   // 로컬이 비었거나 화면 상태만 다르면 서버 최신본을 받는다. 양쪽이 실제로 고친 경우만 묻는다.
   function plannerConflictAdoptServer(spec){
     spec = spec || {};
@@ -3374,6 +3442,8 @@ var PlannerSyncRules = (function(){
     plannerShouldPersistView: plannerShouldPersistView,
     plannerOpsManualHasTeamContent: plannerOpsManualHasTeamContent,
     plannerOpsManualTeamSnapshot: plannerOpsManualTeamSnapshot,
+    plannerOpsEmptyDefault: plannerOpsEmptyDefault,
+    plannerSyncAwaitingFirstPull: plannerSyncAwaitingFirstPull,
     plannerConflictAdoptServer: plannerConflictAdoptServer,
     plannerSuggestKeywordLines: plannerSuggestKeywordLines,
     plannerLayoutFileListed: plannerLayoutFileListed,
@@ -3501,6 +3571,7 @@ var PlannerSyncRules = (function(){
     plannerNewsHasFollowAlongAction: plannerNewsHasFollowAlongAction,
     plannerNewsLooksObserveOnly: plannerNewsLooksObserveOnly,
     plannerNewsNeedsSafety: plannerNewsNeedsSafety,
+    plannerNewsCtaMatchesStandard: plannerNewsCtaMatchesStandard,
     plannerTextHasSafetyPhrase: plannerTextHasSafetyPhrase,
     plannerContentSafetyBlob: plannerContentSafetyBlob,
     plannerContentHasSafetyPhrase: plannerContentHasSafetyPhrase,

@@ -687,7 +687,7 @@ var daySrc = plannerSrc.slice(plannerSrc.indexOf('function openOpsPlanDay_'), pl
 assert(daySrc.indexOf('>예약 완료<') < 0 && daySrc.indexOf('최종 검토 완료') >= 0 && daySrc.indexOf('listMarkReviewedButtonHTML_') >= 0, 'date picker keeps 최종 검토 완료 and drops 예약 완료');
 var moreSrc = plannerSrc.slice(plannerSrc.indexOf('function renderDraftReviewActionHTML_'), plannerSrc.indexOf('function renderDraftReviewControlsHTML_'));
 assert(moreSrc.indexOf('예약 완료') < 0 && moreSrc.indexOf('최종 검토 완료') >= 0, 'card 자세히 keeps only 최종 검토 완료');
-assert(plannerSrc.indexOf('설정 · 도움말') >= 0 && plannerSrc.indexOf('sheet-blog-help') >= 0, 'blog guidance is folded');
+assert(plannerSrc.indexOf('작성 규칙') >= 0 && plannerSrc.indexOf('sheet-blog-help') >= 0 && plannerSrc.indexOf('sheetWritingRulesHTML_') >= 0, 'blog guidance is folded');
 assert(plannerSrc.indexOf('점검 ') >= 0 && plannerSrc.indexOf('badge-lint') >= 0, 'card list can show the lint badge');
 var handover = fs.readFileSync(path.join(__dirname, 'docs/업무현황.md'), 'utf8');
 assert(handover.indexOf('교육이(관련 자료·근거 조사)') >= 0 && handover.indexOf('검수이(검토)') >= 0, 'handover uses the confirmed flow');

@@ -12316,7 +12316,7 @@ function applyTopicGapDecision_(detail, index){
       setTimeout(function(){
         state._topicReceiveScheduled = false;
         state._topicGapAdoptServer = !!adopt;
-        var pull = plannerGasJsonRequest_({ action: 'plannerSyncPull' }, PLANNER_SYNC_PULL_TIMEOUT_MS);
+        var pull = plannerGasJsonRequest_({ action: 'plannerSyncPull' }, plannerSyncPullTimeoutMs_());
         var clearAdopt = function(){ state._topicGapAdoptServer = false; };
         if(pull && typeof pull.then === 'function') pull.then(clearAdopt, clearAdopt);
         else clearAdopt();
@@ -12798,7 +12798,7 @@ window.applyTopicGapChoice_ = async function(side){
     } else {
       state._topicGapReceiveKeys = keys.slice();
       state._topicGapForceKeys = true;
-      await plannerGasJsonRequest_({ action: 'plannerSyncPull' }, PLANNER_SYNC_PULL_TIMEOUT_MS);
+      await plannerGasJsonRequest_({ action: 'plannerSyncPull' }, plannerSyncPullTimeoutMs_());
       if(typeof setAppToast === 'function') setAppToast('고른 항목을 서버 내용으로 맞췄습니다.', { duration: 4200, variant: 'ok' });
     }
   } catch(eGap){
@@ -13231,7 +13231,7 @@ function applySupabaseEntityRows_(rows){
   }
   return { conflicts: conflicts, changed: changed, appliedGeneration: 2 };
 }
-async function plannerGasJsonRequest_(requestPayload, timeoutMs){
+async function plannerGasJsonRequest_(requestPayload, timeoutMs, requestOpts){
   if(plannerSafeModeBlocksSync_()) return { result: 'error', retry: false, safeMode: true, message: '안전 모드: 서버 동기화를 하지 않습니다.' };
   var syncAction = requestPayload && requestPayload.action;
   if(syncAction === 'plannerSyncPull' || syncAction === 'plannerSyncPatch' || syncAction === 'plannerSyncPush' || syncAction === 'plannerCaps'){
@@ -13249,7 +13249,11 @@ async function plannerGasJsonRequest_(requestPayload, timeoutMs){
       }, supaWaitMs);
     });
     try {
-      var supaData = await Promise.race([PlannerSyncSupabase.handle(requestPayload), supaTimeout]);
+      var supaReqPayload = requestPayload;
+      if(syncAction === 'plannerSyncPull' && requestOpts && typeof requestOpts.onProgress === 'function'){
+        supaReqPayload = Object.assign({}, requestPayload, { onProgress: requestOpts.onProgress });
+      }
+      var supaData = await Promise.race([PlannerSyncSupabase.handle(supaReqPayload), supaTimeout]);
       if(supaData && supaData.result === 'error' && supaData.retry){
         throw new Error(supaData.message || '서버 응답이 조금 오래 걸려요. 자동으로 다시 시도합니다.');
       }
@@ -13369,6 +13373,12 @@ let plannerSyncBootstrapRunning_ = false;
 let plannerSyncInitialPullDone_ = false;
 let plannerSyncConflictPending_ = null;
 let plannerBootstrapChoicePending_ = null;
+/** 첫 pull(rev 0)이 오래 걸릴 때 자동 재시도 상태. 새 기기·초기화 직후만 해당한다. */
+let plannerBootstrapBgRunning_ = false;
+let plannerBootstrapRetryTimer_ = null;
+let plannerBootstrapRetryCount_ = 0;
+let plannerBootstrapRetryDueAt_ = 0;
+let plannerInitialPullState_ = null;
 let _lastSyncFailToastAt_ = 0;
 const SYNC_FAIL_TOAST_COOLDOWN_MS_ = 90000;
 
@@ -14425,7 +14435,7 @@ function renderExpertEvidencePanelHTML_(draft, opts){
     '<button type="button" class="img-tool-copy-btn" onclick="searchExpertEvidence_(this)">근거 찾기</button>' +
     '<button type="button" class="img-tool-copy-btn" onclick="clearExpertEvidenceSelection_()">선택 비우기</button>' +
     '</div></div>' +
-    '<p class="evidence-panel-help">주제·영상 맥락으로 PubMed/OpenAlex 공개 API에서 후보를 가져옵니다. 체크한 논문만 저장되며, 참고 문헌에는 API로 확인된 서지만 들어갑니다.</p>' +
+    sheetFoldNoteHTML_('근거 찾기 안내', '<p class="evidence-panel-help">주제·영상 맥락으로 PubMed/OpenAlex 공개 API에서 후보를 가져옵니다. 체크한 논문만 저장되며, 참고 문헌에는 API로 확인된 서지만 들어갑니다.</p>') +
     (rows ? ('<div class="evidence-candidate-list">' + rows + '</div>') : '<p class="evidence-empty">아직 후보가 없어요. 「근거 찾기」를 눌러 주세요.</p>') +
     '</div>';
 }
@@ -18805,6 +18815,28 @@ function plannerSyncAwaitingFirstPull_(){
   } catch(eAwait){}
   return !plannerSyncInitialPullDone_ && !((parseInt(state && state.syncRevision, 10) || 0) > 0);
 }
+/** 이 기기에 아직 전체 항목이 없다(첫 pull·rev 0, 또는 전체 재수신 상태). */
+function plannerInitialPullNeeded_(){
+  try {
+    var seq = parseInt(localStorage.getItem('ht_planner_supa_seq') || '0', 10) || 0;
+    if(seq <= 0) return true;
+    if(localStorage.getItem('ht_planner_supa_full') !== '2') return true;
+  } catch(eInitChk){ return false; }
+  return false;
+}
+/** 첫 전체 pull은 49MB급도 올 수 있어 60초를 넘긴다. 그 외에는 기존 60초. */
+function plannerSyncPullTimeoutMs_(){
+  var initial = false;
+  try { initial = plannerInitialPullNeeded_(); } catch(ePullInit){ initial = false; }
+  return initial ? PLANNER_SYNC_INITIAL_PULL_TIMEOUT_MS : PLANNER_SYNC_PULL_TIMEOUT_MS;
+}
+function clearPlannerBootstrapRetry_(){
+  if(plannerBootstrapRetryTimer_){
+    try { clearTimeout(plannerBootstrapRetryTimer_); } catch(eClrRetry){}
+    plannerBootstrapRetryTimer_ = null;
+  }
+  plannerBootstrapRetryDueAt_ = 0;
+}
 function plannerEmptyOpsDefaultValue_(key, val){
   try {
     if(typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerOpsEmptyDefault){
@@ -20862,7 +20894,7 @@ function pruneOutboxAlreadyOnServer_(remote){
 }
 async function recoverOutboxAfterSlowPush_(){
   try {
-    var data = await plannerGasJsonRequest_({ action: 'plannerSyncPull' }, PLANNER_SYNC_PULL_TIMEOUT_MS);
+    var data = await plannerGasJsonRequest_({ action: 'plannerSyncPull' }, plannerSyncPullTimeoutMs_());
     applyPlannerServerCaps_(data, true);
     if(data && data.supabaseApplied){
       if(!hasPendingLocalSyncChanges_()){
@@ -21361,7 +21393,7 @@ async function plannerPullRemoteIntoStateCore_(){
   var url = getPlannerGasUrl_();
   if(url && location.protocol !== 'file:'){
     try {
-      var pullData = await plannerGasJsonRequest_({ action: 'plannerSyncPull' }, PLANNER_SYNC_PULL_TIMEOUT_MS);
+      var pullData = await plannerGasJsonRequest_({ action: 'plannerSyncPull' }, plannerSyncPullTimeoutMs_());
       applyPlannerServerCaps_(pullData, true);
       if(pullData && pullData.supabaseApplied) return false;
       if(pullData.result === 'success' && pullData.payload){
@@ -22522,7 +22554,12 @@ function formatSyncHeaderSub_(info){
   if(info.phase === 'queued'){
     return shortFail ? ((left || '곧 전송') + ' · ' + shortFail) : (left || '곧 전송');
   }
-  if(info.phase === 'checking') return '서버 확인';
+  if(info.phase === 'checking'){
+    var checkPull = plannerInitialPullState_;
+    if(checkPull && checkPull.retryAt) return '재시도 대기';
+    if(checkPull && checkPull.rows > 0) return '처음 받는 중 ' + checkPull.rows + '개';
+    return '서버 확인';
+  }
   if(info.phase === 'conflict') return '충돌 선택';
   if(plannerSafeModeBlocksSync_()) return '안전 모드 · 대기 ' + (info.pendingCount || 0) + '건';
   if(info.phase === 'pull') return '받을 내용';
@@ -22738,8 +22775,20 @@ function getSyncStatusInfo_(remoteMeta){
       (pendingCount ? ' 남은 약 ' + pendingCount + '건.' : ' (보통 수 초 뒤)');
     actionHint = '기다리면 됩니다. 급하면 「동기화」→「지금 동기화」.';
   } else if(phase === 'checking'){
-    summary = 'Supabase 내용을 확인하는 중이에요. 맞춘 뒤에 최신으로 표시합니다.';
-    actionHint = '잠시만 기다려 주세요. 확인이 끝나면 자동으로 맞춰집니다.';
+    var pullState = plannerInitialPullState_;
+    if(pullState && pullState.retryAt){
+      var pullWaitSec = Math.max(0, Math.ceil((pullState.retryAt - Date.now()) / 1000));
+      summary = '데이터가 커서 Supabase 내용을 아직 받는 중이에요.' +
+        (pullState.rows ? (' 지금까지 ' + pullState.rows + '개 항목을 받았어요.') : '') +
+        (pullWaitSec ? (' ' + pullWaitSec + '초 후 자동으로 다시 받습니다.') : ' 곧 자동으로 다시 받습니다.');
+      actionHint = '기다리면 자동으로 이어서 받습니다. 이 기기에 저장된 내용으로 먼저 편집해도 됩니다.';
+    } else if(pullState && pullState.rows > 0){
+      summary = 'Supabase 내용을 처음 받는 중이에요. 지금까지 ' + pullState.rows + '개 항목을 받았어요. 데이터가 커서 몇 분 걸릴 수 있어요.';
+      actionHint = '기다리면 자동으로 끝나고 화면이 최신 내용으로 맞춰집니다.';
+    } else {
+      summary = 'Supabase 내용을 확인하는 중이에요. 맞춘 뒤에 최신으로 표시합니다.';
+      actionHint = '잠시만 기다려 주세요. 확인이 끝나면 자동으로 맞춰집니다.';
+    }
   } else if(phase === 'conflict'){
     summary = '같은 항목이 서버와 달라서, 서버 내용과 이 기기 중 골라야 해요.';
     actionHint = '충돌 창에서 선택하면 동기화가 이어집니다. 자동으로 다시 올리지 않습니다.';
@@ -22976,6 +23025,9 @@ window.plannerSupabaseSignInFromSync_ = async function(){
     if(passEl) passEl.value = '';
     if(typeof setAppToast === 'function') setAppToast('팀 로그인되었습니다. Supabase 내용을 확인합니다.', { duration: 2800, variant: 'ok' });
     state._teamLoginRequired = false;
+    plannerBootstrapRetryCount_ = 0;
+    clearPlannerBootstrapRetry_();
+    plannerInitialPullState_ = null;
     state._bootstrapChoiceDone = false;
     updateSyncStatusUI_();
     try { runPlannerBootstrapInBackground_(); } catch(eBoot){}
@@ -23185,7 +23237,7 @@ async function fetchServerSyncMeta_(){
   var url = getPlannerGasUrl_();
   if(!url || location.protocol === 'file:') return null;
   try {
-    var data = await plannerGasJsonRequest_({ action: 'plannerSyncPull' }, PLANNER_SYNC_META_TIMEOUT_MS);
+    var data = await plannerGasJsonRequest_({ action: 'plannerSyncPull' }, plannerSyncPullTimeoutMs_());
     applyPlannerServerCaps_(data, true);
     if(data && data.supabaseApplied){
       return {
@@ -23416,12 +23468,13 @@ function reconcileBootstrapLight_(localPayload, remotePayload, remoteRevision){
   }
   return reconcileLocalWithServerPayload_(localPayload, remotePayload, remoteRevision);
 }
-async function verifyPlannerServerReachable_(){
+async function verifyPlannerServerReachable_(opts){
+  opts = opts || {};
   if(plannerSafeModeBlocksSync_()) throw new Error('안전 모드: 서버 동기화를 하지 않습니다.');
   if(!isPlannerEmployeeEmailValid_(getPlannerEmployeeId_())) throw new Error('직원 이메일을 입력해야 팀 데이터를 사용할 수 있어요.');
   var url = getPlannerGasUrl_();
   if(!url || location.protocol === 'file:') throw new Error('웹 배포 주소(https)에서 접속해야 서버 데이터를 확인할 수 있어요.');
-  var data = await plannerGasJsonRequest_({ action: 'plannerSyncPull' }, PLANNER_SYNC_META_TIMEOUT_MS);
+  var data = await plannerGasJsonRequest_({ action: 'plannerSyncPull' }, plannerSyncPullTimeoutMs_(), { onProgress: opts.onProgress });
   applyPlannerServerCaps_(data, true);
   if(isPlannerAuthError_(data)) throw new Error(data.message || '팀 로그인이 필요합니다.');
   if(data && data.supabaseApplied) return data;
@@ -23437,31 +23490,52 @@ async function runPlannerBootstrapInBackground_(){
     markCardLinkSyncSettled_();
     return;
   }
+  if(plannerBootstrapBgRunning_) return;
+  plannerBootstrapBgRunning_ = true;
   try {
     if(!isPlannerEmployeeEmailValid_(getPlannerEmployeeId_())) return;
     if(state._bootstrapChoiceDone || plannerBootstrapChoicePending_) return;
+    clearPlannerBootstrapRetry_();
     try {
       var supaSeq = parseInt(localStorage.getItem('ht_planner_supa_seq') || '0', 10) || 0;
       var shownRev = parseInt(state.syncRevision, 10) || 0;
       if(shownRev > 100000 && shownRev > supaSeq * 10) localStorage.setItem('ht_planner_supa_seq', '0');
     } catch(eSeq){}
     var heavyLocal = isPlannerLocalStoreHeavy_() || isPlannerPayloadHeavy_(getPersistPayload());
+    var initialPull = false;
+    try { initialPull = plannerInitialPullNeeded_(); } catch(eInitPull){ initialPull = false; }
+    var pullAttempt = plannerBootstrapRetryCount_ + 1;
+    plannerInitialPullState_ = { attempt: pullAttempt, rows: 0, requests: 0, startedAt: Date.now(), retryAt: 0 };
     if(typeof setAppToast === 'function'){
       setAppToast(
-        heavyLocal
-          ? 'Supabase 내용을 확인합니다… (데이터가 커서 잠시 걸릴 수 있어요)'
-          : 'Supabase 내용을 확인합니다…',
-        { duration: heavyLocal ? 7000 : 3200, variant: 'ok' }
+        pullAttempt > 1
+          ? ('Supabase 내용을 다시 받는 중이에요… (' + pullAttempt + '번째 시도)')
+          : (initialPull
+            ? 'Supabase 내용을 처음 받는 중이에요… (데이터가 커서 1~3분 걸릴 수 있어요)'
+            : (heavyLocal
+              ? 'Supabase 내용을 확인합니다… (데이터가 커서 잠시 걸릴 수 있어요)'
+              : 'Supabase 내용을 확인합니다…')),
+        { duration: (initialPull || heavyLocal) ? 7000 : 3200, variant: 'ok' }
       );
     }
+    try { updateSyncStatusUI_(); } catch(ePullUi){}
     await yieldPlannerBootstrapUi_(null);
     markNeverSyncedTopicOpsLocal_();
     discardStaleUnpushedBeforeConnect_();
     // 비교 전에 integrity를 돌리면 로컬만 바뀌어 F5마다 「선택」창이 뜸 → 비교 후에만 정리
-    var bootstrapData = await verifyPlannerServerReachable_();
+    var bootstrapData = await verifyPlannerServerReachable_({
+      onProgress: function(p){
+        if(!plannerInitialPullState_) return;
+        if(p && typeof p.rows === 'number') plannerInitialPullState_.rows = p.rows;
+        if(p && typeof p.requests === 'number') plannerInitialPullState_.requests = p.requests;
+        try { scheduleSyncStatusUiRefresh_(); } catch(eProgUi){}
+      }
+    });
     await yieldPlannerBootstrapUi_(null);
     if(bootstrapData && bootstrapData.supabaseApplied){
       plannerSyncInitialPullDone_ = true;
+      plannerBootstrapRetryCount_ = 0;
+      plannerInitialPullState_ = null;
       state._teamLoginRequired = false;
       state._bootstrapChoiceDone = true;
       if(bootstrapData.serverRevision){
@@ -23501,6 +23575,8 @@ async function runPlannerBootstrapInBackground_(){
     }
     if(bootstrapData.result === 'success' && bootstrapData.payload){
       plannerSyncInitialPullDone_ = true;
+      plannerBootstrapRetryCount_ = 0;
+      plannerInitialPullState_ = null;
       var remotePayload = bootstrapData.payload;
       var remoteRevision = parseInt(bootstrapData.serverRevision, 10) || getPayloadRevision_(remotePayload);
       var sessionOps = (state.syncOutbox || []).filter(function(op){
@@ -23556,6 +23632,8 @@ async function runPlannerBootstrapInBackground_(){
       return;
     } else if(bootstrapData.result === 'empty'){
       plannerSyncInitialPullDone_ = true;
+      plannerBootstrapRetryCount_ = 0;
+      plannerInitialPullState_ = null;
       state._bootstrapChoiceDone = true;
       state._emptyServerSeed = false;
       state.syncNeedsSnapshot = false;
@@ -23569,6 +23647,34 @@ async function runPlannerBootstrapInBackground_(){
     var detail = String((eBg && eBg.message) || eBg || '');
     var authFail = /팀 로그인/.test(detail);
     state._teamLoginRequired = authFail;
+    // 첫 pull(rev 0)이 시간 초과·지연으로 끊기면 에러로 끝내지 않고 잠시 뒤 자동으로 다시 받는다.
+    var slowFail = !authFail && !plannerSyncInitialPullDone_ && isSyncTimeoutOrSlowError_({ message: detail });
+    var retryDelay = (slowFail && plannerBootstrapRetryCount_ < PLANNER_BOOTSTRAP_RETRY_DELAYS_MS.length)
+      ? PLANNER_BOOTSTRAP_RETRY_DELAYS_MS[plannerBootstrapRetryCount_] : 0;
+    var willRetry = !!(retryDelay > 0 && !state._bootstrapChoiceDone && !plannerBootstrapChoicePending_ &&
+      !(typeof navigator !== 'undefined' && navigator.onLine === false));
+    if(willRetry){
+      plannerBootstrapRetryCount_++;
+      var retryAt = Date.now() + retryDelay;
+      if(!plannerInitialPullState_) plannerInitialPullState_ = { attempt: plannerBootstrapRetryCount_, rows: 0, requests: 0, startedAt: Date.now(), retryAt: 0 };
+      plannerInitialPullState_.retryAt = retryAt;
+      clearPlannerBootstrapRetry_();
+      plannerBootstrapRetryDueAt_ = retryAt;
+      plannerBootstrapRetryTimer_ = setTimeout(function(){
+        plannerBootstrapRetryTimer_ = null;
+        plannerBootstrapRetryDueAt_ = 0;
+        try { runPlannerBootstrapInBackground_(); } catch(eRetryRun){}
+      }, retryDelay);
+      if(typeof setAppToast === 'function'){
+        setAppToast(
+          '데이터가 커서 Supabase 내용을 아직 받는 중이에요.\n' + Math.round(retryDelay / 1000) + '초 후 자동으로 다시 받습니다. (재시도 ' + plannerBootstrapRetryCount_ + '/' + PLANNER_BOOTSTRAP_RETRY_DELAYS_MS.length + ')',
+          { duration: 5200, variant: 'ok' }
+        );
+      }
+      try { updateSyncStatusUI_(); } catch(eRetryUi){}
+      return;
+    }
+    plannerInitialPullState_ = null;
     if(typeof setAppToast === 'function'){
       setAppToast(authFail
         ? '팀 로그인이 필요합니다.\n동기화 창에서 로그인한 뒤 Supabase 내용을 받습니다. 지금은 이 기기에 저장된 내용을 열었습니다.'
@@ -23591,6 +23697,7 @@ async function runPlannerBootstrapInBackground_(){
       }
     }
   } finally {
+    plannerBootstrapBgRunning_ = false;
     markCardLinkSyncSettled_();
   }
 }
@@ -24832,6 +24939,10 @@ window.applyAllConflictsKeepLocal_ = function(){
   }, 0);
 };
 window.retryPlannerBootstrapSync_ = function(){
+  plannerBootstrapRetryCount_ = 0;
+  clearPlannerBootstrapRetry_();
+  plannerInitialPullState_ = null;
+  state._bootstrapChoiceDone = false;
   var tokenInput = document.getElementById('sync-bootstrap-token');
   if(tokenInput) setPlannerSyncToken_(tokenInput.value);
   var employeeInput = document.getElementById('sync-bootstrap-employee');
@@ -25552,7 +25663,7 @@ function renderManualSyncPreview_(preview){
 async function fetchRemotePayloadForSyncPreview_(){
   var url = getPlannerGasUrl_();
   if(!url || location.protocol === 'file:') return null;
-  var data = await plannerGasJsonRequest_({ action: 'plannerSyncPull' }, PLANNER_SYNC_PULL_TIMEOUT_MS);
+  var data = await plannerGasJsonRequest_({ action: 'plannerSyncPull' }, plannerSyncPullTimeoutMs_());
   applyPlannerServerCaps_(data, true);
   if(data && data.supabaseApplied){
     return {
@@ -25578,7 +25689,7 @@ function stopSyncPreviewCompareCountdown_(){
 function startSyncPreviewCompareCountdown_(previewBody, totalSec){
   stopSyncPreviewCompareCountdown_();
   if(!previewBody) return;
-  var est = Math.max(1, Math.ceil(totalSec || (PLANNER_SYNC_PULL_TIMEOUT_MS / 1000) || 60));
+  var est = Math.max(1, Math.ceil(totalSec || (plannerSyncPullTimeoutMs_() / 1000) || 60));
   var startedAt = Date.now();
   function paint_(){
     var left = getCountdownSec_(startedAt, est);
@@ -25616,7 +25727,7 @@ window.startManualSyncPreview_ = async function(){
   previewOv.classList.add('open');
   if(!alreadyOpen) lockBodyScroll_();
   _manualSyncPreviewCache_ = null;
-  startSyncPreviewCompareCountdown_(previewBody, PLANNER_SYNC_PULL_TIMEOUT_MS / 1000);
+  startSyncPreviewCompareCountdown_(previewBody, plannerSyncPullTimeoutMs_() / 1000);
   try {
     if(!isServerSyncConfigured_()){
       throw new Error('https 웹 주소에서만 서버와 비교할 수 있어요.');
@@ -26058,7 +26169,7 @@ async function syncAllSourcesIfNewerCore_(reason){
   var url = getPlannerGasUrl_();
   if(url && location.protocol !== 'file:'){
     try {
-      var data = await plannerGasJsonRequest_({ action: 'plannerSyncPull' }, PLANNER_SYNC_PULL_TIMEOUT_MS);
+      var data = await plannerGasJsonRequest_({ action: 'plannerSyncPull' }, plannerSyncPullTimeoutMs_());
       applyPlannerServerCaps_(data, true);
       if(data && data.supabaseApplied){
         try {
@@ -28622,7 +28733,7 @@ function setupPlannerServiceWorker_(){
   } catch(eOff){}
   // 첫 화면 이후에만 등록 — URL 이동 자체가 SW에 막히지 않게
   var registerLater_ = function(){
-    navigator.serviceWorker.register('planner-sw.js?v=503').then(function(reg){
+    navigator.serviceWorker.register('planner-sw.js?v=504').then(function(reg){
       try { reg.update(); } catch(eUp){}
       if(reg.waiting) suggestPlannerSwRefresh_('waiting');
       reg.addEventListener('updatefound', function(){
@@ -33012,7 +33123,7 @@ function socialScheduleBlockHTML_(channelKey){
   var label = (plan && plan.at && !done && typeof opsPlanChipLabel_ === 'function') ? (opsPlanChipLabel_(plan.at) + ' 수정') : '예약하기';
   return '<div class="cb social-schedule-block" style="margin-top:12px;">' +
     '<div class="cb-label">클라우드 예약</div>' +
-    '<div class="publish-field-help" style="margin:4px 0 6px;line-height:1.45;">날짜를 고르면 그 시간에 클라우드가 ' + (platform === 'instagram' ? '인스타' : '쓰레드') + '에 올립니다. 예약을 지우려면 아래 목록의 「예약 취소」를 누르세요.</div>' +
+    '<details class="sheet-fold-note"><summary>클라우드 예약 설명</summary><div class="sheet-fold-note-body"><p>날짜를 고르면 그 시간에 클라우드가 ' + (platform === 'instagram' ? '인스타' : '쓰레드') + '에 올립니다. 예약을 지우려면 아래 목록의 「예약 취소」를 누르세요.</p></div></details>' +
     '<button type="button" class="btn-save-draft" data-social-btn data-social-schedule onclick="PlannerSocial.schedule(\'' + platform + '\')">' + escapeHtml(label) + '</button>' +
     '</div>';
 }
@@ -33047,7 +33158,7 @@ function externalReserveSheetBlock_(channelKey){
   }
   return '<div class="cb external-reserve-block" style="margin-top:12px;">' +
     '<div class="cb-label">직접 예약한 시간 · ' + escapeHtml(externalReserveChannelLabel_(channelKey)) + '</div>' +
-    '<div class="publish-field-help" style="margin:4px 0 6px;line-height:1.45;">네이버나 인스타·쓰레드 앱에서 직접 예약한 시간만 적어요. 클라우드가 대신 올리는 예약과는 달라요. 이 칸은 기록만 하고, 글을 올리거나 발행 완료로 바꾸지 않아요.</div>' +
+    '<details class="sheet-fold-note"><summary>직접 예약 칸 설명</summary><div class="sheet-fold-note-body"><p>네이버나 인스타·쓰레드 앱에서 직접 예약한 시간만 적어요. 클라우드가 대신 올리는 예약과는 달라요. 이 칸은 기록만 하고, 글을 올리거나 발행 완료로 바꾸지 않아요.</p></div></details>' +
     early +
     '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">' +
       '<input type="datetime-local" class="sheet-edit" id="sheet-external-reserve-' + escapeHtml(channelKey) + '" value="' + escapeHtml(localVal) + '" ' +
@@ -37023,6 +37134,10 @@ function getDraftRefImages_(draft){
 
 const PLANNER_SYNC_PULL_TIMEOUT_MS = 60000;
 const PLANNER_SYNC_META_TIMEOUT_MS = 45000;
+/** 새 기기 첫 pull(rev 0)은 49MB급 전체 항목을 페이지로 내려받느라 45~60초를 넘기기 쉽다. */
+const PLANNER_SYNC_INITIAL_PULL_TIMEOUT_MS = 180000;
+/** 첫 pull이 시간 초과·지연으로 실패하면 이 간격으로 자동 재시도하고, 다 쓰면 수동 재시도 안내로 넘긴다. */
+const PLANNER_BOOTSTRAP_RETRY_DELAYS_MS = [4000, 12000, 30000];
 const CLAUDE_PLANNER_MODEL = 'claude-sonnet-4-6';
 
 var CONTENT_GUIDE_TEXT_ = '';
@@ -44568,12 +44683,12 @@ function renderThumbMakerCard_(content){
       (st._thumbPhotoAdjust ? '사진 위치 조정 끝' : '사진 위치 조정') +
       '</button></div>';
   }
-  html += '<p class="thumb-maker-click-hint">' + (savedThumbReady && !st._thumbPhotoAdjust
+  html += sheetFoldNoteHTML_('조작 방법', '<p class="thumb-maker-click-hint">' + (savedThumbReady && !st._thumbPhotoAdjust
     ? '완성 썸네일이 있어 미리보기 위에서는 화면을 스크롤합니다. 위치를 바꾸려면 <strong>사진 위치 조정</strong>을 누르세요.'
     : ('사진을 <strong>드래그</strong>·핀치·휠로 확대·이동' +
       (photoOnly ? '.' : '. <strong>글자</strong>를 누르면 입력칸으로 이동합니다.'))) +
     (typeof isPhoneOrTablet === 'function' && isPhoneOrTablet() ? ' 모바일은 <strong>공유·저장</strong> → 이미지 저장.' : '') +
-    '</p>';
+    '</p>');
   if(!addForm){
     try {
       var reviewCat = st.catId != null ? st.catId : state.selectedCatId;
@@ -44620,7 +44735,7 @@ function renderThumbMakerCard_(content){
     st.programMode = 'topic';
     mode = 'topic';
   }
-  html += '<label>사진 초점 (드래그 또는 버튼)</label>';
+  html += '<label>사진 초점</label>';
   html += '<div class="thumb-maker-mode-row">';
   html += '<span class="thumb-maker-axis-label">좌우</span>';
   [
@@ -44655,7 +44770,6 @@ function renderThumbMakerCard_(content){
   html += '</div>';
   if(photoOnly){
     html += '<input type="hidden" id="thumb-size" value="4x5">';
-    html += '<p style="font-size:11px;color:#9CA3AF;margin:0 0 10px;">비율은 인스타 피드용 <strong>4:5</strong>로 고정입니다.</p>';
   } else {
   html += '<label for="thumb-size">비율</label>';
   html += '<select id="thumb-size" onchange="onThumbMakerFieldChange_()">';
@@ -44669,14 +44783,13 @@ function renderThumbMakerCard_(content){
   html += '<div class="thumb-maker-mode-row" id="thumb-layout-row">';
   html += '<button type="button" class="thumb-maker-mode-btn' + (layoutOverride === 'auto' || layoutOverride === 'overlayD' ? ' on' : '') + '" data-thumb-layout="overlayD" onclick="setThumbLayoutOverride_(\'overlayD\')">D 사진 오버레이</button>';
   html += '</div>';
-  html += '<p class="thumb-maker-click-hint" style="margin-top:-4px;">기본은 D입니다. 사진 아래가 어두운 남색으로 넘어가고, 글자는 흰색입니다. 프로그램 색은 왼쪽 바, 밑줄, 작은 태그에만 씁니다.</p>';
   html += thumbPanelColorControlsHTML_(st);
   }
   if(!photoOnly){
-  html += '<label for="thumb-hero">후킹 타이틀 · 그리드에서 가장 크게</label>';
+  html += '<label for="thumb-hero">후킹 타이틀</label>';
   var heroEdit = expandThumbHeroLinesForEdit_(copy.hero);
   html += '<textarea id="thumb-hero" rows="' + Math.min(3, Math.max(1, heroEdit.split('\n').filter(Boolean).length || 1)) + '" oninput="onThumbMakerFieldChange_()" onfocus="onThumbMakerFieldFocus_(\'hero\')" onblur="onThumbMakerFieldBlur_()">' + escapeHtml(heroEdit) + '</textarea>';
-  html += '<label for="thumb-accent">강조 단어 · 흰색 글자</label>';
+  html += '<label for="thumb-accent">강조 단어</label>';
   html += '<input type="text" id="thumb-accent" value="' + escapeHtml((copy && copy.accent) || '') + '" placeholder="한 단어. 비우면 없음" oninput="onThumbMakerFieldChange_()" onfocus="onThumbMakerFieldFocus_(\'hero\')" onblur="onThumbMakerFieldBlur_()">';
   html += '<div class="thumb-maker-mode-row thumb-maker-zoom-row">';
   html += '<span class="thumb-maker-axis-label">후킹 글씨</span>';
@@ -46526,7 +46639,6 @@ function imageToolControlsHTML_(){
       '<input type="file" accept="image/*" multiple hidden onchange="uploadEvidenceImages_(this)"></label>' +
       '</div>' +
       (linkedHtml ? ('<div class="evidence-linked-list">' + linkedHtml + '</div>') : '') +
-      (paperOpts ? '' : '<p class="evidence-empty">블로그 탭에서 근거를 선택한 뒤 이미지와 연결할 수 있어요.</p>') +
       '</div>')
     : '';
   return '<div class="image-tool-controls" style="margin:8px 0 0;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px;">' +
@@ -46856,7 +46968,7 @@ function topicPhotoUserRefsHTML_(){
     '<input type="file" accept="image/*" multiple id="topic-photo-userref-input" onchange="topicPhotoAddUserRefs_(this)"> ' +
     '<span id="topic-photo-userref-count">' + (list.length ? (list.length + '장 첨부됨') : '없음') + '</span> ' +
     (list.length ? '<button type="button" class="img-tool-copy-btn" onclick="topicPhotoClearUserRefs_()">비우기</button>' : '') +
-    '<div style="font-size:11px;color:#9CA3AF;margin-top:2px;">최대 3장. 만들 때 보관함 참고보다 먼저 보냅니다. 저장되지 않아요.</div></div>';
+    '</div>';
 }
 window.topicPhotoAddUserRefs_ = async function(input){
   var files = Array.prototype.slice.call((input && input.files) || []);
@@ -48473,7 +48585,7 @@ function renderSheetContent(content, opts) {
   } else if(tab==='thread'){
     const th = normalizeThreadBlock(content.thread);
     if(!th || !th.summary){
-      bodyHTML = tabsHTML + addSourceHtml + renderDailyDiaryFactsSheetHtml_(sheetDraft) + `<p class="empty-note" style="padding:12px 0;">일상 공유 초안이 없어요. 아래에서 다시 생성해 주세요.</p>
+      bodyHTML = tabsHTML + addSourceHtml + renderDailyDiaryFactsSheetHtml_(sheetDraft) + sheetWritingRulesHTML_('thread') + `<p class="empty-note" style="padding:12px 0;">일상 공유 초안이 없어요. 아래에서 다시 생성해 주세요.</p>
         <button type="button" class="btn-gen-big" onclick="genContent(event)" style="width:100%;margin-top:8px;">초안 다시 생성</button>`;
     } else {
       bodyHTML = tabsHTML + addSourceHtml + renderDailyDiaryFactsSheetHtml_(sheetDraft) +
@@ -49909,7 +50021,12 @@ function sheetFullCopyBar_(){
 var SHEET_WRITING_RULES_ = {
   images: [
     '1순위는 보관함 실사입니다. 해부 일러스트는 GPT, 인물은 나노바나나입니다. 인물은 앞의 둘이 안 맞을 때만.',
-    '릴스 원본(mp4)은 올리지 않습니다. 사진은 여기서 올리고, 순서는 위·아래로 바꿉니다. 커버로 지정한 사진이 썸네일입니다. 지정하지 않으면 영상(mp4)이 아닌 첫 사진이 썸네일입니다. 여러 장이면 캐러셀(최대 10장).'
+    '릴스 원본(mp4)은 올리지 않습니다. 사진은 여기서 올리고, 순서는 위·아래로 바꿉니다. 커버로 지정한 사진이 썸네일입니다. 지정하지 않으면 영상(mp4)이 아닌 첫 사진이 썸네일입니다. 여러 장이면 캐러셀(최대 10장).',
+    '레이아웃은 D 사진 오버레이입니다. 사진 아래가 어두운 남색으로 넘어가고, 글자는 흰색입니다. 프로그램 색은 왼쪽 바, 밑줄, 작은 태그에만 씁니다.',
+    '일상 공유 사진 비율은 인스타 피드용 4:5로 고정입니다.',
+    '사진 초점은 드래그 또는 좌우·상하 버튼으로 맞춥니다. 후킹 타이틀은 그리드에서 가장 크게, 강조 단어는 흰색 글자로 표시합니다.',
+    '참고 이미지는 최대 3장입니다. 만들 때 보관함 참고보다 먼저 보냅니다. 저장되지 않아요.',
+    '근거 이미지는 블로그 탭에서 근거를 선택한 뒤 이미지와 연결할 수 있어요.'
   ],
   blog: [
     '서식: **굵게** · > 인용 · --- 구분선. HTML 복사는 네이버에 붙여 넣을 때 씁니다.',
@@ -49942,6 +50059,8 @@ var SHEET_WRITING_RULES_ = {
   ],
   thread: [
     '본문은 일상 나눔입니다.',
+    '생각 한 줄은 그 뜻을 유지하고 공감하게 풀어 씁니다. 오늘 일어난 일처럼 꾸며 내지 않고 정답·가르침으로 바꾸지 않습니다.',
+    '원장 재료(누구와·무엇을·오늘 몸 느낌)는 재생성할 때 이 문장만 다듬습니다.',
     '각 박스를 수정하거나 재생성으로 다시 만들 수 있어요. 직접 올리기는 글을 복사하고 글쓰기 화면을 연 뒤 발행 기록을 남깁니다.'
   ],
   community: [
@@ -49952,7 +50071,8 @@ var SHEET_WRITING_RULES_ = {
   ],
   cafe: [
     '서식 표시: **굵게**, [구분선], [인용구 시작], [인용구 끝], [이미지 1], [영상 1]. 12/7 기준 글과 같은 표시입니다. 틀 넣기는 빈 순서만 넣고 문장을 만들지 않습니다.',
-    '박준규 최종 OK 는 준규 님이 그 글을 보고 직접 표시합니다. 자동으로 체크되지 않습니다.'
+    '박준규 최종 OK 는 준규 님이 그 글을 보고 직접 표시합니다. 자동으로 체크되지 않습니다.',
+    '카드 검수·예약 상태는 바꾸지 않습니다. 게시 버튼은 없습니다.'
   ]
 };
 function sheetWritingRulesHTML_(tab, extraHtml){
@@ -49968,6 +50088,13 @@ function sheetWritingRulesHTML_(tab, extraHtml){
 function sheetBlogHelpHtml_(catId){
   var menu = (typeof blogMenuHintSheetHtml_ === 'function') ? blogMenuHintSheetHtml_(catId) : '';
   return sheetWritingRulesHTML_('blog', menu || '');
+}
+/** 카드 칸 옆에 항상 보이던 짧은 설명을 기본 화면에서 접어 둔다. */
+function sheetFoldNoteHTML_(summary, innerHtml){
+  if(!innerHtml) return '';
+  return '<details class="sheet-fold-note">' +
+    '<summary>' + escapeHtml(summary) + '</summary>' +
+    '<div class="sheet-fold-note-body">' + innerHtml + '</div></details>';
 }
 function sheetBlogReviewHead_(catId, content){
   return sheetFullCopyBar_() + clinicBranchLabelSheetHtml_(catId);
@@ -51753,17 +51880,11 @@ function instaExtraFieldsHTML_(ig){
 /** 인스타 탭의 접이식 「게시 정보 · 릴스」 블록. 릴스 캡션과 릴스 커버 파일명을 화면에서 보고 고칠 수 있다. */
 function instaExtraFoldHTML_(ig){
   ig = ig || {};
-  var hasValue = false;
-  ['postTime', 'format', 'carouselOrder', 'coverFilename', 'reelCaption', 'reelCoverFilename'].forEach(function(k){
-    var v = String(ig[k] == null ? '' : ig[k]).trim();
-    if(!v) return;
-    if(k === 'format' && v === 'single') return;
-    hasValue = true;
-  });
   var savedOpen = state && state._instaExtraFoldOpen && state.selectedId ? state._instaExtraFoldOpen[state.selectedId] : undefined;
-  var open = typeof savedOpen === 'boolean' ? savedOpen : hasValue;
+  // 값이 있어도 최종 검토 화면을 덜 어지럽히게 기본은 접고, 사용자가 펼친 카드만 펼쳐 둔다.
+  var open = savedOpen === true;
   return '<details class="sheet-intent-fold insta-extra-fold" id="sheet-insta-extra-fold"' + (open ? ' open' : '') + ' ontoggle="onInstaExtraFoldToggle_(this)">' +
-    '<summary>게시 정보 · 릴스 (게시 시간·형식·릴스 캡션·릴스 커버 파일명)</summary>' +
+    '<summary>게시 정보 · 릴스</summary>' +
     '<div class="sheet-intent-fold-body">' + instaExtraFieldsHTML_(ig) + '</div></details>';
 }
 window.onInstaExtraFoldToggle_ = function(el){
@@ -52148,14 +52269,13 @@ function renderDailyDiaryFactsSheetHtml_(draft){
   if(thought){
     return '<div class="sheet-add-source-preview" style="margin-bottom:12px;padding:12px 14px;background:#F5F3FF;border:1px solid #DDD6FE;border-radius:10px;">' +
       toggle +
-      '<div style="font-size:10px;font-weight:700;color:#6D28D9;letter-spacing:.6px;margin-bottom:8px;">생각 한 줄 · 재생성 때 이 뜻을 유지하고 공감하게 풀어 씁니다</div>' +
+      '<div style="font-size:10px;font-weight:700;color:#6D28D9;letter-spacing:.6px;margin-bottom:8px;">생각 한 줄</div>' +
       '<textarea class="form-input form-textarea" id="sheet-daily-thought" rows="4" oninput="onSheetDailyFact_(\'dailyThought\', this);autoGrowTextarea_(this)" placeholder="예: 세상은 단순한데 복잡하게 보려는 사람이 많다.">' + escapeHtml(getDailyThoughtText_(draft) || draft.topic || '') + '</textarea>' +
-      '<div style="font-size:11px;color:#6B7280;margin-top:6px;line-height:1.5;">오늘 일어난 일처럼 꾸며 내지 않습니다. 정답·가르침으로 바꾸지 않습니다.</div>' +
       '</div>';
   }
   return '<div class="sheet-add-source-preview" style="margin-bottom:12px;padding:12px 14px;background:#F0FDF4;border:1px solid #BBF7D0;border-radius:10px;">' +
     toggle +
-    '<div style="font-size:10px;font-weight:700;color:#166534;letter-spacing:.6px;margin-bottom:8px;">원장 재료 · 재생성 때 이 문장만 다듬습니다</div>' +
+    '<div style="font-size:10px;font-weight:700;color:#166534;letter-spacing:.6px;margin-bottom:8px;">원장 재료</div>' +
     '<label style="display:block;font-size:11px;color:#6B7280;margin:0 0 4px;">누구와</label>' +
     '<input type="text" class="form-input" id="sheet-daily-who" value="' + escapeHtml(draft.dailyWho || '') + '" oninput="onSheetDailyFact_(\'dailyWho\', this)" placeholder="예: 혼자, 가족과">' +
     '<label style="display:block;font-size:11px;color:#6B7280;margin:8px 0 4px;">무엇을</label>' +

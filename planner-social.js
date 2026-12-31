@@ -307,7 +307,8 @@ var PlannerSocial = (function(){
         '<button type="button" class="ops-kw-btn" onclick="PlannerSocial.openReelFolder()">폴더 열기</button>' +
         '<button type="button" class="ops-kw-btn" onclick="PlannerSocial.copyReelFolderPath()">경로 복사</button>' +
       '</div>' +
-      '<p style="font-size:11.5px;color:#6B7280;margin:4px 0 8px;line-height:1.5">칸이나 「폴더 열기」를 누르면 MYBOX 「11. 발행 확인」 폴더가 열립니다. 발행 후에는 「발행 완료」로 옮깁니다. 열리지 않으면 이 컴퓨터에서 tools 폴더의 open_publish_folder_setup.bat 을 한 번만 실행하세요.</p>';
+      '<details class="sheet-fold-note" style="margin:4px 0 8px"><summary>폴더 안내</summary>' +
+      '<p style="font-size:11.5px;color:#6B7280;margin:4px 0 0;line-height:1.5">칸이나 「폴더 열기」를 누르면 MYBOX 「11. 발행 확인」 폴더가 열립니다. 발행 후에는 「발행 완료」로 옮깁니다. 열리지 않으면 이 컴퓨터에서 tools 폴더의 open_publish_folder_setup.bat 을 한 번만 실행하세요.</p></details>';
   }
   function hydrate(){
     flushReelFile();

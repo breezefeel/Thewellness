@@ -1923,6 +1923,10 @@ function postsFromBlogRssResponse_(payload){
 }
 function mergeBlogRssPosts_(posts){
   if(!posts || !posts.length || typeof getOpsMarketingState_ !== 'function') return false;
+  // 첫 서버 pull 전(로컬 rev 0)이나 저장된 상태가 없을 때는 RSS만으로 keywordAds 껍데기를 만들지 않는다.
+  if(typeof plannerSyncAwaitingFirstPull_ === 'function' && plannerSyncAwaitingFirstPull_()) return false;
+  var om = typeof getOpsManualState_ === 'function' ? getOpsManualState_() : null;
+  if(!om || !om.keywordAds || !om.keywordAds['ops-m-26']) return false;
   var st = getOpsMarketingState_('ops-m-26');
   if(!st.report || typeof st.report !== 'object') st.report = {};
   st.report.blog = { posts: posts.slice(0, 40) };

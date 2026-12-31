@@ -13253,6 +13253,9 @@ async function plannerGasJsonRequest_(requestPayload, timeoutMs){
       if(supaData && supaData.result === 'error' && supaData.retry){
         throw new Error(supaData.message || '서버 응답이 조금 오래 걸려요. 자동으로 다시 시도합니다.');
       }
+      if(syncAction === 'plannerSyncPull' && supaData && (supaData.supabaseApplied || supaData.result === 'success' || supaData.result === 'empty')){
+        plannerSyncInitialPullDone_ = true;
+      }
       if(supaData && supaData.supabaseApplied){
         var supaSeqNow = parseInt(supaData.serverRevision, 10) || 0;
         if(supaSeqNow > (parseInt(state.syncRevision, 10) || 0)){
@@ -13318,6 +13321,9 @@ async function plannerGasJsonRequest_(requestPayload, timeoutMs){
       throw new Error(pack && pack.ok ? '서버 응답 형식 오류' : ('서버 연결 실패 (HTTP ' + ((pack && pack.status) || '?') + ')'));
     }
     if(!pack.ok) throw new Error(pack.data.message || ('서버 연결 실패 (HTTP ' + pack.status + ')'));
+    if(syncAction === 'plannerSyncPull' && pack.data && (pack.data.result === 'success' || pack.data.result === 'empty')){
+      plannerSyncInitialPullDone_ = true;
+    }
     return pack.data;
   } catch(err){
     if(err && err.name === 'AbortError'){
@@ -13359,6 +13365,8 @@ let plannerProtocolDowngraded_ = false;
 let plannerStorageWriteFailed_ = false;
 let plannerSyncBootstrapReady_ = false;
 let plannerSyncBootstrapRunning_ = false;
+/** 이번 세션에서 서버 pull을 한 번이라도 성공했는지 (rev 0 새 세션의 자동 push 가드) */
+let plannerSyncInitialPullDone_ = false;
 let plannerSyncConflictPending_ = null;
 let plannerBootstrapChoicePending_ = null;
 let _lastSyncFailToastAt_ = 0;
@@ -18103,6 +18111,7 @@ function isEmptyDefaultSyncEntity_(key, val){
   if(key === 'setting:publishRecCurrentTabOnly') return !v;
   if(key === 'setting:syncRationalesOnBrandSave') return v == null || v === '' || v === true;
   if(key.indexOf('plan:year:period:') === 0) return !periodHasYearGoalText_(v);
+  if(key.indexOf('ops:newBranchMeta:') === 0 || key.indexOf('ops:keywordAds:') === 0) return plannerEmptyOpsDefaultValue_(key, v);
   return false;
 }
 /** 팀으로 오가는 작업. 화면 너비와 관계없이 이 함수만 보고 남긴다. */
@@ -18759,6 +18768,59 @@ function hasPendingLocalSyncChanges_(){
   // syncDirty 단독은 미반영로 치지 않음 — 키·outbox·snapshot 없이 dirty만 남은 고착 방지
   return false;
 }
+/** 첫 서버 pull이 아직 성공하지 않았다(로컬 rev 0). 이때 화면이 만든 빈 기본값은 올리지 않는다. */
+function plannerSyncAwaitingFirstPull_(){
+  try {
+    if(typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerSyncAwaitingFirstPull){
+      return PlannerSyncRules.plannerSyncAwaitingFirstPull({ pullDone: plannerSyncInitialPullDone_, rev: state.syncRevision });
+    }
+  } catch(eAwait){}
+  return !plannerSyncInitialPullDone_ && !((parseInt(state && state.syncRevision, 10) || 0) > 0);
+}
+function plannerEmptyOpsDefaultValue_(key, val){
+  try {
+    if(typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerOpsEmptyDefault){
+      return PlannerSyncRules.plannerOpsEmptyDefault(key, val);
+    }
+  } catch(eEmptyOps){}
+  return false;
+}
+/** 지문 비교용: 화면을 그리다 만든 운영 빈 기본값을 빼고 비교한다 */
+function omitEmptyOpsDefaultsForDiff_(payload){
+  if(!payload || typeof payload !== 'object') return payload || {};
+  var ops = payload.opsManual;
+  if(!ops || typeof ops !== 'object') return payload;
+  var copied = false;
+  var nextOps = ops;
+  function ensureOps(){ if(!copied){ nextOps = Object.assign({}, ops); copied = true; } return nextOps; }
+  if(ops.newBranchMeta && typeof ops.newBranchMeta === 'object'){
+    var nbm = null;
+    Object.keys(ops.newBranchMeta).forEach(function(k){
+      if(plannerEmptyOpsDefaultValue_('ops:newBranchMeta:' + k, ops.newBranchMeta[k])){
+        if(!nbm) nbm = Object.assign({}, ops.newBranchMeta);
+        delete nbm[k];
+      }
+    });
+    if(nbm){
+      if(!Object.keys(nbm).length) delete ensureOps().newBranchMeta;
+      else ensureOps().newBranchMeta = nbm;
+    }
+  }
+  if(ops.keywordAds && typeof ops.keywordAds === 'object'){
+    var ka = null;
+    Object.keys(ops.keywordAds).forEach(function(k){
+      if(plannerEmptyOpsDefaultValue_('ops:keywordAds:' + k, ops.keywordAds[k])){
+        if(!ka) ka = Object.assign({}, ops.keywordAds);
+        delete ka[k];
+      }
+    });
+    if(ka) ensureOps().keywordAds = ka;
+  }
+  if(!copied) return payload;
+  var out = Object.assign({}, payload);
+  out.opsManual = nextOps;
+  return out;
+}
 /** 실제 미전송 수정만. 기기 로컬 키·비교 잔재 수백 건은 제외 */
 var REAL_UNPUSHED_PUSH_MAX_ = 80;
 var _floodAdoptAt_ = 0;
@@ -18790,7 +18852,9 @@ function countSnoozedHeldOps_(){
 /** 지금 실제로 올릴 수 있는 대기 항목이 있는지. 보류한 충돌 키만 남았으면 false */
 function hasSendableOutboxOps_(){
   return (state.syncOutbox || []).some(function(op){
-    return op && op.key && !isDeviceLocalSyncEntityKey_(op.key) && !conflictKeyIsSnoozed_(op.key);
+    if(!op || !op.key || isDeviceLocalSyncEntityKey_(op.key) || conflictKeyIsSnoozed_(op.key)) return false;
+    if(!op.deleted && isEmptyDefaultSyncEntity_(op.key, op.value)) return false;
+    return true;
   });
 }
 /** 이전 세션 잔재(794건 루프)는 올리지 않음. 이 세션에서 고친 것만 푸시. */
@@ -20051,6 +20115,8 @@ function normalizeSyncOutbox_(raw, opts){
       return;
     }
     var key = String(item.key);
+    // 화면을 그리다 만든 운영 빈 기본값은 올릴 내용이 아니라서 대기열에서 뺀다.
+    if(!item.deleted && isEmptyDefaultSyncEntity_(key, item.value)) return;
     if(!item.deleted && publishedWouldBlankServer_(key, item.value)){
       try { console.warn('[동기화] 본문 없는 카드 올리기를 대기열에서 뺌', key); } catch(eWarnBlank2){}
       return;
@@ -23367,6 +23433,7 @@ async function runPlannerBootstrapInBackground_(){
     var bootstrapData = await verifyPlannerServerReachable_();
     await yieldPlannerBootstrapUi_(null);
     if(bootstrapData && bootstrapData.supabaseApplied){
+      plannerSyncInitialPullDone_ = true;
       state._teamLoginRequired = false;
       state._bootstrapChoiceDone = true;
       if(bootstrapData.serverRevision){
@@ -23405,6 +23472,7 @@ async function runPlannerBootstrapInBackground_(){
       return;
     }
     if(bootstrapData.result === 'success' && bootstrapData.payload){
+      plannerSyncInitialPullDone_ = true;
       var remotePayload = bootstrapData.payload;
       var remoteRevision = parseInt(bootstrapData.serverRevision, 10) || getPayloadRevision_(remotePayload);
       var sessionOps = (state.syncOutbox || []).filter(function(op){
@@ -23459,6 +23527,7 @@ async function runPlannerBootstrapInBackground_(){
       }
       return;
     } else if(bootstrapData.result === 'empty'){
+      plannerSyncInitialPullDone_ = true;
       state._bootstrapChoiceDone = true;
       state._emptyServerSeed = false;
       state.syncNeedsSnapshot = false;
@@ -23482,7 +23551,11 @@ async function runPlannerBootstrapInBackground_(){
     if(!authFail){
       state._teamLoginRequired = false;
       state._bootstrapChoiceDone = true;
-      if(hasPendingLocalSyncChanges_()){
+      // 첫 pull 전(로컬 rev 0)에 화면이 만든 빈 기본값만 남았으면 자동 push하지 않는다.
+      if(plannerSyncAwaitingFirstPull_() && !hasSendableOutboxOps_()){
+        state.syncNeedsSnapshot = false;
+        state.syncDirty = Object.keys(state.syncDirtyEntityKeys || {}).length > 0;
+      } else if(hasPendingLocalSyncChanges_()){
         state._sessionUserEdit = true;
         state.syncDirty = true;
         state.syncNeedsSnapshot = false;
@@ -27296,9 +27369,21 @@ function save(opts) {
   }
   var previous = readPreviousDiskPayloadSync_() || {};
   var beforeStamp = getPersistPayload();
-  var contentChanged = syncPayloadContentFingerprint_(previous || {}) !== syncPayloadContentFingerprint_(beforeStamp);
-  var untrackedChanged = syncUntrackedContentFingerprint_(previous || {}) !== syncUntrackedContentFingerprint_(beforeStamp);
+  // 첫 서버 pull 전(로컬 rev 0)에는 화면을 그리다 생긴 운영 빈 기본값을 변경으로 잡지 않는다.
+  var awaitingFirstPull = plannerSyncAwaitingFirstPull_();
+  var prevForDiff = awaitingFirstPull ? omitEmptyOpsDefaultsForDiff_(previous) : previous;
+  var curForDiff = awaitingFirstPull ? omitEmptyOpsDefaultsForDiff_(beforeStamp) : beforeStamp;
+  var contentChanged = syncPayloadContentFingerprint_(prevForDiff || {}) !== syncPayloadContentFingerprint_(curForDiff);
+  var untrackedChanged = syncUntrackedContentFingerprint_(prevForDiff || {}) !== syncUntrackedContentFingerprint_(curForDiff);
   var changedEntities = o.skipEntityStamp ? [] : listChangedSyncEntityKeys_(previous || {}, beforeStamp);
+  if(changedEntities.length && awaitingFirstPull){
+    var prePullEntities = {};
+    try { prePullEntities = collectSyncEntities_(beforeStamp || {}, { skipEnsureIds: true }) || {}; } catch(ePrepPull){ prePullEntities = {}; }
+    changedEntities = changedEntities.filter(function(key){
+      var nextVal = Object.prototype.hasOwnProperty.call(prePullEntities, key) ? prePullEntities[key] : undefined;
+      return !isEmptyDefaultSyncEntity_(key, nextVal);
+    });
+  }
   var realChange = !!(changedEntities.length || contentChanged || untrackedChanged);
   // 실제 내용 변경이 없으면 localSavedAt·dirty·업로드를 건드리지 않음 (가짜 "최신" 방지)
   // sync 메타(_syncDirty, outbox, revision 등)만 바뀐 경우는 조용히 디스크에만 반영
@@ -29699,7 +29784,8 @@ function getNextPublishRecommendation() {
 // ── Main render ──
 function getOpsManualState_(){
   if(!state.opsManual || typeof state.opsManual !== 'object'){
-    state.opsManual = { activeBranch: OPS_BRANCH_DEFAULT, checked: {}, checkedAt: {}, notes: {}, notesAt: {}, collapsed: {}, review: {}, keywordAds: {}, measure: {}, newBranchMeta: { name: '', area: '', note: '' } };
+    // newBranchMeta 는 사용자가 입력할 때만 만든다. 화면을 그릴 때 빈 기본값을 만들지 않는다.
+    state.opsManual = { activeBranch: OPS_BRANCH_DEFAULT, checked: {}, checkedAt: {}, notes: {}, notesAt: {}, collapsed: {}, review: {}, keywordAds: {}, measure: {} };
   }
   if(!state.opsManual.checked) state.opsManual.checked = {};
   if(!state.opsManual.checkedAt) state.opsManual.checkedAt = {};
@@ -29709,7 +29795,6 @@ function getOpsManualState_(){
   if(!state.opsManual.review) state.opsManual.review = {};
   if(!state.opsManual.keywordAds) state.opsManual.keywordAds = {};
   if(!state.opsManual.measure) state.opsManual.measure = {};
-  if(!state.opsManual.newBranchMeta) state.opsManual.newBranchMeta = { name: '', area: '', note: '' };
   if(!OPS_BRANCH_IDS.includes(state.opsManual.activeBranch)) state.opsManual.activeBranch = OPS_BRANCH_DEFAULT;
   return state.opsManual;
 }
@@ -30202,10 +30287,17 @@ function isOpsMarketingItemId_(itemId){
 function getOpsMarketingSeed_(){
   return (typeof OPS_MARKETING_SEED !== 'undefined' && OPS_MARKETING_SEED) ? OPS_MARKETING_SEED : {};
 }
-/** keywordAds[itemId]에 둔다 → 기존 동기화 필드를 그대로 탄다 */
-function getOpsMarketingState_(itemId){
+/** keywordAds[itemId]에 둔다 → 기존 동기화 필드를 그대로 탄다.
+ *  readOnly 를 주면 없을 때 만들어 저장하지 않고 빈 껍데기만 돌려준다(화면 그리기·집계용). */
+function getOpsMarketingState_(itemId, opts){
+  var readOnly = !!(opts && opts.readOnly);
   var om = getOpsManualState_();
   var cur = om.keywordAds[itemId];
+  if(readOnly){
+    if(!cur || typeof cur !== 'object') return { report: null, manual: {} };
+    if(!cur.manual || typeof cur.manual !== 'object') return Object.assign({}, cur, { manual: {} });
+    return cur;
+  }
   if(!cur || typeof cur !== 'object'){
     cur = { report: null, manual: {} };
     om.keywordAds[itemId] = cur;
@@ -30312,7 +30404,7 @@ window.setOpsMarketingManual_ = setOpsMarketingManual_;
 var OPS_MKT_POST_ITEM_ = 'ops-m-26';
 /** 직접 입력한 게시일 → 그 행의 ms 목록. manual.posts[행키][YYYY-MM-DD] = true|false (false는 지운 표시) */
 function opsMktManualPostDays_(rowKey){
-  var st = getOpsMarketingState_(OPS_MKT_POST_ITEM_);
+  var st = getOpsMarketingState_(OPS_MKT_POST_ITEM_, { readOnly: true });
   var map = st.manual && st.manual.posts && st.manual.posts[rowKey];
   if(!map || typeof map !== 'object') return [];
   return Object.keys(map).filter(function(day){ return map[day] === true && /^\d{4}-\d{2}-\d{2}$/.test(day); }).sort();
@@ -30616,7 +30708,7 @@ function buildOpsMarketingReport_(itemId){
   var branchKey = opsPlaceBranchKey_(itemId);
   var seed = getOpsMarketingSeed_();
   var th = seed.thresholds || {};
-  var st = getOpsMarketingState_(itemId);
+  var st = getOpsMarketingState_(itemId, { readOnly: true });
   var rep = st.report || null;
   var nv = rep && rep.naver;
   var vars = opsNaverAdAssetVars_(branchKey);
@@ -30821,12 +30913,13 @@ function getOpsChannelReviewSeed_(){
 }
 /** 완료 체크는 현황(브랜딩) 상태에 둔다 → 기기 간 동기화 */
 function getOpsChannelReviewDone_(){
-  var st = getOpsMarketingState_('ops-m-26');
-  if(!st.reviewDone || typeof st.reviewDone !== 'object') st.reviewDone = {};
-  return st.reviewDone;
+  var st = getOpsMarketingState_('ops-m-26', { readOnly: true });
+  return (st.reviewDone && typeof st.reviewDone === 'object') ? st.reviewDone : {};
 }
 function setOpsChannelReviewDone_(id, on){
-  var done = getOpsChannelReviewDone_();
+  var st = getOpsMarketingState_('ops-m-26');
+  if(!st.reviewDone || typeof st.reviewDone !== 'object') st.reviewDone = {};
+  var done = st.reviewDone;
   if(on) done[id] = new Date().toISOString().slice(0, 10);
   else delete done[id];
   getOpsManualState_().updatedAt = new Date().toISOString();
@@ -30838,9 +30931,8 @@ var OPS_REVIEW_BRANCH_LABEL = { all: '약수·인천', yaksu: '약수점', jakje
 var OPS_REVIEW_WHO_LABEL = { draft: '커서가 문구 초안', user: '직접 수정' };
 var opsReviewDraftOpen_ = {};
 function getOpsChannelReviewDrafts_(){
-  var st = getOpsMarketingState_('ops-m-26');
-  if(!st.reviewDraft || typeof st.reviewDraft !== 'object') st.reviewDraft = {};
-  return st.reviewDraft;
+  var st = getOpsMarketingState_('ops-m-26', { readOnly: true });
+  return (st.reviewDraft && typeof st.reviewDraft === 'object') ? st.reviewDraft : {};
 }
 function opsReviewItem_(id){
   return (getOpsChannelReviewSeed_().items || []).filter(function(x){ return x.id === id; })[0] || null;
@@ -30891,7 +30983,9 @@ function toggleOpsReviewDraft_(id){
 }
 function onOpsReviewDraftInput_(id, el){
   var it = opsReviewItem_(id);
-  var drafts = getOpsChannelReviewDrafts_();
+  var st = getOpsMarketingState_('ops-m-26');
+  if(!st.reviewDraft || typeof st.reviewDraft !== 'object') st.reviewDraft = {};
+  var drafts = st.reviewDraft;
   var text = String(el && el.value || '');
   if(it && text === String(it.fix || '')) delete drafts[id];
   else drafts[id] = text;

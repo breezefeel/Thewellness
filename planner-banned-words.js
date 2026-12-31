@@ -34,6 +34,20 @@ var PlannerBannedWords = (function(){
     var s = String(line == null ? '' : line);
     return /교정/.test(s) && !/(과정|학회)/.test(s);
   }
+  /**
+   * 직업·면허·학문 분야 명칭(물리치료사·도수치료사·물리치료 저널 등) 안의 「치료」는
+   * 의료행위·효능 표현이 아니므로 검사 전에 지운다. 실제 치료 표현은 남는다.
+   */
+  function stripTreatmentJobTitles(text){
+    var s = String(text == null ? '' : text);
+    s = s.replace(/(?:물리|도수|작업|언어|운동|재활|임상|심리|놀이|음악|감각)?치료사/g, '');
+    s = s.replace(/물리치료\s*(?:저널|학회|협회|학과|전공|분야|교육|연구|계열|대학원?|자격|면허|시험)/g, '');
+    return s;
+  }
+  /** 의료행위·효능 표현으로서의 「치료」가 남아 있는지 */
+  function hasTreatmentClaim(text){
+    return stripTreatmentJobTitles(text).indexOf('치료') >= 0;
+  }
   function channelAllowsCaution(channel, entry){
     var ch = String(channel || '');
     var list = (entry && entry.channels) || [];
@@ -58,9 +72,8 @@ var PlannerBannedWords = (function(){
       if(t.indexOf(w) >= 0) push(w);
     });
     if(String(channel || '') === 'cafe'){
-      ['치료', '통증'].forEach(function(w){
-        if(t.indexOf(w) >= 0) push(w);
-      });
+      if(hasTreatmentClaim(t)) push('치료');
+      if(t.indexOf('통증') >= 0) push('통증');
     }
     return found;
   }
@@ -72,6 +85,8 @@ var PlannerBannedWords = (function(){
     forbiddenList: forbiddenList,
     cautionList: cautionList,
     isBareGyojung: isBareGyojung,
+    stripTreatmentJobTitles: stripTreatmentJobTitles,
+    hasTreatmentClaim: hasTreatmentClaim,
     channelAllowsCaution: channelAllowsCaution,
     findHits: findHits
   };

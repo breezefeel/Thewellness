@@ -624,6 +624,13 @@ assert(hasCode(lintCodes({ catId: 2, blog: { draft: painTreat }, visible: { blog
 assert(!hasCode(lintCodes({ blog: { draft: painTreat }, visible: { blog: ['draft'] } }), 'info', /통증/) && !hasCode(lintCodes({ blog: { draft: painTreat }, visible: { blog: ['draft'] } }), 'warn', /치료/), 'missing program does not warn');
 assert(!hasCode(lintCodes({ program: 'CMT', blog: { draft: '치료 이야기' }, visible: { blog: ['draft'] } }), 'warn', /치료/), 'program name CMT skips 치료');
 assert(hasCode(lintCodes({ programCatId: 0, catId: 2, blog: { draft: '치료' }, visible: { blog: ['draft'] } }), 'warn', /치료/) === false, 'programCatId wins over catId');
+// 물리치료사·도수치료사 같은 직업·면허 명칭 안의 「치료」는 오탐하지 않고, 실제 치료 표현은 계속 잡는다.
+assert(hasCode(lintCodes({ catId: 1, blog: { draft: '물리치료사·트레이너를 위한 글입니다' }, visible: { blog: ['draft'] } }), 'warn', /치료/) === false, '물리치료사 job title is not a 치료 warning');
+assert(hasCode(lintCodes({ catId: 4, insta: { caption: '물리치료사·도수치료사 동료에게' }, visible: { insta: ['caption'] } }), 'warn', /치료/) === false, '도수치료사 job title is not a 치료 warning');
+assert(hasCode(lintCodes({ catId: 5, threads: { body: '물리치료사·운동 강사 선생님들' }, visible: { threads: ['body'] } }), 'warn', /치료/) === false, 'threads job title is not a 치료 warning');
+assert(hasCode(lintCodes({ catId: 1, blog: { problem: '국제 스포츠 물리치료 저널에 실린 연구입니다' }, visible: { blog: ['problem'] } }), 'warn', /치료/) === false, 'physical therapy journal name is not a 치료 warning');
+assert(hasCode(lintCodes({ catId: 1, blog: { draft: '물리치료사가 치료 효능을 보장합니다' }, visible: { blog: ['draft'] } }), 'warn', /치료/), 'a real treatment claim still warns even next to a job title');
+assert(hasCode(lintCodes({ catId: 4, insta: { caption: '이 치료가 좋아요' }, visible: { insta: ['caption'] } }), 'warn', /치료/), 'plain 치료 still warns');
 assert(!lintCodes({ catId: 1, blog: { draft: '통증이 있어요' }, visible: { blog: ['draft'] } }).some(function(i){ return i.code === 'forbidden' && /통증/.test(i.msg || ''); }), '통증 is never a forbidden word');
 var longOk = new Array(1801).join('가');
 assert(hasCode(lintCodes({ catId: 5, blog: { draft: '짧은 글', references: '김 (2020). 제목. 저널.' }, visible: { blog: ['draft', 'references'] } }), 'warn', /짧아요/), 'blog under 900 is a length warning');

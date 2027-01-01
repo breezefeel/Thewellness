@@ -33419,7 +33419,11 @@ function lintVisibleFromContent_(content, catId){
       visible.blog = ['title', 'hook', 'outline', 'draft', 'cta', 'references', 'hashtags'];
     }
   }
-  if(content && content.insta) visible.insta = ['hook', 'caption', 'hashtags'];
+  if(content && content.insta){
+    visible.insta = ['hook', 'caption', 'hashtags'];
+    // 릴스 게시 본문(insta.reelCaption)도 카드 배지 점검에 넣는다(비어 있지 않을 때만).
+    if(typeof content.insta.reelCaption === 'string' && content.insta.reelCaption.trim()) visible.reel = ['caption'];
+  }
   if(content && content.threads) visible.threads = ['body', 'comment'];
   if(content && content.news){
     ['naver', 'kakao', 'karrot', 'apartner'].forEach(function(ch){
@@ -52122,10 +52126,12 @@ window.jumpContentLintIssue_ = function(channel, field, excerpt){
     'blog.hashtags': 'sheet-blog-hashtags',
     'insta.hook': 'sheet-insta-hook',
     'insta.caption': 'sheet-insta-caption',
+    'insta.reelCaption': 'sheet-reel-caption',
     'insta.hashtags': 'sheet-insta-hashtags',
     'threads.body': 'sheet-threads-body',
     'threads.comment': 'sheet-threads-comment',
     'reel.caption': 'sheet-reel-caption',
+    'blog.observeSentence': 'sheet-blog-hook',
     'news.naver.title': 'sheet-news-title',
     'news.naver.body': 'sheet-news-body',
     'news.naver.cta': 'sheet-news-cta',

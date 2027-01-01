@@ -979,6 +979,73 @@ assert(R.plannerLintInstaBridgeProblem('불릿만\n\n과정 안내 없음') === 
 assert(hasCode(lintCodes({ catId: 4, insta: { hook: '훅', caption: bridgeGap, hashtags: ['1','2','3','4','5','6'] }, visible: { insta: ['caption'] } }), 'ig-bridge'), 'IFC instagram caption without a bridge is flagged');
 assert(!hasCode(lintCodes({ catId: 4, insta: { hook: '훅', caption: bridgeOk, hashtags: ['1','2','3','4','5','6'] }, visible: { insta: ['caption'] } }), 'ig-bridge'), 'IFC instagram caption with a bridge passes');
 assert(!hasCode(lintCodes({ catId: 1, insta: { hook: '훅', caption: bridgeGap, hashtags: ['1','2','3','4','5','6'] }, visible: { insta: ['caption'] } }), 'ig-bridge'), 'non-education captions are not asked for the course bridge');
+
+// 2027-01-01 (1/5 CMT 릴스 d3-c1798529612920):
+// 1) ig-bridge가 insta.caption만 보고 릴스 게시 본문 insta.reelCaption은 안 보던 누락
+// 2) 「나누어 진행합니다」·「나누어 봅니다」 같은 절차 표현을 「나누」가 브리지로 오인하던 오탐
+// 3) blog.observeSentence와 blog.hook 첫 문장의 조사·어미 불일치
+var reelBridgeLine = 'CMT 과정에서는 이런 평가 기준을 실습 현장에서 직접 짚어 보고, 그 자리에서 피드백을 받으며 정리합니다.';
+var reelGapLine = '촉진은 가만히 짚는 정적 촉진과, 움직임을 따라가며 살피는 움직임 촉진으로 나누어 진행합니다.';
+var reelBridgeOk = '물리치료사를 위한 CMT 평가 정리입니다.\n\n' + reelGapLine + '\n\n' + reelBridgeLine + '\n\n과정 안내는 프로필 링크에서 확인해 보세요.\n\n#CMT #도수치료 #촉진 #Part평가 #정적촉진 #움직임촉진 #물리치료사 #임상평가';
+var reelBridgeGap = '물리치료사를 위한 CMT 평가 정리입니다.\n\n' + reelGapLine + '\n\n과정 안내는 프로필 링크에서 확인해 보세요.\n\n#CMT #도수치료 #촉진 #Part평가 #정적촉진 #움직임촉진 #물리치료사 #임상평가';
+
+// 1) 릴스 캡션(reelCaption)도 같은 ig-bridge 검사를 받고, 어느 필드에서 걸렸는지 분명히 남긴다.
+var reelFlag = lintCodes({ catId: 3, insta: { hook: '훅', caption: reelBridgeOk, reelCaption: reelBridgeGap, hashtags: ['1','2','3','4','5','6'] }, visible: { insta: ['hook','caption','hashtags'], reel: ['caption'] } });
+assert(reelFlag.some(function(i){ return i.code === 'ig-bridge' && i.field === 'reelCaption'; }), 'reelCaption without a bridge is flagged on the reelCaption field');
+assert(!reelFlag.some(function(i){ return i.code === 'ig-bridge' && i.field === 'caption'; }), 'the caption that keeps its bridge is not flagged');
+assert(reelFlag.some(function(i){ return i.code === 'ig-bridge' && i.field === 'reelCaption' && /reelCaption/.test(i.msg || '') && /중간 다리/.test(i.msg || ''); }), 'the reelCaption warning names the reelCaption field');
+assert(reelFlag.some(function(i){ return i.code === 'ig-bridge' && i.field === 'reelCaption' && /나누어 진행합니다/.test(i.excerpt || ''); }), 'the reelCaption warning quotes the paragraph right before the CTA');
+assert(!hasCode(lintCodes({ catId: 3, insta: { hook: '훅', caption: reelBridgeOk, reelCaption: reelBridgeOk, hashtags: ['1','2','3','4','5','6'] }, visible: { insta: ['hook','caption','hashtags'], reel: ['caption'] } }), 'ig-bridge'), 'a reelCaption with the bridge passes');
+assert(hasCode(lintCodes({ catId: 3, insta: { hook: '훅', caption: reelBridgeOk, reelCaption: reelBridgeGap }, visible: { insta: ['caption'] } }), 'ig-bridge'), 'reelCaption is still checked when only the insta caption is listed as visible');
+var bothGap = lintCodes({ catId: 4, insta: { hook: '훅', caption: reelBridgeGap, reelCaption: reelBridgeGap, hashtags: ['1','2','3','4','5','6'] }, visible: { insta: ['caption'] } }).filter(function(i){ return i.code === 'ig-bridge'; });
+assert(bothGap.length === 2 && bothGap.some(function(i){ return i.field === 'caption' && /캡션\(caption\)/.test(i.msg || ''); }) && bothGap.some(function(i){ return i.field === 'reelCaption' && /릴스 캡션\(reelCaption\)/.test(i.msg || ''); }), 'caption and reelCaption each get their own field-named ig-bridge warning');
+assert(!hasCode(lintCodes({ catId: 1, insta: { hook: '훅', caption: reelBridgeGap, reelCaption: reelBridgeGap, hashtags: ['1','2','3','4','5','6'] }, visible: { insta: ['caption'], reel: ['caption'] } }), 'ig-bridge'), 'non-education reelCaption is not asked for the course bridge');
+assert(!hasCode(lintCodes({ catId: 3, insta: { hook: '훅', caption: reelBridgeOk, hashtags: ['1','2','3','4','5','6'] }, visible: { insta: ['caption'], reel: ['caption'] } }), 'ig-bridge'), 'a feed card without reelCaption is not checked for a reel bridge');
+
+// 2) 「나누다」가 구분·분할의 뜻으로 쓰인 절차 문장은 브리지가 아니다.
+assert(R.plannerLintInstaBridgeProblem(reelGapLine + '\n\n과정 안내는 프로필 링크에서 확인해 보세요.') !== '', '「~로 나누어 진행합니다」 is not a bridge');
+assert(R.plannerLintInstaBridgeProblem('평가를 General과 Part로 나누어 봅니다.\n\n과정 안내는 프로필 링크에서 확인해 보세요.') !== '', '「나누어 봅니다」 is not a bridge');
+assert(R.plannerLintInstaBridgeProblem('촉진 대상을 근막·근육·관절로 나눠 정리합니다.\n\n과정 안내는 프로필 링크에서 확인해 보세요.') !== '', '「~로 나눠 정리합니다」 is not a bridge');
+assert(R.plannerLintInstaBridgeProblem('기준을 셋으로 나누어 설명합니다.\n\n과정 안내는 프로필 링크에서 확인해 보세요.') !== '', '「~으로 나누어 설명합니다」 is not a bridge');
+// 실제 교육 브리지 문장(기존 정상 문장 + 12/31·1/1 수정안)은 그대로 통과한다.
+assert(R.plannerLintInstaBridgeProblem(bridgeOk) === '', 'existing bridge example still passes');
+assert(R.plannerLintInstaBridgeProblem(reelBridgeLine + '\n\n과정 안내는 프로필 링크에서 확인해 보세요.') === '', 'the 1/5 bridge sentence (실습 현장에서 … 피드백) passes');
+assert(R.plannerLintInstaBridgeProblem('CMT 아카데미에서는 수업에서 다룬 평가와 적용 순서를 현장 실습에서 직접 짚어 보고, 함께 나누며 다듬어 갑니다.\n\n과정 안내는 프로필 링크에서 확인해 보세요.') === '', '「함께 나누며」 bridge passes');
+assert(R.plannerLintInstaBridgeProblem('IFC는 교육을 마치면 끝이 아니라, 함께 성장하는 시작이라고 생각합니다. 수업에서 나눈 기준을 현장에서 함께 이어 가는 자리를 만들고 싶습니다.\n\n과정 안내는 프로필 링크에서 확인해 보세요.') === '', 'IFC 함께 성장 bridge passes');
+assert(R.plannerLintInstaBridgeProblem('Re:Al은 물리치료사·트레이너·필라테스·요가 강사가 수업 현장에서 바로 쓸 수 있도록 평가와 스트레칭 순서를 함께 익히는 과정이에요.\n\n과정 안내는 프로필 링크에서 확인해 보세요.') === '', 'Re:Al 수업 현장 bridge passes');
+assert(R.plannerLintInstaBridgeProblem('이런 이야기를 나누는 자리를 만들고 싶습니다.\n\n과정 안내는 프로필 링크에서 확인해 보세요.') === '', '「이야기를 나누는」 sharing use passes');
+assert(R.plannerLintInstaBridgeProblem('현장 고민을 서로 나눠요.\n\n과정 안내는 프로필 링크에서 확인해 보세요.') === '', '「서로 나눠요」 sharing use passes');
+assert(R.plannerLintInstaBridgeProblem('나누는 이야기가 많은 모임이에요.\n\n과정 안내는 프로필 링크에서 확인해 보세요.') === '', '「나누는 이야기」 sharing use passes');
+
+// 3) blog.observeSentence ↔ blog.hook 첫 문장의 조사·어미 불일치.
+var obsRang = '촉진 실습을 하다 보면, 움직임 평가에서 본 방향이랑 막상 손으로 짚었을 때 잡히는 부위가 다르다고 질문하는 선생님들이 꽤 있습니다.';
+var hookGwa = '촉진 실습을 하다 보면, 움직임 평가에서 본 방향과 막상 손으로 짚었을 때 잡히는 부위가 다르다고 질문하는 선생님들이 꽤 있습니다.\n\nCMT 과정에서는 움직임 평가로 환자가 직접 움직이는 모습과 가동 범위를 본 뒤, 다음 단계로 부위를 손으로 확인하는 촉진(Part 평가)을 이어 갑니다.';
+var obsHook = R.plannerLintObserveHookMismatch(obsRang, hookGwa);
+assert(obsHook && obsHook.distance === 2 && /방향이랑/.test(obsHook.observe) && /방향과/.test(obsHook.hook), 'observeSentence 방향이랑 vs hook 방향과 is reported with both snippets');
+assert(R.plannerLintObserveHookMismatch(obsRang, obsRang + '\n\n다음 문단입니다.') === '', 'matching observeSentence and hook first sentence are quiet');
+assert(R.plannerLintObserveHookMismatch(obsRang, obsRang.replace(/\s+/g, ' ').replace(/\.$/, '')) === '', 'only whitespace or a trailing period is not a mismatch');
+assert(R.plannerLintObserveHookMismatch(obsRang, 'CMT 과정에서는 움직임 평가로 환자가 직접 움직이는 모습과 가동 범위를 봅니다.') === '', 'a different hook first sentence is not treated as a copied-sentence mismatch');
+assert(R.plannerLintObserveHookMismatch('', hookGwa) === '' && R.plannerLintObserveHookMismatch(obsRang, '') === '', 'no observeSentence or no hook is not checked');
+assert(R.plannerLintObserveHookMismatch('무릎이 아픕니다.', '무릎이 아팠습니다.') === '', 'very short sentences are left alone');
+assert(R.plannerLintObserveHookMismatch(obsRang.replace('방향이랑', '방향과'), hookGwa) === '', 'same sentence aligned on 방향과 is quiet');
+var obsHookIssues = lintCodes({ catId: 3, blog: { hook: hookGwa, observeSentence: obsRang }, visible: { blog: ['hook'] } }).filter(function(i){ return i.code === 'observe-hook'; });
+assert(obsHookIssues.length === 1 && obsHookIssues[0].field === 'observeSentence' && obsHookIssues[0].code === 'observe-hook', 'plannerLintContent reports the observeSentence-hook mismatch once as a warn-level check');
+assert(obsHookIssues.length === 1 && /observeSentence/.test(obsHookIssues[0].msg || '') && /hook/.test(obsHookIssues[0].msg || '') && /방향이랑/.test(obsHookIssues[0].msg || '') && /방향과/.test(obsHookIssues[0].msg || ''), 'the mismatch message names both fields and both wordings');
+assert(!hasCode(lintCodes({ catId: 3, blog: { hook: hookGwa, observeSentence: obsRang }, visible: { blog: ['draft'] } }), 'observe-hook'), 'the observeSentence-hook check is skipped while the hook field is not visible');
+assert(!hasCode(lintCodes({ catId: 3, blog: { hook: obsRang, observeSentence: obsRang }, visible: { blog: ['hook'] } }), 'observe-hook'), 'aligned observeSentence and hook raise no mismatch');
+
+// 카드 목록 배지 점검(lintVisibleFromContent_)도 릴스 캡션이 있으면 reel.caption을 본다.
+var visibleCtx = {
+  blogUsesStructuredGeneralFormat_: function(){ return false; }
+};
+vm.createContext(visibleCtx);
+vm.runInContext(extractFn(plannerSrc, 'lintVisibleFromContent_'), visibleCtx);
+var visibleReel = visibleCtx.lintVisibleFromContent_({ blog: { hook: '훅', draft: '본문' }, insta: { hook: '훅', caption: '캡션', reelCaption: reelBridgeGap } }, 3);
+assert(visibleReel.reel.indexOf('caption') >= 0, 'the card badge lint includes reelCaption when it is filled');
+var visibleFeed = visibleCtx.lintVisibleFromContent_({ blog: { hook: '훅', draft: '본문' }, insta: { hook: '훅', caption: '캡션', reelCaption: '  ' } }, 3);
+assert(visibleFeed.reel.length === 0, 'an empty reelCaption keeps the reel field out of the badge lint');
+assert(plannerSrc.indexOf("'insta.reelCaption': 'sheet-reel-caption'") >= 0, 'clicking the reelCaption warning jumps to the reel caption field');
+assert(plannerSrc.indexOf("'blog.observeSentence': 'sheet-blog-hook'") >= 0, 'clicking the observeSentence warning jumps to the blog hook field');
 assert(R.plannerLintThreadsLinkOnlyPart('과정 안내: https://example.com/x?utm_source=threads&utm_medium=social&utm_content=reply_link') !== '', 'a comment with only a link and a short label is reported');
 assert(R.plannerLintThreadsLinkOnlyPart('IFC 과정 안내입니다. 궁금한 점은 링크에서 확인해 주세요. https://example.com/x') === '', 'a comment with a full sentence and a link passes');
 assert(R.plannerLintThreadsLinkOnlyPart('링크 없음') === '', 'a comment without a link is not checked');

@@ -2763,7 +2763,16 @@ var PlannerSyncRules = (function(){
   }
 
   var PLANNER_IG_COURSE_CTA_RE = /(?:과정|모집|상세|신청|수업)\s*안내[^\n]{0,20}프로필\s*링크|프로필\s*링크(?:에서|의)\s*(?:확인|안내|신청)/;
-  var PLANNER_IG_BRIDGE_CUE_RE = /(모임|학회|함께\s*(?:나누|성장|배우|이어|공부|고민|만들|해\s*온)|나누|나눠|나눴|나눕|성장|커뮤니티|이\s*(?:계정|채널)|우리\s*(?:모임|계정|학회)|수업(?:에서|을|의)|강의(?:에서|를|의)|현장(?:에서|의)|배움|배우|배웁)/;
+  // 중간 다리 낱말: 모임·계정·수업·현장처럼 이 채널에서 이 이야기를 하는 이유를 드러내는 표현.
+  var PLANNER_IG_BRIDGE_CUE_RE = /(모임|학회|함께\s*(?:성장|배우|이어|공부|고민|만들|해\s*온)|성장|커뮤니티|이\s*(?:계정|채널)|우리\s*(?:모임|계정|학회)|수업(?:에서|을|의)|강의(?:에서|를|의)|현장(?:에서|의)|배움|배우|배웁)/;
+  // 「나누다」는 무언가를 나눠 주는 뜻(함께 나누는 자리)과 구분·분할의 뜻(둘로 나누어 진행합니다)에
+  // 모두 쓰인다. 낱말만으로 「나누」를 잡으면 「~로 나누어 진행합니다」 같은 절차 문장이 브리지로 오인되므로,
+  // 나눔·공유의 뜻이 분명할 때(함께·서로·같이 + 나누, 또는 나눌 거리(이야기·고민·경험…) + 나누)만 cue로 본다.
+  var PLANNER_IG_BRIDGE_SHARE_RE = /(?:함께|서로|같이)\s*나(?:누|눠|눴|눕|눈|눌|눔)|(?:이야기|얘기|고민|경험|질문|생각|정보|노하우|사례|지식|의견|마음|기준|방법|팁|요령|비결|내용|조언)(?:를|을|도|가|이|는|과|와|랑|나)?\s*나(?:누|눠|눴|눕|눈|눌|눔)|나(?:누|눠|눴|눕|눈|눌|눔)(?:는|고|며)?\s*(?:이야기|얘기|자리|시간|모임|기회)/;
+  function plannerLintInstaBridgeCue(prev){
+    var p = String(prev == null ? '' : prev);
+    return PLANNER_IG_BRIDGE_CUE_RE.test(p) || PLANNER_IG_BRIDGE_SHARE_RE.test(p);
+  }
   /** 교육 인스타 캡션에서 과정 안내 CTA 바로 앞 문단에 중간 다리(왜 이 모임·계정에서 나누는지)가 있는지. 없으면 그 문단을 돌려준다. */
   function plannerLintInstaBridgeProblem(text){
     var src = String(text == null ? '' : text).replace(/\r\n?/g, '\n').trim();
@@ -2776,8 +2785,85 @@ var PlannerSyncRules = (function(){
     if(idx < 0) return '';
     if(idx === 0) return '(바로 앞 문단 없음)';
     var prev = paras[idx - 1];
-    if(PLANNER_IG_BRIDGE_CUE_RE.test(prev)) return '';
+    if(plannerLintInstaBridgeCue(prev)) return '';
     return prev;
+  }
+
+  /** 비교용 문장 다듬기: 표기 기호·따옴표·끝 문장부호·줄바꿈을 걷어 낸다. */
+  function plannerLintCompareText_(text){
+    return plannerStripBlogMarkup(String(text == null ? '' : text))
+      .replace(/\r\n?/g, '\n')
+      .replace(/[“”‘’"'`]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .replace(/[\s.?!。？！…]+$/g, '');
+  }
+  /** hook 같은 글에서 첫 문장을 꺼낸다(빈 줄로 나눈 첫 블록의 첫 문장). */
+  function plannerLintFirstSentence(text){
+    var src = String(text == null ? '' : text).replace(/\r\n?/g, '\n').trim();
+    if(!src) return '';
+    var block = src.split(/\n\s*\n/)[0].replace(/\s+/g, ' ').trim();
+    var m = /^[\s\S]*?[.!?。？！](?=\s|$)/.exec(block);
+    return (m ? m[0] : block).trim();
+  }
+  /** 글자 차이 수(Levenshtein). max를 넘으면 -1. */
+  function plannerLintEditDistance_(a, b, max){
+    a = String(a || ''); b = String(b || '');
+    if(a === b) return 0;
+    if(Math.abs(a.length - b.length) > max) return -1;
+    var prev = [], cur = [], i, j;
+    for(j = 0; j <= b.length; j++) prev[j] = j;
+    for(i = 1; i <= a.length; i++){
+      cur[0] = i;
+      var rowMin = i;
+      for(j = 1; j <= b.length; j++){
+        var cost = a.charAt(i - 1) === b.charAt(j - 1) ? 0 : 1;
+        var v = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost);
+        cur[j] = v;
+        if(v < rowMin) rowMin = v;
+      }
+      if(rowMin > max) return -1;
+      var tmp = prev; prev = cur; cur = tmp;
+    }
+    return prev[b.length] <= max ? prev[b.length] : -1;
+  }
+  /** 두 문장이 갈라진 자리 주변을 잘라 보여 준다. */
+  function plannerLintDiffSnippet_(a, b, which){
+    var i = 0, j = 0;
+    var minLen = Math.min(a.length, b.length);
+    while(i < minLen && a.charAt(i) === b.charAt(i)) i++;
+    while(j < a.length - i && j < b.length - i && a.charAt(a.length - 1 - j) === b.charAt(b.length - 1 - j)) j++;
+    var src = which === 'b' ? b : a;
+    var start = Math.max(0, i - 4);
+    var end = Math.min(src.length, src.length - j + 4);
+    return src.slice(start, end).trim() || src.slice(0, 14);
+  }
+  /**
+   * blog.observeSentence와 blog.hook 첫 문장이 같은 문장을 옮겨 쓴 수준으로 거의 같은데
+   * 조사·어미가 어긋난 경우를 찾는다(예: observeSentence 「방향이랑」 ↔ hook 「방향과」).
+   * 문장이 아예 다르면 불일치가 아니다. 다르면 양쪽에서 갈라진 부분을 돌려준다.
+   */
+  function plannerLintObserveHookMismatch(observeSentence, hook){
+    var obsRaw = String(observeSentence == null ? '' : observeSentence).trim();
+    var hookRaw = String(hook == null ? '' : hook).trim();
+    if(!obsRaw || !hookRaw) return '';
+    var obs = plannerLintCompareText_(obsRaw);
+    var hookFirst = plannerLintFirstSentence(hookRaw);
+    var hk = plannerLintCompareText_(hookFirst);
+    if(!obs || !hk || obs === hk) return '';
+    var longer = Math.max(obs.length, hk.length);
+    if(longer < 12) return '';
+    // 조사 하나·어미 하나가 바뀐 정도만 「같은 문장의 불일치」로 본다.
+    var maxDist = Math.min(6, Math.max(2, Math.floor(longer * 0.12)));
+    var dist = plannerLintEditDistance_(obs, hk, maxDist);
+    if(dist <= 0) return '';
+    return {
+      distance: dist,
+      observe: plannerLintDiffSnippet_(obs, hk, 'a'),
+      hook: plannerLintDiffSnippet_(obs, hk, 'b'),
+      observeSentence: obsRaw,
+      hookFirst: hookFirst
+    };
   }
 
   /** 댓글 한 덩어리에 링크만 있고 설명이 너무 짧으면 그 덩어리를 돌려준다. */
@@ -2850,6 +2936,19 @@ var PlannerSyncRules = (function(){
       if(lineEnd < 0) lineEnd = src.length;
       return src.slice(lineStart, lineEnd).trim();
     }
+    /**
+     * 교육 인스타(CMT·IFC·Re:Al)의 중간 다리(ig-bridge) 점검. 캡션(insta.caption)과 릴스 게시 본문(insta.reelCaption)을
+     * 따로 보고, 어느 칸에서 걸렸는지 필드 이름(caption / reelCaption)을 붙여 알린다.
+     */
+    function checkInstaBridge(field, text, stripped){
+      if(!(catId === 3 || catId === 4 || catId === 5)) return;
+      var src = stripped != null ? String(stripped) : plannerStripBlogMarkup(String(text == null ? '' : text));
+      if(!src.trim()) return;
+      var bridgePrev = plannerLintInstaBridgeProblem(src);
+      if(!bridgePrev) return;
+      var label = field === 'reelCaption' ? '릴스 캡션(reelCaption)' : '인스타 캡션(caption)';
+      add('insta', field, 'ig-bridge', label + ': 「과정 안내는 프로필 링크」 CTA 앞에 왜 이 모임·계정에서 이 이야기를 나누는지 중간 다리 1줄을 넣어 보세요', bridgePrev);
+    }
     function checkText(channel, field, text, o){
       o = o || {};
       if(!fieldVisible(channel, field)) return;
@@ -2911,10 +3010,7 @@ var PlannerSyncRules = (function(){
         });
       }
       if(channel === 'insta' && field === 'caption' && (catId === 3 || catId === 4 || catId === 5)){
-        var bridgePrev = plannerLintInstaBridgeProblem(t);
-        if(bridgePrev){
-          add('insta', 'caption', 'ig-bridge', '「과정 안내는 프로필 링크」 CTA 앞에 왜 이 모임·계정에서 이 이야기를 나누는지 중간 다리 1줄을 넣어 보세요', bridgePrev);
-        }
+        checkInstaBridge('caption', text, t);
       }
       var snsPlain = (channel === 'insta' && field === 'caption')
         || (channel === 'threads' && (field === 'comment' || field === 'body'))
@@ -2953,6 +3049,13 @@ var PlannerSyncRules = (function(){
         var qField = ['explanation', 'draft', 'problem', 'selfCare', 'hook', 'outline'].filter(function(k){ return fieldVisible('blog', k); })[0] || 'draft';
         add('blog', qField, 'subhead-question', '질문형 소제목이 ' + qSubs.length + '개 있어요. 서술형 소제목으로 바꿔 보세요', qSubs[0]);
       }
+      // observeSentence와 hook 첫 문장이 같은 문장인데 조사·어미가 어긋난 경우(1/5 「방향이랑」 ↔ 「방향과」).
+      if(fieldVisible('blog', 'hook')){
+        var obsMismatch = plannerLintObserveHookMismatch(b.observeSentence, b.hook);
+        if(obsMismatch){
+          add('blog', 'observeSentence', 'observe-hook', 'blog.observeSentence와 blog.hook 첫 문장이 거의 같은데 조사·어미가 달라요(「' + obsMismatch.observe + '」 ↔ 「' + obsMismatch.hook + '」). 같은 문장이 되게 한쪽을 맞춰 주세요', obsMismatch.observeSentence);
+        }
+      }
     }
     var ig = input.insta;
     if(ig){
@@ -2965,6 +3068,11 @@ var PlannerSyncRules = (function(){
       checkText('insta', 'hook', hook.replace(/\p{Extended_Pictographic}️?\s*$/u, ''), {});
       checkText('insta', 'caption', ig.caption, {});
       if(typeof ig.reelCaption === 'string') checkText('reel', 'caption', ig.reelCaption, {});
+      // 릴스 게시 본문(insta.reelCaption)도 같은 중간 다리 규칙을 본다. 비어 있지 않은 릴스 캡션만.
+      if(typeof ig.reelCaption === 'string' && ig.reelCaption.trim()
+        && (fieldVisible('reel', 'caption') || fieldVisible('insta', 'caption'))){
+        checkInstaBridge('reelCaption', ig.reelCaption);
+      }
       if(fieldVisible('insta', 'hashtags')){
         var tags = Array.isArray(ig.hashtags) ? ig.hashtags.filter(Boolean) : [];
         var inline = (String(ig.caption || '').match(/#[^\s#]+/g) || []);
@@ -3586,6 +3694,7 @@ var PlannerSyncRules = (function(){
     plannerLintQuestionSubheads: plannerLintQuestionSubheads,
     plannerLintRepeatWords: plannerLintRepeatWords,
     plannerLintInstaBridgeProblem: plannerLintInstaBridgeProblem,
+    plannerLintObserveHookMismatch: plannerLintObserveHookMismatch,
     plannerLintThreadsLinkOnlyPart: plannerLintThreadsLinkOnlyPart,
     plannerStrongClaimWords: plannerStrongClaimWords,
     plannerLintStudyCiteMissingResult: plannerLintStudyCiteMissingResult,

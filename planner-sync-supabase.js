@@ -545,6 +545,15 @@ var PlannerSyncSupabase = (function(){
   }
 
   function patch(client, mutations){
+    // 최초 서버 pull 전 부팅 자동 push(legacy dirty 되살림)를 네트워크 직전에서 한 번 더 막는다.
+    if(typeof plannerSyncBlockAutoPatch_ === 'function' && plannerSyncBlockAutoPatch_()){
+      return Promise.resolve({
+        result: 'error',
+        retry: false,
+        blockedBeforePull: true,
+        message: '서버 내용을 먼저 받아야 올릴 수 있어요.'
+      });
+    }
     if(!(typeof state !== 'undefined' && state._fieldPatchProbed)) probeFieldPatch_(client);
     var sendPatch = fieldPatchSendDecision({ sessionConfirmed: sessionFieldPatchConfirmed_() }) === 'patch';
     (mutations || []).forEach(function(mut){

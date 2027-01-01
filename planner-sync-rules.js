@@ -2111,6 +2111,18 @@ var PlannerSyncRules = (function(){
     return out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
   }
 
+  /**
+   * blog.cta 에는 URL을 넣지 않는다(링크는 말미 링크 칸이 앱에 붙인다).
+   * 저장·편집 경로에서 URL이 들어오면 걷어 내고, 걷어 냈는지·무슨 주소였는지 함께 돌려준다.
+   * URL이 없는 기존 값은 글자 하나도 바꾸지 않는다.
+   */
+  function plannerCleanBlogCta(text){
+    var raw = String(text == null ? '' : text);
+    if(!/https?:\/\//i.test(raw)) return { value: raw, removed: false, removedUrl: '' };
+    var m = raw.match(/https?:\/\/[^\s)）]+/i);
+    return { value: plannerStripBodyUrls(raw), removed: true, removedUrl: m ? m[0] : '' };
+  }
+
   /** 네이버 태그: 글자·숫자만 남긴다(Re:AlFace → ReAlFace). 앞의 # 는 하나만. */
   function plannerNaverTag(tag){
     var t = String(tag == null ? '' : tag).replace(/^[#\s]+/, '').replace(/[^0-9A-Za-z가-힣ㄱ-ㅎㅏ-ㅣ]/g, '');
@@ -2875,7 +2887,7 @@ var PlannerSyncRules = (function(){
           add(channel, field, 'strong', '근거를 단정하는 말(대부분·반드시·항상)', line);
         }
       });
-      if(!o.allowUrl && /https?:\/\//i.test(t)) add(channel, field, 'url', '본문에 URL이 있어요(링크는 말미 링크 칸에만)', findExcerpt_(t, 'http'));
+      if(!o.allowUrl && /https?:\/\//i.test(t)) add(channel, field, 'url', (channel === 'blog' && field === 'cta') ? 'blog.cta에 URL이 있어요 — CTA에는 주소를 넣지 않아요(링크는 말미 링크가 붙입니다)' : '본문에 URL이 있어요(링크는 말미 링크 칸에만)', findExcerpt_(t, 'http'));
       if(!o.allowEmoji){
         var em = t.match(/\p{Extended_Pictographic}/gu);
         if(em && em.length) add(channel, field, 'emoji', '이모지가 있어요(인스타 훅 끝 1개만 허용)', t.slice(0, 80));
@@ -3183,6 +3195,15 @@ var PlannerSyncRules = (function(){
     if((parseInt(spec.rev, 10) || 0) > 0) return false;
     return true;
   }
+  /**
+   * 이전 세션의 legacy dirty 키(syncDirtyEntityKeys)를 outbox로 되살려 올려도 되는가.
+   * 부팅 중 자동 승격은 금지한다. 최초 서버 pull이 성공했고(pullDone) 사용자가 수동 동기화를
+   * 눌렀을 때(manual)만 허용한다. 로컬 rev > 0 인 구버전 저장본의 잔재도 예외가 없다.
+   */
+  function plannerSyncLegacyDirtyPromotable(spec){
+    spec = spec || {};
+    return spec.pullDone === true && spec.manual === true;
+  }
   // 로컬이 비었거나 화면 상태만 다르면 서버 최신본을 받는다. 양쪽이 실제로 고친 경우만 묻는다.
   function plannerConflictAdoptServer(spec){
     spec = spec || {};
@@ -3444,6 +3465,7 @@ var PlannerSyncRules = (function(){
     plannerOpsManualTeamSnapshot: plannerOpsManualTeamSnapshot,
     plannerOpsEmptyDefault: plannerOpsEmptyDefault,
     plannerSyncAwaitingFirstPull: plannerSyncAwaitingFirstPull,
+    plannerSyncLegacyDirtyPromotable: plannerSyncLegacyDirtyPromotable,
     plannerConflictAdoptServer: plannerConflictAdoptServer,
     plannerSuggestKeywordLines: plannerSuggestKeywordLines,
     plannerLayoutFileListed: plannerLayoutFileListed,
@@ -3555,6 +3577,7 @@ var PlannerSyncRules = (function(){
     plannerBlogMarkupPreviewHtml: plannerBlogMarkupPreviewHtml,
     plannerMemberToPatient: plannerMemberToPatient,
     plannerStripBodyUrls: plannerStripBodyUrls,
+    plannerCleanBlogCta: plannerCleanBlogCta,
     plannerNaverTag: plannerNaverTag,
     plannerBlogBodyLength: plannerBlogBodyLength,
     plannerBlogLengthState: plannerBlogLengthState,

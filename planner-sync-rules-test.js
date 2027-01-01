@@ -1055,6 +1055,126 @@ assert(plannerSrc.indexOf('plannerSyncAwaitingFirstPull_() && !hasSendableOutbox
 assert(plannerSrc.indexOf('if(!item.deleted && isEmptyDefaultSyncEntity_(key, item.value)) return;') >= 0, 'stale empty ops defaults are dropped from the queue');
 assert(plannerSrc.indexOf('plannerSyncInitialPullDone_ = true') >= 0, 'a successful pull releases the rev 0 guard');
 
+// P0-2 3차 재발: initialPullDone=false && rev>0 상태에서 부팅 시 legacy dirty 키 자동 push 0회
+assert(R.plannerSyncLegacyDirtyPromotable({ pullDone: false, manual: false }) === false, 'no pull and no manual sync holds the legacy dirty key');
+assert(R.plannerSyncLegacyDirtyPromotable({ pullDone: false, manual: true }) === false, 'manual sync before the pull succeeds still holds the legacy dirty key');
+assert(R.plannerSyncLegacyDirtyPromotable({ pullDone: true, manual: false }) === false, 'boot after a pull does not auto-promote legacy dirty keys');
+assert(R.plannerSyncLegacyDirtyPromotable({ pullDone: true, manual: true }) === true, 'manual sync after a successful pull may promote the legacy dirty key');
+var legacyCtx = {
+  PlannerSyncRules: R,
+  state: { syncRevision: 17177, syncOutbox: [], syncDirtyEntityKeys: { 'ops:keywordAds:ops-m-26': true }, syncDirty: true, syncNeedsSnapshot: false },
+  plannerSyncInitialPullDone_: false,
+  plannerManualSyncActive_: false,
+  enqueueCalls: [],
+  normalizeSyncOutbox_: function(raw){ return raw.slice(); },
+  healAliasedStepDeleteOps_: function(){},
+  enqueueSyncOutboxChanges_: function(keys, payload){ legacyCtx.enqueueCalls.push(keys.slice()); },
+  getPersistPayload: function(){ return {}; }
+};
+vm.createContext(legacyCtx);
+['plannerSyncLegacyDirtyPromotable_', 'ensureOutboxFromLegacyDirty_'].forEach(function(n){ vm.runInContext(extractFn(plannerSrc, n), legacyCtx); });
+legacyCtx.ensureOutboxFromLegacyDirty_({});
+assert(legacyCtx.enqueueCalls.length === 0, 'a rev > 0 legacy dirty key is not re-queued into the outbox before the first pull');
+assert(legacyCtx.state.syncOutbox.length === 0, 'the outbox stays empty for a rev > 0 legacy dirty key');
+legacyCtx.plannerSyncInitialPullDone_ = true;
+legacyCtx.ensureOutboxFromLegacyDirty_({});
+assert(legacyCtx.enqueueCalls.length === 0, 'after a pull, boot still does not auto-promote a legacy dirty key without manual sync');
+legacyCtx.plannerManualSyncActive_ = true;
+legacyCtx.ensureOutboxFromLegacyDirty_({});
+assert(legacyCtx.enqueueCalls.length === 1 && legacyCtx.enqueueCalls[0][0] === 'ops:keywordAds:ops-m-26', 'manual sync after a pull promotes the legacy dirty key');
+var legacyOnlyCtx = {
+  state: { syncOutbox: [], syncDirtyEntityKeys: { 'ops:keywordAds:ops-m-26': true }, syncNeedsSnapshot: false },
+  hasSendableOutboxOps_: function(){ return false; },
+  isDeviceLocalSyncEntityKey_: function(){ return false; },
+  plannerSnapshotUnsupported_: function(){ return true; }
+};
+vm.createContext(legacyOnlyCtx);
+vm.runInContext(extractFn(plannerSrc, 'plannerOnlyLegacyDirtyPending_'), legacyOnlyCtx);
+assert(legacyOnlyCtx.plannerOnlyLegacyDirtyPending_() === true, 'dirty keys with an empty outbox are legacy-dirty-only');
+legacyOnlyCtx.state.syncOutbox = [{ key: 'draft:d1', value: {} }];
+assert(legacyOnlyCtx.plannerOnlyLegacyDirtyPending_() === false, 'a queued outbox op is not legacy-dirty-only');
+var orphanCtx = {
+  state: { syncOutbox: [{ key: 'draft:d2', value: {} }], syncDirtyEntityKeys: { 'draft:d2': true, 'ops:keywordAds:ops-m-26': true }, syncDirty: true, syncNeedsSnapshot: false },
+  isDeviceLocalSyncEntityKey_: function(){ return false; }
+};
+vm.createContext(orphanCtx);
+vm.runInContext(extractFn(plannerSrc, 'clearOrphanLegacyDirtyKeysAfterPull_'), orphanCtx);
+assert(orphanCtx.clearOrphanLegacyDirtyKeysAfterPull_() === 1, 'one orphan legacy dirty key is cleared after a pull');
+assert(orphanCtx.state.syncDirtyEntityKeys['draft:d2'] === true && !orphanCtx.state.syncDirtyEntityKeys['ops:keywordAds:ops-m-26'], 'queued outbox keys keep their dirty flag, orphans are cleared');
+assert(orphanCtx.state.syncDirty === true, 'syncDirty stays when an outbox op remains');
+assert(plannerSrc.indexOf('clearOrphanLegacyDirtyKeysAfterPull_();') >= 0, 'applySupabaseEntityRows_ clears orphan legacy dirty flags after a pull');
+assert(plannerSrc.indexOf('if(!plannerSyncLegacyDirtyPromotable_()) return;') >= 0, 'ensureOutboxFromLegacyDirty_ holds legacy dirty until pull + manual sync');
+assert(plannerSrc.indexOf('if(!plannerManualSyncActive_ && plannerOnlyLegacyDirtyPending_()) return { ok: true, skipped: true, legacyDirtyHeld: true };') >= 0, 'plannerGasPushNow_ refuses a boot auto push for legacy-dirty-only');
+assert(plannerSrc.indexOf('else if(!plannerManualSyncActive_ && plannerOnlyLegacyDirtyPending_())') >= 0, 'bootstrap failure holds rev > 0 legacy dirty keys too');
+assert(plannerSrc.indexOf('plannerManualSyncActive_ = true;') >= 0 && plannerSrc.indexOf('plannerManualSyncActive_ = false;') >= 0, 'manual sync marks and releases the manual flag');
+assert(supaSrc.indexOf('plannerSyncBlockAutoPatch_') >= 0, 'planner-sync-supabase patch guards auto push before the first pull');
+
+// P1-12: blog.cta URL 재유입 감지·정리(기존 데이터는 건드리지 않음)
+assert(R.plannerCleanBlogCta('실전에서 이어집니다.').value === '실전에서 이어집니다.' && R.plannerCleanBlogCta('실전에서 이어집니다.').removed === false, 'a clean blog CTA is left untouched');
+var ctaWithUrl = '실전에서 이어집니다.\nhttps://breezefeel.github.io/academy/#ifc';
+var cleanedCta = R.plannerCleanBlogCta(ctaWithUrl);
+assert(cleanedCta.removed === true && cleanedCta.value === '실전에서 이어집니다.', 'a blog CTA URL is stripped on save');
+assert(cleanedCta.removedUrl === 'https://breezefeel.github.io/academy/#ifc', 'the removed URL is reported');
+assert(R.plannerCleanBlogCta('').value === '' && R.plannerCleanBlogCta('').removed === false, 'an empty CTA stays empty');
+assert(R.plannerCleanBlogCta('문의는 톡톡으로 해 주세요. http://a.co/x 끝').value === '문의는 톡톡으로 해 주세요. 끝', 'an inline URL is removed and the sentence stays');
+assert(hasCode(lintCodes({ catId: 4, blog: { cta: ctaWithUrl }, visible: { blog: ['cta'] } }), 'url', /blog\.cta에 URL/), 'lint names blog.cta when a URL is present');
+assert(!hasCode(lintCodes({ catId: 4, blog: { cta: '과정 신청은 글 끝의 신청 링크에서 이어집니다.' }, visible: { blog: ['cta'] } }), 'url'), 'a clean blog CTA has no URL issue');
+var ctaDomEl = { value: ctaWithUrl };
+var sheetDomMap = {
+  'sheet-blog-title': { value: '제목' },
+  'sheet-blog-problem': { value: '문제' },
+  'sheet-blog-selfcare': { value: '케어' },
+  'sheet-blog-explanation': { value: '원리' },
+  'sheet-blog-cta': ctaDomEl,
+  'sheet-blog-hashtags': { value: '' }
+};
+var blogCtx = {
+  PlannerSyncRules: R,
+  state: { selectedId: 'd4-c1789474339825', selectedCatId: 4 },
+  document: { getElementById: function(id){ return Object.prototype.hasOwnProperty.call(sheetDomMap, id) ? sheetDomMap[id] : null; } },
+  parseHashtagInput_: function(){ return []; },
+  readBlogSectionOrderEdit_: function(){ return undefined; },
+  rememberSectionBlob_: function(){ return ''; },
+  distributeBlogSections_: function(){ return false; },
+  syncThumbnailOverlayHook_: function(){},
+  getCatIdFromDraftId_: function(){ return 4; }
+};
+vm.createContext(blogCtx);
+['sheetFieldText_', 'readSheetBlogEdits_', 'applySheetBlogEdits_', 'takeBlogCtaUrlRemovedNotice_'].forEach(function(n){ vm.runInContext(extractFn(plannerSrc, n), blogCtx); });
+var blogContent = { blog: { title: '제목', cta: '실전에서 이어집니다.' } };
+blogCtx.applySheetBlogEdits_(blogContent);
+assert(blogContent.blog.cta === '실전에서 이어집니다.', 'the sheet save strips a URL from blog.cta');
+assert(ctaDomEl.value === '실전에서 이어집니다.', 'the sheet CTA field is cleaned too');
+assert(blogCtx.takeBlogCtaUrlRemovedNotice_() === 'https://breezefeel.github.io/academy/#ifc', 'the removed URL notice is reported once');
+assert(blogCtx.takeBlogCtaUrlRemovedNotice_() === '', 'the removed URL notice does not repeat');
+var cleanDomEl = { value: '실전에서 이어집니다.' };
+var cleanMap = Object.assign({}, sheetDomMap, { 'sheet-blog-cta': cleanDomEl });
+var cleanCtx = Object.assign({}, blogCtx, { document: { getElementById: function(id){ return Object.prototype.hasOwnProperty.call(cleanMap, id) ? cleanMap[id] : null; } }, state: {} });
+vm.createContext(cleanCtx);
+['sheetFieldText_', 'readSheetBlogEdits_', 'applySheetBlogEdits_', 'takeBlogCtaUrlRemovedNotice_'].forEach(function(n){ vm.runInContext(extractFn(plannerSrc, n), cleanCtx); });
+var cleanContent = { blog: { title: '제목', cta: '실전에서 이어집니다.' } };
+cleanCtx.applySheetBlogEdits_(cleanContent);
+assert(cleanContent.blog.cta === '실전에서 이어집니다.' && cleanDomEl.value === '실전에서 이어집니다.', 'a clean CTA is saved unchanged');
+assert(!cleanCtx.state._blogCtaUrlRemoved, 'a clean CTA raises no URL notice');
+var closedCtx = {
+  PlannerSyncRules: R,
+  state: {},
+  document: { getElementById: function(){ return null; } },
+  parseHashtagInput_: function(){ return []; },
+  readBlogSectionOrderEdit_: function(){ return undefined; },
+  rememberSectionBlob_: function(){ return ''; },
+  distributeBlogSections_: function(){ return false; },
+  syncThumbnailOverlayHook_: function(){},
+  getCatIdFromDraftId_: function(){ return 4; }
+};
+vm.createContext(closedCtx);
+['sheetFieldText_', 'readSheetBlogEdits_', 'applySheetBlogEdits_'].forEach(function(n){ vm.runInContext(extractFn(plannerSrc, n), closedCtx); });
+var storedBlog = { blog: { title: '옛 카드', cta: ctaWithUrl } };
+closedCtx.applySheetBlogEdits_(storedBlog);
+assert(storedBlog.blog.cta === ctaWithUrl, 'existing stored blog.cta is untouched when the sheet is not open');
+assert(plannerSrc.indexOf('PlannerSyncRules.plannerCleanBlogCta(content.blog.cta)') >= 0, 'applySheetBlogEdits_ calls the blog CTA URL guard');
+assert(plannerSrc.indexOf('blog.cta에 있던 주소(URL)는') >= 0, 'the save toast tells the user the CTA URL was removed');
+
 if(failed){
   console.error(failed + ' assertion(s) failed');
   process.exit(1);

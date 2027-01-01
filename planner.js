@@ -13229,6 +13229,8 @@ function applySupabaseEntityRows_(rows){
       dropSkippableOutboxConflicts_(conflicts);
     }
   }
+  // 대기열 op 없는 legacy dirty 표시는 서버 반영을 마친 뒤 잔재로 보고 거둔다.
+  try { clearOrphanLegacyDirtyKeysAfterPull_(); } catch(eOrphanDirty){}
   return { conflicts: conflicts, changed: changed, appliedGeneration: 2 };
 }
 async function plannerGasJsonRequest_(requestPayload, timeoutMs, requestOpts){
@@ -13371,6 +13373,8 @@ let plannerSyncBootstrapReady_ = false;
 let plannerSyncBootstrapRunning_ = false;
 /** 이번 세션에서 서버 pull을 한 번이라도 성공했는지 (rev 0 새 세션의 자동 push 가드) */
 let plannerSyncInitialPullDone_ = false;
+/** 사용자가 「지금 동기화」 같은 수동 동기화를 실행 중인지. legacy dirty 승격은 이때만 허용한다. */
+let plannerManualSyncActive_ = false;
 let plannerSyncConflictPending_ = null;
 let plannerBootstrapChoicePending_ = null;
 /** 첫 pull(rev 0)이 오래 걸릴 때 자동 재시도 상태. 새 기기·초기화 직후만 해당한다. */
@@ -18815,6 +18819,58 @@ function plannerSyncAwaitingFirstPull_(){
   } catch(eAwait){}
   return !plannerSyncInitialPullDone_ && !((parseInt(state && state.syncRevision, 10) || 0) > 0);
 }
+/**
+ * 이전 세션의 legacy dirty 키(syncDirtyEntityKeys)를 outbox로 되살려 올려도 되는가.
+ * 부팅 중 자동 승격은 금지한다. 최초 서버 pull이 성공했고(pullDone) 사용자가 수동 동기화 중일 때(manual)만 허용.
+ * 로컬 rev > 0 인 구버전 저장본의 잔재도 예외가 아니다.
+ */
+function plannerSyncLegacyDirtyPromotable_(){
+  try {
+    if(typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerSyncLegacyDirtyPromotable){
+      return PlannerSyncRules.plannerSyncLegacyDirtyPromotable({ pullDone: plannerSyncInitialPullDone_, manual: plannerManualSyncActive_ });
+    }
+  } catch(ePromote){}
+  return plannerSyncInitialPullDone_ === true && plannerManualSyncActive_ === true;
+}
+/**
+ * 대기열(outbox)에 올릴 op가 없이 syncDirtyEntityKeys에만 legacy dirty 키가 남아 있는가.
+ * 이전 세션 잔재이므로 부팅 중 자동으로 outbox로 되살리거나 push하지 않는다(rev 0·rev > 0 모두).
+ */
+function plannerOnlyLegacyDirtyPending_(){
+  if(hasSendableOutboxOps_()) return false;
+  if((state.syncOutbox || []).some(function(op){ return op && op.key && !isDeviceLocalSyncEntityKey_(op.key); })) return false;
+  if(state.syncNeedsSnapshot && !plannerSnapshotUnsupported_()) return false;
+  return Object.keys(state.syncDirtyEntityKeys || {}).length > 0;
+}
+/**
+ * Supabase planner_apply_batch 호출 직전 최종 가드(planner-sync-supabase.js patch()).
+ * 최초 서버 pull이 끝나지 않았고 수동 동기화도 아니며 보낼 대기열 op도 없으면 자동 push를 막는다.
+ */
+function plannerSyncBlockAutoPatch_(){
+  if(plannerManualSyncActive_) return false;
+  if(plannerSyncInitialPullDone_ === true) return false;
+  return !hasSendableOutboxOps_();
+}
+/**
+ * 서버 pull을 성공적으로 반영한 뒤, 대기열 op 없이 dirty 표시만 남은 legacy dirty 키를 정리한다.
+ * 값은 지우지 않고 표시만 거둔다(잔재를 「미반영 N건」으로 세거나 다시 push하지 않게).
+ */
+function clearOrphanLegacyDirtyKeysAfterPull_(){
+  var keep = {};
+  (state.syncOutbox || []).forEach(function(op){
+    if(op && op.key && !isDeviceLocalSyncEntityKey_(op.key)) keep[op.key] = true;
+  });
+  var removed = 0;
+  Object.keys(state.syncDirtyEntityKeys || {}).forEach(function(key){
+    if(keep[key]) return;
+    delete state.syncDirtyEntityKeys[key];
+    removed++;
+  });
+  if(removed){
+    state.syncDirty = Object.keys(state.syncDirtyEntityKeys || {}).length > 0 || !!state.syncNeedsSnapshot;
+  }
+  return removed;
+}
 /** 이 기기에 아직 전체 항목이 없다(첫 pull·rev 0, 또는 전체 재수신 상태). */
 function plannerInitialPullNeeded_(){
   try {
@@ -20464,6 +20520,8 @@ function ensureOutboxFromLegacyDirty_(payload){
   var alreadyShaped = raw.length > 0 && raw.every(function(op){ return op && op.key && op.mutationId; });
   state.syncOutbox = normalizeSyncOutbox_(raw, alreadyShaped ? { skipClone: true } : null);
   if(Array.isArray(state.syncOutbox) && state.syncOutbox.length) return;
+  // 부팅 중 자동 승격 금지: 이전 세션의 legacy dirty 키는 최초 pull 성공 + 수동 동기화일 때만 되살린다.
+  if(!plannerSyncLegacyDirtyPromotable_()) return;
   var keys = Object.keys(state.syncDirtyEntityKeys || {});
   if(keys.length) enqueueSyncOutboxChanges_(keys, payload || getPersistPayload());
   else if(state.syncDirty && !state.syncNeedsSnapshot){
@@ -21444,6 +21502,9 @@ async function plannerGasPushNow_(){
   if(plannerSafeModeBlocksSync_()) return { ok: false, skipped: true, safeMode: true };
   var url = getPlannerGasUrl_();
   if(!url || !plannerSyncBootstrapReady_ || plannerSyncConflictPending_ || plannerBootstrapChoicePending_) return { ok: false, skipped: true };
+  // 부팅 중 legacy dirty 키만 남은 경우 자동 push하지 않는다(첫 pull 전 rev > 0 저장본 포함).
+  // 수동 동기화는 먼저 pull을 받아 pullDone을 채운 뒤에만 승격·전송한다.
+  if(!plannerManualSyncActive_ && plannerOnlyLegacyDirtyPending_()) return { ok: true, skipped: true, legacyDirtyHeld: true };
   try { dropUntouchedPromptOutboxOps_(); } catch(ePromptDrop){}
   if(typeof PlannerSyncSupabase !== 'undefined' && PlannerSyncSupabase.configured()){
     state.syncProtocolVersion = 2;
@@ -21465,7 +21526,8 @@ async function plannerGasPushNow_(){
     var skipPull = !!(state._generalUploadOnly || state._gapUploadActive);
     try {
       // 보낼 것이 있는지만 본다. 묶음 전체를 미리 만들면(복제·해시) iOS에서 메모리가 두 배로 든다.
-      var prePatch = (hasSendableOutboxOps_() || Object.keys(state.syncDirtyEntityKeys || {}).length > 0) && (state.syncProtocolVersion || 1) >= 2;
+      // legacy dirty만 남은 경우는 보낼 patch가 아니므로 pull을 건너뛰지 않는다(수동 동기화가 먼저 pull을 받게).
+      var prePatch = (hasSendableOutboxOps_() || (!plannerOnlyLegacyDirtyPending_() && Object.keys(state.syncDirtyEntityKeys || {}).length > 0)) && (state.syncProtocolVersion || 1) >= 2;
       if(prePatch) state.syncNeedsSnapshot = false;
       var locRev = parseInt(state.syncRevision, 10) || 0;
       var storedRev = readStoredSyncRev_(GAS_LAST_SYNC_REV_KEY);
@@ -23552,7 +23614,7 @@ async function runPlannerBootstrapInBackground_(){
       try { renderTabs(); renderMain(); } catch(eSupaR){}
       markNeverSyncedTopicOpsLocal_();
       var allowEmptyTopicPush = !!(bootstrapData.emptyTable && pendingWorkIsNeverSyncedTopicsOnly_());
-      var wantBootPush = (!bootstrapData.emptyTable || allowEmptyTopicPush) && hasPendingLocalSyncChanges_();
+      var wantBootPush = (!bootstrapData.emptyTable || allowEmptyTopicPush) && hasPendingLocalSyncChanges_() && !plannerOnlyLegacyDirtyPending_();
       // 첫 렌더 뒤에 복원 → 그다음에 올리기. 동시에 돌리면 iOS에서 메모리가 겹친다.
       plannerRunAfterFirstPaint_(function(){
         try { restoreOutboxTopicDraftsMissingLocally_(); } catch(eRest){}
@@ -23687,6 +23749,10 @@ async function runPlannerBootstrapInBackground_(){
       state._bootstrapChoiceDone = true;
       // 첫 pull 전(로컬 rev 0)에 화면이 만든 빈 기본값만 남았으면 자동 push하지 않는다.
       if(plannerSyncAwaitingFirstPull_() && !hasSendableOutboxOps_()){
+        state.syncNeedsSnapshot = false;
+        state.syncDirty = Object.keys(state.syncDirtyEntityKeys || {}).length > 0;
+      } else if(!plannerManualSyncActive_ && plannerOnlyLegacyDirtyPending_()){
+        // 로컬 rev > 0 인 구버전 저장본의 legacy dirty 키만 남았을 때도 부팅 중 자동 push하지 않는다.
         state.syncNeedsSnapshot = false;
         state.syncDirty = Object.keys(state.syncDirtyEntityKeys || {}).length > 0;
       } else if(hasPendingLocalSyncChanges_()){
@@ -26070,6 +26136,8 @@ window.runManualFullSync_ = async function(opts){
   var err = document.getElementById('sync-status-err');
   if(btn) btn.disabled = true;
   if(err) err.textContent = '';
+  // 수동 동기화는 먼저 pull을 받고, 성공했을 때만 legacy dirty 키를 승격해 올린다.
+  plannerManualSyncActive_ = true;
   try { forceImmediateSyncRetry_(); } catch(eKickMan){}
   updateSyncStatusUI_();
   if(!opts.fromPreview) savePreSyncBackup_();
@@ -26127,6 +26195,7 @@ window.runManualFullSync_ = async function(opts){
     } catch(eManToast){}
     throw e3;
   } finally {
+    plannerManualSyncActive_ = false;
     if(btn) btn.disabled = false;
     updateSyncStatusUI_();
   }
@@ -51705,6 +51774,17 @@ function applySheetBlogEdits_(content){
   var backup = rememberSectionBlob_(content.blog);
   var ctaCleared = Object.prototype.hasOwnProperty.call(edits, 'cta') && !String(edits.cta || '').trim();
   Object.assign(content.blog, edits);
+  // blog.cta에는 URL을 넣지 않는다(링크는 말미 링크 칸이 앱에 붙인다).
+  // 저장·편집 값에 URL이 들어오면 걷어 내고 화면 칸에도 되돌려, 다음 저장에서 다시 들어오지 않게 한다.
+  if(typeof PlannerSyncRules !== 'undefined' && PlannerSyncRules.plannerCleanBlogCta && typeof content.blog.cta === 'string'){
+    var ctaGuard = PlannerSyncRules.plannerCleanBlogCta(content.blog.cta);
+    if(ctaGuard.removed){
+      content.blog.cta = ctaGuard.value;
+      state._blogCtaUrlRemoved = { at: Date.now(), url: ctaGuard.removedUrl || '' };
+      var ctaDomEl = document.getElementById('sheet-blog-cta');
+      if(ctaDomEl && typeof ctaDomEl.value === 'string' && sheetFieldText_(ctaDomEl) !== ctaGuard.value) ctaDomEl.value = ctaGuard.value;
+    }
+  }
   if(Object.prototype.hasOwnProperty.call(edits, 'sectionOrder')){
     if(edits.sectionOrder && edits.sectionOrder.length) content.blog.sectionOrder = edits.sectionOrder.slice();
     else delete content.blog.sectionOrder;
@@ -51723,6 +51803,14 @@ function applySheetBlogEdits_(content){
     content.insta.reelCaption = sheetFieldText_(reelEl);
   }
   return content;
+}
+/** 방금 저장·편집에서 blog.cta의 URL을 걷어 냈으면 한 번만 꺼내 알려 준다. */
+function takeBlogCtaUrlRemovedNotice_(){
+  var shot = state && state._blogCtaUrlRemoved;
+  if(!shot) return '';
+  state._blogCtaUrlRemoved = null;
+  if(Date.now() - (shot.at || 0) > 2500) return '';
+  return shot.url || 'URL';
 }
 
 function refreshBlogSectionMoveButtons_(){
@@ -52853,6 +52941,10 @@ function persistOpenSheetEdits_(){
     } catch(eBeforeOpen){ beforeOpenSave = null; }
     var content = tab === 'blog' ? ensureSheetBlogOnContent_(draftId) : (tab === 'cafe' ? ensureSheetCafeOnContent_(draftId) : getDraftContent_(draftId));
     if(content) applySheetEditsForTab_(content, tab);
+    var openCtaUrlRemoved = takeBlogCtaUrlRemovedNotice_();
+    if(openCtaUrlRemoved && typeof setAppToast === 'function'){
+      setAppToast('blog.cta에 있던 주소(URL)는 저장에서 지웠어요. 링크는 말미 링크가 붙습니다.', { duration: 5200, variant: 'ok' });
+    }
     if(beforeOpenSave && content && typeof PlannerFieldSync !== 'undefined'){
       noteClearedPaths_(draftId, PlannerFieldSync.clearedPathsBetween(beforeOpenSave, content));
     }
@@ -52992,6 +53084,7 @@ window.onSheetDraftSave_ = function(){
     return;
   }
   applySheetEditsForTab_(content, tab);
+  var blogCtaUrlRemoved = takeBlogCtaUrlRemovedNotice_();
   if(beforeSave && typeof PlannerFieldSync !== 'undefined'){
     noteClearedPaths_(draftId, PlannerFieldSync.clearedPathsBetween(beforeSave, content));
   }
@@ -53041,11 +53134,11 @@ window.onSheetDraftSave_ = function(){
   try { pendingAfterSave = countPendingSyncItems_(); } catch(ePendToast){ pendingAfterSave = (state.syncOutbox || []).length; }
   try { pendingNames = describePendingSyncItems_(); } catch(ePendNames){ pendingNames = []; }
   try { console.info('[대기열]', pendingAfterSave, pendingNames.join(' | ') || '없음'); } catch(ePendLog){}
-  setAppToast(photoFromBlog
+  setAppToast((blogCtaUrlRemoved ? 'blog.cta에 있던 주소(URL)는 지웠어요. 링크는 말미 링크가 붙습니다.\n' : '') + (photoFromBlog
     ? '저장했어요. 수정한 블로그에 맞춰 이미지 안내를 다시 썼어요.'
     : ('이 기기에 초안을 저장했어요.' + (pendingAfterSave
       ? (' 서버 반영은 아직 ' + pendingAfterSave + '건 남았습니다.')
-      : ' 서버 반영을 확인 중입니다.') + ' (발행 아님)'), { duration: photoFromBlog ? 4200 : 5200, variant: 'ok' });
+      : ' 서버 반영을 확인 중입니다.') + ' (발행 아님)')), { duration: blogCtaUrlRemoved ? 6200 : (photoFromBlog ? 4200 : 5200), variant: 'ok' });
   } finally {
     clearSheetSaveHold_();
   }

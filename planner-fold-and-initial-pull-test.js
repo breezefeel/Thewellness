@@ -86,6 +86,16 @@ assert(planner.indexOf("처음 받는 중 ' + checkPull.rows + '개'") >= 0, '�
 assert(planner.indexOf('데이터가 커서 Supabase 내용을 아직 받는 중이에요') >= 0, '동기화 상태에 재시도 대기 안내');
 assert(planner.indexOf('plannerBootstrapRetryCount_ = 0;\n  clearPlannerBootstrapRetry_();') >= 0, '수동 다시 시도는 재시도 횟수를 초기화한다');
 
+// ── 3. P0-2 3차 재발: initialPullDone=false && rev>0 에서 legacy dirty 자동 push 차단
+assert(planner.indexOf('let plannerManualSyncActive_ = false;') >= 0, 'manual sync flag exists');
+assert(planner.indexOf('if(!plannerSyncLegacyDirtyPromotable_()) return;') >= 0, 'legacy dirty keys are not promoted to the outbox at boot');
+assert(planner.indexOf("if(!plannerManualSyncActive_ && plannerOnlyLegacyDirtyPending_()) return { ok: true, skipped: true, legacyDirtyHeld: true };") >= 0, 'legacy-dirty-only boot push is skipped');
+assert(planner.indexOf("else if(!plannerManualSyncActive_ && plannerOnlyLegacyDirtyPending_())") >= 0, 'bootstrap failure does not push rev>0 legacy dirty keys');
+assert(planner.indexOf('&& hasPendingLocalSyncChanges_() && !plannerOnlyLegacyDirtyPending_();') >= 0, 'bootstrap success does not schedule a boot push for legacy-dirty-only');
+assert(planner.indexOf('plannerSyncLegacyDirtyPromotable({ pullDone: plannerSyncInitialPullDone_, manual: plannerManualSyncActive_ })') >= 0, 'legacy dirty promotion needs a completed pull and manual sync');
+assert(supa.indexOf('plannerSyncBlockAutoPatch_') >= 0, 'supabase patch blocks auto push before the first pull');
+assert(planner.indexOf("if(plannerSyncInitialPullDone_ === true) return false;\n  return !hasSendableOutboxOps_();") >= 0, 'the supabase patch guard only lets queued user ops through before the first pull');
+
 if(fail){
   console.error(fail + ' assertion(s) failed');
   process.exit(1);

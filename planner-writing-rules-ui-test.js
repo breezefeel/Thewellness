@@ -42,6 +42,12 @@ assert(planner.indexOf('타래는 첫 훅 한 줄. 단일 글은 200자 안팎�
 assert(planner.indexOf('띄어쓰기로 구분 · 넣은 #은 그대로 둬요 · 6~8개') >= 0, '인스타 해시태그 규칙을 남긴다');
 assert(planner.indexOf('카드 칸 작성 규칙') >= 0 && planner.indexOf('작성 가이드 · 운영 규칙') >= 0, '현황 작성 가이드에도 카드 칸 규칙을 둔다');
 assert(inspect.indexOf('<details class="sheet-inspect-panel"') >= 0 && inspect.indexOf(' open') < 0, '검수이 체크리스트는 접힌 채로 둔다');
+assert(rulesFn.indexOf('원장 관점 한 문장') < 0, '작성 규칙 렌더는 저장된 문구를 그대로 접어 보여 준다');
+assert(planner.indexOf('새 글의 첫 문단에 원장 관점 한 문장을 넣습니다') >= 0, '블로그·인스타·쓰레드 작성 규칙에 원장 관점');
+assert(planner.indexOf("id: 'director-view'") >= 0 && planner.indexOf('첫 문단에 원장 관점 한 문장이 있는가') >= 0, '검수 체크리스트에 원장 관점 항목');
+assert(planner.indexOf('없어도 검수 마침을 막지 않습니다') >= 0, '원장 관점 항목은 검수 마침을 막지 않는다');
+assert(planner.indexOf('관점은 원장이 확인한 문장만 씁니다') >= 0 && planner.indexOf('지어낸 일화나 사례로 관점을 만들지 않습니다') >= 0, '관점은 확인된 문장만 쓰고 지어낸 일화와 구분한다');
+assert(guide.indexOf('원장 관점 한 문장') >= 0 && guide.indexOf('이미 예약된 카드 본문은 이 규칙 때문에 자동으로 고치지 않는다') >= 0, '콘텐츠 기준에 원장 관점과 예약 카드 보호');
 assert(social.indexOf('댓글 박스의 빈 줄마다 본문 아래 이어지는 댓글로 하나씩 올립니다.') < 0, '쓰레드 소셜 칸의 항상 보이는 안내를 뺀다');
 assert(planner.indexOf('댓글 박스의 빈 줄마다 본문 아래 이어지는 댓글로 하나씩 올립니다.') >= 0, '소셜 댓글 안내 원문은 작성 규칙에 남긴다');
 assert(cafe.indexOf('서식 표시: **굵게**') >= 0 && cafe.indexOf('박준규 최종 OK 는 준규 님이 그 글을 보고 직접 표시합니다.') >= 0, '카페 규칙 원문은 카페 모듈에 남긴다');

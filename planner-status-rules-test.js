@@ -192,6 +192,16 @@ assert(up.delta === 2 && up.label === '상승' && R.formatWeekMetricTrend('7일 
 assert(flat.delta === 0 && flat.label === '유지', '유지');
 assert(down.delta === -2 && down.label === '하락' && R.formatWeekMetricTrend('AI 브리핑 노출', down).indexOf('-2, 하락') >= 0, '하락 증감');
 assert(none.label === '직전 주 기록 없음' && R.weekMetricTrend('', 3) == null, '빈 수치와 직전 주 없음');
+var baseUp = R.weekMetricBaseline(7, [3, 4, 5, 4]);
+assert(baseUp.average === 4 && baseUp.delta === 3 && baseUp.label === '상승' && R.formatWeekMetricBaseline('7일 건수', baseUp) === '7일 건수 7 (4주 평균 4, +3, 상승)', '4주 평균 대비 상승');
+var baseShort = R.weekMetricBaseline(7, [3, 4, 5]);
+assert(baseShort.label === '기준선 부족' && R.formatWeekMetricBaseline('검색 노출', baseShort) === '검색 노출 7 (기준선 부족)', '4주가 안 되면 기준선 부족');
+assert(R.decisionResultOverdue({ resultDue: '2026-12-10', result: '' }, '2026-12-19') === true, '결과 확인일이 지나고 결과가 비면 경고');
+assert(R.decisionResultOverdue({ resultDue: '2026-12-19', result: '' }, '2026-12-19') === false, '확인일 당일은 아직 지나지 않음');
+assert(R.decisionResultOverdue({ resultDue: '2026-12-10', result: '저장 유지' }, '2026-12-19') === false, '결과가 있으면 경고 없음');
+assert(R.profileCheckOverdue('', Date.now(), 30) === true, '프로필 점검일이 없으면 표시');
+assert(R.profileCheckOverdue('2026-11-01T12:00:00', new Date(2026, 11, 19, 12).getTime(), 30) === true, '프로필 점검 30일 경과');
+assert(R.profileCheckOverdue(new Date(2026, 11, 1, 12).toISOString(), new Date(2026, 11, 19, 12).getTime(), 30) === false, '30일 안 프로필 점검은 표시하지 않음');
 var nowMs = new Date(2026, 11, 19, 12).getTime();
 assert(R.checkPastLimit('2026-12-11T12:00:00', nowMs, 7) === true, '8일은 7일을 넘음');
 assert(R.checkPastLimit(new Date(2026, 11, 12, 12).toISOString(), nowMs, 7) === false, '딱 7일은 넘지 않음');

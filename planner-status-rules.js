@@ -609,6 +609,58 @@ var PlannerStatusRules = (function(){
     var sign = cmp.delta > 0 ? '+' : '';
     return name + ' ' + cmp.current + ' (직전 주 ' + cmp.previous + ', ' + sign + cmp.delta + ', ' + cmp.label + ')';
   }
+  function roundMetric_(n){
+    if(typeof n !== 'number' || !isFinite(n)) return null;
+    return Math.round(n * 10) / 10;
+  }
+  /**
+   * 최근 7일 수치와 직전 4주 주평균.
+   * priorValues 에 숫자 4개가 없으면 기준선 부족.
+   */
+  function weekMetricBaseline(current, priorValues){
+    if(current == null || current === '') return null;
+    var cur = typeof current === 'number' ? current : Number(String(current).trim());
+    if(!isFinite(cur)) return null;
+    var vals = [];
+    (priorValues || []).forEach(function(v){
+      if(v == null || v === '') return;
+      var n = typeof v === 'number' ? v : Number(String(v).trim());
+      if(isFinite(n)) vals.push(n);
+    });
+    if(vals.length < 4){
+      return { current: cur, average: null, delta: null, trend: 'insufficient', label: '기준선 부족', weeks: vals.length };
+    }
+    var use = vals.slice(0, 4);
+    var sum = 0;
+    use.forEach(function(n){ sum += n; });
+    var avg = roundMetric_(sum / 4);
+    var delta = roundMetric_(cur - avg);
+    var trend = delta > 0 ? 'up' : (delta < 0 ? 'down' : 'flat');
+    var label = delta > 0 ? '상승' : (delta < 0 ? '하락' : '유지');
+    return { current: cur, average: avg, delta: delta, trend: trend, label: label, weeks: 4 };
+  }
+  function formatWeekMetricBaseline(name, cmp){
+    if(!cmp) return '';
+    if(cmp.average == null) return name + ' ' + cmp.current + ' (기준선 부족)';
+    var sign = cmp.delta > 0 ? '+' : '';
+    return name + ' ' + cmp.current + ' (4주 평균 ' + cmp.average + ', ' + sign + cmp.delta + ', ' + cmp.label + ')';
+  }
+  /** 결과 확인일이 지났고 결과가 비어 있으면 true. 확인일 당일은 아직 지나지 않은 것으로 본다. */
+  function decisionResultOverdue(decision, todayYmd){
+    if(!decision || typeof decision !== 'object') return false;
+    var due = String(decision.resultDue || '').slice(0, 10);
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(due)) return false;
+    var today = String(todayYmd || '').slice(0, 10);
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(today)) return false;
+    if(due >= today) return false;
+    return !String(decision.result || '').replace(/^\s+|\s+$/g, '');
+  }
+  /** 마지막 프로필 점검이 없거나 limitDays(기본 30)일을 넘으면 true. */
+  function profileCheckOverdue(checkedAt, nowMs, limitDays){
+    var limit = limitDays == null ? 30 : limitDays;
+    if(checkedAt == null || checkedAt === '') return true;
+    return checkPastLimit(checkedAt, nowMs, limit);
+  }
   /** 확인 시각이 limitDays(기본 7)일을 넘었으면 true. 날짜가 없으면 false. */
   function checkPastLimit(checkedAt, nowMs, limitDays){
     if(checkedAt == null || checkedAt === '') return false;
@@ -660,6 +712,10 @@ var PlannerStatusRules = (function(){
     weekKeyOf: weekKeyOf,
     weekMetricTrend: weekMetricTrend,
     formatWeekMetricTrend: formatWeekMetricTrend,
+    weekMetricBaseline: weekMetricBaseline,
+    formatWeekMetricBaseline: formatWeekMetricBaseline,
+    decisionResultOverdue: decisionResultOverdue,
+    profileCheckOverdue: profileCheckOverdue,
     checkPastLimit: checkPastLimit
   };
 })();

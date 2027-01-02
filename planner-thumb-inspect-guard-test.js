@@ -154,7 +154,7 @@ assert(grab('setDraftInspectDone_').indexOf('inspectThumbPrecheckBlocks_') >= 0,
 assert(grab('onSheetMarkReviewed_').indexOf('inspectThumbPrecheckBlocks_') < 0, '원장 최종 검토 완료는 이 점검으로 막지 않는다');
 assert(src.indexOf('검수 후 본문 수정됨') >= 0 && src.indexOf('badge-thumb-warn') >= 0, '카드와 체크리스트에 짧은 경고 배지');
 assert(css.indexOf('.badge-thumb-warn') >= 0 && css.indexOf('.thumb-panel-swatch') >= 0, '경고 배지와 패널 색 스타일');
-assert(index.indexOf('planner.js?v=557') >= 0 && index.indexOf('planner-sync-rules.js?v=470') >= 0 && index.indexOf('planner.css?v=468') >= 0, '캐시 버전을 올렸다');
+assert(index.indexOf('planner.js?v=558') >= 0 && index.indexOf('planner-sync-rules.js?v=470') >= 0 && index.indexOf('planner.css?v=469') >= 0, '캐시 버전을 올렸다');
 assert(src.indexOf('function paintThumbBottomScrim_') >= 0 && grab('paintThumbBottomScrim_').indexOf('rgba(11,20,36') >= 0, '썸네일 메이커는 어두운 남색 오버레이를 기본으로 칠한다');
 assert(src.indexOf('function paintThumbOverlayDAccents_') >= 0 && src.indexOf('thumbOverlayAccentHex_') >= 0, '프로그램 색은 바·밑줄·태그에 쓴다');
 assert(guide.indexOf('D 사진 오버레이') >= 0 && guide.indexOf('단색 패널 잠금') >= 0, '콘텐츠 기준이 D 기준이다');

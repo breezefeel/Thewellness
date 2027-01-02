@@ -41,6 +41,9 @@ assert(planner.indexOf('단일 글이면 비워 두세요. 타래는 빈 줄로 
 assert(planner.indexOf('타래는 첫 훅 한 줄. 단일 글은 200자 안팎의 질문·공감형이고 댓글 칸을 비웁니다. 일반인 글은 자가 점검 질문으로 끝내세요. 외부 링크는 본문 utm_content=main_link.') >= 0, '쓰레드 본문 규칙 원문을 남긴다');
 assert(planner.indexOf('띄어쓰기로 구분 · 넣은 #은 그대로 둬요 · 6~8개') >= 0, '인스타 해시태그 규칙을 남긴다');
 assert(planner.indexOf('카드 칸 작성 규칙') >= 0 && planner.indexOf('작성 가이드 · 운영 규칙') >= 0, '현황 작성 가이드에도 카드 칸 규칙을 둔다');
+assert(rulesFn.indexOf('원장 관점 한 문장') >= 0 || planner.indexOf('새 글의 첫 문단에 원장 관점 한 문장') >= 0, '작성 규칙에 원장 관점 한 문장');
+assert(planner.indexOf("blog: [") >= 0 && planner.indexOf('관점 문장은 원장이 확인한 문장만 씁니다') >= 0, '관점 문장은 원장 확인 문장만');
+assert(inspect.indexOf('첫 문단에 원장 관점 한 문장이 있는가') >= 0 && inspect.indexOf('확인용이며 검수 마침을 막지 않습니다') >= 0, '검수 체크리스트는 확인용');
 assert(inspect.indexOf('<details class="sheet-inspect-panel"') >= 0 && inspect.indexOf(' open') < 0, '검수이 체크리스트는 접힌 채로 둔다');
 assert(social.indexOf('댓글 박스의 빈 줄마다 본문 아래 이어지는 댓글로 하나씩 올립니다.') < 0, '쓰레드 소셜 칸의 항상 보이는 안내를 뺀다');
 assert(planner.indexOf('댓글 박스의 빈 줄마다 본문 아래 이어지는 댓글로 하나씩 올립니다.') >= 0, '소셜 댓글 안내 원문은 작성 규칙에 남긴다');

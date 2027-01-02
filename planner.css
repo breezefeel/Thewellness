@@ -3444,6 +3444,24 @@ max-width: 400px; width: 90%; box-shadow: 0 20px 60px rgba(0,0,0,.2);
 .ops-weekly-checkline { grid-column: 1 / -1; display: grid; gap: 6px; }
 .ops-weekly-checkline label { display: flex; flex-direction: row; align-items: flex-start; gap: 8px; font-size: 12px; font-weight: 700; color: #374151; }
 .ops-weekly-delta { margin: 8px 0 0; font-size: 12px; font-weight: 700; line-height: 1.45; color: #1F2937; }
+.ops-weekly-checked-at { font-size: 12px; font-weight: 700; color: #374151; }
+.ops-check-warn {
+  display: inline-block; margin-left: 4px; padding: 2px 8px; border-radius: 999px;
+  font-size: 11px; font-weight: 800; line-height: 1.4; color: #9A3412; background: #FFEDD5;
+  vertical-align: baseline;
+}
+.ops-weekly-metrics, .ops-weekly-profile {
+  grid-column: 1 / -1; margin: 0; border: 1px solid rgba(15,23,42,.12); border-radius: 10px; background: #F8FAFC;
+  max-width: 100%; min-width: 0; box-sizing: border-box;
+}
+.ops-weekly-metrics > summary, .ops-weekly-profile > summary {
+  cursor: pointer; padding: 10px 12px; font-size: 13px; font-weight: 800; color: #1F2937;
+  min-height: 44px; box-sizing: border-box;
+}
+.ops-weekly-metrics-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 12px 12px; min-width: 0; }
+.ops-weekly-profile .ops-weekly-checkline { padding: 0 12px 8px; }
+.ops-weekly-profile .ops-tool-btn { margin: 0 12px 12px; }
+.ops-weekly-grid input[type="text"], .ops-weekly-grid input[type="date"] { min-height: 44px; }
 .ops-weekly-form.is-focus { box-shadow: 0 0 0 2px #1D3E99; }
 .ops-post-alert { margin: 8px 0; padding: 10px 12px; border-radius: 12px; background: #FEF2F2; color: #7F1D1D; }
 .ops-post-alert[data-ops-post-alert="clear"] { background: #F8FAFC; color: #334155; }
@@ -3513,6 +3531,8 @@ tr[data-post-alert] td { background: #FFF7ED; }
 @media (max-width: 720px) {
   .ops-audit-grid { grid-template-columns: 1fr; }
   .ops-weekly-grid { grid-template-columns: 1fr; }
+  .ops-weekly-metrics-grid { grid-template-columns: 1fr; }
+  .ops-weekly-grid input:not([type="checkbox"]), .ops-weekly-grid select, .ops-weekly-grid textarea { font-size: 16px; }
   .ops-week-experiment { grid-template-columns: 1fr; }
   .ops-tool-btn { font-size: 12px; }
   .ops-post-tag-select { max-width: 100%; }

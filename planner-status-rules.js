@@ -609,6 +609,48 @@ var PlannerStatusRules = (function(){
     var sign = cmp.delta > 0 ? '+' : '';
     return name + ' ' + cmp.current + ' (직전 주 ' + cmp.previous + ', ' + sign + cmp.delta + ', ' + cmp.label + ')';
   }
+  function formatBaselineNumber_(n){
+    if(n == null || !isFinite(n)) return '';
+    var rounded = Math.round(n * 10) / 10;
+    return String(rounded);
+  }
+  /**
+   * 최근 7일 수치와 직전 4주 주평균.
+   * 비교 기간은 모든 채널이 같다. 4주 값이 모자라면 trend 는 short, label 은 기준선 부족.
+   */
+  function baselineMetricTrend(current, average, weekCount){
+    if(current == null || current === '') return null;
+    var cur = typeof current === 'number' ? current : Number(String(current).trim());
+    if(!isFinite(cur)) return null;
+    var weeks = weekCount == null ? 0 : Number(weekCount);
+    var avg = null;
+    if(average != null && average !== ''){
+      avg = typeof average === 'number' ? average : Number(String(average).trim());
+      if(!isFinite(avg)) avg = null;
+    }
+    if(!(weeks >= 4) || avg == null){
+      return { current: cur, average: null, delta: null, trend: 'short', label: '기준선 부족', weeks: isFinite(weeks) ? weeks : 0 };
+    }
+    var delta = Math.round((cur - avg) * 10) / 10;
+    var trend = delta > 0 ? 'up' : (delta < 0 ? 'down' : 'flat');
+    var label = delta > 0 ? '상승' : (delta < 0 ? '하락' : '유지');
+    return { current: cur, average: avg, delta: delta, trend: trend, label: label, weeks: 4 };
+  }
+  function formatBaselineMetricTrend(name, cmp){
+    if(!cmp) return '';
+    if(cmp.trend === 'short' || cmp.average == null) return name + ' ' + cmp.current + ' (기준선 부족)';
+    var sign = cmp.delta > 0 ? '+' : '';
+    return name + ' ' + cmp.current + ' (직전 4주 평균 ' + formatBaselineNumber_(cmp.average) + ', ' + sign + formatBaselineNumber_(cmp.delta) + ', ' + cmp.label + ')';
+  }
+  /** 결과 확인일이 오늘보다 이전이고 결과가 비어 있으면 true. */
+  function decisionResultOverdue(resultCheckOn, result, todayYmd){
+    var due = String(resultCheckOn || '').match(/^(\d{4}-\d{2}-\d{2})/);
+    if(!due) return false;
+    var today = String(todayYmd || '').match(/^(\d{4}-\d{2}-\d{2})/);
+    if(!today) return false;
+    if(String(result == null ? '' : result).replace(/^\s+|\s+$/g, '')) return false;
+    return due[1] < today[1];
+  }
   /** 확인 시각이 limitDays(기본 7)일을 넘었으면 true. 날짜가 없으면 false. */
   function checkPastLimit(checkedAt, nowMs, limitDays){
     if(checkedAt == null || checkedAt === '') return false;
@@ -660,6 +702,9 @@ var PlannerStatusRules = (function(){
     weekKeyOf: weekKeyOf,
     weekMetricTrend: weekMetricTrend,
     formatWeekMetricTrend: formatWeekMetricTrend,
+    baselineMetricTrend: baselineMetricTrend,
+    formatBaselineMetricTrend: formatBaselineMetricTrend,
+    decisionResultOverdue: decisionResultOverdue,
     checkPastLimit: checkPastLimit
   };
 })();

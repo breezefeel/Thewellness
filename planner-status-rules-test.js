@@ -192,6 +192,13 @@ assert(up.delta === 2 && up.label === '상승' && R.formatWeekMetricTrend('7일 
 assert(flat.delta === 0 && flat.label === '유지', '유지');
 assert(down.delta === -2 && down.label === '하락' && R.formatWeekMetricTrend('AI 브리핑 노출', down).indexOf('-2, 하락') >= 0, '하락 증감');
 assert(none.label === '직전 주 기록 없음' && R.weekMetricTrend('', 3) == null, '빈 수치와 직전 주 없음');
+var baseUp = R.baselineMetricTrend(7, 5, 4);
+var baseShort = R.baselineMetricTrend(7, 5, 3);
+assert(baseUp.delta === 2 && baseUp.label === '상승' && R.formatBaselineMetricTrend('7일 건수', baseUp) === '7일 건수 7 (직전 4주 평균 5, +2, 상승)', '4주 평균 대비 상승');
+assert(baseShort.label === '기준선 부족' && R.formatBaselineMetricTrend('7일 건수', baseShort) === '7일 건수 7 (기준선 부족)', '4주가 모자라면 기준선 부족');
+assert(R.decisionResultOverdue('2026-12-30', '', '2027-01-02') === true, '결과 확인일이 지나고 결과가 비면 지연');
+assert(R.decisionResultOverdue('2027-01-02', '', '2027-01-02') === false, '확인일 당일은 아직 지연이 아님');
+assert(R.decisionResultOverdue('2026-12-30', '유지', '2027-01-02') === false, '결과가 있으면 지연이 아님');
 var nowMs = new Date(2026, 11, 19, 12).getTime();
 assert(R.checkPastLimit('2026-12-11T12:00:00', nowMs, 7) === true, '8일은 7일을 넘음');
 assert(R.checkPastLimit(new Date(2026, 11, 12, 12).toISOString(), nowMs, 7) === false, '딱 7일은 넘지 않음');
